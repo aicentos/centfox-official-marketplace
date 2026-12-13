@@ -1084,6 +1084,60 @@ var MCP_TOOLS = [
       required: ["canvas_id"]
     }
   },
+  // --- 媒体与额度（画布自己的目录与账户读数）---
+  {
+    name: "list_canvas_models",
+    description: "Models the canvas itself can run (kind/operations/available). A model missing here cannot be used by run_generation.",
+    inputSchema: {
+      type: "object",
+      properties: { kind: { type: "string", description: "Filter: image / video / text / audio" } }
+    }
+  },
+  {
+    name: "get_account_quota",
+    description: "Canvas account quota and plan readout. Read-only; call it before spending on generation.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "cancel_task",
+    description: "Cancel a running canvas task. Cheaper than waiting when the result is no longer wanted.",
+    inputSchema: {
+      type: "object",
+      properties: { task_id: { type: "string", description: "Task id from run_generation" } },
+      required: ["task_id"]
+    }
+  },
+  {
+    name: "get_sync_status",
+    description: "Canvas sync status for one canvas: is what you read the same revision the backend holds.",
+    inputSchema: {
+      type: "object",
+      properties: { canvas_id: { type: "string", description: "Canvas project ID" } },
+      required: ["canvas_id"]
+    }
+  },
+  {
+    name: "share_canvas",
+    description: "Create a share link for a canvas, or revoke it with revoke=true. Sharing is an external action — confirm with the user first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvas_id: { type: "string", description: "Canvas project ID" },
+        revoke: { type: "boolean", description: "true disables the existing share" },
+        expires_in_days: { type: "number", description: "Optional expiry in days" }
+      },
+      required: ["canvas_id"]
+    }
+  },
+  {
+    name: "list_workspace_units",
+    description: "Units (episodes/chapters) inside one workspace project — the level below list_workspace_projects.",
+    inputSchema: {
+      type: "object",
+      properties: { project_id: { type: "string", description: "Workspace project id" } },
+      required: ["project_id"]
+    }
+  },
   {
     name: "list_workspace_projects",
     description: "List the workspace-level projects (GET /api/projects) — the container a canvas can belong to, distinct from the canvas list itself.",
@@ -1215,7 +1269,12 @@ var MCP_TOOL_GROUPS = {
   list_connections: "connections",
   run_generation: "generation",
   list_assets: "generation",
+  cancel_task: "generation",
   get_canvas_state: "preview",
+  list_canvas_models: "media",
+  get_account_quota: "media",
+  share_canvas: "projects",
+  get_sync_status: "projects",
   focus_canvas_node: "preview",
   click_canvas: "preview",
   get_canvas_snapshot: "preview",
@@ -1226,6 +1285,7 @@ var MCP_TOOL_GROUPS = {
   apply_workflow: "batch",
   export_workflow: "batch",
   list_workspace_projects: "workspace",
+  list_workspace_units: "workspace",
   get_task: "workspace",
   list_skills: "skills",
   get_skill: "skills",
@@ -2643,8 +2703,15 @@ async function handle8(_name, args, _deps) {
   return callCanvasApi("GET", `/api/resources?${params.toString()}`);
 }
 
-// server/src/protocol/tools/generation/run-generation.ts
+// server/src/protocol/tools/generation/cancel-task.ts
 async function handle9(_name, args, _deps) {
+  const taskId = typeof args.task_id === "string" ? args.task_id.trim() : "";
+  if (!taskId) return { isError: true, content: [{ type: "text", text: "task_id is required." }] };
+  return callCanvasApi("POST", `/api/tasks/${encodeURIComponent(taskId)}/cancel`, {});
+}
+
+// server/src/protocol/tools/generation/run-generation.ts
+async function handle10(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: runGraph } = canvasGraphOf(doc);
@@ -2737,7 +2804,7 @@ async function handle9(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/generation/run-nodes.ts
-async function handle10(_name, args, deps) {
+async function handle11(_name, args, deps) {
   const nodeIds = Array.isArray(args.node_ids) ? args.node_ids.filter((id) => typeof id === "string" && id.length > 0) : [];
   if (nodeIds.length === 0) return errorResult("node_ids must contain at least one node id.");
   const timeout = Math.min(600, Math.max(10, Number(args.timeout_seconds) || 120));
@@ -2786,7 +2853,7 @@ async function handle10(_name, args, deps) {
 }
 
 // server/src/protocol/tools/generation/wait-for-task.ts
-async function handle11(_name, args, _deps) {
+async function handle12(_name, args, _deps) {
   const taskId = typeof args.task_id === "string" ? args.task_id.trim() : "";
   if (!taskId) return errorResult("task_id is required.");
   const budgetMs = Math.min(600, Math.max(5, Number(args.timeout_seconds) || 120)) * 1e3;
@@ -2812,7 +2879,7 @@ async function handle11(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/add-node.ts
-async function handle12(_name, args, deps) {
+async function handle13(_name, args, deps) {
   const nodeId = default2.randomUUID();
   deps.hooks.target?.({ nodeId, title: args.title || args.type });
   const operation = {
@@ -2832,14 +2899,14 @@ async function handle12(_name, args, deps) {
 }
 
 // server/src/protocol/tools/nodes/delete-node.ts
-async function handle13(_name, args, _deps) {
+async function handle14(_name, args, _deps) {
   return applyCanvasOperations(args.canvas_id, [
     { type: "remove_node", id: args.node_id }
   ], args.base_revision);
 }
 
 // server/src/protocol/tools/nodes/duplicate-node.ts
-async function handle14(_name, args, deps) {
+async function handle15(_name, args, deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -2880,7 +2947,7 @@ async function handle14(_name, args, deps) {
 }
 
 // server/src/protocol/tools/nodes/get-node-schema.ts
-async function handle15(_name, args, _deps) {
+async function handle16(_name, args, _deps) {
   const schema = NODE_SCHEMAS[args.node_type];
   if (schema) return jsonResult({ node_type: args.node_type, source: "builtin", available: true, ...schema });
   const runtime = await runtimeNodeTypes();
@@ -2895,7 +2962,7 @@ async function handle15(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/list-node-types.ts
-async function handle16(_name, _args, _deps) {
+async function handle17(_name, _args, _deps) {
   const runtime = await runtimeNodeTypes();
   const merged = [.../* @__PURE__ */ new Set([...BUILTIN_NODE_TYPES, ...runtime ?? []])];
   return jsonResult({
@@ -2909,7 +2976,7 @@ async function handle16(_name, _args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/update-node.ts
-async function handle17(_name, args, _deps) {
+async function handle18(_name, args, _deps) {
   const operation = {
     type: "patch_node",
     id: args.node_id,
@@ -2919,7 +2986,7 @@ async function handle17(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/click-canvas.ts
-async function handle18(_name, args, _deps) {
+async function handle19(_name, args, _deps) {
   const hasSelector = typeof args.selector === "string" && args.selector.trim().length > 0;
   const hasText = typeof args.text === "string" && args.text.trim().length > 0;
   const hasPoint = Number.isFinite(args.x) && Number.isFinite(args.y);
@@ -2946,7 +3013,7 @@ async function handle18(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/focus-node.ts
-async function handle19(_name, args, _deps) {
+async function handle20(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -2975,7 +3042,7 @@ async function handle19(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-canvas-state.ts
-async function handle20(_name, args, _deps) {
+async function handle21(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -2987,7 +3054,7 @@ async function handle20(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-snapshot.ts
-async function handle21(_name, args, _deps) {
+async function handle22(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3012,7 +3079,7 @@ async function handle21(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/create-project.ts
-async function handle22(_name, args, _deps) {
+async function handle23(_name, args, _deps) {
   const canvasId = args.canvas_id || default2.randomUUID();
   const title = args.title || "Untitled";
   const created = await applyCanvasOperations(canvasId, [
@@ -3022,17 +3089,17 @@ async function handle22(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/delete-project.ts
-async function handle23(_name, args, _deps) {
+async function handle24(_name, args, _deps) {
   return callCanvasApi("DELETE", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/get-project.ts
-async function handle24(_name, args, _deps) {
+async function handle25(_name, args, _deps) {
   return callCanvasApi("GET", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/list-projects.ts
-async function handle25(_name, args, _deps) {
+async function handle26(_name, args, _deps) {
   const params = new URLSearchParams();
   if (args.page) params.set("page", String(args.page));
   if (args.page_size) params.set("pageSize", String(args.page_size));
@@ -3040,97 +3107,179 @@ async function handle25(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/skills/get-skill.ts
-async function handle26(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle27(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skill-files.ts
+// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle28(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skill-presets.ts
+// server/src/protocol/tools/skills/list-skill-files.ts
 async function handle29(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skills.ts
+// server/src/protocol/tools/skills/list-skill-presets.ts
 async function handle30(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/read-skill-file.ts
+// server/src/protocol/tools/skills/list-skills.ts
 async function handle31(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/search-skill-files.ts
+// server/src/protocol/tools/skills/read-skill-file.ts
 async function handle32(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/set-skill-added.ts
+// server/src/protocol/tools/skills/search-skill-files.ts
 async function handle33(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
+// server/src/protocol/tools/skills/set-skill-added.ts
+async function handle34(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
 // server/src/protocol/tools/workspace/list-workspace-projects.ts
-async function handle34(_name, args, _deps) {
+async function handle35(_name, args, _deps) {
   const query = new URLSearchParams();
   query.set("page", String(args.page ?? 1));
   query.set("pageSize", String(args.page_size ?? 50));
   return callCanvasApi("GET", `/api/projects?${query.toString()}`);
 }
 
+// server/src/protocol/tools/workspace/list-workspace-units.ts
+async function handle36(_name, args, _deps) {
+  if (typeof args.project_id !== "string" || !args.project_id) {
+    return { isError: true, content: [{ type: "text", text: "project_id is required (from list_workspace_projects)." }] };
+  }
+  return callCanvasApi("GET", `/api/projects/${encodeURIComponent(args.project_id)}/units`);
+}
+
+// server/src/protocol/tools/media/list-canvas-models.ts
+async function handle37(_name, args, _deps) {
+  const kind = typeof args.kind === "string" ? args.kind : "";
+  const result = await callCanvasApi("GET", "/api/model-catalog");
+  if (result.isError) return result;
+  try {
+    const parsed = JSON.parse(result.content[0].text);
+    const data = parsed?.data ?? parsed;
+    const list = Array.isArray(data?.models) ? data.models : Array.isArray(data?.items) ? data.items : [];
+    const models = (kind ? list.filter((item) => String(item?.kind ?? item?.capability ?? "") === kind) : list).map(
+      (item) => ({
+        id: item?.id ?? item?.code ?? null,
+        name: item?.name ?? null,
+        kind: item?.kind ?? item?.capability ?? null,
+        operations: item?.operations ?? null,
+        available: item?.available ?? null
+      })
+    );
+    return {
+      content: [
+        {
+          type: "text",
+          text: JSON.stringify(
+            {
+              count: models.length,
+              filters: kind ? { kind } : {},
+              models,
+              note: "These are the models the canvas itself can run. A model that is not listed cannot be used by run_generation."
+            },
+            null,
+            2
+          )
+        }
+      ]
+    };
+  } catch {
+    return result;
+  }
+}
+
+// server/src/protocol/tools/media/get-account-quota.ts
+async function handle38(_name, _args, _deps) {
+  const result = await callCanvasApi("GET", "/api/library/info");
+  if (result.isError) return result;
+  return result;
+}
+
+// server/src/protocol/tools/projects/share-canvas.ts
+async function handle39(_name, args, _deps) {
+  if (typeof args.canvas_id !== "string" || !args.canvas_id) {
+    return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
+  }
+  const body = {};
+  if (args.revoke === true) body.enabled = false;
+  if (typeof args.expires_in_days === "number" && args.expires_in_days > 0) {
+    body.expiresInDays = args.expires_in_days;
+  }
+  return callCanvasApi("POST", `/api/canvas-projects/${encodeURIComponent(args.canvas_id)}/share`, body);
+}
+
+// server/src/protocol/tools/projects/get-sync-status.ts
+async function handle40(_name, args, _deps) {
+  if (typeof args.canvas_id !== "string" || !args.canvas_id) {
+    return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
+  }
+  return callCanvasApi("GET", `/api/canvas-projects/${encodeURIComponent(args.canvas_id)}/sync-status`);
+}
+
 // server/src/protocol/tools/registry.ts
 var TOOL_HANDLERS = {
   // 项目
-  list_canvas_projects: handle25,
-  get_canvas_project: handle24,
-  create_canvas_project: handle22,
-  delete_canvas_project: handle23,
+  list_canvas_projects: handle26,
+  share_canvas: handle39,
+  get_sync_status: handle40,
+  get_canvas_project: handle25,
+  create_canvas_project: handle23,
+  delete_canvas_project: handle24,
   // 节点
-  add_node: handle12,
-  update_node: handle17,
-  delete_node: handle13,
-  duplicate_node: handle14,
-  list_node_types: handle16,
-  get_node_schema: handle15,
+  add_node: handle13,
+  update_node: handle18,
+  delete_node: handle14,
+  duplicate_node: handle15,
+  list_node_types: handle17,
+  get_node_schema: handle16,
   // 连线
   connect_nodes: handle4,
   delete_connection: handle5,
   list_connections: handle6,
   // 生成
-  run_generation: handle9,
-  run_nodes: handle10,
-  wait_for_task: handle11,
+  run_generation: handle10,
+  run_nodes: handle11,
+  wait_for_task: handle12,
   get_task: handle7,
   list_assets: handle8,
+  cancel_task: handle9,
   // 实时预览
-  focus_canvas_node: handle19,
-  click_canvas: handle18,
-  get_canvas_snapshot: handle21,
-  get_canvas_state: handle20,
+  focus_canvas_node: handle20,
+  click_canvas: handle19,
+  get_canvas_snapshot: handle22,
+  get_canvas_state: handle21,
+  list_canvas_models: handle37,
+  get_account_quota: handle38,
   // 编排
   apply_workflow: handle2,
   export_workflow: handle3,
   apply_operations: handle,
   // 技能库
-  list_skills: handle30,
-  get_skill: handle26,
-  list_skill_files: handle28,
-  read_skill_file: handle31,
-  search_skill_files: handle32,
-  list_added_skills: handle27,
-  set_skill_added: handle33,
-  list_skill_presets: handle29,
+  list_skills: handle31,
+  get_skill: handle27,
+  list_skill_files: handle29,
+  read_skill_file: handle32,
+  search_skill_files: handle33,
+  list_added_skills: handle28,
+  set_skill_added: handle34,
+  list_skill_presets: handle30,
   // 工作区
-  list_workspace_projects: handle34
+  list_workspace_projects: handle35,
+  list_workspace_units: handle36
 };
 var TOOL_NAMES = Object.keys(TOOL_HANDLERS);
 

@@ -18,6 +18,15 @@ export const CANVAS_TOOL_KINDS: Readonly<Record<string, CanvasToolKind>> = {
 	list_canvas_projects: "observe",
 	get_canvas_project: "observe",
 	list_workspace_projects: "observe",
+	list_workspace_units: "observe",
+	// 媒体与账户读数（画布自己的目录/额度），不改画布
+	list_canvas_models: "observe",
+	get_account_quota: "observe",
+	get_sync_status: "observe",
+	// 取消任务：改的是任务生命周期，按生成类记
+	cancel_task: "generate",
+	// 分享链接是对外动作，虽然不是节点编辑，也要让用户在工作汇报里看见
+	share_canvas: "mutate",
 	// 节点
 	add_node: "mutate",
 	update_node: "mutate",
@@ -58,6 +67,25 @@ export const CANVAS_TOOL_KINDS: Readonly<Record<string, CanvasToolKind>> = {
 /** 注册 tool-call 卡用的完整名单：少注册一个，锚点就可能落在它上面而画不出仪表板。 */
 export const CANVAS_TOOL_NAMES: readonly string[] = Object.keys(CANVAS_TOOL_KINDS);
 
+/**
+ * 参数里可能带节点 id 的工具。只有它们在没有 id 时按「一处未定位」计。
+ *
+ * 项目/分享/额度这类动作也改状态，但它们的「数」不是节点——把它们算进「涉及节点」，
+ * 用户会以为画布上多了几个节点。
+ */
+export const NODE_ADDRESSING_TOOLS: ReadonlySet<string> = new Set([
+	"add_node",
+	"update_node",
+	"delete_node",
+	"duplicate_node",
+	"connect_nodes",
+	"apply_workflow",
+	"apply_operations",
+	"run_generation",
+	"run_nodes",
+	"focus_canvas_node",
+]);
+
 export interface CanvasToolIdentity {
 	tool: string;
 	kind: CanvasToolKind;
@@ -75,8 +103,4 @@ export function canvasToolIdentity(toolName: string): CanvasToolIdentity | null 
 		: toolName;
 	const kind = CANVAS_TOOL_KINDS[bare];
 	return kind ? { tool: bare, kind } : null;
-}
-
-export function isCanvasTool(toolName: string): boolean {
-	return canvasToolIdentity(toolName) !== null;
 }

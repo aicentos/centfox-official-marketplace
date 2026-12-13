@@ -34,6 +34,8 @@ export interface CanvasActionEntry {
 }
 
 export interface CanvasLedgerState {
+	/** 这本账属于哪个会话。切会话即整本换掉，汇报不会跨会话串。 */
+	readonly session: string | null;
 	/** 从插件激活算起的第几轮，0 表示还没见过 `turn-start`。 */
 	readonly turn: number;
 	/** 本轮是否还在生成中。冻结后账本不再接受新的 start（除非下一轮开始）。 */
@@ -44,6 +46,7 @@ export interface CanvasLedgerState {
 }
 
 export const EMPTY_LEDGER: CanvasLedgerState = {
+	session: null,
 	turn: 0,
 	running: false,
 	entries: [],
@@ -161,6 +164,7 @@ export function mergeToolResult(
 }
 
 export type CanvasLedgerEvent =
+	| { type: "conversation-changed"; id: string | null }
 	| { type: "turn-start" }
 	| { type: "turn-end" }
 	| { type: "tool-call-start"; toolCallId: string; toolName: string; args?: Record<string, unknown>; at?: number }
@@ -173,8 +177,6 @@ export interface CanvasLedgerStore {
 	note(event: CanvasLedgerEvent): void;
 	/** 卡片补回执。账本里没有这条 `toolCallId` 时是 no-op（重放不污染计数）。 */
 	enrich(toolCallId: string, resultText: string | undefined, status: CanvasActionStatus): void;
-	/** 会话切换/插件卸载：整本清空。 */
-	reset(): void;
 }
 
 export function createCanvasLedgerStore(now: () => number = Date.now): CanvasLedgerStore {
@@ -206,8 +208,20 @@ export function createCanvasLedgerStore(now: () => number = Date.now): CanvasLed
 			};
 		},
 		note(event) {
+			if (event.type === "conversation-changed") {
+				// 换会话：条目、轮次、失败全部作废。同一个 id 的重复通知（宿主订阅回放）不动账本。
+				if (event.id === state.session) return;
+				set({ ...EMPTY_LEDGER, session: event.id });
+				return;
+			}
 			if (event.type === "turn-start") {
-				set({ turn: state.turn + 1, running: true, entries: [], turnEventsSeen: true });
+				set({
+					...state,
+					turn: state.turn + 1,
+					running: true,
+					entries: [],
+					turnEventsSeen: true,
+				});
 				return;
 			}
 			if (event.type === "turn-end") {
@@ -235,9 +249,6 @@ export function createCanvasLedgerStore(now: () => number = Date.now): CanvasLed
 		},
 		enrich(toolCallId, resultText, status) {
 			patchEntry(toolCallId, (entry) => mergeToolResult(entry, resultText, status));
-		},
-		reset() {
-			set(EMPTY_LEDGER);
 		},
 	};
 }

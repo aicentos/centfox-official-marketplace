@@ -17,6 +17,7 @@ import { handle as deleteConnection } from "./connections/delete-connection.ts";
 import { handle as listConnections } from "./connections/list-connections.ts";
 import { handle as getTask } from "./generation/get-task.ts";
 import { handle as listAssets } from "./generation/list-assets.ts";
+import { handle as cancelTask } from "./generation/cancel-task.ts";
 import { handle as runGeneration } from "./generation/run-generation.ts";
 import { handle as runNodes } from "./generation/run-nodes.ts";
 import { handle as waitForTask } from "./generation/wait-for-task.ts";
@@ -43,12 +44,19 @@ import { handle as readSkillFile } from "./skills/read-skill-file.ts";
 import { handle as searchSkillFiles } from "./skills/search-skill-files.ts";
 import { handle as setSkillAdded } from "./skills/set-skill-added.ts";
 import { handle as listWorkspaceProjects } from "./workspace/list-workspace-projects.ts";
+import { handle as listWorkspaceUnits } from "./workspace/list-workspace-units.ts";
+import { handle as listCanvasModels } from "./media/list-canvas-models.ts";
+import { handle as getAccountQuota } from "./media/get-account-quota.ts";
+import { handle as shareCanvas } from "./projects/share-canvas.ts";
+import { handle as getSyncStatus } from "./projects/get-sync-status.ts";
 
 export type ToolHandler = (name: string, args: any, deps: ToolDeps) => Promise<ToolResult>;
 
 export const TOOL_HANDLERS: Record<string, ToolHandler> = {
   // 项目
   list_canvas_projects: listProjects,
+  share_canvas: shareCanvas,
+  get_sync_status: getSyncStatus,
   get_canvas_project: getProject,
   create_canvas_project: createProject,
   delete_canvas_project: deleteProject,
@@ -69,11 +77,14 @@ export const TOOL_HANDLERS: Record<string, ToolHandler> = {
   wait_for_task: waitForTask,
   get_task: getTask,
   list_assets: listAssets,
+  cancel_task: cancelTask,
   // 实时预览
   focus_canvas_node: focusNode,
   click_canvas: clickCanvas,
   get_canvas_snapshot: getSnapshot,
   get_canvas_state: getCanvasState,
+  list_canvas_models: listCanvasModels,
+  get_account_quota: getAccountQuota,
   // 编排
   apply_workflow: applyWorkflow,
   export_workflow: exportWorkflow,
@@ -89,6 +100,7 @@ export const TOOL_HANDLERS: Record<string, ToolHandler> = {
   list_skill_presets: listSkillPresets,
   // 工作区
   list_workspace_projects: listWorkspaceProjects,
+  list_workspace_units: listWorkspaceUnits,
 };
 
 export const TOOL_NAMES = Object.keys(TOOL_HANDLERS);

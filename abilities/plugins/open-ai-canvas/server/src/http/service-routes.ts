@@ -240,8 +240,10 @@ export function servePreparation(req, res) {
     return;
   }
 
-  // 一轮的汇总：会话页下方的"这轮干了什么"卡片读它。窗口默认 30 分钟，
-  // 界面自己再按"上次看到的时间"过滤，服务端不做会话划分——它也不知道会话边界。
+  // 活动窗口读数（不是工作汇报的数据源）。
+  //
+  // 汇报由插件侧的按回合账本渲染（ADR-0018）；这条接口保留给诊断与端到端校验：
+  // 它按时间窗返回工具活动，服务端不知道会话边界，所以任何人都不要拿它当「这一轮」。
   if (req.method === "GET" && req.url?.startsWith("/__canvas/agent/summary")) {
     const query = new URLSearchParams(req.url.split("?")[1] ?? "");
     const minutes = Math.min(240, Math.max(1, Number(query.get("minutes")) || 30));
@@ -268,6 +270,9 @@ export function servePreparation(req, res) {
         sendJson(res, { ok: true, id: frame.id, viewers: canvasPageViewerCount() });
       })
       .catch((error) => {
+        // body 超限时上面已经 destroy 了请求：此时再写响应会得到 write-after-end，
+        // 在 shim 日志里留下一条与用户无关的异常。
+        if (res.writableEnded || req.destroyed) return;
         sendJson(
           res,
           { ok: false, code: error?.message === "body-too-large" ? "body-too-large" : "invalid-body" },

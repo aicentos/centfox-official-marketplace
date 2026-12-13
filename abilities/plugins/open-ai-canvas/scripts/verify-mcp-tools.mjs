@@ -180,6 +180,27 @@ const server = http.createServer((req, res) => {
   if (url.startsWith("/api/agent/capabilities")) {
     return send(200, { nodeTypes: ["runtime_only_node"], version: "v-fake", hash: "h" });
   }
+  if (url.startsWith("/api/model-catalog")) {
+    return send(200, { code: 0, msg: "ok", data: { models: [
+      { id: "m-image", name: "Image A", kind: "image", operations: ["text_to_image"], available: true },
+      { id: "m-video", name: "Video A", kind: "video", operations: ["text_to_video"], available: false },
+    ] } });
+  }
+  if (url.startsWith("/api/library/info")) {
+    return send(200, { code: 0, msg: "ok", data: { credits: 1234, plan: "pro" } });
+  }
+  if (/^\\/api\\/tasks\\/[^/]+\\/cancel$/.test(url) && req.method === "POST") {
+    return send(200, { code: 0, msg: "ok", data: { id: url.split("/")[3], status: "cancelled" } });
+  }
+  if (/sync-status$/.test(url)) {
+    return send(200, { code: 0, msg: "ok", data: { revision: 7, pending: 0 } });
+  }
+  if (/share$/.test(url) && req.method === "POST") {
+    return send(200, { code: 0, msg: "ok", data: { token: "share-token", enabled: true } });
+  }
+  if (/^\\/api\\/projects\\/[^/]+\\/units$/.test(url)) {
+    return send(200, { code: 0, msg: "ok", data: { units: [{ id: "u-1", title: "第一集", kind: "episode" }] } });
+  }
   if (url.startsWith("/api/projects")) {
     return send(200, { projects: [], page: 1, pageSize: 50, sessionCookie: req.headers.cookie || null });
   }
@@ -367,8 +388,8 @@ async function protocolChecks(base) {
       check(`工具清单包含 ${expected}`, names.includes(expected), `count=${names.length}`);
     }
     check(
-      "工具总数符合预期（ADR-0002 十六 + ADR-0007 二 + workspace/task + ADR-0016 技能库八 + 实时预览四 + 自动化二）",
-      tools.length === 34,
+      "工具总数符合预期（ADR-0002 十六 + ADR-0007 二 + workspace/task + ADR-0016 技能库八 + 实时预览四 + 自动化二 + 上游接口六）",
+      tools.length === 40,
       `count=${tools.length}`,
     );
   }
@@ -565,6 +586,30 @@ async function main() {
 
       const missing = await callTool(shim.base, "get_task", {});
       check("get_task 缺 task_id 时直接拒绝", missing.isError === true && /task_id/.test(missing.text), missing.text.slice(0, 120));
+    }
+
+    // 新增：上游 HTTP 接口封装（不与既有工具重叠）
+    {
+      const models = textJson(await callTool(shim.base, "list_canvas_models", { kind: "image" })) ?? {};
+      check("list_canvas_models 读 /api/model-catalog 并按 kind 过滤", models.count === 1 && models.models?.[0]?.id === "m-image", JSON.stringify(models).slice(0, 120));
+
+      const quota = textJson(await callTool(shim.base, "get_account_quota", {})) ?? {};
+      check("get_account_quota 读 /api/library/info", Number((quota.data ?? quota).credits) === 1234, JSON.stringify(quota).slice(0, 120));
+
+      const cancelled = textJson(await callTool(shim.base, "cancel_task", { task_id: "task-9" })) ?? {};
+      check("cancel_task 打到 /api/tasks/:id/cancel", String((cancelled.data ?? cancelled).status) === "cancelled", JSON.stringify(cancelled).slice(0, 120));
+
+      const sync = textJson(await callTool(shim.base, "get_sync_status", { canvas_id: "c-1" })) ?? {};
+      check("get_sync_status 读 sync-status", Number((sync.data ?? sync).revision) === 7, JSON.stringify(sync).slice(0, 120));
+
+      const shared = textJson(await callTool(shim.base, "share_canvas", { canvas_id: "c-1" })) ?? {};
+      check("share_canvas 创建分享", (shared.data ?? shared).token === "share-token", JSON.stringify(shared).slice(0, 120));
+
+      const units = textJson(await callTool(shim.base, "list_workspace_units", { project_id: "p-1" })) ?? {};
+      check("list_workspace_units 读作品单元", (units.data ?? units).units?.[0]?.title === "第一集", JSON.stringify(units).slice(0, 120));
+
+      const missing = await callTool(shim.base, "cancel_task", {});
+      check("cancel_task 缺 task_id 直接拒绝", missing.isError === true, missing.text.slice(0, 60));
     }
 
     // ADR-0016：技能库投影。这一整块只断言「参数真的到了上游」与「返回只带该带的

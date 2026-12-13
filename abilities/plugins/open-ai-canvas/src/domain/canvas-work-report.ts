@@ -5,7 +5,7 @@
  * 三种工具类别在这里各算各的：观察不计改动，生成额外统计任务，改动按节点去重。
  */
 import type { CanvasActionEntry, CanvasLedgerState } from "./canvas-action-ledger.ts";
-import type { CanvasToolKind } from "./canvas-tool-kinds.ts";
+import { NODE_ADDRESSING_TOOLS, type CanvasToolKind } from "./canvas-tool-kinds.ts";
 
 export interface WorkReportNode {
 	/** 去重键：真实节点 id，或 `call:<toolCallId>`（没有 id 的改动按一次计一处）。 */
@@ -51,33 +51,17 @@ export interface WorkReport {
 	hasActivity: boolean;
 }
 
-export const EMPTY_REPORT: WorkReport = {
-	turn: 0,
-	running: false,
-	turnEventsSeen: false,
-	actions: 0,
-	observes: 0,
-	nodes: 0,
-	failed: 0,
-	pending: 0,
-	byTool: [],
-	failures: [],
-	canvases: [],
-	recentNodes: [],
-	tasks: { running: 0, done: 0, failed: 0 },
-	lastAt: null,
-	anchorToolCallId: null,
-	hasActivity: false,
-};
-
-const DONE_TASK_STATES = new Set(["succeeded", "completed", "success", "done"]);
+// `written` / `skipped` 是 run_generation 对文本节点的两种终态：没有花钱，也没有在跑。
+// 不把它们算作完成，卡片会一直显示「1 个任务运行中」。
+const DONE_TASK_STATES = new Set(["succeeded", "completed", "success", "done", "written", "skipped"]);
 const FAILED_TASK_STATES = new Set(["failed", "error", "cancelled", "canceled"]);
 
 /** 一个条目贡献的节点键。没有 id 的改动按调用计一处——这是个数，不是一个节点名。 */
 export function nodeKeysOf(entry: CanvasActionEntry): readonly string[] {
 	if (entry.nodeIds && entry.nodeIds.length > 0) return entry.nodeIds;
 	if (entry.nodeId) return [entry.nodeId];
-	if (entry.kind === "observe") return [];
+	// 非节点类动作（分享、额度、技能库）不产生节点键，否则「涉及节点」会把它们算进去。
+	if (!NODE_ADDRESSING_TOOLS.has(entry.tool)) return [];
 	return [`call:${entry.toolCallId}`];
 }
 

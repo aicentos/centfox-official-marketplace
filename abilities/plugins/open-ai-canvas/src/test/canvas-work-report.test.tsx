@@ -8,6 +8,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@astravia-org/plugin-sdk", () => ({
+	useActiveConversation: () => ({ id: "conv-1" }),
 	useTranslation: () => ({
 		t: (key: string, params?: Record<string, unknown>) =>
 			params ? `${key} ${JSON.stringify(params)}` : key,
@@ -124,5 +125,24 @@ describe("canvas turn summary fallback", () => {
 		render(<CanvasTurnSummary ledger={ledger} actions={actions()} />);
 		expect(screen.getByText("report.title")).toBeTruthy();
 		expect(screen.getByText("report.partial")).toBeTruthy();
+	});
+
+	it("stays out of a conversation the ledger does not belong to", () => {
+		const ledger = createCanvasLedgerStore();
+		ledger.note({ type: "conversation-changed", id: "conv-other" });
+		ledger.note({ type: "tool-call-start", toolCallId: "a", toolName: `${PREFIX}add_node`, args: { canvas_id: "c1" } });
+		const { container } = render(<CanvasTurnSummary ledger={ledger} actions={actions()} />);
+		expect(container.textContent).toBe("");
+	});
+
+	it("clears the ledger when the conversation changes", () => {
+		const ledger = createCanvasLedgerStore();
+		ledger.note({ type: "conversation-changed", id: "conv-1" });
+		ledger.note({ type: "turn-start" });
+		ledger.note({ type: "tool-call-start", toolCallId: "a", toolName: `${PREFIX}add_node`, args: { canvas_id: "c1" } });
+		expect(ledger.getState().entries).toHaveLength(1);
+		ledger.note({ type: "conversation-changed", id: "conv-2" });
+		expect(ledger.getState().entries).toHaveLength(0);
+		expect(ledger.getState().session).toBe("conv-2");
 	});
 });

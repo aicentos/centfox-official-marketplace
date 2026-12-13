@@ -112,6 +112,21 @@ describe("canvas action ledger", () => {
 		expect(report.tasks).toEqual({ running: 1, done: 1, failed: 1 });
 	});
 
+	it("treats a text-node write as finished, not as a running task", () => {
+		const store = createCanvasLedgerStore();
+		started(store, "a", "run_generation", { canvas_id: "c1", node_id: "n1" });
+		store.enrich("a", JSON.stringify({ node_id: "n1", status: "written", chars: 42 }), "success");
+		expect(buildWorkReport(store.getState()).tasks).toEqual({ running: 0, done: 1, failed: 0 });
+	});
+
+	it("does not count a non-node action as a touched node", () => {
+		const store = createCanvasLedgerStore();
+		started(store, "a", "share_canvas", { canvas_id: "c1" });
+		const report = buildWorkReport(store.getState());
+		expect(report.actions).toBe(1);
+		expect(report.nodes).toBe(0);
+	});
+
 	it("anchors on the newest canvas call so the dashboard lands last", () => {
 		const store = createCanvasLedgerStore();
 		started(store, "a", "add_node", { canvas_id: "c1", node_id: "n1" });

@@ -1,13 +1,13 @@
 ---
 name: open-ai-canvas
-description: Drive the local Open Canvas app — build and edit canvases (nodes, edges, workflows), run and wait on generations, automate batches, and make every change visible on the user's open canvas page with a following cursor. Also the entry point to the canvas's 73 upstream-authored creative skills. Use when the user wants an image/video/short-drama pipeline, asks what the canvas can do, or wants the canvas to visibly react while you work.
-version: 2.0.0
+description: Drive the local Open Canvas app — build and edit canvases (nodes, edges, workflows), run and wait on generations, automate batches, and make every change visible on the user's open canvas page with a following cursor. Also the entry point to 30 bundled craft skills (short-drama, ecommerce, canvas operation) that load on demand, and to the canvas's runtime skill library. Use when the user wants an image/video/short-drama pipeline, asks what the canvas can do, or wants the canvas to visibly react while you work.
+version: 2.1.0
 ---
 
 # Open Canvas
 
 The canvas is a **local web app** served by this plugin. It owns the model channels, the asset
-library and the 73 creative skills; you own the conversation. You reach it through MCP tools that
+library, 30 bundled craft skills and the runtime skill library; you own the conversation. You reach it through MCP tools that
 talk to its HTTP API.
 
 Two facts decide almost every mistake made with this plugin:
@@ -120,9 +120,27 @@ lives here.
 | `references/workflow-recipes.md` | building a multi-node graph, or a workflow "failed" and you need the failure taxonomy |
 | `references/live-preview-and-cursor.md` | the user should *see* something happen, or the cursor did not appear |
 | `references/reach-and-cost.md` | "is this always in my context / on by default / what can it touch" |
-| `references/skill-library-index.md` | picking from the canvas's 73 upstream skills |
+| `references/ecommerce-playbook.md` | an e-commerce request: which of the 12 shop skills, in what order |
+| `references/skill-library-index.md` | picking a bundled skill (30 of them) |
+| `references/runtime-skill-library.md` | the canvas backend's 73 runtime skills, when you need an id before calling `get_skill` |
 
-## Skill library
+## Bundled skills (30, shipped with this plugin)
+
+`agent/skills/` holds 29 packages copied verbatim from the canvas upstream (21 curated
+drama/ecommerce packages, 7 internal ecommerce packages, the 影策 short-drama workflow) plus this
+handbook — 30 skills in total. They are registered in `plugin.json#agent.skillPaths` and appear in the host's
+skill list by their localized display names. **Load one only when the request matches its
+description** — do not read them speculatively. The index with directories, document counts and
+one-line purposes is `references/skill-library-index.md`; it is checked against disk by
+`npm test`, so it cannot drift. The backend's own 73 runtime skills are catalogued separately in
+`references/runtime-skill-library.md`.
+
+Typical picks: `sd-script-engine` (adapt a novel into episodes), `short-drama-storyboard`
+(turn a script into a shot list), `yingce-short-drama-workflow` (the end-to-end 影策 workflow on
+this canvas), `ecom-main-image-prompts` / `item-selling-point` (product images), `hook-3s-script`
+(opening hooks).
+
+## Runtime skill library (73, lives in the canvas backend)
 
 When the request is creative work the canvas already documents, load the canvas's skill instead of
 writing the craft yourself. `list_skill_presets` first for a plain-language goal, then

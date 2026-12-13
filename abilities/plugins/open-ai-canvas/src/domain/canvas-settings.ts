@@ -1,10 +1,11 @@
 /**
- * 画布的打开方式：在活动面板的 tab 里看，还是推到系统浏览器。
+ * 画布面板的布局记忆：上次打开的宽度、用户是否用过这张 tab。
  *
- * 这是**侧栏视图**的开关，不是每个入口各判一次。模块作用域而不是 React 状态：
- * 输入栏开关在组件树之外触发打开，读的是同一个值。
+ * 模块作用域而不是 React 状态：输入栏开关在组件树之外触发打开，读的是同一个值。
+ * 持久化在插件自己的 `settings.json`；读不到就用宿主默认值，不阻断激活。
  *
- * 持久化到插件自己的存储（`settings.json`）；读不到就当关闭——默认不劫持用户的浏览器。
+ * 这里没有「打开到系统浏览器」的开关：0.1.49 移除了自动打开外部浏览器的行为，
+ * 字段留在磁盘格式里只是为了让旧文件继续能读（见 `CanvasSettings.externalBrowser`）。
  */
 import type { PluginContext } from "@astravia-org/plugin-sdk";
 
@@ -24,11 +25,6 @@ interface CanvasSettings {
 
 let settings: CanvasSettings = { externalBrowser: false };
 let storage: Pick<PluginContext["storage"], "readFile" | "writeFile"> | null = null;
-const listeners = new Set<() => void>();
-
-function emit(): void {
-	for (const listener of listeners) listener();
-}
 
 /** 激活时接线一次：读回上次的选择。失败不抛——开关回落默认值即可用。 */
 export async function loadCanvasSettings(ctx: PluginContext): Promise<void> {
@@ -44,7 +40,6 @@ export async function loadCanvasSettings(ctx: PluginContext): Promise<void> {
 				: {}),
 			...(parsed.tabPinned === true ? { tabPinned: true } : {}),
 		};
-		emit();
 	} catch {
 		// 存储不可用或文件损坏：保持默认，不阻断激活。
 	}
@@ -54,13 +49,8 @@ export function getCanvasSettings(): CanvasSettings {
 	return settings;
 }
 
-export function setExternalBrowser(enabled: boolean): void {
-	if (settings.externalBrowser === enabled) return;
-	settings = { ...settings, externalBrowser: enabled };
-	emit();
-	void storage?.writeFile(FILE, JSON.stringify(settings), "utf8").catch(() => undefined);
-}
-
+// 设置只有一个读者：打开面板时同步读一次（getCanvasSettings）。没有订阅者，
+// 所以这里不保留监听器与广播——留着的监听集合永远为空，只是看起来还能响应。
 /**
  * 记住活动面板宽度与「用户用过 tab」。
  *
@@ -75,11 +65,6 @@ export function rememberPanelLayout(next: { panelWidth?: number; tabPinned?: boo
 	};
 	if (merged.panelWidth === settings.panelWidth && merged.tabPinned === settings.tabPinned) return;
 	settings = merged;
-	emit();
 	void storage?.writeFile(FILE, JSON.stringify(settings), "utf8").catch(() => undefined);
 }
 
-export function subscribeCanvasSettings(listener: () => void): () => void {
-	listeners.add(listener);
-	return () => listeners.delete(listener);
-}

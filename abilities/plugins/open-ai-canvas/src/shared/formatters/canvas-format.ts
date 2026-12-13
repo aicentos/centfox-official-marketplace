@@ -49,9 +49,3 @@ export function formatRegisteredMedia(count: number | undefined): string {
 	return typeof count === "number" ? String(count) : "—";
 }
 
-/** 安装时间只用来定位「这是哪一版」，不需要秒级精度。 */
-export function formatWhen(value: string): string {
-	const date = new Date(value);
-	if (Number.isNaN(date.getTime())) return value;
-	return date.toLocaleString();
-}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
@@ -831,34 +831,62 @@ for (const slug of ["zhihu-research", "zhihu-search", "zhihu-search-mcp"]) {
   });
 }
 
-test("Open Canvas ships its skill-library guidance inside the plugin package", () => {
+test("Open Canvas ships all 30 bundled skills with an index that matches disk", () => {
   const ability = bySlug.get("open-ai-canvas");
   assert.equal(ability?.type, "plugin");
   const directory = packageFile(root, ability.source.path);
   const plugin = readJson(packageFile(directory, "plugin.json"));
   assert.equal(plugin.permissions.includes("agent.skills.control"), true);
-  assert.deepEqual(plugin.agent?.skillPaths, ["agent/skills/open-ai-canvas"]);
+  assert.deepEqual(plugin.agent?.skillPaths, ["agent/skills"]);
   assert.equal(plugin.agent?.mcpServers?.["open-ai-canvas"]?.path, "/mcp");
-  const skill = packageFile(directory, "agent/skills/open-ai-canvas/SKILL.md");
-  const text = readFileSync(skill, "utf8");
-  assert.match(text, /^---\nname: open-ai-canvas\n/u);
-  for (const tool of ["list_skills", "get_skill", "read_skill_file", "set_skill_added"]) {
-    assert.match(text, new RegExp(`\\b${tool}\\b`, "u"), `The skill must name ${tool}`);
+
+  // 29 个上游技能包 + 插件自己的操作手册，一个不少。
+  const bundled = [
+    "open-ai-canvas",
+    "sd-script-engine", "sd-decision-engine", "forest-laoli-h3", "yingce-short-drama-workflow",
+    "short-drama-assets", "short-drama-storyboard", "short-drama-video-prompts",
+    "short-drama-breakdown", "short-drama-edit", "short-drama-review",
+    "em-episode-hooks", "em-iteration", "kunka-character", "visual-comedy-director",
+    "dialogue-and-audio", "seedance-prompt-zh",
+    "ecom-main-image-prompts", "selling-point-storyboard", "multi-model-shot-prompts",
+    "hook-3s-script", "unboxing-comparison-review", "live-stream-clips",
+    "amazon-a-plus", "amazon-white-background", "model-try-on", "multi-angle-set",
+    "product-video-ad", "item-selling-point", "item-detail",
+  ].sort();
+  const skillsRoot = packageFile(directory, "agent/skills");
+  const onDisk = readdirSync(skillsRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(skillsRoot, entry.name, "SKILL.md")))
+    .map((entry) => entry.name)
+    .sort();
+  assert.deepEqual(onDisk, bundled, "Bundled skill directories drifted from the upstream set");
+
+  // 目录名 === frontmatter name，且每个技能都有中文/英文显示名（否则宿主界面显示英文 slug）。
+  for (const name of bundled) {
+    const text = readFileSync(join(skillsRoot, name, "SKILL.md"), "utf8");
+    assert.match(text, new RegExp("^---\\n(?:[\\s\\S]*?\\n)?name: " + name + "\\n", "u"), `${name}: frontmatter name must equal its directory`);
+    assert.ok(plugin.agent?.skillPresentation?.skills?.[name]?.displayName, `${name}: missing localized display name`);
   }
-  assert.match(text, /401/u, "The skill must separate a signed-out canvas from a missing skill");
-  // The index is the offline answer to "what does this library contain"; 73 rows are the
-  // published catalogue and any other count means it drifted from /api/skills.
-  const index = readFileSync(packageFile(directory, "agent/skills/open-ai-canvas/references/skill-library-index.md"), "utf8");
-  assert.equal(index.match(/^\| .*?`[a-z0-9-]+` \| \d+\.\d+\.\d+ \|/gmu)?.length, 73);
+
+  // 索引与磁盘一一对应：不多列，不漏列。
+  const index = readFileSync(join(skillsRoot, "open-ai-canvas/references/skill-library-index.md"), "utf8");
+  const listed = [...index.matchAll(/^\| .*? \| `([a-z0-9][a-z0-9-]*)` \| \d+ \|/gmu)].map((match) => match[1]);
+  assert.deepEqual([...new Set(listed)].sort(), bundled, "Index rows must cover every bundled skill exactly once");
+
+  // 运行时技能库（73）另有快照，不能和随包技能混成一份。
+  const runtime = readFileSync(join(skillsRoot, "open-ai-canvas/references/runtime-skill-library.md"), "utf8");
+  assert.equal(runtime.match(/^\| .*?`[a-z0-9-]+` \| \d+\.\d+\.\d+ \|/gmu)?.length, 73);
 
   // 技能正文必须指得到每一份参考文件：只写 SKILL.md 的话，agent 不知道该在什么时候读细节。
-  const referenceFiles = plugin.agent.skillPaths[0];
-  for (const name of ["node-and-metadata.md", "workflow-recipes.md", "live-preview-and-cursor.md", "reach-and-cost.md", "skill-library-index.md"]) {
+  const handbook = readFileSync(join(skillsRoot, "open-ai-canvas/SKILL.md"), "utf8");
+  for (const name of ["node-and-metadata.md", "workflow-recipes.md", "live-preview-and-cursor.md", "reach-and-cost.md", "skill-library-index.md", "runtime-skill-library.md"]) {
     assert.ok(
-      existsSync(packageFile(directory, `${referenceFiles}/references/${name}`)),
+      existsSync(join(skillsRoot, "open-ai-canvas/references", name)),
       `Missing reference: ${name}`,
     );
-    assert.match(text, new RegExp(`references/${name.replace(/\./g, "\\.")}`, "u"), `SKILL.md does not point at ${name}`);
+    assert.match(handbook, new RegExp(`references/${name.replace(/\./g, "\\.")}`, "u"), `SKILL.md does not point at ${name}`);
+  }
+  for (const tool of ["list_skills", "get_skill", "read_skill_file", "set_skill_added"]) {
+    assert.match(handbook, new RegExp(`\\b${tool}\\b`, "u"), `The handbook must name ${tool}`);
   }
 });
 

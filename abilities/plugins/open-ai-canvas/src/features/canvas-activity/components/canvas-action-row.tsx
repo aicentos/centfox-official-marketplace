@@ -3,6 +3,7 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import { cn } from "@astravia-org/ui";
 import type { PluginToolCallSlotToolCall } from "@astravia-org/plugin-sdk";
 import type { CanvasActionEntry, CanvasActionStatus } from "../../../domain/canvas-action-ledger.ts";
+import { canvasToolIdentity } from "../../../domain/canvas-tool-kinds.ts";
 import { StatusPill, type PillTone } from "../../../shared/components/status-pill.tsx";
 import { nodeTypeTint } from "../canvas-node-visuals.ts";
 
@@ -50,7 +51,10 @@ export function CanvasActionRow({
 	onOpenCanvas(): void;
 }): JSX.Element {
 	const { t } = useTranslation();
-	const label = toolLabel(t, entry?.tool ?? toolCall.toolName);
+	// 账本里没有条目（旧宿主/账本刚切会话）时，toolName 还带着 `mcp__<server>__` 前缀；
+	// 不剥掉会显示成 card.tool.mcp__open-ai-canvas__add_node 的兜底原文。
+	const bareTool = entry?.tool ?? canvasToolIdentity(toolCall.toolName)?.tool ?? toolCall.toolName;
+	const label = toolLabel(t, bareTool);
 	const target = actionTarget(entry);
 	const status = (entry?.status ?? toolCall.status) as CanvasActionStatus;
 

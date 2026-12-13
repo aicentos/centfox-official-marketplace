@@ -7,7 +7,7 @@ import type { JSX } from "react";
 import { CanvasController } from "./runtime";
 import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./domain/canvas-engagement";
 import { getCanvasSettings, loadCanvasSettings, rememberPanelLayout } from "./domain/canvas-settings";
-import { BRAND_MARK_DATA_URL } from "./brand-icon";
+import { BRAND_ICON_DATA_URL, BRAND_MARK_DATA_URL } from "./brand-icon";
 import { PluginChipIcon } from "./shared/components/plugin-chip-icon";
 import { VIEW_ID } from "./runtime-contract";
 import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
@@ -100,7 +100,6 @@ export default definePlugin({
 		// 本轮动作账本（ADR-0018 一）：汇报的唯一数据源。按宿主的轮次事件切分，
 		// 时间窗不参与——「最近 30 分钟」不是「这一轮」。
 		const ledger = createCanvasLedgerStore();
-		let conversationId: string | null = null;
 		const conversationSubscription = ctx.conversation.on((event) => {
 			switch (event.type) {
 				case "turn-start":
@@ -121,11 +120,8 @@ export default definePlugin({
 					ledger.note({ type: "tool-call-end", toolCallId: event.toolCallId, isError: event.isError });
 					return;
 				case "conversation-changed":
-					// 切会话即清空：上一本的条目属于上一段对话，算进这一轮就是错的。
-					if (event.conversation.id !== conversationId) {
-						conversationId = event.conversation.id;
-						ledger.reset();
-					}
+					// 切会话即换账本：上一本的条目属于上一段对话，算进这一轮就是错的。
+					ledger.note({ type: "conversation-changed", id: event.conversation.id });
 					return;
 				default:
 					return;
@@ -184,24 +180,20 @@ export default definePlugin({
 		safely("activity-tab", () => ctx.ui.registerActivityTab({
 			id: TAB_ID,
 			label: "%tab.label%",
-			// 16px 下带底色的整图会糊成一团色块（截图里那个"坏图标"就是它）。
-			// 活动栏用透明标记 + 主题色底，缩到 16px 仍然清楚。
+			// 活动栏图标用官方彩色图标本体，而不是拿单色标记做 mask。
+			// 0.1.60 用「白字 + 品牌底」拼出来，深色主题下看起来就是一块纯白，
+			// 用户要的是原来那张彩色图标。
+			// 显示尺寸仍是 16px：圆角与底色已经在 icon.svg 里，直接缩放即可，
+			// 不再自己画一层底板（自己画会把圆角和外圈底色画重）。
+			// 尺寸与圆角用内联样式：插件 Tailwind 规则被 @scope 包住，进不了宿主的标签栏，
+			// 用 class 会退化成浏览器默认尺寸（这也是上一版只剩一块白的原因之一）。
 			icon: (
-				<span className="grid size-4 shrink-0 place-items-center rounded-[3px] bg-[#0007cd]">
-					<span
-						className="block size-3 bg-white"
-						style={{
-							maskImage: `url("${BRAND_MARK_DATA_URL}")`,
-							maskSize: "contain",
-							maskRepeat: "no-repeat",
-							maskPosition: "center",
-							WebkitMaskImage: `url("${BRAND_MARK_DATA_URL}")`,
-							WebkitMaskSize: "contain",
-							WebkitMaskRepeat: "no-repeat",
-							WebkitMaskPosition: "center",
-						}}
-					/>
-				</span>
+				<img
+					src={BRAND_ICON_DATA_URL}
+					alt=""
+					aria-hidden
+					style={{ width: 16, height: 16, borderRadius: 4, display: "block", flexShrink: 0 }}
+				/>
 			),
 			scope_use: ["conversation", "project"],
 			// 注册只入池：打开画布时才上栏。

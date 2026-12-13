@@ -333,6 +333,60 @@ export const MCP_TOOLS = [
       required: ["canvas_id"],
     },
   },
+  // --- 媒体与额度（画布自己的目录与账户读数）---
+  {
+    name: "list_canvas_models",
+    description: "Models the canvas itself can run (kind/operations/available). A model missing here cannot be used by run_generation.",
+    inputSchema: {
+      type: "object",
+      properties: { kind: { type: "string", description: "Filter: image / video / text / audio" } },
+    },
+  },
+  {
+    name: "get_account_quota",
+    description: "Canvas account quota and plan readout. Read-only; call it before spending on generation.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "cancel_task",
+    description: "Cancel a running canvas task. Cheaper than waiting when the result is no longer wanted.",
+    inputSchema: {
+      type: "object",
+      properties: { task_id: { type: "string", description: "Task id from run_generation" } },
+      required: ["task_id"],
+    },
+  },
+  {
+    name: "get_sync_status",
+    description: "Canvas sync status for one canvas: is what you read the same revision the backend holds.",
+    inputSchema: {
+      type: "object",
+      properties: { canvas_id: { type: "string", description: "Canvas project ID" } },
+      required: ["canvas_id"],
+    },
+  },
+  {
+    name: "share_canvas",
+    description: "Create a share link for a canvas, or revoke it with revoke=true. Sharing is an external action — confirm with the user first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvas_id: { type: "string", description: "Canvas project ID" },
+        revoke: { type: "boolean", description: "true disables the existing share" },
+        expires_in_days: { type: "number", description: "Optional expiry in days" },
+      },
+      required: ["canvas_id"],
+    },
+  },
+  {
+    name: "list_workspace_units",
+    description: "Units (episodes/chapters) inside one workspace project — the level below list_workspace_projects.",
+    inputSchema: {
+      type: "object",
+      properties: { project_id: { type: "string", description: "Workspace project id" } },
+      required: ["project_id"],
+    },
+  },
   {
     name: "list_workspace_projects",
     description:
@@ -478,7 +532,12 @@ export const MCP_TOOL_GROUPS: Record<string, string> = {
   list_connections: "connections",
   run_generation: "generation",
   list_assets: "generation",
+  cancel_task: "generation",
   get_canvas_state: "preview",
+  list_canvas_models: "media",
+  get_account_quota: "media",
+  share_canvas: "projects",
+  get_sync_status: "projects",
   focus_canvas_node: "preview",
   click_canvas: "preview",
   get_canvas_snapshot: "preview",
@@ -489,6 +548,7 @@ export const MCP_TOOL_GROUPS: Record<string, string> = {
   apply_workflow: "batch",
   export_workflow: "batch",
   list_workspace_projects: "workspace",
+  list_workspace_units: "workspace",
   get_task: "workspace",
   list_skills: "skills",
   get_skill: "skills",

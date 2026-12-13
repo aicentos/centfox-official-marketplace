@@ -61,7 +61,13 @@ export function CanvasWorkReportCard({
 			tasks: t("report.tasks.title"),
 			canvasId: (canvasId) => `${t("report.canvas")} ${canvasId.slice(0, 8)}`,
 		});
-		if (await writeClipboard(markdown)) setCopied(true);
+		if (await writeClipboard(markdown)) {
+			setCopied(true);
+			setNotice(null);
+		} else {
+			// 静默失败会让人以为剪贴板坏了：明确说这次没复制成功。
+			setNotice(t("report.action.copyFailed"));
+		}
 	};
 
 	return (
