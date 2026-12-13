@@ -4953,6 +4953,7 @@ var SCRIPT = `(function () {
   var targetX = 0;
   var targetY = 0;
   var placed = false;
+  var lastEventAt = 0;
   var frame = 0;
   var hudTimer = 0;
   // 用户自己在用鼠标时不画虚拟指针：两个指针同屏只会互相干扰。
@@ -5071,6 +5072,7 @@ var SCRIPT = `(function () {
 
   function moveTo(x, y) {
     mount();
+    lastEventAt = Date.now();
     if (!placed) {
       curX = x;
       curY = y;
@@ -5382,9 +5384,50 @@ var SCRIPT = `(function () {
     w.setTimeout(waitNode, 250);
   }
 
+  /**
+   * 打开页面后的驻留光标。
+   *
+   * 光标原本只在收到第一条事件时才出现——用户因此以为「虚拟鼠标没显示」。
+   * 这里在页面右下角先放一个半透明指针，作为「通道已就绪」的可视信号；
+   * 12 秒没有事件就淡出，不长期占屏。收到事件时 moveTo 会接管。
+   */
+  function parkCursor() {
+    mount();
+    var x = Math.max(24, w.innerWidth - 120);
+    var y = Math.max(24, w.innerHeight - 160);
+    curX = x;
+    curY = y;
+    targetX = x;
+    targetY = y;
+    placed = true;
+    cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "0.55";
+    cursorEl.style.transform = "translate3d(" + x + "px," + y + "px,0)";
+    hudEl.style.transform = "translate3d(" + (x + 18) + "px," + (y + 20) + "px,0)";
+    w.setTimeout(function () {
+      // 12 秒内已经有真实事件时不要收走：驻留光标只是「通道已就绪」的提示，
+      // 一旦智能体开始动作，是否显示由 moveTo 决定。
+      if (!placed || !cursorEl) return;
+      if (Date.now() - lastEventAt < 8000) return;
+      cursorEl.style.opacity = "0";
+    }, 12000);
+  }
+
   function connect() {
-    if (!w.EventSource) return;
+    if (!w.EventSource) {
+      hud("这个页面由画布自己打开，光标不可用");
+      return;
+    }
     var source = new w.EventSource("/__canvas/agent/events");
+    var failures = 0;
+    source.onopen = function () {
+      failures = 0;
+    };
+    source.onerror = function () {
+      failures += 1;
+      // EventSource 自己会重连；连不上三次说明这个页面不是由影策托管打开的，
+      // 说清楚比让用户对着一个不动的光标猜要好。
+      if (failures === 3) hud("光标通道断开：这个画布可能不是由影策打开的");
+    };
     source.onmessage = function (message) {
       var payload = null;
       try {
@@ -5401,10 +5444,20 @@ var SCRIPT = `(function () {
     // 断线由 EventSource 自己重连，这里不留定时器，也不在重连时清掉已有光标。
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", connect);
-  } else {
+  // 供诊断面板/控制台查看：光标有没有挂上、有没有收到过事件。
+  w.__openAiCanvasAgentState = function () {
+    return { mounted: !!host, placed: placed, cursorVisible: !!cursorEl && cursorEl.style.opacity !== "0" };
+  };
+
+  function boot() {
+    parkCursor();
     connect();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
   }
 })();`;
 var OVERLAY_SCRIPT = SCRIPT;

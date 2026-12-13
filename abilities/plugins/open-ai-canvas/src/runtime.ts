@@ -170,6 +170,9 @@ const READY_TIMEOUT_MS = 130_000;
 const READY_POLL_INTERVAL_MS = 500;
 /** 单次状态探测的超时。端口没监听时 fetch 会立刻失败，这个值只兜住半开连接。 */
 const SYNC_RETRY_MS = 45_000;
+
+/** install 连续失败多少次才拦下重试。2 次足够区分「偶发读包失败」与「装不进去」。 */
+const MAX_INSTALL_ATTEMPTS = 2;
 const PROBE_TIMEOUT_MS = 2_500;
 /**
  * 检查更新的超时。shim 那一侧要先去取一次清单，离线或 CDN 卡住时它会挂很久；
@@ -251,6 +254,22 @@ const FAILURE_MESSAGE_KEYS: Record<string, string> = {
   // 必须在准备阶段就带着 code 停下来（ADR-0008）。
   "web-bundle-missing": "error.webBundleMissing",
 };
+
+/** 把异常压成一行可读的原因：界面要能说清「为什么失败」，而不是只给一个结论。 */
+function describeError(error: unknown): string {
+	if (error instanceof Error) {
+		const code = (error as { code?: unknown }).code;
+		return typeof code === "string" && code.length > 0
+			? `${code}: ${error.message}`
+			: error.message;
+	}
+	if (typeof error === "string") return error;
+	try {
+		return JSON.stringify(error);
+	} catch {
+		return String(error);
+	}
+}
 
 /** 宿主 install() 的载荷格式是 base64 字符串；分块拼接，避开 fromCharCode 的参数上限。 */
 function toBase64(bytes: Uint8Array): string {
@@ -346,7 +365,14 @@ export class CanvasController {
   private subscribed = false;
   private pendingNotify = false;
   private operationInFlight = false;
-  private installAttempted = false;
+  /**
+   * 连续 install 失败的次数。
+   *
+   * 以前是一个布尔量：第一次 install 抛错后，之后每次启动都直接抛「请重装插件」，
+   * 连真正的失败原因都看不到（用户截图里的重启报错就是这么来的）。现在只封顶次数，
+   * 并且在每次重启时清零——重启本来就是「再试一次」的意思。
+   */
+  private installFailures = 0;
   private disposed = false;
   /** 服务基址随宿主分配的端口变化，每次启动都重新解析。 */
   private baseUrl: string | undefined;
@@ -684,10 +710,10 @@ export class CanvasController {
       if (!status.installed) {
         // 一次会话只装一次：装好后宿主缺的只是 start()，而 install 失败时反复重试
         // 只会让按钮一直转圈。真装坏了让用户重装插件，而不是无限循环。
-        if (this.installAttempted) {
+        if (this.installFailures >= MAX_INSTALL_ATTEMPTS) {
           throw new Error(this.ctx.i18n.t("error.installRetry"));
         }
-        this.installAttempted = true;
+        this.installFailures += 1;
         // 宿主拒绝在子进程存活时替换运行时；stop() 幂等，兼做旧实例清理。
         this.setState({ phase: "stopping" });
         await this.ctx.services.stop(SERVICE_ID).catch(() => undefined);
@@ -696,6 +722,7 @@ export class CanvasController {
         status = await this.ctx.services.install(SERVICE_ID, [
           { destination: ARTIFACT_DESTINATION, data },
         ]);
+        this.installFailures = 0;
       }
       if (status.phase !== "ready") {
         this.setState({ phase: "starting", messageKey: undefined, detail: undefined });
@@ -707,7 +734,9 @@ export class CanvasController {
       // 就绪即完成：画布在哪打开由调用方决定（活动栏 in-place，侧栏按钮才开外部浏览器）。
       // 这里主动 openExternal 会在每次「启动」时多开一个标签，且与 in-place 抢焦点。
     } catch (error) {
-      this.fail("error.installFailed");
+      // 失败原因必须落到界面上：只显示「安装失败」时用户无法判断是缺平台产物、
+      // 包内文件读不到，还是宿主拒绝安装，也就无法自救。
+      this.fail("error.installFailed", describeError(error));
       void this.notifyError(error);
     } finally {
       this.operationInFlight = false;
@@ -802,6 +831,9 @@ export class CanvasController {
    */
   async restart(): Promise<void> {
     if (this.disposed || this.operationInFlight) return;
+    // 重启的语义就是「重新装一遍、再启动」：不清零会让上一次的失败计数直接把这次拦下，
+    // 用户点重启只会拿到同一句「请重装插件」。
+    this.installFailures = 0;
     await this.stop();
     await this.ensureRunning();
   }

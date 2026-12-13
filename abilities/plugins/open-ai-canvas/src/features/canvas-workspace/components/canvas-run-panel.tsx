@@ -54,7 +54,7 @@ export function CanvasRunPanel({
 			{attention > 0 ? (
 				<section>
 					<SectionHeading title={t("run.title")} status={t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })} />
-					<div className="overflow-hidden rounded-xl bg-card">
+					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 						{loginConfirmed ? (
 							<SettingRow title={t("login.title")} description={t("login.description")}>
 								<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.openInBrowser()}>
@@ -87,7 +87,7 @@ export function CanvasRunPanel({
 			{progress ? (
 				<section>
 					<SectionHeading title={t("tab.preparing")} status={progress.stage ?? undefined} />
-					<div className="overflow-hidden rounded-xl bg-card">
+					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 						<SettingRow title={progress.fileName ?? t("tab.preparing")} description={state.detail ?? undefined}>
 							<MetricPill value={Math.round(progress.percent)} unit="%" />
 						</SettingRow>
@@ -97,7 +97,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("run.title")} />
-				<div className="overflow-hidden rounded-xl bg-card">
+				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 					<SettingRow title={t(`status.${state.phase}`)} description={state.detail ?? undefined}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.restart()}>
 							{t("action.restart")}
@@ -153,7 +153,7 @@ export function CanvasRunPanel({
 					title={t("bridge.catalogTitle")}
 					hint={counts ? t("bridge.catalogCounts", { image: counts.image, video: counts.video, text: counts.text }) : t("bridge.catalogEmpty")}
 				/>
-				<div className="overflow-hidden rounded-xl bg-card">
+				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 					<SettingRow title={t("bridge.channel.text")} description={t("run.metric.models", { count: bridge.models })}>
 						<MetricPill
 							value={projection ? t("run.bridgeProjected", { usable: projection.usable, requested: projection.requested }) : "—"}
@@ -176,7 +176,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("update.title")} hint={update?.detail ?? t("update.neverChecked")} />
-				<div className="overflow-hidden rounded-xl bg-card">
+				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 					<SettingRow title={t("update.current")} description={update?.installedAt ? t("update.installedAt", { time: update.installedAt }) : undefined}>
 						<MetricPill value={update?.current ?? state.payloadVersion ?? "—"} tone={update?.upgradeAvailable ? "warning" : "success"} />
 					</SettingRow>
@@ -193,7 +193,7 @@ export function CanvasRunPanel({
 					title={t("features.title")}
 					status={features ? t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length }) : t("features.loading")}
 				/>
-				<div className="overflow-hidden rounded-xl bg-card">
+				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 					{featureItems.length ? (
 						featureItems.slice(0, 6).map(([key, on]) => (
 							<SettingRow key={key} title={featureLabel(t, key)}>

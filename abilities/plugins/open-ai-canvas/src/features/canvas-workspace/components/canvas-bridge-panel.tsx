@@ -52,7 +52,7 @@ export function CanvasBridgePanel({
 			{bridge.noticeKey || bridge.detail ? (
 				<section>
 					<SectionHeading title={t("bridge.notice.title")} hint={bridge.busy ? t("bridge.notice.running") : undefined} />
-					<div className="overflow-hidden rounded-xl bg-card">
+					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 						<SettingRow
 							title={bridge.noticeKey ? t(bridge.noticeKey) : t("bridge.notice.idle")}
 							description={bridge.detail ?? undefined}
@@ -63,7 +63,7 @@ export function CanvasBridgePanel({
 
 			<section>
 				<SectionHeading title={t("bridge.channel.text")} status={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")} />
-				<div className="overflow-hidden rounded-xl bg-card">
+				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 					<SettingRow title={t("bridge.metric.title")} description={t("bridge.description")}>
 						<MetricPill value={projection?.usable ?? 0} unit={`/ ${projection?.requested ?? 0}`} tone={projection && projection.blocked > 0 ? "warning" : "success"} />
 					</SettingRow>
@@ -89,7 +89,7 @@ export function CanvasBridgePanel({
 					hint={t("bridge.mediaDirection")}
 					status={hostHint}
 				/>
-				<div className="overflow-hidden rounded-xl bg-card">
+				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 					<SettingRow title={t("bridge.mediaRow.state")} description={t("bridge.mediaRow.stateHint")}>
 						<MetricPill value={hostState.value} unit={hostState.unit} tone={hostState.tone} />
 					</SettingRow>

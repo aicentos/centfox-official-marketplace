@@ -57,6 +57,15 @@ if (!/if \(current === \w+\) current = null;/.test(source)) {
   checks.push("释放后按身份清空登记");
 }
 
+// 宿主把 manifest#icon 原样塞进 token 芯片的 <img src>（ADR-0020）：包内相对路径会按
+// 应用 origin 解析成 404，消息气泡里就是一张破图。图标必须是可解析的绝对引用。
+const manifest = JSON.parse(fs.readFileSync(path.join(root, "plugin.json"), "utf8"));
+if (typeof manifest.icon === "string" && !/^https?:\/\/|^[a-z0-9-]+:[a-z0-9-]+$/.test(manifest.icon)) {
+  failures.push(`plugin.json#icon 是包内路径（${manifest.icon}）：宿主 token 芯片会把它当 URL，显示破图（ADR-0020）`);
+} else {
+  checks.push("manifest 图标是可解析的绝对引用");
+}
+
 for (const line of checks) console.log(`PASS  ${line}`);
 if (failures.length > 0) {
   console.error(`\n[check-plugin-lifecycle] ${failures.length} 个问题：`);
