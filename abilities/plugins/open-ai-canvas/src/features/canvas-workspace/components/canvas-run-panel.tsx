@@ -1,8 +1,7 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
-import { useSyncExternalStore, type JSX } from "react";
+import { type JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
-import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../domain/canvas-settings.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
 import { featureLabel } from "../../../shared/formatters/feature-label.ts";
 import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
@@ -39,12 +38,6 @@ export function CanvasRunPanel({
 	const projection = bridge.projection;
 	const origin = state.origin ?? state.baseUrl;
 
-	const externalBrowser = useSyncExternalStore(
-		subscribeCanvasSettings,
-		() => getCanvasSettings().externalBrowser,
-		() => false,
-	);
-
 	const blocked = projection ? projection.blocked : 0;
 	/**
 	 * 「需要登录」只在后端真的回了 401 时才当告警。
@@ -60,7 +53,7 @@ export function CanvasRunPanel({
 		<div className="flex flex-col gap-6">
 			{attention > 0 ? (
 				<section>
-					<SectionHeading title={t("run.title")} hint={t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })} />
+					<SectionHeading title={t("run.title")} status={t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })} />
 					<div className="overflow-hidden rounded-xl bg-card">
 						{loginConfirmed ? (
 							<SettingRow title={t("login.title")} description={t("login.description")}>
@@ -93,7 +86,7 @@ export function CanvasRunPanel({
 
 			{progress ? (
 				<section>
-					<SectionHeading title={t("tab.preparing")} hint={progress.stage ?? undefined} />
+					<SectionHeading title={t("tab.preparing")} status={progress.stage ?? undefined} />
 					<div className="overflow-hidden rounded-xl bg-card">
 						<SettingRow title={progress.fileName ?? t("tab.preparing")} description={state.detail ?? undefined}>
 							<MetricPill value={Math.round(progress.percent)} unit="%" />
@@ -103,7 +96,7 @@ export function CanvasRunPanel({
 			) : null}
 
 			<section>
-				<SectionHeading title={t("run.title")} hint={t("run.subtitle")} />
+				<SectionHeading title={t("run.title")} />
 				<div className="overflow-hidden rounded-xl bg-card">
 					<SettingRow title={t(`status.${state.phase}`)} description={state.detail ?? undefined}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.restart()}>
@@ -130,18 +123,6 @@ export function CanvasRunPanel({
 						<Button size="sm" variant="ghost" disabled={busy} onClick={() => void controller.reloadAll()}>
 							{t("session.recheck")}
 						</Button>
-					</SettingRow>
-					<SettingRow title={t("run.row.external")} description={t("run.row.externalHint")}>
-						<label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-							<input
-							type="checkbox"
-							role="switch"
-							aria-label={t("run.row.external")}
-							className="size-3.5 accent-[var(--primary)]"
-							checked={externalBrowser}
-							onChange={(event) => setExternalBrowser(event.target.checked)}
-							/>
-						</label>
 					</SettingRow>
 					<SettingRow title={t("run.metric.payload")}>
 						<MetricPill value={state.payloadVersion ?? "—"} tone={state.payloadVersion ? "success" : "muted"} />
@@ -179,7 +160,7 @@ export function CanvasRunPanel({
 							tone={projection && projection.blocked > 0 ? "warning" : "success"}
 						/>
 					</SettingRow>
-					<SettingRow title={t("bridge.channel.media")} description={t("run.metric.media")}>
+					<SettingRow title={t("bridge.channel.media")} description={t("bridge.mediaDirection")}>
 						<MetricPill value={bridge.mediaRegistered ?? 0} tone={bridge.mediaRegistered ? "success" : "muted"} />
 					</SettingRow>
 					<SettingRow title={t("run.catalog")} description={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")}>
@@ -210,7 +191,7 @@ export function CanvasRunPanel({
 			<section>
 				<SectionHeading
 					title={t("features.title")}
-					hint={features ? t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length }) : t("features.loading")}
+					status={features ? t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length }) : t("features.loading")}
 				/>
 				<div className="overflow-hidden rounded-xl bg-card">
 					{featureItems.length ? (

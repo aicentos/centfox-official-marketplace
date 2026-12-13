@@ -2,25 +2,42 @@ import { cn } from "@astravia-org/ui";
 import type { JSX, ReactNode } from "react";
 
 /**
- * 分区标题：一行，左侧标题、右侧弱化后缀。**不带图标**。
+ * 分区标题：标题一行，读到的现状说明放**标题下方**（右侧只留极短的状态词）。
  *
- * 这层取代了「卡片自带 header」的画法：标题移到卡片外，卡片里只剩行，视觉上更像宿主设置页，
- * 也免得每张卡都重复一遍标题栏的高度。
+ * 上一版把说明塞在标题右侧并 `truncate`——中文一段话进去必然被截成「…」，用户只能看到
+ * 半句。标题下方有整行宽度，两行足够把「这是什么/为什么是这样」说完。
  */
-export function SectionHeading({ title, hint }: { title: string; hint?: ReactNode }): JSX.Element {
+export function SectionHeading({
+	title,
+	hint,
+	status,
+}: {
+	title: string;
+	hint?: ReactNode;
+	/** 极短状态词（桥在线 / 还没登记到宿主），右对齐单行。 */
+	status?: ReactNode;
+}): JSX.Element {
 	return (
-		<div className="mb-2 flex min-w-0 items-baseline gap-2 px-0.5">
-			<h2 className="m-0 shrink-0 text-[13.5px] font-semibold text-foreground">{title}</h2>
-			{hint ? <span className="ml-auto min-w-0 truncate text-[11.5px] text-muted-foreground">{hint}</span> : null}
+		<div className="mb-2 flex min-w-0 items-start gap-2 px-0.5">
+			<div className="min-w-0 flex-1">
+				<h2 className="m-0 text-[13.5px] font-semibold text-foreground">{title}</h2>
+				{hint ? (
+					<div className="mt-1 line-clamp-2 text-[11.5px] leading-[1.5] text-muted-foreground">{hint}</div>
+				) : null}
+			</div>
+			{status ? (
+				<span className="mt-0.5 shrink-0 text-[11.5px] text-muted-foreground">{status}</span>
+			) : null}
 		</div>
 	);
 }
 
 /**
- * 一行设置 / 读数：左标题（+ 可选单行说明），右动作或读数。
+ * 一行设置 / 读数：左标题（+ 最多两行说明），右动作或读数。
  *
- * 行与行之间是一条**内缩**的分割线（`after:inset-x-3.5`），末行不画——与宿主 `SettingRow`
- * 同一做法；卡片本身无描边，因此不会出现贯穿到圆角外的线。
+ * 行间不再画分割线：细线在圆角卡里既生硬又和卡片边缘对不齐。改用**分组**（相邻行同一
+ * 底色、组间留白）表达结构——这也是宿主设置页近两版的做法。
+ * 说明限制两行：超出部分收成省略号，宁可少说一句，也不让卡片被一行十几个字挤扁。
  */
 export function SettingRow({
 	title,
@@ -34,17 +51,16 @@ export function SettingRow({
 	className?: string;
 }): JSX.Element {
 	return (
-		<div
-			className={cn(
-				"relative flex items-center justify-between gap-5 px-3.5 py-2.5 after:absolute after:inset-x-3.5 after:bottom-0 after:h-px after:bg-border last:after:hidden",
-				className,
-			)}
-		>
+		<div className={cn("relative flex items-start justify-between gap-4 px-3.5 py-2.5", className)}>
 			<div className="min-w-0 flex-1">
-				<div className="truncate text-[13px] font-medium text-foreground">{title}</div>
-				{description ? <div className="mt-0.5 truncate text-[11.5px] text-muted-foreground">{description}</div> : null}
+				<div className="line-clamp-2 text-[13px] font-medium leading-[1.45] text-foreground">{title}</div>
+				{description ? (
+					<div className="mt-1 line-clamp-2 text-[11.5px] leading-[1.55] text-muted-foreground">{description}</div>
+				) : null}
 			</div>
-			{children ? <div className="flex max-w-[min(100%,24rem)] shrink-0 items-center gap-1.5">{children}</div> : null}
+			{children ? (
+				<div className="flex shrink-0 items-center gap-1.5 pt-0.5">{children}</div>
+			) : null}
 		</div>
 	);
 }

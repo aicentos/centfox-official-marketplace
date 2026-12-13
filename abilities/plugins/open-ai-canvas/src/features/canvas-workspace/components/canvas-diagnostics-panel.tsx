@@ -46,7 +46,7 @@ export function CanvasDiagnosticsPanel({
 		<div className="flex flex-col gap-6">
 			{failed || state.featuresError === "loginRequired" ? (
 				<section>
-					<SectionHeading title={t("diag.actionsTitle")} hint={t(`status.${state.phase}`)} />
+					<SectionHeading title={t("diag.actionsTitle")} status={t(`status.${state.phase}`)} />
 					<div className="overflow-hidden rounded-xl bg-card">
 						<SettingRow title={reason ?? t("login.title")} description={state.detail ?? t("login.description")}>
 							<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.restart()}>

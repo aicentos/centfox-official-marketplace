@@ -73,7 +73,7 @@ export function CanvasCapabilitiesPanel({
 			</section>
 
 			<section>
-				<SectionHeading title={t("tools.title")} hint={tools && tools.length > 0 ? t("tools.count", { count: tools.length }) : t("tools.loading")} />
+				<SectionHeading title={t("tools.title")} status={tools && tools.length > 0 ? t("tools.count", { count: tools.length }) : t("tools.loading")} />
 				<div className="overflow-hidden rounded-xl bg-card">
 					{ordered.length ? (
 						ordered.map(([group, entry]) => (

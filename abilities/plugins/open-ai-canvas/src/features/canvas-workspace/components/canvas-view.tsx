@@ -89,12 +89,17 @@ export function CanvasView({
 
 	return (
 		<div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
-			<div className="mx-auto flex w-full max-w-[42rem] shrink-0 items-end justify-between gap-4 px-6 pt-6 pb-3">
-				<div className="min-w-0">
-					<h1 className="m-0 truncate text-[15px] leading-tight font-semibold text-foreground">{t("view.label")}</h1>
-					<p className="m-0 mt-0.5 truncate text-[11.5px] text-muted-foreground">{t("view.description")}</p>
+			<div className="mx-auto w-full max-w-[42rem] shrink-0 px-6 pt-6 pb-3">
+				<div className="flex items-start justify-between gap-4">
+					<div className="min-w-0">
+						<h1 className="m-0 text-[15px] leading-tight font-semibold text-foreground">{t("view.label")}</h1>
+						{/* 描述在标题下方、最多两行：放标题右侧会被压缩成半句。 */}
+						<p className="m-0 mt-1 line-clamp-2 max-w-[30rem] text-[11.5px] leading-[1.55] text-muted-foreground">
+							{t("view.description")}
+						</p>
+					</div>
+					<CanvasTabStrip active={tab} onChange={setTab} />
 				</div>
-				<CanvasTabStrip active={tab} onChange={setTab} />
 			</div>
 
 			<div className="mx-auto min-h-0 w-full max-w-[42rem] flex-1 overflow-y-auto overscroll-contain px-6 pt-2 pb-10 [scrollbar-gutter:stable]">

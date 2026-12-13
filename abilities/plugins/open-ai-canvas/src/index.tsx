@@ -6,7 +6,7 @@ import type { JSX } from "react";
 import { CanvasController } from "./runtime";
 import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./domain/canvas-engagement";
 import { getCanvasSettings, loadCanvasSettings, rememberPanelLayout } from "./domain/canvas-settings";
-import { BRAND_ICON_DATA_URL, BRAND_MARK_DATA_URL } from "./brand-icon";
+import { BRAND_MARK_DATA_URL } from "./brand-icon";
 import { PluginChipIcon } from "./shared/components/plugin-chip-icon";
 import { VIEW_ID } from "./runtime-contract";
 import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
@@ -168,9 +168,8 @@ export default definePlugin({
 			if (!ctx.permissions.has("ui.slot.input-action")) return null;
 			ctx.ui.registerInputAction({
 					id: "open-ai-canvas:canvas",
-					// 展开列表里按插件名显示：用户找的是「Open AI Canvas」这个插件名，
-					// 而界面语言表里它叫「影策」——两处不一致就是"列表里找不到"。
-					label: "Open AI Canvas",
+					// 与侧栏、面板、顶栏同一个名字（语言表 name），避免"列表里找不到"。
+					label: "%name%",
 					// 显式给内联图标：省略会回落 plugin.json#icon，在会话气泡里可能取不到而显示碎图。
 					icon: <PluginChipIcon />,
 					defaultActive: false,
@@ -237,7 +236,7 @@ export default definePlugin({
 				order: 40,
 				pin: "prefer",
 				useAction: () => ({
-					title: "Open AI Canvas",
+					title: "%name%",
 					icon: <PluginChipIcon tone="mono" />,
 					active: controller.getState().phase === "running",
 					disabled: controller.getState().busy,
@@ -260,8 +259,9 @@ export default definePlugin({
 			// 避免"装完插件就多一张面板"。
 			if (getCanvasSettings().tabPinned === true) {
 				ctx.ui.setActivityTabVisible(TAB_ID, true);
-				const width = getCanvasSettings().panelWidth;
-				if (width) ctx.ui.setActivityPanelWidth(width, {});
+				// 不再在这里 setActivityPanelWidth：每次激活都写宽度会把用户刚拖好的
+				// 面板弹回去，"拖拽不自适应"就是这么来的。宽度只在 openCanvasTab() 里
+				// 首次打开时给一次初值。
 			} else {
 				ctx.ui.setActivityTabVisible(TAB_ID, false);
 			}

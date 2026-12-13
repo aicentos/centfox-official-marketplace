@@ -11,7 +11,10 @@ import type { PluginContext } from "@astravia-org/plugin-sdk";
 const FILE = "settings.json";
 
 interface CanvasSettings {
-	/** 打开画布时同时推到系统浏览器（默认关闭：先用面板里的 tab）。 */
+	/**
+	 * 已废弃：自动打开外部浏览器的行为在 0.1.49 移除（它会和活动栏面板抢焦点）。
+	 * 字段保留只是为了读写旧 settings.json 时不至于报错；不再有 UI 入口。
+	 */
 	externalBrowser: boolean;
 	/** 活动面板宽度（像素）；undefined 表示用宿主的默认值。 */
 	panelWidth?: number;

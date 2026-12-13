@@ -72,7 +72,8 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 		<iframe
 			title="Yingce Canvas"
 			src={baseUrl}
-			className="h-full w-full border-0 bg-background"
+			// min-w-0：面板被拖窄时 iframe 必须跟着收，否则内部按旧宽度排版、文字挤成一团。
+			className="h-full w-full min-w-0 border-0 bg-background"
 			// 画布要读写自己的 localStorage / 剪贴板；不给 allow-same-origin 会变成不透明源，
 			// 前端路由与本地存储全部失效。父页面是 astravia-plugin://，跨源隔离仍然成立。
 			// allow-modals：画布的登录/确认走浏览器原生确认框，缺了它按钮点了没反应。

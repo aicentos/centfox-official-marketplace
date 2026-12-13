@@ -62,7 +62,7 @@ export function CanvasBridgePanel({
 			) : null}
 
 			<section>
-				<SectionHeading title={t("bridge.channel.text")} hint={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")} />
+				<SectionHeading title={t("bridge.channel.text")} status={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")} />
 				<div className="overflow-hidden rounded-xl bg-card">
 					<SettingRow title={t("bridge.metric.title")} description={t("bridge.description")}>
 						<MetricPill value={projection?.usable ?? 0} unit={`/ ${projection?.requested ?? 0}`} tone={projection && projection.blocked > 0 ? "warning" : "success"} />
@@ -81,37 +81,45 @@ export function CanvasBridgePanel({
 				</div>
 			</section>
 
-<section>
-	<SectionHeading title={t("bridge.channel.media")} hint={hostHint} />
-	<div className="overflow-hidden rounded-xl bg-card">
-		<SettingRow title={t("bridge.mediaRow.state")} description={t("bridge.mediaRow.stateHint")}>
-			<MetricPill value={hostState.value} unit={hostState.unit} tone={hostState.tone} />
-		</SettingRow>
-		<SettingRow title={t("bridge.mediaRow.kinds")} description={registered === undefined ? t("bridge.mediaIdle") : t("bridge.mediaRegisteredModels", { count: registered })}>
-			<MetricPill value={counts ? counts.image : 0} unit={t("bridge.kind.image")} tone={counts && counts.image > 0 ? "success" : "muted"} />
-			<MetricPill value={counts ? counts.video : 0} unit={t("bridge.kind.video")} tone={counts && counts.video > 0 ? "success" : "muted"} />
-		</SettingRow>
-		<SettingRow title={t("bridge.mediaRow.connect")} description={t("bridge.limitNoHostMedia")}>
-			<Button size="sm" variant="primary" disabled={busy || !running || bridge.busy} onClick={() => void controller.connectCanvasMediaToHost()}>
-				{hostVerified ? t("bridge.mediaRow.reconnect") : t("bridge.mediaRow.doConnect")}
-			</Button>
-			<Button size="sm" variant="destructive" disabled={busy || hostVerified === undefined} onClick={() => void controller.disconnectCanvasMediaFromHost()}>
-				{t("bridge.disconnectMedia")}
-			</Button>
-		</SettingRow>
-		<SettingRow
-			title={t("bridge.catalogTitle")}
-			description={counts ? t("bridge.catalogCounts", { image: counts.image, video: counts.video, text: counts.text }) : t("bridge.catalogEmpty")}
-		>
-			<Button size="sm" variant="outline" disabled={busy || !running || bridge.busy} onClick={() => void controller.refreshCanvasCatalog()}>
-				{t("bridge.refreshCatalog")}
-			</Button>
-		</SettingRow>
-		<SettingRow title={t("bridge.limitNoReference")} description={t("bridge.caveat")}>
-			<MetricPill value={t("bridge.kind.image")} unit={`+ ${t("bridge.kind.video")}`} tone="muted" />
-		</SettingRow>
-	</div>
-</section>
+			<section>
+				{/* 这一向是「画布的图片/视频模型 → 宿主的生成入口」。方向必须写在标题上：
+				    上一版标题只写「媒体通道」，行文却让用户去画布配渠道，读起来像本末倒置。 */}
+				<SectionHeading
+					title={t("bridge.channel.media")}
+					hint={t("bridge.mediaDirection")}
+					status={hostHint}
+				/>
+				<div className="overflow-hidden rounded-xl bg-card">
+					<SettingRow title={t("bridge.mediaRow.state")} description={t("bridge.mediaRow.stateHint")}>
+						<MetricPill value={hostState.value} unit={hostState.unit} tone={hostState.tone} />
+					</SettingRow>
+					<SettingRow
+						title={t("bridge.mediaRow.kinds")}
+						description={
+							registered === undefined
+								? t("bridge.mediaIdle")
+								: t("bridge.mediaRegisteredModels", { count: registered })
+						}
+					>
+						<MetricPill value={counts ? counts.image : 0} unit={t("bridge.kind.image")} tone={counts && counts.image > 0 ? "success" : "muted"} />
+						<MetricPill value={counts ? counts.video : 0} unit={t("bridge.kind.video")} tone={counts && counts.video > 0 ? "success" : "muted"} />
+					</SettingRow>
+					<SettingRow title={t("bridge.mediaRow.connect")} description={t("bridge.mediaRow.connectHint")}>
+						<Button size="sm" variant="primary" disabled={busy || !running || bridge.busy} onClick={() => void controller.connectCanvasMediaToHost()}>
+							{hostVerified ? t("bridge.mediaRow.reconnect") : t("bridge.mediaRow.doConnect")}
+						</Button>
+						{/* 「撤销登记」只在真的登记过时才出现：一直灰着摆在那里就是死功能。 */}
+						{hostVerified === true || (registered ?? 0) > 0 ? (
+							<Button size="sm" variant="ghost" disabled={busy} onClick={() => void controller.disconnectCanvasMediaFromHost()}>
+								{t("bridge.disconnectMedia")}
+							</Button>
+						) : null}
+					</SettingRow>
+					<SettingRow title={t("bridge.hostToCanvasTitle")} description={t("bridge.hostToCanvasBody")}>
+						<MetricPill value={t("bridge.hostToCanvasState")} tone="muted" />
+					</SettingRow>
+				</div>
+			</section>
 
 			{!running ? <p className="m-0 px-0.5 text-[11px] text-muted-foreground">{t("models.needsRunning")}</p> : null}
 		</div>
