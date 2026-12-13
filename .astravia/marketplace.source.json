@@ -810,8 +810,8 @@
       "type": "plugin",
       "slug": "open-ai-canvas",
       "name": "Open AI Canvas",
-      "description": "Run the open-source AI canvas locally and use the image and video models you configured there from the host. Text bridges one way, media models register as a host provider, MCP tools cover projects, canvases and tasks, the canvas's 73 built-in skills are readable from the agent, and the runtime updates itself in place when upstream ships a new build.",
-      "version": "0.1.43",
+      "description": "Run the open-source AI canvas locally and use the image and video models you configured there from the host. Text bridges one way, media models register as a host provider, MCP tools cover projects, canvases, tasks, ordered batch runs and a live preview that moves a cursor onto whatever the agent just changed, the canvas's 73 built-in skills are readable from the agent, and the runtime updates itself in place when upstream ships a new build.",
+      "version": "0.1.58",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia Community",
@@ -831,7 +831,7 @@
         "i18n": {
           "zh": {
             "name": "影策",
-            "description": "开源 AI 画布：文生图、图生视频与短剧批产，直接在活动面板里打开。",
+            "description": "开源 AI 画布：文生图、图生视频与短剧批产，直接在活动面板里打开；智能体改动画布时会有光标跟到被改的节点上。",
             "tags": [
               "画布",
               "文生图",

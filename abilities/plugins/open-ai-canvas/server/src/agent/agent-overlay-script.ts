@@ -1,0 +1,513 @@
+/**
+ * 注入到画布页面里的虚拟光标（源码以字符串形式随 shim 一起发布）
+ *
+ * 为什么必须注入到页面里，而不是画在插件自己的 React 面板上：
+ * 画布是**另一个 origin** 的 web 应用，插件 UI 看不见它的内部布局；而且同一份页面
+ * 会在两个地方出现——活动栏里的 iframe、以及「在浏览器打开」后的系统浏览器。只有
+ * 把 overlay 放进页面本身，两处才同时有光标，也不需要对坐标做任何跨窗口换算。
+ *
+ * 为什么能拿到准确位置：上游画布把每个节点的外层 div 标了 `data-node-id={node.id}`
+ * （web-dist 里 canvas-node-*.js），元素在带平移/缩放的 world layer 内，所以
+ * `getBoundingClientRect()` 直接给出屏幕坐标。overlay 只读这个矩形，不自己算变换。
+ *
+ * 这段 JS 没有构建步骤（宿主只下载 boot.mjs），所以必须是自包含的 ES5 风格字符串：
+ * 不引入模块、不用模板字符串、不依赖页面框架。
+ */
+
+/** overlay 的固定路径：注入的 <script> 与路由都指这里。 */
+export const OVERLAY_PATH = "/__canvas/agent/overlay.js";
+
+/** 注入标记：重复托管同一份 index.html 时不能叠出两个光标。 */
+export const OVERLAY_MARKER = "data-open-ai-canvas-agent-overlay";
+
+const SCRIPT = `(function () {
+  "use strict";
+  var w = window;
+  if (w.__openAiCanvasAgentOverlay) return;
+  w.__openAiCanvasAgentOverlay = true;
+  try {
+    if (w.localStorage && w.localStorage.getItem("openAiCanvas.agentCursor") === "off") return;
+  } catch (e) {}
+
+  var reduced = !!(w.matchMedia && w.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var host = null;
+  var shadow = null;
+  var cursorEl = null;
+  var rippleLayer = null;
+  var hudEl = null;
+  var curX = 0;
+  var curY = 0;
+  var targetX = 0;
+  var targetY = 0;
+  var placed = false;
+  var frame = 0;
+  var hudTimer = 0;
+  // 用户自己在用鼠标时不画虚拟指针：两个指针同屏只会互相干扰。
+  var userActiveUntil = 0;
+  var idleTimer = 0;
+
+  function box(style, html) {
+    var el = document.createElement("div");
+    el.style.cssText = style;
+    if (html) el.innerHTML = html;
+    return el;
+  }
+
+  function mount() {
+    if (host) return;
+    host = box("position:fixed;inset:0;z-index:2147483000;pointer-events:none;");
+    host.setAttribute("aria-hidden", "true");
+    shadow = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+
+    rippleLayer = box("position:absolute;inset:0;");
+    cursorEl = box(
+      "position:absolute;left:0;top:0;width:22px;height:22px;opacity:0;" +
+        "transform:translate3d(-4000px,-4000px,0);will-change:transform;" +
+        "filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));",
+      '<svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M5.6 3.1 18.4 12.3l-5.9.9-3.2 5.7-3.7-15.8Z" fill="#ffffff" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/>' +
+        "</svg>"
+    );
+    hudEl = box(
+      "position:absolute;left:0;top:0;max-width:min(320px,64vw);padding:5px 10px;border-radius:999px;" +
+        "background:rgba(17,17,17,.86);color:#ffffff;opacity:0;" +
+        "font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;" +
+        "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" +
+        "box-shadow:0 4px 14px rgba(0,0,0,.28);transform:translate3d(-4000px,-4000px,0);" +
+        "transition:opacity .18s ease;"
+    );
+
+    shadow.appendChild(rippleLayer);
+    shadow.appendChild(cursorEl);
+    shadow.appendChild(hudEl);
+    document.documentElement.appendChild(host);
+    watchUserInput();
+  }
+
+  function paint() {
+    frame = 0;
+    if (!placed) return;
+    var dx = targetX - curX;
+    var dy = targetY - curY;
+    if (reduced) {
+      curX = targetX;
+      curY = targetY;
+    } else {
+      curX += dx * 0.22;
+      curY += dy * 0.22;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
+        curX = targetX;
+        curY = targetY;
+      } else {
+        frame = w.requestAnimationFrame(paint);
+      }
+    }
+    cursorEl.style.transform = "translate3d(" + curX + "px," + curY + "px,0)";
+    hudEl.style.transform = "translate3d(" + (curX + 18) + "px," + (curY + 20) + "px,0)";
+  }
+
+  /**
+   * 让 iframe 里的画布用上和顶层窗口同一套存储。
+   *
+   * 活动栏里的画布是「第三方 iframe」：Chrome 从 115 起按顶层站点分区
+   * localStorage / cookie，于是用户在外部浏览器登录过，回到面板里仍然看到登录框——
+   * 不是没登录，是存储被分成了两份。
+   *
+   * Storage Access API 就是浏览器为这种场景留的口子：必须在用户手势里调用。
+   * 这里在首次真实点击后请求一次，失败就静默放弃（Safari 不允许，也不能伪造手势）。
+   */
+  function ensureStorageAccess() {
+    try {
+      if (!document.requestStorageAccess) return;
+      var ask = function () {
+        document.requestStorageAccess().catch(function () {});
+      };
+      if (document.hasStorageAccess) {
+        document.hasStorageAccess().then(function (granted) {
+          if (!granted) ask();
+        }).catch(ask);
+      }
+    } catch (e) {}
+  }
+
+  // 用户动鼠标就暂时收起虚拟指针；停手一会儿再露出来，并能立刻接着跟随。
+  function watchUserInput() {
+    var hide = function (event) {
+      if (event && event.isTrusted === false) return; // 自己合成的事件不算用户
+      userActiveUntil = Date.now() + 1600;
+      if (cursorEl) cursorEl.style.opacity = "0";
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = w.setTimeout(function () {
+        if (!placed || !cursorEl) return;
+        if (Date.now() < userActiveUntil) return;
+        cursorEl.style.opacity = "1";
+      }, 1700);
+    };
+    ["pointermove", "pointerdown", "wheel", "keydown"].forEach(function (name) {
+      w.addEventListener(name, hide, { passive: true, capture: true });
+    });
+    // 登录态要在用户的真实点击里争取；只听一次动作就够，重复请求浏览器会直接拒绝。
+    ["pointerdown", "click"].forEach(function (name) {
+      w.addEventListener(name, function once(event) {
+        if (event && event.isTrusted === false) return;
+        ensureStorageAccess();
+        w.removeEventListener(name, once, true);
+      }, { passive: true, capture: true });
+    });
+  }
+
+  function moveTo(x, y) {
+    mount();
+    if (!placed) {
+      curX = x;
+      curY = y;
+      placed = true;
+      cursorEl.style.opacity = "1";
+    }
+    // 用户刚动过鼠标时不抢注意力——但要记住位置，等他一停手就跟上。
+    cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "1";
+    targetX = x;
+    targetY = y;
+    if (!frame) frame = w.requestAnimationFrame(paint);
+  }
+
+  function hud(text) {
+    if (!hudEl) return;
+    hudEl.textContent = text;
+    hudEl.style.opacity = "1";
+    clearTimeout(hudTimer);
+    hudTimer = w.setTimeout(function () {
+      hudEl.style.opacity = "0";
+    }, 2600);
+  }
+
+  function ripple(x, y, ok) {
+    if (!rippleLayer) return;
+    var color = ok === false ? "#f87171" : "#22d3ee";
+    var dot = box(
+      "position:absolute;left:0;top:0;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:999px;" +
+        "border:2px solid " + color + ";opacity:.95;" +
+        "transform:translate3d(" + x + "px," + y + "px,0) scale(.4);" +
+        "transition:transform .52s cubic-bezier(.22,.61,.36,1),opacity .52s ease;"
+    );
+    rippleLayer.appendChild(dot);
+    w.requestAnimationFrame(function () {
+      dot.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(2.4)";
+      dot.style.opacity = "0";
+    });
+    w.setTimeout(function () {
+      if (dot.parentNode) dot.parentNode.removeChild(dot);
+    }, 620);
+  }
+
+  // 圈出被操作的那个节点：涟漪只说“在这里点了一下”，矩形只能说“我改的是这一块”。
+  function flash(nodeId) {
+    if (!rippleLayer || !nodeId) return;
+    var nodes = document.querySelectorAll("[data-node-id]");
+    for (var i = 0; i < nodes.length; i += 1) {
+      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
+      var rect = nodes[i].getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      var ring = box(
+        "position:absolute;left:0;top:0;border-radius:10px;opacity:.95;" +
+          "width:" + Math.round(rect.width) + "px;height:" + Math.round(rect.height) + "px;" +
+          "border:2px solid #22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.22);" +
+          "transform:translate3d(" + Math.round(rect.left) + "px," + Math.round(rect.top) + "px,0);" +
+          "transition:opacity .45s ease;"
+      );
+      rippleLayer.appendChild(ring);
+      w.setTimeout(function () {
+        ring.style.opacity = "0";
+      }, 1100);
+      w.setTimeout(function () {
+        if (ring.parentNode) ring.parentNode.removeChild(ring);
+      }, 1700);
+      return;
+    }
+  }
+
+
+  // 节点在带平移/缩放的 world layer 里，getBoundingClientRect() 已经是屏幕坐标。
+  // 找不到就是没渲染（别的画布、或者还没挂载），交给调用方降级，绝不编一个位置。
+  function pointFor(nodeId) {
+    if (!nodeId) return null;
+    var nodes = document.querySelectorAll("[data-node-id]");
+    for (var i = 0; i < nodes.length; i += 1) {
+      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
+      var rect = nodes[i].getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      return {
+        x: Math.round(rect.left + rect.width / 2),
+        y: Math.round(rect.top + Math.min(rect.height / 2, 140))
+      };
+    }
+    return null;
+  }
+
+  function shownCanvasId() {
+    var match = /\\/canvas\\/([^/?#]+)/.exec(w.location.pathname);
+    if (!match) return null;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch (e) {
+      return match[1];
+    }
+  }
+
+  function label(event) {
+    var text = event.tool;
+    if (event.title) text += " \\u00b7 " + event.title;
+    if (event.phase === "settle") text += event.ok === false ? " \\u2717" : " \\u2713";
+    return text;
+  }
+
+  function apply(event) {
+    if (!event || typeof event.tool !== "string") return;
+    mount();
+    var text = label(event);
+
+    if (event.phase === "start") {
+      var early = pointFor(event.nodeId);
+      if (early) moveTo(early.x, early.y);
+      hud(text);
+      return;
+    }
+
+    // 别的画布上的操作不该在本页面里画一个光标：画布 id 对不上就只留文字。
+    var open = shownCanvasId();
+    if (open && event.canvasId && open !== event.canvasId) {
+      hud(text);
+      return;
+    }
+
+    var point = pointFor(event.nodeId);
+    if (!point) {
+      hud(text);
+      return;
+    }
+    moveTo(point.x, point.y);
+    hud(text);
+    if (reduced) {
+      ripple(point.x, point.y, event.ok);
+    } else {
+      w.setTimeout(function () {
+        ripple(point.x, point.y, event.ok);
+      }, 150);
+    }
+  }
+
+  // 按可见文字找一个可点元素：智能体不知道深层 DOM，但知道界面上写着什么。
+  function findByText(text) {
+    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
+    var wanted = String(text).trim();
+    for (var i = 0; i < nodes.length; i += 1) {
+      var node = nodes[i];
+      var label = (node.innerText || "").trim();
+      if (!label || label.length > 60 || label.indexOf(wanted) < 0) continue;
+      var rect = node.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      // 取最内层那个：外层容器也含同样的文字，点它只会点到空白。
+      if (node.querySelector && node.querySelector("button, a, [role='button']")) continue;
+      return node;
+    }
+    return null;
+  }
+
+  function centerOf(node) {
+    var rect = node.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return { x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2) };
+  }
+
+  /**
+   * 在页面上真的点一下。
+   *
+   * 三种定位方式（selector / text / x,y）都落到同一个屏幕坐标，然后往那个坐标上的
+   * 元素派发一整套 pointer/mouse 事件——React 在根节点上监听冒泡，所以合成事件对
+   * 画布自己的按钮和节点是有效的。
+   *
+   * 它不能跨出这个页面：Astravia 主界面的侧边栏在另一个 origin 的另一个文档里，
+   * 这里看不见也点不到。
+   */
+  function performClick(spec) {
+    var node = null;
+    if (spec.selector) {
+      try {
+        node = document.querySelector(String(spec.selector));
+      } catch (e) {
+        node = null;
+      }
+    }
+    if (!node && spec.text) node = findByText(spec.text);
+
+    var point = node ? centerOf(node) : null;
+    if (!point && typeof spec.x === "number" && typeof spec.y === "number") {
+      point = { x: Math.round(spec.x), y: Math.round(spec.y) };
+    }
+    if (!point) return null;
+
+    var hit = document.elementFromPoint(point.x, point.y);
+    var target = node || hit;
+    if (target) {
+      var types = ["pointerover", "pointerenter", "pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+      for (var i = 0; i < types.length; i += 1) {
+        var type = types[i];
+        var Ctor = type.indexOf("pointer") === 0 ? w.PointerEvent : w.MouseEvent;
+        try {
+          target.dispatchEvent(
+            new Ctor(type, { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0, buttons: type.indexOf("down") >= 0 ? 1 : 0 })
+          );
+        } catch (e) {
+          /* 个别元素不接受合成事件，继续下一个类型 */
+        }
+      }
+      if (typeof target.click === "function" && !node) target.click();
+    }
+    return point;
+  }
+
+  // 指令：用户想看到的那一下。活动事件是“刚才发生了什么”，指令是“现在给我看这个”。
+  /**
+   * 目标在视口外时的边缘指示。
+   *
+   * 为什么不直接平移画布：画布的视口是 React Flow 式的 transform，被应用自己持有；
+   * 我们从外面改 transform，下一次应用重算就会跳回去，还会把用户的缩放弄坏。
+   * 所以只做没有副作用的那一半：先礼貌地 scrollIntoView（有滚动容器时有效），
+   * 再在屏幕边缘画一个箭头指向目标所在方向——"它在右下方"比"什么都没有"有用得多。
+   */
+  function edgeIndicator(point) {
+    if (!rippleLayer) return;
+    var vw = w.innerWidth;
+    var vh = w.innerHeight;
+    var margin = 28;
+    var cx = Math.min(Math.max(point.x, margin), vw - margin);
+    var cy = Math.min(Math.max(point.y, margin), vh - margin);
+    var angle = Math.atan2(point.y - cy, point.x - cx) * 180 / Math.PI;
+
+    var arrow = box(
+      "position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:999px;" +
+        "background:rgba(34,211,238,.16);border:1.5px solid #22d3ee;opacity:.95;" +
+        "display:flex;align-items:center;justify-content:center;color:#22d3ee;" +
+        "transform:translate3d(" + cx + "px," + cy + "px,0);transition:opacity .4s ease;",
+      '<svg width="16" height="16" viewBox="0 0 24 24" style="transform:rotate(' + angle + 'deg)">' +
+        '<path d="M4 12h12M13 7l5 5-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    );
+    rippleLayer.appendChild(arrow);
+    w.setTimeout(function () { arrow.style.opacity = "0"; }, 2200);
+    w.setTimeout(function () { if (arrow.parentNode) arrow.parentNode.removeChild(arrow); }, 2700);
+  }
+
+  /** 目标是否在视口里（留一点余量，贴边的也算不在）。 */
+  function insideViewport(point) {
+    return point.x > 40 && point.y > 40 && point.x < w.innerWidth - 40 && point.y < w.innerHeight - 40;
+  }
+
+  function runCommand(command) {
+    if (!command || typeof command.type !== "string") return;
+    if (command.type === "toast") {
+      mount();
+      hud(String(command.text || ""));
+      return;
+    }
+
+    if (command.type === "click") {
+      mount();
+      // 用户自己正握着鼠标时不抢：等他停手那一刻再点，否则两个指针互相打架。
+      var run = function () {
+        var at = performClick(command);
+        if (!at) {
+          hud("没找到可点的目标: " + (command.text || command.selector || "坐标"));
+          return;
+        }
+        moveTo(at.x, at.y);
+        ripple(at.x, at.y, true);
+        hud(command.label || ("点击 " + (command.text || command.selector || "坐标")));
+      };
+      var wait = Math.max(0, userActiveUntil - Date.now());
+      if (wait > 0) w.setTimeout(run, wait + 60);
+      else run();
+      return;
+    }
+
+    if (command.type !== "focus") return;
+
+    mount();
+    var text = command.label || command.nodeId || "focus";
+    var open = shownCanvasId();
+    if (open && command.canvasId && open !== command.canvasId) {
+      hud(text);
+      return;
+    }
+    var point = pointFor(command.nodeId);
+    hud(text);
+    if (point) {
+      var node = document.querySelector('[data-node-id="' + String(command.nodeId).replace(/"/g, "") + '"]');
+      if (node && typeof node.scrollIntoView === "function") {
+        // 画布是 transform 视口，这一步通常无效，但代价为零，有滚动容器时能省一次手动平移。
+        try { node.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); } catch (e) {}
+      }
+      if (!insideViewport(point)) edgeIndicator(point);
+      moveTo(point.x, point.y);
+      flash(command.nodeId);
+      ripple(point.x, point.y, true);
+      return;
+    }
+
+    // 数据刚写完时节点可能还没上屏（画布自己的同步有延迟）。等它出现再落光标，
+    // 而不是把指令丢掉——用户看到的就是“光标随后跟上来”。
+    var deadline = Date.now() + 6000;
+    var waitNode = function () {
+      var later = pointFor(command.nodeId);
+      if (later) {
+        moveTo(later.x, later.y);
+        flash(command.nodeId);
+        ripple(later.x, later.y, true);
+        return;
+      }
+      if (Date.now() < deadline) w.setTimeout(waitNode, 250);
+    };
+    w.setTimeout(waitNode, 250);
+  }
+
+  function connect() {
+    if (!w.EventSource) return;
+    var source = new w.EventSource("/__canvas/agent/events");
+    source.onmessage = function (message) {
+      var payload = null;
+      try {
+        payload = JSON.parse(message.data);
+      } catch (e) {
+        return;
+      }
+      if (payload && payload.type === "command") {
+        runCommand(payload.command);
+        return;
+      }
+      apply(payload);
+    };
+    // 断线由 EventSource 自己重连，这里不留定时器，也不在重连时清掉已有光标。
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", connect);
+  } else {
+    connect();
+  }
+})();`;
+
+export const OVERLAY_SCRIPT = SCRIPT;
+
+/**
+ * 把 overlay 的 <script> 塞进 HTML。
+ *
+ * 只在 `</head>` 前插一行：画布的 index.html 是自己写的启动壳，没有任何构建钩子，
+ * 插在 head 里才能保证页面脚本执行时 overlay 已经登记好（它本身是 defer 行为无关的）。
+ */
+export function injectOverlay(html: string): string {
+  if (html.includes(OVERLAY_MARKER)) return html;
+  const tag = `<script src="${OVERLAY_PATH}" ${OVERLAY_MARKER}></script>`;
+  const headEnd = html.search(/<\/head\s*>/i);
+  if (headEnd >= 0) return `${html.slice(0, headEnd)}${tag}${html.slice(headEnd)}`;
+  // 没有 head 的极简 HTML 也不能吞掉：退到文档最前面，浏览器照样会执行它。
+  return `${tag}${html}`;
+}

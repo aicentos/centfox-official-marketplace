@@ -6,7 +6,7 @@
  * 实例没有邮件服务，所以沿用「必须验证」的默认值等于注册不可用。
  */
 import { describe, expect, it } from "vitest";
-import { registrationPatchFor } from "../../server/src/registration-defaults-body.ts";
+import { registrationPatchFor } from "../../server/src/bridge/registration-defaults-body.ts";
 
 describe("registrationPatchFor", () => {
 	it("turns verification off when no email or sms channel exists", () => {

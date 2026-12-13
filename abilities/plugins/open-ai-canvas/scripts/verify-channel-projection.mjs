@@ -43,7 +43,7 @@ async function loadModule(entry, outfile) {
 
 const scratch = mkdtempSync(join(tmpdir(), "verify-channel-projection-"));
 const projection = await loadModule(
-  "src/features/canvas-workspace/channel-projection.ts",
+  "src/domain/canvas-channel-projection.ts",
   join(scratch, "channel-projection.mjs"),
 );
 

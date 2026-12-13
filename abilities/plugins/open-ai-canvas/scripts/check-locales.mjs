@@ -10,7 +10,7 @@
  *   1. 源码里写死的 key（`t("x.y")` 与 `t(`x.${v}`)` 的前缀）在两份目录里都存在；
  *   2. en / zh 键集合完全相同——任一侧多写等于另一侧缺译；
  *   3. 每个 MCP 工具都有 `tool.<name>.description`。工具名来自插件自己的
- *      `server/src/mcp-tool-catalog.ts`，新增工具忘了写文案就是这里失败；
+ *      `server/src/protocol/mcp-tool-catalog.ts`，新增工具忘了写文案就是这里失败；
  *   4. en 目录里不许出现中文。`defaultLocale` 是 zh，en 缺键会回退到中文，
  *      所以「只写 zh」的方案不成立；反过来中文写进默认语言会漏给英文界面。
  *
@@ -78,9 +78,9 @@ for (const key of onlyEn) failures.push(`zh 缺少键 ${key}（en 有）`);
 for (const key of onlyZh) failures.push(`en 缺少键 ${key}（zh 有）`);
 checks.push(`键集合对齐：en ${enKeys.length} / zh ${zhKeys.length}`);
 
-const toolCatalog = fs.readFileSync(path.join(root, "server/src/mcp-tool-catalog.ts"), "utf8");
+const toolCatalog = fs.readFileSync(path.join(root, "server/src/protocol/mcp-tool-catalog.ts"), "utf8");
 const toolNames = [...toolCatalog.matchAll(/^\s{4}name:\s*"([a-z0-9_]+)"/gm)].map((match) => match[1]);
-if (toolNames.length === 0) failures.push("server/src/mcp-tool-catalog.ts：没有解析到任何工具名");
+if (toolNames.length === 0) failures.push("server/src/protocol/mcp-tool-catalog.ts：没有解析到任何工具名");
 for (const name of toolNames) {
   const key = `tool.${name}.description`;
   for (const [locale, catalog] of Object.entries(locales)) {

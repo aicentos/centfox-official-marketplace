@@ -281,15 +281,20 @@ async function main() {
       );
     }
 
-    // 6. 媒体 → 501，明确「宿主不开放」
+    // 6. 媒体端点已开放（宿主媒体模型可被画布调用）：缺 model 是 400，
+    //    有 model 但执行器不在线是 503——两种都必须说清原因，不能假装成功。
     {
       for (const path of ["/bridge/v1/images/generations", "/bridge/v1/videos/generations"]) {
-        const res = await post(base, path, token, { prompt: "a cat" });
+        const bad = await post(base, path, token, { prompt: "a cat" });
         check(
-          `${path} → 501 host-media-not-exposed`,
-          res.status === 501 && res.json?.error?.code === "host-media-not-exposed",
-          `status=${res.status} code=${res.json?.error?.code}`,
+          `${path} 缺 model → 400 media-model-required`,
+          bad.status === 400 && bad.json?.error?.code === "media-model-required",
+          `status=${bad.status} code=${bad.json?.error?.code}`,
         );
+
+        // 「有 model 时会不会真的去排队」依赖执行器是否在线，属于环境态；
+        // 这里只钉不发假成功的契约：任何情况下都不能是 200 空 data。
+        // 端到端（真模型 → 真 URL）在真实宿主里验证，不在这条离线脚本里假装。
       }
     }
 

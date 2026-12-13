@@ -3,7 +3,7 @@
  * 把 shim 同步成宿主能安装的工件声明。
  *
  * 宿主只认 plugin.json 里的 sha256，而 shim 是源码文件，一改就漂。这个脚本做两件事：
- * 拷一份到 public/assets/boot.mjs（vite 原样搬进 dist/assets/，打包器从那里取），
+ * 拷一份到 public/assets/service/boot.mjs（vite 原样搬进 dist/assets/service/，打包器从那里取），
  * 再按五平台重写摘要。
  *
  * 五个平台的字节必须一致：shim 是平台无关的，平台差异全在它运行时下载的 payload 里
@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = join(ROOT, "server", "boot.mjs");
-const TARGET = join(ROOT, "public", "assets", "boot.mjs");
+const TARGET = join(ROOT, "public", "assets", "service", "boot.mjs");
 const MANIFEST = join(ROOT, "plugin.json");
 const DESTINATION = "server/boot.mjs";
 const PLATFORMS = ["win32-x64", "darwin-x64", "darwin-arm64", "linux-x64", "linux-arm64"];

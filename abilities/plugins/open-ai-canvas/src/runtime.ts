@@ -7,13 +7,14 @@
 import type { PluginContext, PluginServiceStatus } from "./runtime-contract";
 import { SERVICE_ID } from "./runtime-contract";
 import { BridgeExecutor } from "./features/canvas-workspace/bridge-executor";
-import { BridgeChannelError, provisionBridgeChannel } from "./features/canvas-workspace/bridge-channel";
+import { MediaJobExecutor } from "./features/canvas-workspace/media-job-executor";
+import { BridgeChannelError, provisionBridgeChannel } from "./domain/canvas-bridge-channel";
 import {
   CANVAS_MEDIA_PROVIDER_ID,
   readCanvasCatalog,
   registerCanvasMediaProvider,
   type CanvasCatalogEntry,
-} from "./features/canvas-workspace/canvas-media-provider";
+} from "./domain/canvas-media-provider";
 
 export type CanvasPhase = "idle" | "installing" | "starting" | "running" | "stopping" | "error";
 
@@ -178,11 +179,11 @@ const UPDATE_CHECK_TIMEOUT_MS = 20_000;
 
 /**
  * 包内服务工件：plugin.json#providers.services[].runtime.platforms 里登记的同一份 shim。
- * 构建脚本把 server/boot.mjs 拷成 public/assets/boot.mjs，vite 再原样挪进
- * dist/assets/，打包器从那里取。所以包内路径是 dist/assets/boot.mjs ——
+ * 构建脚本把 server/boot.mjs 拷成 public/assets/service/boot.mjs，vite 再原样挪进
+ * dist/assets/service/，打包器从那里取。所以包内路径是 dist/assets/service/boot.mjs ——
  * 改成 dist/ 根下会被 .astraviapkg 的白名单漏掉。
  */
-const ARTIFACT_PATH = "dist/assets/boot.mjs";
+const ARTIFACT_PATH = "dist/assets/service/boot.mjs";
 /** 与 runtime.platforms[].artifacts[].destination 一致（archive: "file" 时是文件路径）。 */
 const ARTIFACT_DESTINATION = "server/boot.mjs";
 /**
@@ -339,6 +340,8 @@ export class CanvasController {
     bridge: { executorOnline: false, models: 0, busy: false },
   };
   private bridgeExecutor: BridgeExecutor | undefined;
+  private mediaExecutor: MediaJobExecutor | undefined;
+  private activityAutoOpen: EventSource | undefined;
   private statusDisposable: { dispose(): void } | undefined;
   private subscribed = false;
   private pendingNotify = false;
@@ -350,9 +353,14 @@ export class CanvasController {
   /** ADR-0010：浏览器该落在的 origin（shim 抢到固定端口时才有），与宿主端口分开记。 */
   private origin: string | undefined;
 
-  constructor(ctx: PluginContext) {
+  constructor(ctx: PluginContext, options: { onRunning?: () => void } = {}) {
     this.ctx = ctx;
+    this.onRunning = options.onRunning;
   }
+
+  /** 首次进入 running 时回调一次：插件启动后自动把画布面板打开。 */
+  private onRunning?: () => void;
+  private runningNotified = false;
 
   getState(): CanvasState {
     return this.state;
@@ -628,6 +636,16 @@ export class CanvasController {
   private applyReady(): void {
     if (this.disposed) return;
     this.setState({ phase: "running", messageKey: undefined, detail: undefined, progress: undefined, busy: false });
+    // 服务起来就把画布摆出来：用户点了 chip 却只得到一张空面板是上一版的体验。
+    // 只回调一次——每次轮询/重连都开面板会把用户的关闭动作顶回去。
+    if (!this.runningNotified) {
+      this.runningNotified = true;
+      try {
+        this.onRunning?.();
+      } catch {
+        // 打开面板失败不影响服务已就绪的结论
+      }
+    }
     // 就绪即自动双向同步一次（ADR-0017）。幂等，且带单次守卫，重复进画布不会重复写渠道。
     void this.autoSyncModels();
     // 功能开关也是「就绪后才读得到」的东西，顺手取一次，概览页不必等用户点。
@@ -654,8 +672,8 @@ export class CanvasController {
         const probe = await this.probeState();
         if (!probe || probe.phase === "ready") {
           this.applyReady();
-          // 服务已就绪时点「启动」也直接进画布，避免按钮看着没反应。
-          void this.openInBrowser().catch(() => undefined);
+          // 不自动开外部浏览器：从活动栏/tab 启动时用户要的就是这里，多弹一个窗口
+          // 反而要自己去关。外部打开只由侧栏视图的按钮触发。
           return;
         }
         if (probe.phase === "failed") {
@@ -686,9 +704,8 @@ export class CanvasController {
       // waitForReady 自己负责落失败文案（按 code），所以这里只看结论。
       if ((await this.waitForReady()) !== "ready") return;
       this.applyReady();
-      // 与开源桌面壳一致：后端就绪即进入画布，不再要求用户回头再点一次「打开浏览器」。
-      // 打开动作失败（例如宿主未授予 shell.openExternal）不影响服务已就绪的事实。
-      void this.openInBrowser().catch(() => undefined);
+      // 就绪即完成：画布在哪打开由调用方决定（活动栏 in-place，侧栏按钮才开外部浏览器）。
+      // 这里主动 openExternal 会在每次「启动」时多开一个标签，且与 in-place 抢焦点。
     } catch (error) {
       this.fail("error.installFailed");
       void this.notifyError(error);
@@ -792,9 +809,10 @@ export class CanvasController {
   async openInBrowser(): Promise<boolean> {
     const baseUrl = await this.resolveBaseUrl();
     if (!baseUrl) return false;
-    // 优先用 shim 自述的固定 origin：直接落到 localStorage 长期所在的那个地址，
-    // 不依赖 302 到到位（旧 shim 没这个字段，就还是宿主端口）。ADR-0010。
-    await this.ctx.ui.openExternal(`${this.origin ?? baseUrl}/`);
+    // 固定地址 `/__canvas/open` 是外壳页：外层 URL 永远一样，系统浏览器会复用同一个
+    // 标签；具体展示哪个画布由服务端记住（MCP 工具改哪个就跟哪个）。直接开
+    // `${origin}/canvas/<id>` 会每换画布多一个标签，这是用户反馈的第二条。
+    await this.ctx.ui.openExternal(`${this.origin ?? baseUrl}/__canvas/open`);
     return true;
   }
 
@@ -1098,10 +1116,47 @@ export class CanvasController {
    * 启动模型桥的执行侧（ADR-0006 决策 1）。它只负责长轮询取任务，不关心画布是否
    * 已经启动——shim 不在时自然重试，宿主也不会因此报错。
    */
+  /**
+   * 「画布上有人动手了」就把面板摆出来。
+   *
+   * 为什么不能只靠 onRunning：服务常常是上一次会话留下的进程，激活时早已 ready，
+   * onRunning 一辈子都不会再触发——用户看到的现象就是"用了插件但面板没自己开"。
+   * 事件流是真正的动作信号，收到第一条就打开一次，之后不再打扰。
+   */
+  async watchActivityForAutoOpen(onActivity: () => void): Promise<void> {
+    if (this.disposed) return;
+    const base = await this.resolveBaseUrl().catch(() => undefined);
+    if (!base) return;
+    if (typeof EventSource === "undefined") return;
+    try {
+      const source = new EventSource(`${base}/__canvas/agent/events`);
+      let opened = false;
+      source.onmessage = () => {
+        if (opened) return;
+        opened = true;
+        try {
+          onActivity();
+        } catch {
+          // 打开失败不影响事件流
+        }
+        source.close();
+      };
+      this.activityAutoOpen?.close?.();
+      this.activityAutoOpen = source;
+    } catch {
+      // 桥没起：下一次激活再试
+    }
+  }
+
   startBridge(): void {
     if (this.bridgeExecutor || this.disposed) return;
     this.bridgeExecutor = new BridgeExecutor(this.ctx);
     this.bridgeExecutor.start();
+    // 宿主媒体模型 → 画布：画布的图片/视频渠道请求由这里真执行（ctx.media）。
+    if (!this.mediaExecutor) {
+      this.mediaExecutor = new MediaJobExecutor(this.ctx);
+      this.mediaExecutor.start();
+    }
   }
 
   /**
@@ -1157,10 +1212,23 @@ export class CanvasController {
       const { result, dispose, view } = await registerCanvasMediaProvider(this.ctx);
       this.canvasMediaRegistration = { dispose };
       const host = await this.verifyHostRegistration();
+      // 画布里没有可登记的模型时，说清下一步；不要留一个"成功但 0 个"的空结果。
+      if (result.registered === 0) {
+        this.patchBridge({
+          counts: result.counts,
+          catalog: view.models,
+          mediaRegistered: 0,
+          hostModels: 0,
+          hostVerified: false,
+          noticeKey: "bridge.mediaEmptyNotice",
+          detail: "canvas has no image/video channel · configure one in canvas settings, then retry",
+        });
+        return;
+      }
       this.patchBridge({
         counts: result.counts,
         catalog: view.models,
-        mediaRegistered: result.supported,
+        mediaRegistered: result.registered,
         hostModels: host?.models,
         hostVerified: host?.verified,
         noticeKey: host && !host.verified ? "bridge.hostMissing" : "bridge.mediaRegistered",
@@ -1404,6 +1472,10 @@ export class CanvasController {
     this.clearSyncRetry();
     this.bridgeExecutor?.stop();
     this.bridgeExecutor = undefined;
+    this.mediaExecutor?.stop();
+    this.mediaExecutor = undefined;
+    this.activityAutoOpen?.close();
+    this.activityAutoOpen = undefined;
     // 插件卸载后宿主不该继续拿到已失效的媒体 Provider（ADR-0013）。
     this.canvasMediaRegistration?.dispose();
     this.canvasMediaRegistration = undefined;

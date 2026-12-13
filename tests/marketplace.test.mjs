@@ -848,8 +848,18 @@ test("Open Canvas ships its skill-library guidance inside the plugin package", (
   assert.match(text, /401/u, "The skill must separate a signed-out canvas from a missing skill");
   // The index is the offline answer to "what does this library contain"; 73 rows are the
   // published catalogue and any other count means it drifted from /api/skills.
-  const index = readFileSync(packageFile(directory, "agent/skills/open-ai-canvas/references/builtin-skills.md"), "utf8");
+  const index = readFileSync(packageFile(directory, "agent/skills/open-ai-canvas/references/skill-library-index.md"), "utf8");
   assert.equal(index.match(/^\| .*?`[a-z0-9-]+` \| \d+\.\d+\.\d+ \|/gmu)?.length, 73);
+
+  // 技能正文必须指得到每一份参考文件：只写 SKILL.md 的话，agent 不知道该在什么时候读细节。
+  const referenceFiles = plugin.agent.skillPaths[0];
+  for (const name of ["node-and-metadata.md", "workflow-recipes.md", "live-preview-and-cursor.md", "reach-and-cost.md", "skill-library-index.md"]) {
+    assert.ok(
+      existsSync(packageFile(directory, `${referenceFiles}/references/${name}`)),
+      `Missing reference: ${name}`,
+    );
+    assert.match(text, new RegExp(`references/${name.replace(/\./g, "\\.")}`, "u"), `SKILL.md does not point at ${name}`);
+  }
 });
 
 // The desktop rejects the entire source when one block fails validation, so these guards must

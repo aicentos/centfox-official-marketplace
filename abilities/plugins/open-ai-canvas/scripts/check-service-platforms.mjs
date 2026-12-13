@@ -4,7 +4,7 @@
  *
  * 三件事必须同时成立，否则安装会在用户机器上以「摘要不匹配」或「平台不支持」结束：
  *   1. plugin.json 的 runtime.platforms 恰好是五个目标平台，每个一项 file 制品；
- *   2. 五项摘要等于 server/boot.mjs 的实际字节，也等于镜像 public/assets/boot.mjs；
+ *   2. 五项摘要等于 server/boot.mjs 的实际字节，也等于镜像 public/assets/service/boot.mjs；
  *   3. shim 源码里的 TARGET_PLATFORMS 与之一致（它是运行时拒绝未知平台的依据）。
  *
  * 载荷清单（payload-manifest.json）在 Release 上，不在仓库里。本地没有就跳过，并明确
@@ -34,9 +34,9 @@ const shimDigest = sha256(shimBytes);
 
 let mirrorDigest = null;
 try {
-  mirrorDigest = sha256(readFileSync(join(ROOT, "public", "assets", "boot.mjs")));
+  mirrorDigest = sha256(readFileSync(join(ROOT, "public", "assets", "service", "boot.mjs")));
 } catch {
-  problems.push("public/assets/boot.mjs 不存在：先跑 npm run shim");
+  problems.push("public/assets/service/boot.mjs 不存在：先跑 npm run shim");
 }
 
 const manifest = JSON.parse(readFileSync(join(ROOT, "plugin.json"), "utf8"));
@@ -90,7 +90,7 @@ if (digests.size > 1) {
   problems.push(`五个平台出现了 ${digests.size} 种不同的 shim 摘要：shim 与平台无关，摘要必须一致`);
 }
 if (mirrorDigest && mirrorDigest !== shimDigest) {
-  problems.push("public/assets/boot.mjs 与 server/boot.mjs 字节不同（跑 npm run shim 重新镜像）");
+  problems.push("public/assets/service/boot.mjs 与 server/boot.mjs 字节不同（跑 npm run shim 重新镜像）");
 }
 
 // shim 源码里的平台矩阵：运行时用它拒绝未知平台，和 plugin.json 对不上就会出现

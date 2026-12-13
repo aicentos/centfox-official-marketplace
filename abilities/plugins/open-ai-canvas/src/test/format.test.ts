@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatEta, formatRegisteredMedia } from "../features/canvas-workspace/format.ts";
+import { formatBytes, formatEta, formatRegisteredMedia } from "../shared/formatters/canvas-format.ts";
 
 /**
  * 「还没登记」与「登记了 0 个」必须显示得不一样：前者是本次会话未发生的

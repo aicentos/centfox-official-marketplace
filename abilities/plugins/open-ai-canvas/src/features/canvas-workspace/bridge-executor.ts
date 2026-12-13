@@ -184,7 +184,8 @@ export class BridgeExecutor {
 
     try {
       const request = toAiRequest(job);
-      const result = await this.ctx.ai.stream(
+      // 返回值不用：流式内容已经通过 onTextDelta 分块投递，最后只关心是否正常收尾。
+      await this.ctx.ai.stream(
         {
           ...(job.model ? { modelKey: job.model } : {}),
           ...(request.systemPrompt ? { systemPrompt: request.systemPrompt } : {}),

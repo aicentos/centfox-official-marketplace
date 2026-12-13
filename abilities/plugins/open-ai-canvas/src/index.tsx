@@ -1,17 +1,44 @@
 import "./style.css";
 import { definePlugin } from "@astravia-org/plugin-sdk";
+import type { PluginContext } from "@astravia-org/plugin-sdk";
 import type { Disposable } from "@astravia-org/plugin-sdk";
 import type { JSX } from "react";
 import { CanvasController } from "./runtime";
-import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./engagement";
-import { getCanvasSettings, loadCanvasSettings } from "./embed-settings";
+import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./domain/canvas-engagement";
+import { getCanvasSettings, loadCanvasSettings, rememberPanelLayout } from "./domain/canvas-settings";
 import { BRAND_ICON_DATA_URL, BRAND_MARK_DATA_URL } from "./brand-icon";
+import { PluginChipIcon } from "./shared/components/plugin-chip-icon";
 import { VIEW_ID } from "./runtime-contract";
 import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
 import { CanvasView } from "./features/canvas-workspace/components/canvas-view";
+import { CanvasToolCallCard } from "./features/canvas-activity/components/canvas-tool-call-card";
+import { CanvasTurnSummary } from "./features/canvas-activity/components/canvas-turn-summary";
 
 /** 活动面板里的画布 tab id。 */
 const TAB_ID = "canvas";
+
+/**
+ * 会话回复行里要换成卡片渲染的 MCP 工具。
+ *
+ * 宿主的工具名是 `mcp__<服务器名>__<工具名>`，所以这里只列工具名部分。
+ * 没列到的工具保留宿主默认的一行结果——总比每行都塞一个空卡片好。
+ */
+const CARD_TOOL_NAMES = [
+	"add_node",
+	"update_node",
+	"delete_node",
+	"duplicate_node",
+	"connect_nodes",
+	"apply_workflow",
+	"apply_operations",
+	"run_generation",
+	"run_nodes",
+	"focus_canvas_node",
+	"click_canvas",
+	"get_canvas_snapshot",
+	"create_canvas_project",
+	"export_workflow",
+];
 
 /**
  * 一次激活独占的资源。宿主升级插件时会先激活新版本、再拆旧版本，两段生命周期
@@ -20,12 +47,27 @@ const TAB_ID = "canvas";
  */
 interface Activation {
   controller: CanvasController;
+  ctx: PluginContext;
   disposables: Disposable[];
   timer: ReturnType<typeof setTimeout>;
   released: boolean;
 }
 
 let current: Activation | null = null;
+
+/**
+ * 打开画布面板：带上次记下的宽度，并把「用过」写下来。
+ *
+ * 宿主的拖拽不会回调插件，所以宽度只能在"我们自己打开"时同步一次；这是"记住上次打开的
+ * 位置"能做的全部，不要宣称和用户手拖实时同步。
+ */
+function openCanvasTab(): void {
+	const activation = current;
+	if (!activation) return;
+	const width = getCanvasSettings().panelWidth;
+	activation.ctx.ui.openActivityTab(TAB_ID, width ? { width } : undefined);
+	rememberPanelLayout({ tabPinned: true });
+}
 
 /** 幂等释放：cleanup 可能被宿主调用两次，宿主视图的 dispose 不耐受重复释放。 */
 function release(activation: Activation): void {
@@ -43,14 +85,29 @@ export default definePlugin({
     // 先撤上一份：同一 id 的视图短暂并存会让侧栏出现两个同名入口。
     if (current) release(current);
 
-    const controller = new CanvasController(ctx);
+    // 服务一就绪就把画布面板打开（否则用户只看到空面板，还得自己找 tab）。
+    const controller = new CanvasController(ctx, {
+      onRunning: () => openCanvasTab(),
+    });
     // 模型桥的执行侧必须早于视图存在：用户只要装了插件并启动过服务，画布的请求
     // 就该有人接。它自己会一直重试，shim 没起也不算错。
     controller.startBridge();
 
 		void loadCanvasSettings(ctx);
 
-		const view = ctx.ui.registerWorkspaceView({
+		// 每个插槽独立注册：任一 registration 抛错（新增权限未被授予最常见）时，
+		// 只丟掉那一个插槽，不能让整次 activate 失败——否则插件表现为「没装上」。
+		const disposables: Disposable[] = [];
+		const safely = (what: string, run: () => Disposable | null | undefined): void => {
+			try {
+				const disposable = run();
+				if (disposable) disposables.push(disposable);
+			} catch (error) {
+				console.error(`[open-ai-canvas] ${what} 注册失败：`, error);
+			}
+		};
+
+		safely("workspace-view", () => ctx.ui.registerWorkspaceView({
 			id: VIEW_ID,
 			// 侧栏导航项由宿主渲染，图标最终是 CSS `mask-image`，取的是不透明度。
 			// 所以必须用透明底的 mark.svg；带底色的 icon.svg 做 mask 会变成一整块实心方块。
@@ -68,20 +125,38 @@ export default definePlugin({
 					/>
 				);
 			},
-		});
+		}));
 
 		// 画布本体就在活动面板的 tab 里；侧栏视图负责启动/配置/诊断，两者不复用一块屏幕。
-		const tab = ctx.ui.registerActivityTab({
+		safely("activity-tab", () => ctx.ui.registerActivityTab({
 			id: TAB_ID,
 			label: "%tab.label%",
-			icon: <img src={BRAND_ICON_DATA_URL} alt="" className="h-4 w-4 shrink-0" draggable={false} />,
+			// 16px 下带底色的整图会糊成一团色块（截图里那个"坏图标"就是它）。
+			// 活动栏用透明标记 + 主题色底，缩到 16px 仍然清楚。
+			icon: (
+				<span className="grid size-4 shrink-0 place-items-center rounded-[3px] bg-[#0007cd]">
+					<span
+						className="block size-3 bg-white"
+						style={{
+							maskImage: `url("${BRAND_MARK_DATA_URL}")`,
+							maskSize: "contain",
+							maskRepeat: "no-repeat",
+							maskPosition: "center",
+							WebkitMaskImage: `url("${BRAND_MARK_DATA_URL}")`,
+							WebkitMaskSize: "contain",
+							WebkitMaskRepeat: "no-repeat",
+							WebkitMaskPosition: "center",
+						}}
+					/>
+				</span>
+			),
 			scope_use: ["conversation", "project"],
 			// 注册只入池：打开画布时才上栏。
 			initiallyVisible: false,
 			component: function CanvasActivityTab(): JSX.Element {
 				return <CanvasTabPanel controller={controller} />;
 			},
-		});
+		}));
 
 
 		// 输入框开关：行内条目 + 激活后的胶囊。
@@ -89,22 +164,25 @@ export default definePlugin({
 		// 点它不是「去侧栏看控制面板」，而是直接把画布打开：侧栏那个视图是诊断/启动/模型
 		// 的控制台，不是画布本体，先跳过去再跳浏览器等于让用户多看一个与来意无关的页面。
 		// 所以这里只做两件事：把服务拉起来，把画布在浏览器打开。控制台仍然可从侧栏进入。
-		const action = ctx.permissions.has("ui.slot.input-action")
-			? ctx.ui.registerInputAction({
+		safely("input-action", () => {
+			if (!ctx.permissions.has("ui.slot.input-action")) return null;
+			ctx.ui.registerInputAction({
 					id: "open-ai-canvas:canvas",
+					// 展开列表里按插件名显示：用户找的是「Open AI Canvas」这个插件名，
+					// 而界面语言表里它叫「影策」——两处不一致就是"列表里找不到"。
 					label: "Open AI Canvas",
+					// 显式给内联图标：省略会回落 plugin.json#icon，在会话气泡里可能取不到而显示碎图。
+					icon: <PluginChipIcon />,
 					defaultActive: false,
 					scope_use: ["conversation", "project"],
 					onToggle(active) {
 						setCanvasEngaged(active === true);
 						if (active !== true) return;
-						ctx.ui.openActivityTab(TAB_ID);
-						// 先把服务拉起来：没就绪时 iframe 只会看到一个空面板。
-						// 是否同时在系统浏览器里开一份，由侧栏视图的开关决定。
-						void controller
-							.ensureRunning()
-							.then(() => (getCanvasSettings().externalBrowser ? controller.openInBrowser() : undefined))
-							.catch(() => undefined);
+						openCanvasTab();
+						// 把服务拉起来即可：没就绪时 iframe 只会看到一个空面板。
+						// 外部浏览器只由侧栏视图的按钮打开（或用户自己复制地址），
+						// 这里再开一个窗口会与刚打开的面板抢焦点。
+						void controller.ensureRunning().catch(() => undefined);
 					},
 					decoratePrompt: () => {
 						if (!isCanvasEngaged()) return {};
@@ -119,22 +197,82 @@ export default definePlugin({
 							],
 						};
 					},
-				})
-			: null;
+				});
+			return null;
+		});
+
+		// 会话里的可视化：把画布工具的 JSON 结果换成一张动作卡。
+		// 这是宿主唯一允许「插件渲染自己 agent 工具输出」的位置（ui.slot.tool-call）。
+		if (ctx.permissions.has("ui.slot.tool-call")) {
+			for (const name of CARD_TOOL_NAMES) {
+				safely(`tool-call:${name}`, () =>
+					ctx.ui.registerToolCallSlot({
+						id: `open-ai-canvas:card:${name}`,
+						toolName: `mcp__open-ai-canvas__${name}`,
+						component: CanvasToolCallCard,
+					}),
+				);
+			}
+		}
+
+		// 会话页下方的一轮汇总：只在真的动过画布时出现（组件自己判空）。
+		safely("turn-card", () => {
+			if (!ctx.permissions.has("ui.slot.turn-card")) return null;
+			return ctx.ui.registerTurnCard({
+					id: "open-ai-canvas:turn-summary",
+					// 宿主 fail-closed：不给 scope_use 就永远不挂载（这是"汇总卡不出现"的根因）。
+					scope_use: ["conversation", "project"],
+					component: function CanvasSummaryCard(): JSX.Element | null {
+						return <CanvasTurnSummary controller={controller} />;
+					},
+				});
+		});
+
+		// 会话顶栏按钮：随时一键打开画布（不必先找输入栏的 chip）。
+		// 宿主用 useAction 这个 hook 取声明：返回 null 即不显示，所以服务没跑时也不会占位。
+		safely("header-action", () => {
+			if (!ctx.permissions.has("ui.slot.header-action")) return null;
+			return ctx.ui.registerHeaderAction({
+				id: "open-ai-canvas:open",
+				order: 40,
+				pin: "prefer",
+				useAction: () => ({
+					title: "Open AI Canvas",
+					icon: <PluginChipIcon tone="mono" />,
+					active: controller.getState().phase === "running",
+					disabled: controller.getState().busy,
+					disabledReason: controller.getState().busy ? "画布正在准备" : undefined,
+					onClick: () => openCanvasTab(),
+				}),
+			} as Parameters<PluginContext["ui"]["registerHeaderAction"]>[0]);
+		});
 
 		// 先把它拉回「不上栏」再加载：`initiallyVisible` 只管「没记录时」，而用户先前用过
 		// 输入栏开关后宿主会把 attach 记录按工作区持久化 —— 那些记录会让 tab 每次启动都
 		// 自己回来，白白多一份 iframe。需要时用输入栏开关或面板的「+」打开。
 		// 放在下一个宏任务：激活本身处在一轮渲染里，同步广播会让宿主同轮重入渲染。
+		// 服务可能在我们激活前就 ready（上一次会话留下的进程），onRunning 不会再触发。
+		// 所以再挂一条"有活动就开面板"的轻量监听：事件流里出现任何画布动作，就把面板摆出来。
+		void controller.watchActivityForAutoOpen(() => openCanvasTab());
+
 		const timer = setTimeout(() => {
-			ctx.ui.setActivityTabVisible(TAB_ID, false);
+			// 用过画布 tab 的会话保持上栏，位置（宽度）也按上次恢复；没用过才撤下，
+			// 避免"装完插件就多一张面板"。
+			if (getCanvasSettings().tabPinned === true) {
+				ctx.ui.setActivityTabVisible(TAB_ID, true);
+				const width = getCanvasSettings().panelWidth;
+				if (width) ctx.ui.setActivityPanelWidth(width, {});
+			} else {
+				ctx.ui.setActivityTabVisible(TAB_ID, false);
+			}
 			void controller.ensureLoaded();
 		}, 0);
 
 		// 整套资源建好后才入册：中途抛错不会留下半份注册。
 		const activation: Activation = {
 			controller,
-			disposables: [...[view, tab], ...(action ? [action] : [])],
+			ctx,
+			disposables,
 			timer,
 			released: false,
 		};

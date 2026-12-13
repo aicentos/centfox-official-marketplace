@@ -4,7 +4,7 @@ import type { JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
 import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
-import { featureLabel } from "../feature-label.ts";
+import { featureLabel } from "../../../shared/formatters/feature-label.ts";
 import { briefText, describeTool } from "./capability-brief.ts";
 
 /**

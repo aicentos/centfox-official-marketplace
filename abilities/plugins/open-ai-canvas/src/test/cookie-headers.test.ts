@@ -5,7 +5,7 @@
  * 保留其余属性（Path/HttpOnly/Max-Age），只调整 SameSite 与 Secure。
  */
 import { describe, expect, it } from "vitest";
-import { embeddableResponseHeaders, embeddableSetCookie } from "../../server/src/cookie-headers.ts";
+import { embeddableResponseHeaders, embeddableSetCookie } from "../../server/src/http/cookie-headers.ts";
 
 describe("embeddableSetCookie", () => {
 	it("turns Lax into None and adds Secure", () => {

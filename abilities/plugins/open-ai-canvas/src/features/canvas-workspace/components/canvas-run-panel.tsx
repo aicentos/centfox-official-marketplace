@@ -2,9 +2,9 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
 import { useSyncExternalStore, type JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
-import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../embed-settings.ts";
+import { getCanvasSettings, setExternalBrowser, subscribeCanvasSettings } from "../../../domain/canvas-settings.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
-import { featureLabel } from "../feature-label.ts";
+import { featureLabel } from "../../../shared/formatters/feature-label.ts";
 import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
 
 /**

@@ -1,0 +1,82 @@
+/**
+ * apply_workflow 工具实现。
+ *
+ * 只做参数校验 + 调画布 API / 编排，不持有状态（状态在画布后端与 agent-activity-hub）。
+ */
+import { applyCanvasOperations, errorResult, fetchCanvasDocument, jsonResult, withCanvasUrl, canvasGraphOf, compileWorkflow, setLastWorkflow } from "../shared/deps.ts";
+import type { ToolDeps } from "../shared/deps.ts";
+import type { ToolResult } from "../shared/deps.ts";
+
+export async function handle(_name: string, args: any, deps: ToolDeps): Promise<ToolResult> {
+  // 先读当前图：幂等（按 __key）与连线去重都依赖它。读不到就直报错——
+  // 在不知道现有节点的情况下提交 create_node 会把节点再造一份。
+  const doc = await fetchCanvasDocument(args.canvas_id);
+  if (doc.isError) return doc;
+  const { graph: payload } = canvasGraphOf(doc);
+  const existing = { nodes: payload.nodes || [], connections: payload.connections || [] };
+
+  let compiled;
+  try {
+    compiled = compileWorkflow(args.workflow, existing);
+  } catch (err) {
+    return errorResult(`${err.code || "workflow-invalid"}: ${err.message}`);
+  }
+
+  if (compiled.operations.length === 0) {
+    return jsonResult({ applied: false, reason: "nothing-to-do", mapping: compiled.mapping, depth: compiled.depth });
+  }
+
+  const baseRevision = args.base_revision ?? payload.revision;
+  const applied = await applyCanvasOperations(args.canvas_id, compiled.operations, baseRevision);
+  if (applied.isError) {
+    // 409 是 revision 冲突：把当前 revision 一起告诉调用方，方便它读完重试。
+    const text = applied.content?.[0]?.text ?? "";
+    if (/\b409\b|revision/i.test(text)) {
+      return errorResult(`revision_conflict: ${text}（当前 revision ${payload.revision}，请重新读取后再提交）`);
+    }
+    return applied;
+  }
+
+  // 生成需要显式开启：一句「搭 20 镜分镜」不该把 20 次付费生成打出去。
+  const runTargets = args.run
+    ? (args.workflow.nodes ?? []).filter((node) => node?.run === true)
+    : [];
+  const results = [];
+  for (const node of runTargets) {
+    const nodeId = compiled.mapping[node.key];
+    if (!nodeId) continue;
+    const result = await deps.dispatch("run_generation", {
+      canvas_id: args.canvas_id,
+      node_id: nodeId,
+      prompt: node.metadata?.prompt || node.metadata?.content || node.title || "",
+    });
+    results.push({ key: node.key, node_id: nodeId, ...(result.isError ? { error: result.content[0].text } : {}) });
+  }
+
+  // 记一笔最近一次应用，供插件视图显示（ADR-0007 决策 5）：用户点不点、agent 做了什么，
+  // 应当在界面里能看到，而不是只能靠读会话记录。
+  setLastWorkflow({
+    at: Date.now(),
+    canvasId: args.canvas_id,
+    revision: baseRevision + 1,
+    nodes: (args.workflow.nodes ?? []).length,
+    edges: (args.workflow.edges ?? []).length,
+    operations: compiled.operations.length,
+    generationCount: results.length,
+    idempotent: compiled.operations.every((operation) => operation.type !== "create_node"),
+  });
+
+  return withCanvasUrl(
+    jsonResult({
+      applied: true,
+      revision: baseRevision + 1,
+      nodes: (args.workflow.nodes ?? []).length,
+      edges: (args.workflow.edges ?? []).length,
+      operations: compiled.operations.length,
+      mapping: compiled.mapping,
+      depth: compiled.depth,
+      ...(results.length > 0 && { generations: results }),
+    }),
+    args.canvas_id,
+  );
+}

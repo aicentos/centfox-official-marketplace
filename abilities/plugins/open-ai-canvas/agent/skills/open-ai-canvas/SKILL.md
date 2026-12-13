@@ -1,69 +1,142 @@
 ---
 name: open-ai-canvas
-description: Use the Open Canvas skill library — 73 upstream-authored creative skills (short drama, visual design, ecommerce, social, prompt engineering) reached through the open-ai-canvas MCP tools.
-version: 1.0.0
+description: Drive the local Open Canvas app — build and edit canvases (nodes, edges, workflows), run and wait on generations, automate batches, and make every change visible on the user's open canvas page with a following cursor. Also the entry point to the canvas's 73 upstream-authored creative skills. Use when the user wants an image/video/short-drama pipeline, asks what the canvas can do, or wants the canvas to visibly react while you work.
+version: 2.0.0
 ---
 
-# Open Canvas skill library
+# Open Canvas
 
-The `open-ai-canvas` MCP server exposes 28 tools. Eight of them project the canvas's own skill
-library: 73 skills written by the canvas authors (short-drama production, visual design,
-ecommerce, social content, prompt engineering). Use this skill when the user asks for creative
-work that one of those skills covers, or asks what the canvas can do.
+The canvas is a **local web app** served by this plugin. It owns the model channels, the asset
+library and the 73 creative skills; you own the conversation. You reach it through MCP tools that
+talk to its HTTP API.
 
-Do not write the skill's craft yourself when a matching skill exists. The upstream text is the
-deliverable; your job is to find it, load it, and follow it.
+Two facts decide almost every mistake made with this plugin:
+
+1. **A write is not a visible change.** `add_node` changes data. The canvas page shows it when it
+   next syncs. If the user is watching, your edit happens off-screen. `focus_canvas_node` is the
+   only tool that puts something on their screen — use it after edits, not instead of them.
+2. **Nothing runs on its own.** `apply_workflow` writes a graph; generation costs money and only
+   happens when you call `run_generation` / `run_nodes` or pass `run: true` with `{"run": true}` nodes.
 
 ## Preconditions
 
-- The canvas service must be running. If calls fail with `backend-not-ready`, ask the user to
-  start the canvas in the plugin panel, then retry once.
-- The skill library needs a canvas login. A `401` from any tool means the user is not signed in
-  — tell them to open the canvas page and sign in, then retry. Never present a `401` as
-  "skill not found".
+- `backend-not-ready` → ask the user to start the canvas in the plugin panel, retry once.
+- `401` / "No active session" → the user must open the canvas and sign in once. Never present a
+  401 as "not found".
+- Before any write, `get_canvas_snapshot` for the current revision if the canvas may have moved.
 
-## Tools
+## Tool map
 
-| Tool | Use it for |
+| Job | Tools |
 | --- | --- |
-| `list_skill_presets` | The five scene presets (`drama`, `creative`, `ecommerce`, `social`, `others`). No login needed. |
-| `list_skills` | Browse/search the library: `tag`, `search`, `sort`, `page`, `pageSize` (≤ 80). |
-| `get_skill` | One skill's instruction text. Truncated at 20 000 characters by default. |
-| `list_skill_files` | Files inside a skill package (a skill may ship `cards/*.md`, `references/`, or module folders). |
-| `read_skill_file` | One file of a package by path. Use it when `get_skill` reports truncation. |
-| `search_skill_files` | Full-text search inside one skill package. |
-| `list_added_skills` | Skills the user already added to their own library. |
-| `set_skill_added` | Add or remove a skill from the user's library. Only on explicit request. |
+| Find work | `list_canvas_projects`, `list_workspace_projects`, `get_canvas_project` |
+| Orient cheaply | `get_canvas_snapshot` (counts + ids + positions) — prefer over `get_canvas_state` |
+| Create / edit | `create_canvas_project`, `add_node`, `update_node`, `delete_node`, `duplicate_node` |
+| Wire | `connect_nodes`, `delete_connection`, `list_connections` |
+| Build a pipeline | `apply_workflow` (one request, idempotent by key), `export_workflow` (reuse a layout) |
+| Node vocabulary | `list_node_types`, `get_node_schema` — call before guessing metadata |
+| Generate | `run_generation` (one node), `run_nodes` (ordered, stops at first failure) |
+| Wait | `wait_for_task` — after a timeout, instead of polling `get_task` |
+| Show | `focus_canvas_node` — cursor + outline on one node |
+| Click in the page | `click_canvas` — by selector, visible text, or x/y |
+| Escape hatch | `apply_operations` for operation types no dedicated tool covers |
+| Skills | `list_skills`, `get_skill`, `list_skill_files`, `read_skill_file`, `search_skill_files`, `list_added_skills`, `set_skill_added`, `list_skill_presets` |
+| Assets | `list_assets` |
 
-## Workflow
+## Showing your work
 
-1. Pick the group with `list_skill_presets` (or from the user's genre).
-2. Find candidates with `list_skills` — filter by `tag`, or by `search` on the user's own words.
-   Read the returned `description`; names alone are not enough to choose.
-3. Load the chosen skill with `get_skill`. Follow its instructions for the rest of the turn.
-4. If the response says `instructionTruncated: true`, or the skill ships companion documents,
-   call `list_skill_files` and then `read_skill_file` on the module that matches the user's
-   current step. `影视剧作工坊` (246 documents) is only usable this way.
-5. Only call `set_skill_added` when the user asks to keep a skill.
+The user sees an agent cursor, a click ripple and an outline wherever the canvas page is open —
+the activity tab and the user's own browser are the same page, so both show it.
 
-For vague requests ("make me a short video", "I do not know which skill to use"), load
-`选包门房` (`16000000000107`) first — it is the library's own router skill.
+- Call `focus_canvas_node` **after** the write that matters: created node, changed node, the node
+  you are about to run. One call per thing the user should look at; not after every tool call.
+- It returns `viewers`. `0` means no canvas page was open and the command was dropped — say
+  "open the canvas tab to watch" instead of claiming the user saw something.
+- It returns `note` saying which of the two happened. Do not paraphrase `0` as success.
+- `node_id` or `title` both work. When neither resolves, `get_canvas_snapshot` gives the ids.
+- Newly written nodes may not be on screen yet; the page keeps watching for up to 6 seconds and
+  lands the cursor when the node appears. A missing cursor after that means the page is on
+  another canvas or closed.
 
-Skill ids are stable keys. Chinese display names are not: `分镜语法` is `16000000000094`, and
-`图片图层拆分` is `yingce-image-layer-split`. Always address skills by `skillId`.
+## Clicking inside the page
 
-The full 73-skill index is in `references/builtin-skills.md`. Treat it as a snapshot for
-orientation; `list_skills` is authoritative.
+`click_canvas` dispatches a real pointer/mouse/click sequence inside the canvas document and draws
+the cursor plus a ripple at that spot. Use it to drive the canvas's own UI (toolbar, its sidebar,
+a node) when the user is watching.
+
+- Locate by `text` first: you rarely know the DOM, and the labels are in the user's language.
+  Fall back to `selector` when you saw one, to `x,y` when you know the layout.
+- It only reaches the canvas page. The Astravia app's own sidebar is a different document — you
+  cannot click it, and you must say so instead of pretending.
+- The dispatcher reports the click was delivered, not that the app acted. Confirm the outcome by
+  reading state (`get_canvas_snapshot`) or by asking the user to look.
+- It waits while the user is moving their own mouse: two cursors fighting over the same pixel is
+  worse than a short delay.
+
+## Opening the canvas for the user
+
+All links use one stable address, `<origin>/__canvas/open`. That page keeps the canvas in an
+iframe, so opening it again reuses the same browser tab and switching canvases never spawns new
+ones. Never hand out `/canvas/<id>` URLs: they differ per canvas (one tab each) and they 502 while
+the backend is still preparing.
+
+## Automation rules
+
+- **Money.** `run_generation`, `run_nodes` and `apply_workflow` with `run: true` spend the user's
+  quota. Say what will run before running it when the count is more than one node.
+- **Order.** `run_nodes` is sequential and stops at the first failure; it returns `stopped_at`.
+  Use it instead of firing `run_generation` N times in parallel — the upstream queue is shared.
+- **Timeouts.** A `run_generation` timeout is not a failure: it returns `task_id`. Continue with
+  `wait_for_task` rather than re-running (which would bill twice).
+- **Revisions.** Pass `base_revision` on writes when another client (the user, another agent)
+  may be editing. A `revision_conflict` means re-read with `get_canvas_snapshot` and re-apply;
+  never retry blindly.
+- **Titles are not ids.** Resolve a node by title only through `get_canvas_snapshot`; the MCP
+  layer addresses everything by `node_id`.
+
+## Recipes
+
+**Build a workflow** — `apply_workflow` with keys and `depends_on`; it lays out positions and
+validates before submitting. Then `focus_canvas_node` on the terminal node and ask whether to run.
+Start from an existing layout with `export_workflow` when the user says "like last time".
+
+**Fix a broken node** — `get_canvas_snapshot` → `get_node_schema` for that type →
+`update_node` with only the wrong fields → `run_nodes` for that one node → `focus_canvas_node`.
+
+**Batch variant** — `list_node_types` → `add_node` ×N (or one `apply_workflow`) →
+`duplicate_node` to fan out from a template → `run_nodes` with the ordered ids.
+
+**Reuse a template** — `export_workflow` from the source canvas, edit the structure, then
+`apply_workflow` into a fresh `create_canvas_project` id.
+
+## Reference files
+
+Read the one that matches the step you are on — the tool schemas stay terse on purpose, the detail
+lives here.
+
+| File | When |
+| --- | --- |
+| `references/node-and-metadata.md` | creating a node and unsure where its body goes (`script` ≠ `text`), or a node came out empty |
+| `references/workflow-recipes.md` | building a multi-node graph, or a workflow "failed" and you need the failure taxonomy |
+| `references/live-preview-and-cursor.md` | the user should *see* something happen, or the cursor did not appear |
+| `references/reach-and-cost.md` | "is this always in my context / on by default / what can it touch" |
+| `references/skill-library-index.md` | picking from the canvas's 73 upstream skills |
+
+## Skill library
+
+When the request is creative work the canvas already documents, load the canvas's skill instead of
+writing the craft yourself. `list_skill_presets` first for a plain-language goal, then
+`list_skills` → `get_skill` → `list_skill_files` / `read_skill_file` when the text is truncated.
+`影视剧作工坊` (246 documents) is only usable that way. For "I don't know which skill", load
+`选包门房` (`16000000000107`), the library's own router. Add skills to the user's library only
+when asked (`set_skill_added`).
 
 ## Boundaries
 
-- Read-only library: creating, editing, deleting, favouriting, and package-level search are not
-  exposed. Say so instead of approximating them with another tool.
-- Skill text is upstream material. Quote and follow it; do not silently rewrite its steps,
-  and do not present an invented step as part of the skill.
-- Model bridge directions are asymmetric and this is not a bug to work around:
-  host text models can be projected into the canvas, and canvas image/video models can be
-  registered as host media providers — but host image/video generation cannot be pushed into
-  the canvas, and reference-image input is not bridged. Do not promise either.
-- Nothing here installs models, spends quota, or creates canvas nodes on its own. Node creation
-  and generation stay behind the canvas tools the user drives.
+- Read-only library management: no create/edit/delete/favourite of skills, no package-level search.
+- No prompt-free generation, no model installation, no quota purchase.
+- Model bridging is asymmetric: host text models project into the canvas; canvas image/video
+  models register as host providers. Reference images are not bridged.
+- Node drag/zoom on the canvas is the user's. Off-screen targets get an edge arrow; the viewport is not moved for you.
+- The canvas's own collaboration channel (peer cursors over a WebSocket) exists in newer payloads.
+  This build does not speak it — the cursor you produce is the plugin's own overlay.

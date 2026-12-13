@@ -5,7 +5,7 @@
  * 一起覆盖成 false——上游 PATCH 是整结构体覆盖，不是补丁合并。
  */
 import { describe, expect, it } from "vitest";
-import { seededFeatureRequest } from "../../server/src/feature-defaults-body.ts";
+import { seededFeatureRequest } from "../../server/src/bridge/feature-defaults-body.ts";
 
 describe("seededFeatureRequest", () => {
 	it("keeps every existing switch and only turns the local three on", () => {

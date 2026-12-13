@@ -1,7 +1,7 @@
 // open-ai-canvas 服务制品构建脚本（两层产物）
 //
 // 为什么分两层：
-//   微型 shim（public/assets/boot.mjs，就是 server/boot.mjs 的副本）随 .astraviapkg 分发，
+//   微型 shim（public/assets/service/boot.mjs，就是 server/boot.mjs 的副本）随 .astraviapkg 分发，
 //   满足 plugin.json 的 artifacts 声明；重型载荷（Go 二进制 + web-dist + 官方插件包）压缩后
 //   远超 Desktop 的 50 MB 单包上限，因此改为首次启动时由 boot.mjs 下载、校验、解包。
 //
@@ -10,7 +10,7 @@
 //
 // 用法：
 //   node scripts/build-service-zip.mjs --shim [--check] [--clean]   （实现委托给 sync-shim.mjs）
-//       产物：public/assets/boot.mjs（vite build 会把它拷进 dist/assets/）
+//       产物：public/assets/service/boot.mjs（vite build 会把它拷进 dist/assets/service/）
 //       --check 交给 sync-shim.mjs：核对五平台摘要、archive 与 destination，不一致即失败
 //       --clean 顺手删掉旧版留下的 public/open-ai-canvas-*.zip
 //   node scripts/build-service-zip.mjs --payload --canvas-dir <上游仓库>
@@ -54,10 +54,10 @@ function admZip() {
 }
 
 const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// 必须落在 public/assets/：vite 把它原样拷到 dist/assets/，而 .astraviapkg 打包器
+// 必须落在 public/assets/service/：vite 把它原样拷到 dist/assets/service/，而 .astraviapkg 打包器
 // 对 dist/assets/ 下的文件是全量收的（dist 根下只收 .css）。放错位置会让包装到
 // 用户机器上时读不到 shim，install 直接 404。
-const shimOutputDir = path.join(pluginRoot, "public", "assets");
+const shimOutputDir = path.join(pluginRoot, "public", "assets", "service");
 const payloadOutputDir = path.join(pluginRoot, ".payload");
 
 // 固定时间戳保证字节级确定性，sha256 才能钉在 plugin.json 里
@@ -239,10 +239,10 @@ async function cleanLegacyShims() {
 }
 
 async function buildShim({ check }) {
-  // 单一实现：sync-shim 负责「镜像到 public/assets + 五平台摘要」，这里只调用它，
+  // 单一实现：sync-shim 负责「镜像到 public/runtime + 五平台摘要」，这里只调用它，
   // 免得两处各算一遍 sha256 然后互相不一致。
   const { sha256: digest } = syncShim({ check });
-  if (!check) console.log(`[shim] 五平台摘要已按 ${digest} 同步（plugin.json + public/assets/boot.mjs）`);
+  if (!check) console.log(`[shim] 五平台摘要已按 ${digest} 同步（plugin.json + public/assets/service/boot.mjs）`);
 }
 
 // --- payload：上传到 Release 的重型载荷 ---

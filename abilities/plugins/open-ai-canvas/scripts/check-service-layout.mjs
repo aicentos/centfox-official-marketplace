@@ -25,10 +25,15 @@ const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*\.ts$/;
 const failures = [];
 const checks = [];
 
-const names = fs.readdirSync(srcDir).sort();
-checks.push(`server/src 共 ${names.length} 个文件`);
+// server/src 现在是分层的：根目录只放装配入口 boot.ts，其余按域进子目录。
+// 校验覆盖全部 .ts（含子目录），但"根目录只允许 boot.ts"单独断言。
+const topLevel = fs.readdirSync(srcDir, { withFileTypes: true });
+const names = topLevel.filter((e) => e.isFile()).map((e) => e.name).sort();
+const topDirs = topLevel.filter((e) => e.isDirectory()).map((e) => e.name).sort();
+checks.push(`server/src 根目录 ${names.length} 个文件、${topDirs.length} 个分组目录：${topDirs.join(" ")}`);
 
 for (const name of names) {
+  if (name !== ENTRY) failures.push(`${name}：server/src 根目录只允许装配入口 ${ENTRY}（其余按域进子目录）`);
   if (!name.endsWith(".ts")) {
     failures.push(`${name}：server/src 只允许 .ts`);
   } else if (name !== ENTRY && !KEBAB.test(name)) {
@@ -51,16 +56,29 @@ for (const name of names) {
   if (/^\s*\/\/\s*@ts-nocheck/m.test(text)) failures.push(`${name}：含 @ts-nocheck`);
 }
 
-// 相对引用必须指向真实存在的模块（重命名最容易漏这个）
-for (const name of names) {
-  const text = fs.readFileSync(path.join(srcDir, name), "utf8");
-  for (const match of text.matchAll(/from "\.\/([^"]+)"/g)) {
+// 相对引用必须指向真实存在的模块（重命名最容易漏这个）。
+// 遍历 src 下所有 .ts（含 tools/ 子目录），相对路径按各自所在目录解析。
+const allSourceFiles = [];
+const walk = (dir) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const target = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(target);
+    else if (entry.name.endsWith(".ts")) allSourceFiles.push(target);
+  }
+};
+walk(srcDir);
+
+for (const file of allSourceFiles) {
+  const name = path.relative(srcDir, file);
+  const text = fs.readFileSync(file, "utf8");
+  for (const match of text.matchAll(/from "(\.{1,2}\/[^"]+)"/g)) {
     const specifier = match[1];
     if (!specifier.endsWith(".ts")) {
       failures.push(`${name}：相对引用 "${specifier}" 缺少 .ts 扩展名`);
       continue;
     }
-    if (!names.includes(specifier)) failures.push(`${name}：引用不存在的模块 ${specifier}`);
+    const resolved = path.resolve(path.dirname(file), specifier);
+    if (!fs.existsSync(resolved)) failures.push(`${name}：引用不存在的模块 ${specifier}`);
   }
 }
 

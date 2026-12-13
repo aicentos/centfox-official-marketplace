@@ -2,7 +2,7 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import type { JSX } from "react";
 import type { CanvasState } from "../../../runtime.ts";
 import { StatusPill } from "../../../shared/components/status-pill.tsx";
-import { PHASE_DOT, PHASE_TONE } from "../format.ts";
+import { PHASE_DOT, PHASE_TONE } from "../../../shared/formatters/canvas-format.ts";
 
 /**
  * 宿主页头只留状态。

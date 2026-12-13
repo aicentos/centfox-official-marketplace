@@ -1,0 +1,252 @@
+/**
+ * 宿主 Agent 的操作流（画布可视化的唯一数据源）
+ *
+ * 为什么需要这一层：宿主里的智能体是通过 MCP 直接写后端数据的——`add_node` 发一次
+ * PATCH，后端改库，画布前端下次轮询才发现多了一个节点。整条链路里从来没有产生过
+ * **屏幕坐标**，也没有「点击」这个动作，所以页面上当然看不到光标跟随。这不是渲染
+ * 缺陷，是数据缺失：没有事件流，任何一个前端都只能猜。
+ *
+ * 这里补的就是那一段：每次 `tools/call` 落一条活动事件（start → settle），带上画布、
+ * 节点和标题。页面内的 overlay（agent-overlay-script.ts）拿节点 id 去 DOM 里找到真实的
+ * 屏幕矩形再驱动光标——坐标永远来自 `getBoundingClientRect()`，不是这里算出来的。
+ *
+ * 事件按进程内存保存，不落盘：它是实时反馈，不是审计日志。重启后重连拿到的积压是新的。
+ */
+export type AgentActivityPhase = "start" | "settle";
+
+export interface AgentActivityEvent {
+  /** 单调递增，页面断线重连时用来丢弃重复投递。 */
+  id: number;
+  at: number;
+  tool: string;
+  phase: AgentActivityPhase;
+  canvasId?: string;
+  nodeId?: string;
+  title?: string;
+  /** 只有 settle 才有：这次工具调用是成功还是失败。 */
+  ok?: boolean;
+  error?: string;
+}
+
+export interface ActivityTarget {
+  canvasId?: string;
+  nodeId?: string;
+  title?: string;
+}
+
+/**
+ * 页面里的指令。与活动事件走同一条 SSE，但语义不同：
+ * 活动是「刚才发生了什么」（只用于反馈），指令是「你现在做这件事」（会改页面状态）。
+ */
+export type CanvasPageCommand =
+  | { type: "focus"; canvasId?: string; nodeId?: string; label?: string }
+  | { type: "toast"; text: string; tone?: "info" | "warn" }
+  | {
+      type: "click";
+      /** CSS 选择器、可见文字、或页面坐标，三选一（按顺序尝试）。 */
+      selector?: string;
+      text?: string;
+      x?: number;
+      y?: number;
+      label?: string;
+      canvasId?: string;
+    };
+
+export interface CanvasCommandFrame {
+  type: "command";
+  id: number;
+  at: number;
+  command: CanvasPageCommand;
+}
+
+/** 最近 24 条足够覆盖一次重连（EventSource 默认 1-3 秒重试），也不至于让晚打开的页面重放陈年操作。 */
+const BUFFER_LIMIT = 24;
+
+let sequence = 0;
+const buffer: AgentActivityEvent[] = [];
+const listeners = new Set<(event: AgentActivityEvent) => void>();
+const commandListeners = new Set<(frame: CanvasCommandFrame) => void>();
+
+function trimmed(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  return text.length > 0 ? text : undefined;
+}
+
+/**
+ * 从工具参数里抽出「这次操作落在地图上的哪里」。
+ *
+ * 只做参数读取，不猜后端状态：拿不到就是拿不到，页面会退化成只有文字提示，
+ * 而不是把光标画到一个假坐标上。
+ */
+export function activityTargetOf(args: any): ActivityTarget {
+  const source = args && typeof args === "object" ? args : {};
+  let nodeId = trimmed(source.node_id) ?? trimmed(source.to_node_id) ?? trimmed(source.from_node_id);
+
+  if (!nodeId && Array.isArray(source.node_ids)) {
+    const first = source.node_ids.map(trimmed).find(Boolean);
+    if (first) nodeId = first;
+  }
+
+  // apply_operations / apply_workflow 把节点写在操作数组里：取第一条真正落在节点上的操作。
+  if (!nodeId && Array.isArray(source.operations)) {
+    const op = source.operations.find(
+      (item: any) =>
+        item &&
+        typeof item === "object" &&
+        typeof item.id === "string" &&
+        (item.type === "create_node" || item.type === "patch_node" || item.type === "remove_node"),
+    );
+    nodeId = trimmed(op?.id);
+  }
+
+  return {
+    canvasId: trimmed(source.canvas_id),
+    nodeId,
+    title: trimmed(source.title),
+  };
+}
+
+/** 记一条活动。返回值就是投递出去的那条事件，便于调用方补字段。 */
+export function publishAgentActivity(
+  input: Omit<AgentActivityEvent, "id" | "at"> & Partial<Pick<AgentActivityEvent, "id" | "at">>,
+): AgentActivityEvent {
+  sequence += 1;
+  const event: AgentActivityEvent = {
+    id: sequence,
+    at: Date.now(),
+    tool: input.tool,
+    phase: input.phase,
+    ...(input.canvasId ? { canvasId: input.canvasId } : {}),
+    ...(input.nodeId ? { nodeId: input.nodeId } : {}),
+    ...(input.title ? { title: input.title } : {}),
+    ...(input.phase === "settle" ? { ok: input.ok !== false } : {}),
+    ...(input.error ? { error: input.error } : {}),
+  };
+
+  buffer.push(event);
+  if (buffer.length > BUFFER_LIMIT) buffer.splice(0, buffer.length - BUFFER_LIMIT);
+
+  for (const listener of listeners) {
+    try {
+      listener(event);
+    } catch {
+      // 一个订阅者（某条 SSE 连接）写失败不能影响其它连接，更不能影响工具调用本身。
+    }
+  }
+  return event;
+}
+
+/**
+ * 一轮的汇总：「刚才这一轮，智能体在画布上做了什么」。
+ *
+ * 只统计一个时间窗内的 settle 帧：start 帧是同一件事的前半段，重复计会翻倍。
+ * 按画布与工具聚合，节点 id 去重——界面要的是"改了几个节点"，不是事件条数。
+ */
+export interface ActivitySummary {
+  since: number;
+  total: number;
+  ok: number;
+  failed: number;
+  byTool: Array<{ tool: string; count: number }>;
+  canvases: Array<{ canvasId: string; nodes: number }>;
+  nodes: Array<{ nodeId: string; title?: string; canvasId?: string; tool: string; at: number }>;
+  lastAt: number | null;
+}
+
+export function activitySummary(sinceMs = 10 * 60 * 1000): ActivitySummary {
+  const since = Date.now() - sinceMs;
+  const settles = buffer.filter((event) => event.phase === "settle" && event.at >= since);
+
+  const toolCounts = new Map<string, number>();
+  const canvasNodes = new Map<string, Set<string>>();
+  const nodes: ActivitySummary["nodes"] = [];
+  const seen = new Set<string>();
+  let ok = 0;
+  let failed = 0;
+
+  for (const event of settles) {
+    toolCounts.set(event.tool, (toolCounts.get(event.tool) ?? 0) + 1);
+    if (event.ok === false) failed += 1;
+    else ok += 1;
+
+    if (event.canvasId) {
+      const set = canvasNodes.get(event.canvasId) ?? new Set<string>();
+      if (event.nodeId) set.add(event.nodeId);
+      canvasNodes.set(event.canvasId, set);
+    }
+    if (event.nodeId && !seen.has(event.nodeId)) {
+      seen.add(event.nodeId);
+      nodes.push({
+        nodeId: event.nodeId,
+        ...(event.title ? { title: event.title } : {}),
+        ...(event.canvasId ? { canvasId: event.canvasId } : {}),
+        tool: event.tool,
+        at: event.at,
+      });
+    }
+  }
+
+  return {
+    since,
+    total: settles.length,
+    ok,
+    failed,
+    byTool: [...toolCounts.entries()]
+      .map(([tool, count]) => ({ tool, count }))
+      .sort((a, b) => b.count - a.count),
+    canvases: [...canvasNodes.entries()].map(([canvasId, set]) => ({ canvasId, nodes: set.size })),
+    nodes: nodes.slice(-24),
+    lastAt: settles.length > 0 ? settles[settles.length - 1].at : null,
+  };
+}
+
+export function agentActivityBacklog(): readonly AgentActivityEvent[] {
+  return buffer.slice();
+}
+
+export function subscribeAgentActivity(listener: (event: AgentActivityEvent) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * 推一条页面指令。
+ *
+ * 不进活动积压：指令有时效（“把光标放到这个节点上”），页面晚 10 秒连上来再执行
+ * 已经没意义，重放还会让光标莫名跳一下。只投给当前在线的页面。
+ */
+export function publishCanvasCommand(command: CanvasPageCommand): CanvasCommandFrame {
+  sequence += 1;
+  const frame: CanvasCommandFrame = { type: "command", id: sequence, at: Date.now(), command };
+  for (const listener of commandListeners) {
+    try {
+      listener(frame);
+    } catch {
+      // 同活动广播：一条连接写失败不能影响别的连接
+    }
+  }
+  return frame;
+}
+
+export function subscribeCanvasCommands(listener: (frame: CanvasCommandFrame) => void): () => void {
+  commandListeners.add(listener);
+  return () => {
+    commandListeners.delete(listener);
+  };
+}
+
+/** 当前有多少个页面在听。没有页面时就不要声称已经“展示给用户”了。 */
+export function canvasPageViewerCount(): number {
+  return listeners.size;
+}
+
+/** 只给测试用：清空计数与积压，避免用例之间互相看见对方的事件。 */
+export function resetAgentActivityHub(): void {
+  sequence = 0;
+  buffer.length = 0;
+  listeners.clear();
+  commandListeners.clear();
+}

@@ -363,8 +363,8 @@ async function protocolChecks(base) {
       check(`工具清单包含 ${expected}`, names.includes(expected), `count=${names.length}`);
     }
     check(
-      "工具总数符合预期（ADR-0002 十六 + ADR-0007 二 + workspace/task + ADR-0016 技能库八）",
-      tools.length === 28,
+      "工具总数符合预期（ADR-0002 十六 + ADR-0007 二 + workspace/task + ADR-0016 技能库八 + 实时预览四 + 自动化二）",
+      tools.length === 34,
       `count=${tools.length}`,
     );
   }
@@ -408,7 +408,16 @@ async function protocolChecks(base) {
       unknownTool.text.slice(0, 80),
     );
 
-    const unknownMethod = await rpc(base, { jsonrpc: "2.0", id: 3, method: "resources/list" });
+    // 协议层故意把 resources/list 与 prompts/list 回答成空表（返回 -32601 会让客户端
+    // 把整台 server 标成不兼容）。所以"未知方法"必须用真正没实现的 method 来验。
+    const listedResources = await rpc(base, { jsonrpc: "2.0", id: 3, method: "resources/list" });
+    check(
+      "resources/list → 200 空表（不报 -32601，客户端才不会判定不兼容）",
+      listedResources.status === 200 && Array.isArray(listedResources.json?.result?.resources),
+      `status=${listedResources.status} resources=${JSON.stringify(listedResources.json?.result?.resources)}`,
+    );
+
+    const unknownMethod = await rpc(base, { jsonrpc: "2.0", id: 4, method: "tools/wat" });
     check(
       "未知方法 → -32601 Method not found",
       unknownMethod.json?.error?.code === -32601,

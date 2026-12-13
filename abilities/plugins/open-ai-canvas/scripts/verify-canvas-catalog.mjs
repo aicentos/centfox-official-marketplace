@@ -230,7 +230,7 @@ const sameSet = (actual, expected) =>
   actual.length === expected.length && [...expected].sort().join(",") === [...actual].sort().join(",");
 
 async function main() {
-  const catalogModule = await loadModule("server/src/canvas-catalog.ts", "canvas-catalog");
+  const catalogModule = await loadModule("server/src/canvas/canvas-catalog.ts", "canvas-catalog");
 
   {
     const catalog = catalogModule.normalizeCanvasCatalog(catalogSample());
@@ -309,7 +309,7 @@ async function main() {
     check("没有产物时 artifacts 为空数组", catalogModule.normalizeCanvasTask({ id: "t", status: "queued" }).artifacts.length === 0);
   }
 
-  const mediaModule = await loadModule("src/features/canvas-workspace/canvas-media-provider.ts", "canvas-media-provider");
+  const mediaModule = await loadModule("src/domain/canvas-media-provider.ts", "canvas-media-provider");
   const catalog = catalogModule.normalizeCanvasCatalog(catalogSample());
 
   {

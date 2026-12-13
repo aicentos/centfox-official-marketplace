@@ -16,7 +16,7 @@ import {
 	pickBridgeChannels,
 	pinChannelOrigin,
 	repinPayload,
-} from "../../server/src/bridge-channel-pin.ts";
+} from "../../server/src/bridge/bridge-channel-pin.ts";
 
 const ORIGIN = "http://127.0.0.1:47811";
 

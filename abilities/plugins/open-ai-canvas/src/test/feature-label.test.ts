@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { featureLabel, humanizeFeatureKey } from "../features/canvas-workspace/feature-label";
+import { featureLabel, humanizeFeatureKey } from "../shared/formatters/feature-label";
 
 describe("humanizeFeatureKey", () => {
 	it("strips the trailing Enabled and splits camel case", () => {

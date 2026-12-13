@@ -22,10 +22,20 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // 按目录读全部源码：切分后（ADR-0012）符号散落在多个模块，写死文件列表会在
 // 下一次拆分时静默失效。读取顺序固定，保证断言里的 indexOf 行为稳定。
 const SRC_DIR = join(ROOT, "server/src");
-const source = readdirSync(SRC_DIR)
-  .filter((name) => name.endsWith(".ts"))
+// server/src 已分层（core/ payload/ canvas/ …），所以递归收集 .ts。
+// 排序保证抽取顺序稳定，断言里的 indexOf 才不会随文件系统顺序抖动。
+const sourceFiles = [];
+const collect = (dir) => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const target = join(dir, entry.name);
+    if (entry.isDirectory()) collect(target);
+    else if (entry.name.endsWith(".ts")) sourceFiles.push(target);
+  }
+};
+collect(SRC_DIR);
+const source = sourceFiles
   .sort()
-  .map((name) => readFileSync(join(SRC_DIR, name), "utf8"))
+  .map((file) => readFileSync(file, "utf8"))
   .join("\n");
 
 const results = [];
@@ -97,6 +107,9 @@ const pieces = [
   sliceBlock("LAYOUT_STEP_Y"),
   sliceBlock("codedError", { isFunction: true }),
   sliceBlock("BUILTIN_NODE_TYPES"),
+  // compileWorkflow 依赖它把 content/text 落到各类型真正读取的字段；抽少了会变成
+  // ReferenceError，被 attempt() 吞成 ok:false，看起来像"编译器坏了"。
+  sliceBlock("normalizeNodeMetadata", { isFunction: true }),
   sliceBlock("compileWorkflow", { isFunction: true }),
 ].map(toJs);
 
@@ -240,9 +253,15 @@ const secondType = TYPES[1] ?? TYPES[0];
     /default false/.test(declaration) && /run: true|run:true/.test(declaration),
     "description 提到 default false / {run:true}",
   );
-  const handler = source.slice(source.indexOf("apply_workflow"), source.length);
-  const runIndex = handler.indexOf("node?.run === true");
-  check("执行侧只认 node.run === true，不认其它写法", runIndex > 0, runIndex > 0 ? "found" : "not found");
+  // 工具实现已从协议层拆到 tools/workflow/apply-workflow.ts：这里读那个文件本身，
+  // 而不是在整个 server/src 里搜字符串（拆目录后搜到的可能是注释）。
+  const applySource = readFileSync(join(SRC_DIR, "protocol", "tools", "workflow", "apply-workflow.ts"), "utf8");
+  const runIndex = applySource.indexOf("node?.run === true");
+  check(
+    "执行侧只认 node.run === true，不认其它写法",
+    runIndex > 0 && !/run\s*!==\s*false/.test(applySource),
+    runIndex > 0 ? "found" : "not found",
+  );
   // 精确计数交给 verify-mcp-tools.mjs（它跟真实 tools/list 对账）；这里只问“ADR-0007 那两个在不在”。
   const toolCount = (source.match(/\n    name: "/g) ?? []).length;
   check("工具数量 ≥ 18（16 + apply_workflow + export_workflow）", toolCount >= 18, String(toolCount));
