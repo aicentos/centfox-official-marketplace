@@ -108,9 +108,11 @@ export interface CanvasToolIdentity {
  * 但工具名本身是稳定标识，按「最后一段」匹配更耐改。
  */
 export function canvasToolIdentity(toolName: string): CanvasToolIdentity | null {
-	if (!toolName.startsWith("mcp__")) return null;
-	// 工具名本身不含 `__`，所以最后一段就是工具名；前缀是什么都不影响。
-	const bare = toolName.split("__").pop() ?? "";
+	// 只认自己的两种前缀：别的插件也可能有同名工具（add_node），按最后一段识别会把
+	// 别人的调用算进画布账本。
+	const prefix = [CANVAS_TOOL_PREFIX_PLUGIN, CANVAS_TOOL_PREFIX].find((value) => toolName.startsWith(value));
+	if (!prefix) return null;
+	const bare = toolName.slice(prefix.length);
 	const kind = CANVAS_TOOL_KINDS[bare];
 	return kind ? { tool: bare, kind } : null;
 }

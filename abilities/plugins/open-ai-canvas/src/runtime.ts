@@ -815,10 +815,17 @@ export class CanvasController {
     this.autoSyncDone = false;
     this.setState({ phase: "stopping", busy: true });
     try {
-      await this.ctx.services.stop(SERVICE_ID);
-      this.setState({ phase: "idle", messageKey: undefined, detail: undefined, busy: false });
+      // 已经停了就不是错误：宿主的 stop 在 stopped 状态下会 reject，而「确保它是停的」
+      // 这句语义本身已经成立。把这种情况报成失败，用户看到的就是一次无意义的红色 toast。
+      const status = await this.ctx.services.getStatus(SERVICE_ID).catch(() => undefined);
+      if (status?.phase === "stopped") {
+        this.setState({ phase: "idle", messageKey: undefined, detail: undefined, busy: false });
+      } else {
+        await this.ctx.services.stop(SERVICE_ID);
+        this.setState({ phase: "idle", messageKey: undefined, detail: undefined, busy: false });
+      }
     } catch (error) {
-      this.fail("error.stopFailed");
+      this.fail("error.stopFailed", describeError(error));
       void this.notifyError(error);
     } finally {
       this.operationInFlight = false;
@@ -838,8 +845,37 @@ export class CanvasController {
     // 重启的语义就是「重新装一遍、再启动」：不清零会让上一次的失败计数直接把这次拦下，
     // 用户点重启只会拿到同一句「请重装插件」。
     this.installFailures = 0;
-    await this.stop();
-    await this.ensureRunning();
+    this.operationInFlight = true;
+    this.baseUrl = undefined;
+    this.origin = undefined;
+    this.autoSyncDone = false;
+    this.setState({ busy: true });
+    try {
+      const status = await this.ctx.services.getStatus(SERVICE_ID).catch(() => undefined);
+      if (!status || status.installed === false) {
+        // 没装过（或宿主已清掉运行时）：走完整安装路径，而不是对一个不存在的服务 restart。
+        this.operationInFlight = false;
+        this.setState({ busy: false });
+        await this.ensureRunning();
+        return;
+      }
+      // 宿主自己的 restart 会先确保进程退出再拉起；插件侧 stop+start 在「进程已僵死」时
+      // 拿不到退出确认，这就是之前点重启偶发报错的原因。优先用宿主的原语。
+      try {
+        await this.ctx.services.restart(SERVICE_ID);
+      } catch {
+        await this.ctx.services.stop(SERVICE_ID).catch(() => undefined);
+        await this.ctx.services.start(SERVICE_ID);
+      }
+      if ((await this.waitForReady()) === "ready") this.applyReady();
+    } catch (error) {
+      // 重启失败要说清是哪一步：只写「失败」时用户无法判断该重试还是该重装。
+      this.fail("error.startFailed", describeError(error));
+      void this.notifyError(error);
+    } finally {
+      this.operationInFlight = false;
+      this.setState({ busy: false });
+    }
   }
 
   async openInBrowser(): Promise<boolean> {
