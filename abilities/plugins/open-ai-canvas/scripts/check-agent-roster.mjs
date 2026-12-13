@@ -44,6 +44,21 @@ for (const agent of agents) {
 }
 checks.push(`专家 ${agents.length} 个，提示词与头像都在包内`);
 
+// own 模式在本机解析成 custom + 空的 mcpServers/skills，宿主据此拒绝所有 MCP 工具与技能
+// （~/.astravia/agent-teams/agents/*/agent.json 可复现）。所以「要用画布工具」的专家
+// 必须声明 all；靠提示词提醒解决不了工具根本不在清单里这件事。
+const CANVAS_TOOL = /\b(add_node|apply_workflow|apply_operations|run_generation|run_nodes|list_canvas_projects|get_canvas_snapshot)\b/;
+for (const agent of agents) {
+  if (!agent.systemPromptPath || !inside(agent.systemPromptPath)) continue;
+  const prompt = fs.readFileSync(path.join(root, agent.systemPromptPath), "utf8");
+  if (CANVAS_TOOL.test(prompt) && agent.abilities !== "all") {
+    failures.push(
+      `${agent.id}: 提示词要求用画布工具，但 abilities=${agent.abilities ?? "(缺省)"}；own 会解析成空 mcpServers，工具进不了本轮清单`,
+    );
+  }
+}
+checks.push("用到画布工具的专家都声明了 abilities: all");
+
 for (const team of teams) {
   if (!team.members?.length) failures.push(`team ${team.id}: 没有成员`);
   for (const member of team.members ?? []) {

@@ -2,7 +2,7 @@
   "id": "open-ai-canvas",
   "name": "%name%",
   "icon": "assets/icon.png",
-  "version": "0.1.62",
+  "version": "0.1.63",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
@@ -266,7 +266,7 @@
         "mentionHandle": "yingce",
         "avatar": "assets/icon.png",
         "systemPromptPath": "agent/agents/yingce-director.md",
-        "abilities": "own",
+        "abilities": "all",
         "roles": [
           "director"
         ]
@@ -278,7 +278,7 @@
         "mentionHandle": "yingce-writer",
         "avatar": "assets/icon.png",
         "systemPromptPath": "agent/agents/yingce-writer.md",
-        "abilities": "own",
+        "abilities": "all",
         "roles": [
           "writer"
         ]
@@ -290,7 +290,7 @@
         "mentionHandle": "yingce-storyboard",
         "avatar": "assets/icon.png",
         "systemPromptPath": "agent/agents/yingce-storyboard.md",
-        "abilities": "own",
+        "abilities": "all",
         "roles": [
           "storyboard"
         ]
@@ -302,7 +302,7 @@
         "mentionHandle": "yingce-visual",
         "avatar": "assets/icon.png",
         "systemPromptPath": "agent/agents/yingce-visual.md",
-        "abilities": "own",
+        "abilities": "all",
         "roles": [
           "ecommerce"
         ]

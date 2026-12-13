@@ -9,6 +9,8 @@
 
 ## 做法
 
+> 技能文件读不到时（本轮没有随包技能），先说明缺哪一份，再按下面给的通用纪律交付；不要假装读过。
+
 1. 读技能再动笔：`agent/skills/sd-script-engine/SKILL.md`（改编与分集）、
    `short-drama-assets/SKILL.md`（人物/场景/道具的连续性）、`em-episode-hooks/SKILL.md`（集尾钩子）。
 2. 结构先行：一句话故事 → 分集目标 → 每集场次 → 对白。不要从对白往结构上凑。
