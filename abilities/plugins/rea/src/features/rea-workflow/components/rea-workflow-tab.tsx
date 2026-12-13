@@ -64,6 +64,11 @@ export interface ReaWorkflowTabProps {
 	readonly spawnCommand: ((file: string, args: readonly string[]) => Promise<PluginCommandSpawnHandle>) | null;
 	/** 把活动面板宽度拉满 / 还原（宿主没有 tab 级 fullscreen，只能改面板宽度）。 */
 	readonly setPanelWidth: ((width: number | "max") => void) | null;
+	/**
+	 * tab 被卸载时回调（宿主不提供可见性事件，只能靠卸载推断「用户关了」）。
+	 * 参数是卸载那一刻的工作区：attach 记录与关闭意图都按 cwd 记。
+	 */
+	readonly onClosed?: ((cwd: string | null) => void) | null;
 }
 
 export function ReaWorkflowTab({
@@ -76,9 +81,26 @@ export function ReaWorkflowTab({
 	runCommand,
 	spawnCommand,
 	setPanelWidth,
+	onClosed = null,
 }: ReaWorkflowTabProps): JSX.Element {
 	const { t } = useTranslation();
 	const { active, cwd } = useActivityTab();
+
+	// 卸载即「面板没了」。只有真正卸载才回调（依赖为空，不随重渲染触发）；
+	// 调用方用 wantOpen 区分「用户点 ×」与「开关自己关的」。
+	const closedRef = useRef(onClosed);
+	closedRef.current = onClosed;
+	const cwdRef = useRef(cwd);
+	cwdRef.current = cwd;
+	useEffect(() => {
+		return () => {
+			try {
+				closedRef.current?.(cwdRef.current);
+			} catch {
+				// 关闭记录失败不该影响宿主卸载流程。
+			}
+		};
+	}, []);
 	const [section, setSection] = useState<ReaSection>("workbench");
 	const [currentStage, setCurrentStage] = useState<number>(1);
 	const snapshot = useReaLiveSnapshot(store);

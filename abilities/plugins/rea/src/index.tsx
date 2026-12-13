@@ -28,6 +28,7 @@ import { activateLiveWatch } from "./features/rea-workflow/live/activate-live-wa
 import { createReaProviderBridge, REA_PACKAGE_ARGS, type ReaNpmFallback } from "./features/rea-workflow/live/engine-bridge";
 import { npmRuntimeOnce, type NpmProbe } from "./features/rea-workflow/live/npm-runtime";
 import { activateReaAgentIntegration } from "./features/rea-workflow/live/agent-integration";
+import { rememberTabWanted, wantsTabOpen } from "./features/rea-workflow/tab-visibility";
 import { activateProviderRecovery } from "./features/rea-workflow/live/provider-recovery";
 import { ReaLiveStore } from "./features/rea-workflow/live/session-store";
 import { watchDelivery, type DeliveryOutcome } from "./features/rea-workflow/live/handoff-delivery";
@@ -212,6 +213,20 @@ export default definePlugin({
 		const contextToken = setPluginContext(ctx);
 		setNotify(ctx.ui.notify);
 
+		// 当前工作区：宿主的 attach 记录按 cwd 持久化，插件的「关闭意图」也按 cwd 记。
+		let currentCwd: string | null = null;
+		/**
+		 * tab 组件卸载时回调。用户点 × 时宿主不通知插件，只能从「组件没了但开关还是开的」
+		 * 推断是用户关的：记 false 并把宿主残留的 attach 清掉，切会话后它才不会再回来。
+		 */
+		const handleTabClosed = (cwd: string | null): void => {
+			void (async () => {
+				if (!(await wantsTabOpen(cwd))) return;
+				await rememberTabWanted(cwd, false);
+				ctx.ui.setActivityTabVisible(REA_TAB_ID, false);
+			})();
+		};
+
 		// UI 槽位先注册：它是插件的可见入口，不能因为后面某一层不可用就整个消失。
 		const tabDisposable = ctx.ui.registerActivityTab({
 			id: REA_TAB_ID,
@@ -223,6 +238,7 @@ export default definePlugin({
 			initiallyVisible: false,
 			component: () => (
 				<ReaWorkflowTab
+					onClosed={handleTabClosed}
 					provider={provider}
 					store={store}
 					sendPrompt={sendPrompt}
@@ -236,6 +252,22 @@ export default definePlugin({
 			),
 		});
 
+		// 切会话 / 首次激活时按记录校正一次：宿主会把 attach 记录按工作区留着，
+		// 不校正的话「用户关掉的 tab」在下一个会话里又出现。
+		let reconciledCwd: string | null | undefined;
+		const reconcileTab = async (cwd: string | null): Promise<void> => {
+			currentCwd = cwd;
+			// 只在「换了工作区」时校正：conversation-changed 也会因切模型触发，
+			// 每次都调 setActivityTabVisible 会把用户刚从「+」添加的面板重新关掉。
+			if (reconciledCwd === cwd) return;
+			reconciledCwd = cwd;
+			ctx.ui.setActivityTabVisible(REA_TAB_ID, await wantsTabOpen(cwd));
+		};
+		void reconcileTab(null);
+		const conversationDisposable = ctx.conversation.on((event) => {
+			if (event.type === "conversation-changed") void reconcileTab(event.conversation.cwd);
+		});
+
 		// 输入栏 toggle：on 时把面板上栏 + 打开；off 时下栏。
 		// decoratePrompt 注入 REA 工作流指令，让下一条 prompt 自动进入逆向流程。
 		// label 取短名：宿主 actions 行是单行 nowrap，chip 太长会把同一行的其它插件挤到可视区外。
@@ -244,6 +276,7 @@ export default definePlugin({
 			label: ctx.i18n.t("action.openTab.label"),
 			scope_use: ["conversation", "project"],
 			onToggle: (active) => {
+				void rememberTabWanted(currentCwd, active);
 				if (active) {
 					ctx.ui.setActivityTabVisible(REA_TAB_ID, true);
 					ctx.ui.openActivityTab(REA_TAB_ID, { width: "max" });
@@ -261,6 +294,7 @@ export default definePlugin({
 		return {
 			async dispose(): Promise<void> {
 				for (const disposable of liveDisposables.reverse()) disposable.dispose();
+				conversationDisposable.dispose();
 				actionDisposable.dispose();
 				tabDisposable.dispose();
 				clearPluginContext(contextToken);
