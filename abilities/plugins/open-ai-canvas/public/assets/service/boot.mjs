@@ -5677,6 +5677,7 @@ function servePreparation(req, res) {
       const frame = publishCanvasCommand(command);
       sendJson(res, { ok: true, id: frame.id, viewers: canvasPageViewerCount() });
     }).catch((error) => {
+      if (res.writableEnded || req.destroyed) return;
       sendJson(
         res,
         { ok: false, code: error?.message === "body-too-large" ? "body-too-large" : "invalid-body" },

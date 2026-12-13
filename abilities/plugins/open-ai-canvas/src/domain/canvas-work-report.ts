@@ -1,20 +1,29 @@
 /**
- * 账本 → 工作汇报（ADR-0018 三）。
+ * 账本 → 工作汇报（ADR-0018）。
  *
  * 纯函数：同样的账本永远算出同一份汇报，所以「为什么显示 3 个节点」可以用单测回答。
- * 三种工具类别在这里各算各的：观察不计改动，生成额外统计任务，改动按节点去重。
+ *
+ * 汇报的主体是 **步骤流**：账本里每条动作按发生顺序成为一步，带工具、目标、状态。
+ * 卡片把它画成一条工作流（步骤 + 连线），而不是一堆计数——计数回答不了「做到哪一步了」。
+ * 三种工具类别各算各的：观察不计改动，生成额外统计任务，改动按节点去重。
  */
-import type { CanvasActionEntry, CanvasLedgerState } from "./canvas-action-ledger.ts";
+import type { CanvasActionEntry, CanvasActionStatus, CanvasLedgerState } from "./canvas-action-ledger.ts";
 import { NODE_ADDRESSING_TOOLS, type CanvasToolKind } from "./canvas-tool-kinds.ts";
 
-export interface WorkReportNode {
-	/** 去重键：真实节点 id，或 `call:<toolCallId>`（没有 id 的改动按一次计一处）。 */
+/** 汇报里的一步 = 账本里的一条动作。字段都是给界面直接用的，不做二次推断。 */
+export interface WorkStep {
+	/** 稳定键：toolCallId。重排/新增都不会让已渲染的步骤换身份。 */
 	key: string;
-	nodeId?: string;
-	title?: string;
-	nodeType?: string;
+	/** 从 1 开始的步号，按发生顺序。 */
+	index: number;
 	tool: string;
+	kind: CanvasToolKind;
+	status: CanvasActionStatus;
 	canvasId?: string;
+	nodeId?: string;
+	nodeType?: string;
+	title?: string;
+	error?: string;
 	at: number;
 }
 
@@ -37,15 +46,12 @@ export interface WorkReport {
 	nodes: number;
 	failed: number;
 	pending: number;
-	byTool: ReadonlyArray<{ tool: string; kind: CanvasToolKind; count: number }>;
-	/** 失败的调用（最多 3 条），仪表板只展示原文，不改写。 */
-	failures: ReadonlyArray<{ tool: string; title?: string; error?: string }>;
+	/** 按发生顺序排列的每一步（全量；界面自己决定折叠多少）。 */
+	steps: readonly WorkStep[];
 	canvases: readonly WorkReportCanvas[];
-	/** 最近动过的节点，新的在前。 */
-	recentNodes: readonly WorkReportNode[];
 	tasks: { running: number; done: number; failed: number };
 	lastAt: number | null;
-	/** 本轮最后一次画布调用；仪表板画在它对应的那张卡上。 */
+	/** 本轮最后一次画布调用；汇报卡画在它对应的那张卡上。 */
 	anchorToolCallId: string | null;
 	/** 本轮是否有任何画布动作。false 时 turn 卡不应占位。 */
 	hasActivity: boolean;
@@ -65,14 +71,27 @@ export function nodeKeysOf(entry: CanvasActionEntry): readonly string[] {
 	return [`call:${entry.toolCallId}`];
 }
 
+function stepOf(entry: CanvasActionEntry, index: number): WorkStep {
+	return {
+		key: entry.toolCallId,
+		index,
+		tool: entry.tool,
+		kind: entry.kind,
+		status: entry.status,
+		...(entry.canvasId ? { canvasId: entry.canvasId } : {}),
+		...(entry.nodeId ? { nodeId: entry.nodeId } : {}),
+		...(entry.nodeType ? { nodeType: entry.nodeType } : {}),
+		...(entry.title ? { title: entry.title } : {}),
+		...(entry.error ? { error: entry.error } : {}),
+		at: entry.at,
+	};
+}
+
 export function buildWorkReport(state: CanvasLedgerState): WorkReport {
-	const byTool = new Map<string, { tool: string; kind: CanvasToolKind; count: number }>();
 	const nodeKeys = new Set<string>();
 	const canvases = new Map<string, { actions: number; keys: Set<string> }>();
-	const recentNodes: WorkReportNode[] = [];
-	const seenNodeKeys = new Set<string>();
 	const tasks = { running: 0, done: 0, failed: 0 };
-	const failures: Array<{ tool: string; title?: string; error?: string }> = [];
+	const steps: WorkStep[] = [];
 	const anchor = state.entries.length > 0 ? state.entries[state.entries.length - 1] : null;
 
 	let actions = 0;
@@ -82,23 +101,12 @@ export function buildWorkReport(state: CanvasLedgerState): WorkReport {
 	let lastAt: number | null = null;
 
 	for (const entry of state.entries) {
+		steps.push(stepOf(entry, steps.length + 1));
+
 		if (entry.kind === "observe") observes += 1;
 		else actions += 1;
 
-		const counter = byTool.get(entry.tool) ?? { tool: entry.tool, kind: entry.kind, count: 0 };
-		counter.count += 1;
-		byTool.set(entry.tool, counter);
-
-		if (entry.status === "error") {
-			failed += 1;
-			if (failures.length < 3) {
-				failures.push({
-					tool: entry.tool,
-					...(entry.title ? { title: entry.title } : {}),
-					...(entry.error ? { error: entry.error } : {}),
-				});
-			}
-		}
+		if (entry.status === "error") failed += 1;
 		if (entry.status === "pending") pending += 1;
 		lastAt = lastAt === null ? entry.at : Math.max(lastAt, entry.at);
 
@@ -118,26 +126,7 @@ export function buildWorkReport(state: CanvasLedgerState): WorkReport {
 			else if (FAILED_TASK_STATES.has(status)) tasks.failed += 1;
 			else if (entry.status === "pending" || status) tasks.running += 1;
 		}
-
-		// 「最近动过的节点」只列能指名道姓的：有 id 或标题。观察类不进列表。
-		if (entry.kind !== "observe") {
-			const key = keys[0] ?? `call:${entry.toolCallId}`;
-			if (!seenNodeKeys.has(key) && (entry.nodeId || entry.title)) {
-				seenNodeKeys.add(key);
-				recentNodes.push({
-					key,
-					...(entry.nodeId ? { nodeId: entry.nodeId } : {}),
-					...(entry.title ? { title: entry.title } : {}),
-					...(entry.nodeType ? { nodeType: entry.nodeType } : {}),
-					...(entry.canvasId ? { canvasId: entry.canvasId } : {}),
-					tool: entry.tool,
-					at: entry.at,
-				});
-			}
-		}
 	}
-
-	recentNodes.sort((a, b) => b.at - a.at);
 
 	return {
 		turn: state.turn,
@@ -148,14 +137,12 @@ export function buildWorkReport(state: CanvasLedgerState): WorkReport {
 		nodes: nodeKeys.size,
 		failed,
 		pending,
-		byTool: [...byTool.values()].sort((a, b) => b.count - a.count),
-		failures,
+		steps,
 		canvases: [...canvases.entries()].map(([canvasId, value]) => ({
 			canvasId,
 			actions: value.actions,
 			nodes: value.keys.size,
 		})),
-		recentNodes: recentNodes.slice(0, 6),
 		tasks,
 		lastAt,
 		anchorToolCallId: anchor ? anchor.toolCallId : null,

@@ -37,6 +37,11 @@ Two facts decide almost every mistake made with this plugin:
 | Node vocabulary | `list_node_types`, `get_node_schema` — call before guessing metadata |
 | Generate | `run_generation` (one node), `run_nodes` (ordered, stops at first failure) |
 | Wait | `wait_for_task` — after a timeout, instead of polling `get_task` |
+| Stop | `cancel_task` — cheaper than waiting when the result is no longer wanted |
+| Budget | `get_account_quota`, `list_canvas_models` — check before a run that costs money |
+| Sync | `get_sync_status` — is the revision you read the one the backend holds |
+| Share | `share_canvas` — external action; confirm with the user, `revoke: true` to undo |
+| Workspace | `list_workspace_projects` → `list_workspace_units` (episodes/chapters) |
 | Show | `focus_canvas_node` — cursor + outline on one node |
 | Click in the page | `click_canvas` — by selector, visible text, or x/y |
 | Escape hatch | `apply_operations` for operation types no dedicated tool covers |

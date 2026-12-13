@@ -62,7 +62,8 @@ describe("canvas action ledger", () => {
 		const report = buildWorkReport(store.getState());
 		expect(report.actions).toBe(2);
 		expect(report.nodes).toBe(1);
-		expect(report.recentNodes).toHaveLength(1);
+		// 步骤流按发生顺序保留每一次调用，去重只作用于「涉及节点」。
+		expect(report.steps.map((step) => step.nodeId)).toEqual(["n1", "n1"]);
 	});
 
 	it("counts a mutation without a node id as one place, not a fake node", () => {
@@ -71,8 +72,8 @@ describe("canvas action ledger", () => {
 		started(store, "b", "add_node", { canvas_id: "c1", type: "text" });
 		const report = buildWorkReport(store.getState());
 		expect(report.nodes).toBe(2);
-		// 没有 id 的条目不能出现在「可定位」的节点列表里
-		expect(report.recentNodes.every((node) => node.nodeId === undefined)).toBe(true);
+		// 没有 id 的步骤不能伪造节点名：界面上也就不会有「定位」按钮
+		expect(report.steps.every((step) => step.nodeId === undefined)).toBe(true);
 	});
 
 	it("takes the workflow mapping as the touched-node set", () => {
@@ -98,7 +99,7 @@ describe("canvas action ledger", () => {
 		store.enrich("a", "Canvas rejected the request: 409 revision mismatch", "error");
 		const report = buildWorkReport(store.getState());
 		expect(report.failed).toBe(1);
-		expect(report.failures[0]?.error).toContain("409");
+		expect(report.steps[0]?.error).toContain("409");
 	});
 
 	it("splits generation tasks into running / done / failed", () => {

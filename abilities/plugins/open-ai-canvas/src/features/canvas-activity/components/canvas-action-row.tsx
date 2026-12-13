@@ -6,6 +6,7 @@ import type { CanvasActionEntry, CanvasActionStatus } from "../../../domain/canv
 import { canvasToolIdentity } from "../../../domain/canvas-tool-kinds.ts";
 import { StatusPill, type PillTone } from "../../../shared/components/status-pill.tsx";
 import { nodeTypeTint } from "../canvas-node-visuals.ts";
+import { toolLabel } from "../../../shared/formatters/tool-label.ts";
 
 /**
  * 非锚点的画布调用：单行动作行（ADR-0018 二）。
@@ -27,12 +28,6 @@ const STATUS_LABEL: Record<CanvasActionStatus, string> = {
 	error: "card.status.error",
 	cancelled: "card.status.cancelled",
 };
-
-export function toolLabel(t: (key: string) => string, tool: string): string {
-	const key = `card.tool.${tool}`;
-	const value = t(key);
-	return value === key ? tool : value;
-}
 
 export function actionTarget(entry: CanvasActionEntry | undefined): string | undefined {
 	if (!entry) return undefined;

@@ -94,6 +94,23 @@ describe("canvas tool call card", () => {
 		await waitFor(() => expect(screen.getByText("report.focus.noViewer")).toBeTruthy());
 	});
 
+	it("renders the turn as an ordered workflow with the running step marked", () => {
+		const ledger = createCanvasLedgerStore();
+		ledger.note({ type: "turn-start" });
+		ledger.note({ type: "tool-call-start", toolCallId: "a", toolName: `${PREFIX}add_node`, args: { canvas_id: "c1", node_id: "n1", type: "image", title: "Poster" } });
+		ledger.note({ type: "tool-call-end", toolCallId: "a", isError: false });
+		ledger.note({ type: "tool-call-start", toolCallId: "b", toolName: `${PREFIX}run_generation`, args: { canvas_id: "c1", node_id: "n1" } });
+		const cb = actions();
+		const { container } = render(
+			<CanvasToolCallCard toolCall={toolCall("b", "run_generation", { status: "pending" })} ledger={ledger} actions={cb} />,
+		);
+		// 两步都画出来，步号从 1 起
+		expect(container.textContent).toContain("1");
+		expect(container.textContent).toContain("2");
+		// 仍在跑的那一步有脉冲类，已完成的那一步没有
+		expect(container.querySelectorAll(".canvas-step-pulse")).toHaveLength(1);
+	});
+
 	it("opens the canvas from the dashboard footer", () => {
 		const ledger = createCanvasLedgerStore();
 		ledger.note({ type: "turn-start" });
