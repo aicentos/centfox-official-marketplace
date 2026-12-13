@@ -183,7 +183,18 @@ async function getSkill(port: CanvasApiPort, args: any): Promise<ToolResult> {
     return { isError: true, content: [{ type: "text", text: `Skill ${skillId} came back empty.` }] };
   }
 
-  const instruction = typeof data.instruction === "string" ? data.instruction : "";
+  // 真实上游（1.9.0）的 `/api/skills/{id}` **不带正文**：它只回元信息与文件清单，
+  // 正文在包内文件里。所以「详情里没有 instruction」时补一次 SKILL.md 读取——
+  // 否则 get_skill 会安静地返回空串（0.1.59 之前就是这样，用户看到"技能取不到内容"）。
+  let instruction = typeof data.instruction === "string" ? data.instruction : "";
+  if (!instruction) {
+    const body = await port.request("GET", skillPath(skillId, `/file?path=${encodeURIComponent("SKILL.md")}`));
+    if (!failure(body)) {
+      const payload = unwrap(body.body) ?? {};
+      const content = payload?.file?.content ?? payload?.content;
+      if (typeof content === "string") instruction = content;
+    }
+  }
   const maxChars = Number.isFinite(Number(args.max_chars)) && Number(args.max_chars) >= 0
     ? Math.floor(Number(args.max_chars))
     : DEFAULT_INSTRUCTION_CHARS;

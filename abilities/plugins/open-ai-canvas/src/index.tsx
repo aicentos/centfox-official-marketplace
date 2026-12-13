@@ -1,6 +1,7 @@
 import "./style.css";
 import { definePlugin } from "@astravia-org/plugin-sdk";
 import type { PluginContext } from "@astravia-org/plugin-sdk";
+import type { PluginToolCallSlotProps } from "@astravia-org/plugin-sdk";
 import type { Disposable } from "@astravia-org/plugin-sdk";
 import type { JSX } from "react";
 import { CanvasController } from "./runtime";
@@ -13,6 +14,9 @@ import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-pane
 import { CanvasView } from "./features/canvas-workspace/components/canvas-view";
 import { CanvasToolCallCard } from "./features/canvas-activity/components/canvas-tool-call-card";
 import { CanvasTurnSummary } from "./features/canvas-activity/components/canvas-turn-summary";
+import type { CanvasWorkReportActions } from "./features/canvas-activity/components/canvas-work-report-card";
+import { createCanvasLedgerStore } from "./domain/canvas-action-ledger";
+import { CANVAS_TOOL_NAMES } from "./domain/canvas-tool-kinds";
 
 /** 活动面板里的画布 tab id。 */
 const TAB_ID = "canvas";
@@ -20,25 +24,11 @@ const TAB_ID = "canvas";
 /**
  * 会话回复行里要换成卡片渲染的 MCP 工具。
  *
- * 宿主的工具名是 `mcp__<服务器名>__<工具名>`，所以这里只列工具名部分。
- * 没列到的工具保留宿主默认的一行结果——总比每行都塞一个空卡片好。
+ * 名单来自 `canvas-tool-kinds.ts`，且是**全部** 34 个画布工具（ADR-0018 二）：
+ * 锚点是「本轮最后一次画布调用」，只要有一个工具没注册，锚点就可能落在它身上，
+ * 而那张卡不存在——仪表板随之消失。名单分散在两处就一定会漏，所以只留一处。
  */
-const CARD_TOOL_NAMES = [
-	"add_node",
-	"update_node",
-	"delete_node",
-	"duplicate_node",
-	"connect_nodes",
-	"apply_workflow",
-	"apply_operations",
-	"run_generation",
-	"run_nodes",
-	"focus_canvas_node",
-	"click_canvas",
-	"get_canvas_snapshot",
-	"create_canvas_project",
-	"export_workflow",
-];
+const CARD_TOOL_NAMES = CANVAS_TOOL_NAMES;
 
 /**
  * 一次激活独占的资源。宿主升级插件时会先激活新版本、再拆旧版本，两段生命周期
@@ -105,6 +95,69 @@ export default definePlugin({
 			} catch (error) {
 				console.error(`[open-ai-canvas] ${what} 注册失败：`, error);
 			}
+		};
+
+		// 本轮动作账本（ADR-0018 一）：汇报的唯一数据源。按宿主的轮次事件切分，
+		// 时间窗不参与——「最近 30 分钟」不是「这一轮」。
+		const ledger = createCanvasLedgerStore();
+		let conversationId: string | null = null;
+		const conversationSubscription = ctx.conversation.on((event) => {
+			switch (event.type) {
+				case "turn-start":
+					ledger.note({ type: "turn-start" });
+					return;
+				case "turn-end":
+					ledger.note({ type: "turn-end" });
+					return;
+				case "tool-call-start":
+					ledger.note({
+						type: "tool-call-start",
+						toolCallId: event.toolCallId,
+						toolName: event.toolName,
+						args: event.args,
+					});
+					return;
+				case "tool-call-end":
+					ledger.note({ type: "tool-call-end", toolCallId: event.toolCallId, isError: event.isError });
+					return;
+				case "conversation-changed":
+					// 切会话即清空：上一本的条目属于上一段对话，算进这一轮就是错的。
+					if (event.conversation.id !== conversationId) {
+						conversationId = event.conversation.id;
+						ledger.reset();
+					}
+					return;
+				default:
+					return;
+			}
+		});
+		disposables.push(conversationSubscription);
+
+		// 汇报上的出口。定位走 shim 新增的 `POST /__canvas/agent/command`：这是界面
+		// 第一次能给画布页面下指令（此前只有 MCP 工具能），返回值是「几个页面在收」。
+		const reportActions: CanvasWorkReportActions = {
+			openCanvas: () => openCanvasTab(),
+			async focusNode(input) {
+				const base = controller.getViewUrl();
+				if (!base) return null;
+				try {
+					const response = await fetch(`${base}/__canvas/agent/command`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							type: "focus",
+							...(input.canvasId ? { canvasId: input.canvasId } : {}),
+							...(input.nodeId ? { nodeId: input.nodeId } : {}),
+							...(input.label ? { label: input.label } : {}),
+						}),
+					});
+					if (!response.ok) return null;
+					const data = (await response.json()) as { viewers?: number };
+					return typeof data.viewers === "number" ? data.viewers : null;
+				} catch {
+					return null;
+				}
+			},
 		};
 
 		safely("workspace-view", () => ctx.ui.registerWorkspaceView({
@@ -200,15 +253,18 @@ export default definePlugin({
 			return null;
 		});
 
-		// 会话里的可视化：把画布工具的 JSON 结果换成一张动作卡。
-		// 这是宿主唯一允许「插件渲染自己 agent 工具输出」的位置（ui.slot.tool-call）。
+		// 会话里的可视化：本轮最后一次画布调用渲染成工作汇报仪表板，其余渲染成单行动作行
+		// （ADR-0018 二）。这是宿主唯一允许「插件渲染自己 agent 工具输出」的位置。
 		if (ctx.permissions.has("ui.slot.tool-call")) {
 			for (const name of CARD_TOOL_NAMES) {
 				safely(`tool-call:${name}`, () =>
 					ctx.ui.registerToolCallSlot({
 						id: `open-ai-canvas:card:${name}`,
 						toolName: `mcp__open-ai-canvas__${name}`,
-						component: CanvasToolCallCard,
+						// 注册面只认识 toolCall；账本与出口从这里注入，卡片本身不碰 context。
+						component: function CanvasActionCard(props: PluginToolCallSlotProps): JSX.Element {
+							return <CanvasToolCallCard {...props} ledger={ledger} actions={reportActions} />;
+						},
 					}),
 				);
 			}
@@ -222,7 +278,7 @@ export default definePlugin({
 					// 宿主 fail-closed：不给 scope_use 就永远不挂载（这是"汇总卡不出现"的根因）。
 					scope_use: ["conversation", "project"],
 					component: function CanvasSummaryCard(): JSX.Element | null {
-						return <CanvasTurnSummary controller={controller} />;
+						return <CanvasTurnSummary ledger={ledger} actions={reportActions} />;
 					},
 				});
 		});

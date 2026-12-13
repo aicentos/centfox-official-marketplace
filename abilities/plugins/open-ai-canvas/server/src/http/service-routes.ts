@@ -24,7 +24,14 @@ import { BRIDGE, bridgeExecutorOnline } from "../bridge/host-model-bridge.ts";
 import { OVERLAY_PATH, OVERLAY_SCRIPT } from "../agent/agent-overlay-script.ts";
 import { OPEN_SHELL_PATH, openShellPage } from "./open-shell-page.ts";
 import { canvasPathFor, openTarget } from "../canvas/canvas-open-target.ts";
-import { activitySummary, agentActivityBacklog, subscribeAgentActivity, subscribeCanvasCommands } from "../agent/agent-activity-hub.ts";
+import {
+  activitySummary,
+  agentActivityBacklog,
+  canvasPageViewerCount,
+  publishCanvasCommand,
+  subscribeAgentActivity,
+  subscribeCanvasCommands,
+} from "../agent/agent-activity-hub.ts";
 
 export function sendJson(res, body, status = 200) {
   res.writeHead(status, {
@@ -33,6 +40,52 @@ export function sendJson(res, body, status = 200) {
     "Access-Control-Allow-Origin": "*",
   });
   res.end(JSON.stringify(body));
+}
+
+/**
+ * 读一个小 JSON body。
+ *
+ * 只在界面侧的新路由上用（ADR-0018 四）：指令很短，8KB 上限之外的一律拒掉，
+ * 免得一个畸形请求把 shim 的堆吃满。
+ */
+function readJsonBody(req, limit = 8 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error("body-too-large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+/** 只接受 focus：界面能下的指令就这一条，别的类型没有调用方，也就不开这个口子。 */
+function focusCommandOf(body) {
+  if (!body || typeof body !== "object" || body.type !== "focus") return null;
+  const text = (value) => (typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined);
+  const nodeId = text(body.nodeId);
+  const canvasId = text(body.canvasId);
+  const label = text(body.label);
+  if (!nodeId && !canvasId) return null;
+  return {
+    type: "focus" as const,
+    ...(canvasId ? { canvasId } : {}),
+    ...(nodeId ? { nodeId } : {}),
+    ...(label ? { label } : {}),
+  };
 }
 
 /** 目录占用（递归）；算不出来就返回 0，清理不该因为统计失败而中止。 */
@@ -193,6 +246,34 @@ export function servePreparation(req, res) {
     const query = new URLSearchParams(req.url.split("?")[1] ?? "");
     const minutes = Math.min(240, Math.max(1, Number(query.get("minutes")) || 30));
     sendJson(res, activitySummary(minutes * 60 * 1000));
+    return;
+  }
+
+  /**
+   * 界面 → 画布页面（ADR-0018 四）。
+   *
+   * 此前 publishCanvasCommand 只有 MCP 工具在用，会话里的卡片想「定位这个节点」没有
+   * 通路。这条路由把它接到界面上，并回传 viewers：0 表示没有页面在收，调用方必须
+   * 如实说「指令没人接」，而不是显示成功。
+   */
+  if (req.method === "POST" && req.url === "/__canvas/agent/command") {
+    void readJsonBody(req)
+      .then((body) => {
+        const command = focusCommandOf(body);
+        if (!command) {
+          sendJson(res, { ok: false, code: "invalid-command" }, 400);
+          return;
+        }
+        const frame = publishCanvasCommand(command);
+        sendJson(res, { ok: true, id: frame.id, viewers: canvasPageViewerCount() });
+      })
+      .catch((error) => {
+        sendJson(
+          res,
+          { ok: false, code: error?.message === "body-too-large" ? "body-too-large" : "invalid-body" },
+          400,
+        );
+      });
     return;
   }
 

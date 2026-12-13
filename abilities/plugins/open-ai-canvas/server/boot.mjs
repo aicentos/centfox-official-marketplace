@@ -2350,7 +2350,15 @@ async function getSkill(port2, args) {
   if (!data || typeof data !== "object") {
     return { isError: true, content: [{ type: "text", text: `Skill ${skillId} came back empty.` }] };
   }
-  const instruction = typeof data.instruction === "string" ? data.instruction : "";
+  let instruction = typeof data.instruction === "string" ? data.instruction : "";
+  if (!instruction) {
+    const body = await port2.request("GET", skillPath(skillId, `/file?path=${encodeURIComponent("SKILL.md")}`));
+    if (!failure(body)) {
+      const payload = unwrap(body.body) ?? {};
+      const content = payload?.file?.content ?? payload?.content;
+      if (typeof content === "string") instruction = content;
+    }
+  }
   const maxChars = Number.isFinite(Number(args.max_chars)) && Number(args.max_chars) >= 0 ? Math.floor(Number(args.max_chars)) : DEFAULT_INSTRUCTION_CHARS;
   const truncated = maxChars > 0 && instruction.length > maxChars;
   return ok({
@@ -5350,6 +5358,43 @@ function sendJson(res, body, status = 200) {
   });
   res.end(JSON.stringify(body));
 }
+function readJsonBody2(req, limit = 8 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error("body-too-large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+function focusCommandOf(body) {
+  if (!body || typeof body !== "object" || body.type !== "focus") return null;
+  const text2 = (value) => typeof value === "string" && value.trim().length > 0 ? value.trim() : void 0;
+  const nodeId = text2(body.nodeId);
+  const canvasId = text2(body.canvasId);
+  const label = text2(body.label);
+  if (!nodeId && !canvasId) return null;
+  return {
+    type: "focus",
+    ...canvasId ? { canvasId } : {},
+    ...nodeId ? { nodeId } : {},
+    ...label ? { label } : {}
+  };
+}
 function directorySize(dir) {
   let total = 0;
   try {
@@ -5471,6 +5516,24 @@ function servePreparation(req, res) {
     const query = new URLSearchParams(req.url.split("?")[1] ?? "");
     const minutes = Math.min(240, Math.max(1, Number(query.get("minutes")) || 30));
     sendJson(res, activitySummary(minutes * 60 * 1e3));
+    return;
+  }
+  if (req.method === "POST" && req.url === "/__canvas/agent/command") {
+    void readJsonBody2(req).then((body) => {
+      const command = focusCommandOf(body);
+      if (!command) {
+        sendJson(res, { ok: false, code: "invalid-command" }, 400);
+        return;
+      }
+      const frame = publishCanvasCommand(command);
+      sendJson(res, { ok: true, id: frame.id, viewers: canvasPageViewerCount() });
+    }).catch((error) => {
+      sendJson(
+        res,
+        { ok: false, code: error?.message === "body-too-large" ? "body-too-large" : "invalid-body" },
+        400
+      );
+    });
     return;
   }
   if (req.method === "GET" && req.url === "/__canvas/open-target") {

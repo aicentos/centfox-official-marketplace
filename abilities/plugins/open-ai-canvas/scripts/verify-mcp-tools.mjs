@@ -141,9 +141,11 @@ const server = http.createServer((req, res) => {
     const id = decodeURIComponent(rest[0]);
     if (rest.length === 1 && req.method === "GET") {
       if (id === "gone") return send(404, { code: 404, msg: "技能不存在或已删除" });
+      // 真实 1.9.0：详情**不带** instruction，正文只在包内文件里。
+      // 插件必须自己回落到 GET /api/skills/:id/file?path=SKILL.md。
       return send(200, { code: 0, msg: "ok", data: skillItem("分镜语法", {
         skillId: id,
-        instruction: "# " + id + String.fromCharCode(10) + "x".repeat(400),
+        instruction: "",
       }) });
     }
     if (rest[1] === "files") {
@@ -156,7 +158,9 @@ const server = http.createServer((req, res) => {
       const wantPath = query.get("path") || "";
       return send(200, { code: 0, msg: "ok", data: { file: {
         file: { path: wantPath, kind: "markdown", mimeType: "text/markdown", size: 12, sha256: "c" },
-        content: "content of " + wantPath,
+        content: wantPath === "SKILL.md"
+          ? "# yingce-shot-grammar" + String.fromCharCode(10) + "x".repeat(400)
+          : "content of " + wantPath,
         binary: false,
       } } });
     }
@@ -584,7 +588,7 @@ async function main() {
 
       const detail = textJson(await callTool(shim.base, "get_skill", { skill_id: "yingce-shot-grammar" })) ?? {};
       check(
-        "get_skill 取回 SKILL.md 正文",
+        "get_skill 在详情无正文时回落到 SKILL.md（真实上游形状）",
         typeof detail.instruction === "string" && detail.instruction.startsWith("# yingce-shot-grammar"),
         String(detail.instruction ?? "").slice(0, 40),
       );
