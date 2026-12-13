@@ -112,34 +112,57 @@ export default definePlugin({
 		// 本轮动作账本（ADR-0018 一）：汇报的唯一数据源。按宿主的轮次事件切分，
 		// 时间窗不参与——「最近 30 分钟」不是「这一轮」。
 		const ledger = createCanvasLedgerStore();
-		const conversationSubscription = ctx.conversation.on((event) => {
-			switch (event.type) {
-				case "turn-start":
-					ledger.note({ type: "turn-start" });
-					return;
-				case "turn-end":
-					ledger.note({ type: "turn-end" });
-					return;
-				case "tool-call-start":
-					ledger.note({
-						type: "tool-call-start",
-						toolCallId: event.toolCallId,
-						toolName: event.toolName,
-						args: event.args,
+		/**
+		 * 订阅会话事件需要 `agent.session.read`。把它包起来的原因不是「可能没有」，
+		 * 而是**一个可选能力的失败不能拖垮整次激活**：宿主的 `require()` 会抛错，
+		 * 而这一步排在所有插槽注册之前——抛了就等于侧栏、活动栏、输入栏全部消失，
+		 * 表现成「插件装了但什么都没有」。权限缺失时降级为无账本（只少汇报卡）。
+		 */
+		const subscribeConversation = (): Disposable => {
+			try {
+				return ctx.conversation.on((event) => {
+					switch (event.type) {
+						case "turn-start":
+							ledger.note({ type: "turn-start" });
+							return;
+						case "turn-end":
+							ledger.note({ type: "turn-end" });
+							return;
+						case "tool-call-start":
+							ledger.note({
+								type: "tool-call-start",
+								toolCallId: event.toolCallId,
+								toolName: event.toolName,
+								args: event.args,
+							});
+							return;
+						case "tool-call-end":
+							ledger.note({ type: "tool-call-end", toolCallId: event.toolCallId, isError: event.isError });
+							return;
+						case "conversation-changed":
+							// 切会话即换账本：上一本的条目属于上一段对话，算进这一轮就是错的。
+							ledger.note({ type: "conversation-changed", id: event.conversation.id });
+							return;
+						default:
+							return;
+					}
+				});
+			} catch (error) {
+				console.error("[open-ai-canvas] 会话事件订阅失败（缺 agent.session.read？）：", error);
+				try {
+					ctx.ui.notify({
+						title: "%name%",
+						message: "缺少 agent.session.read 权限：本轮工作汇报不可用",
+						variant: "warning",
+						error,
 					});
-					return;
-				case "tool-call-end":
-					ledger.note({ type: "tool-call-end", toolCallId: event.toolCallId, isError: event.isError });
-					return;
-				case "conversation-changed":
-					// 切会话即换账本：上一本的条目属于上一段对话，算进这一轮就是错的。
-					ledger.note({ type: "conversation-changed", id: event.conversation.id });
-					return;
-				default:
-					return;
+				} catch {
+					// notify 不可用时保持只写控制台。
+				}
+				return { dispose: () => undefined };
 			}
-		});
-		disposables.push(conversationSubscription);
+		};
+		disposables.push(subscribeConversation());
 
 		// 汇报上的出口。定位走 shim 新增的 `POST /__canvas/agent/command`：这是界面
 		// 第一次能给画布页面下指令（此前只有 MCP 工具能），返回值是「几个页面在收」。
