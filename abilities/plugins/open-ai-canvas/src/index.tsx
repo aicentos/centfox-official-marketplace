@@ -7,7 +7,7 @@ import type { JSX } from "react";
 import { CanvasController } from "./runtime";
 import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./domain/canvas-engagement";
 import { getCanvasSettings, loadCanvasSettings, rememberPanelLayout } from "./domain/canvas-settings";
-import { BRAND_ICON_DATA_URL, BRAND_MARK_DATA_URL } from "./brand-icon";
+import { BRAND_ICON_DATA_URL } from "./brand-icon";
 import { PluginChipIcon } from "./shared/components/plugin-chip-icon";
 import { VIEW_ID } from "./runtime-contract";
 import { CanvasTabPanel } from "./features/canvas-tab/components/canvas-tab-panel";
@@ -94,6 +94,18 @@ export default definePlugin({
 				if (disposable) disposables.push(disposable);
 			} catch (error) {
 				console.error(`[open-ai-canvas] ${what} 注册失败：`, error);
+				// 静默失败正是「插件装了但侧栏没有」最难查的原因：注册抛错只进控制台，
+				// 用户看不到任何提示，也分不清是权限没给还是参数不被接受。这里补一条 toast。
+				try {
+					ctx.ui.notify({
+						title: "%name%",
+						message: `插槽注册失败（${what}），相关界面不会出现`,
+						variant: "error",
+						error,
+					});
+				} catch {
+					// notify 自身不可用时保持只写控制台，不能因为报错再抛一次。
+				}
 			}
 		};
 
@@ -158,11 +170,12 @@ export default definePlugin({
 
 		safely("workspace-view", () => ctx.ui.registerWorkspaceView({
 			id: VIEW_ID,
-			// 侧栏导航项由宿主渲染，图标最终是 CSS `mask-image`，取的是不透明度。
-			// 所以必须用透明底的 mark.svg；带底色的 icon.svg 做 mask 会变成一整块实心方块。
-			// data: URL 也绕开了两个坑：插件 CSS 的 iconify 规则被 @scope 包住（管不到侧栏），
-			// 宿主那份 @source inline(…) 白名单又只覆盖内置插件。
-			icon: BRAND_MARK_DATA_URL,
+			// 宿主对 workspace view 的 `icon` **只接受 iconify class 字符串**
+			// （PluginWorkspaceViewContribution 注释原文），不认 ReactNode / data URL。
+			// 之前传 data:image/svg+xml;base64,… 被当成 class 名拼进 <span class>，
+			// 于是侧栏那一项既没有图标也没有可点的形状——表现就是「插件装了但侧栏没有」。
+			// 需要彩色图时用 `iconTint: false` + manifest 图标，而不是把 URL 塞进 icon。
+			icon: "icon-[solar--videocamera-record-bold]",
 			label: "%view.label%",
 			description: "%view.description%",
 			badge: { kind: "beta" },
