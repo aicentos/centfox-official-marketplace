@@ -133,9 +133,12 @@ check(
   report.blocked.some((item) => item.modelKey === "bare" && item.reason === "no-capability"),
 );
 check(
-  "非文本能力归为 blocked(not-text)",
-  report.blocked.some((item) => item.modelKey === "picture" && item.reason === "not-text"),
+  "能力与渠道不匹配归为 blocked(wrong-capability)",
+  report.blocked.some((item) => item.modelKey === "picture" && item.reason === "wrong-capability"),
 );
+// 图片渠道用同一套分类，只把期望能力换掉：同一个 picture 在图片渠道里应当可用。
+const imageReport = projection.classifyProjection(catalog, "ch-1", ["picture"], "image");
+check("图片渠道能认领图片能力", imageReport.usable.join(",") === "picture", imageReport.usable.join(","));
 check("目录里没有的归为 missing", report.missing.join(",") === "ghost", report.missing.join(","));
 
 const absent = projection.classifyProjection({ channels: [{ id: "other", models: [] }] }, "ch-1", ["usable"]);
@@ -153,6 +156,43 @@ check(
   projection.staleChannelModelKeys(["a", "b", "c"], ["b"]).join(",") === "a,c",
   projection.staleChannelModelKeys(["a", "b", "c"], ["b"]).join(","),
 );
+
+// --- 反方向：宿主图片模型 → 画布图片渠道（ADR-0021）---
+
+const hostProviders = [
+  {
+    id: "host-image",
+    displayName: "Host Image",
+    capabilities: [
+      { operation: "generate", kind: "image", aspectRatios: ["1:1"], models: [{ id: "gpt-image", displayName: "GPT Image", aspectRatios: ["1:1", "16:9"] }] },
+      { operation: "generate", kind: "video", models: [{ id: "sora" }] },
+    ],
+  },
+  { id: "compose-only", capabilities: [{ operation: "compose" }] },
+];
+const images = projection.selectHostImageModels(hostProviders);
+check("只挑 generate + image 能力的模型", images.length === 1 && images[0].modelKey === "host-image::gpt-image", JSON.stringify(images));
+check(
+  "模型身份是 provider::model，执行侧才还原得回去",
+  projection.splitMediaModelKey(images[0].modelKey).providerId === "host-image" &&
+    projection.splitMediaModelKey(images[0].modelKey).modelId === "gpt-image",
+);
+check(
+  "没有分隔符时整串按 providerId 处理（画布自有模型的老约定）",
+  projection.splitMediaModelKey("canvas-model").providerId === "canvas-model" &&
+    projection.splitMediaModelKey("canvas-model").modelId === undefined,
+);
+
+const imagePayload = projection.bridgeImageChannelModelPayload(images[0]);
+check("图片渠道模型声明 image 能力与 openai-image 协议",
+  imagePayload.capability === "image" && imagePayload.protocol === "openai-image",
+  `${imagePayload.capability}/${imagePayload.protocol}`);
+const imageCfg = imagePayload.capabilityConfig.image;
+check("默认比例来自模型声明且属于可选值",
+  imageCfg.size.default === "1:1" && imageCfg.size.values.includes(imageCfg.size.default),
+  JSON.stringify(imageCfg.size));
+check("单次只出 1 张，其它维度声明不支持",
+  imageCfg.maxOutputs === 1 && imageCfg.resolution.supported === false && imageCfg.quality.supported === false);
 
 if (failures.length > 0) {
   console.error(`\n[verify-channel-projection] ${failures.length} 个问题：`);

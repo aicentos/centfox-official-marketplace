@@ -8,7 +8,7 @@ import type { PluginContext, PluginServiceStatus } from "./runtime-contract";
 import { SERVICE_ID } from "./runtime-contract";
 import { BridgeExecutor } from "./features/canvas-workspace/bridge-executor";
 import { MediaJobExecutor } from "./features/canvas-workspace/media-job-executor";
-import { BridgeChannelError, provisionBridgeChannel } from "./domain/canvas-bridge-channel";
+import { BridgeChannelError, provisionBridgeChannel, provisionHostImageChannel } from "./domain/canvas-bridge-channel";
 import {
   CANVAS_MEDIA_PROVIDER_ID,
   readCanvasCatalog,
@@ -157,6 +157,10 @@ export interface BridgeState {
   hostVerified?: boolean;
   /** 上一次「让画布用上 Astravia 的模型」的读回结果（ADR-0015）：只算画布目录确认可用的。 */
   projection?: { requested: number; usable: number; blocked: number; missing: number; removed: number };
+  /** 图片渠道（宿主图片模型 → 画布）的读回结果（ADR-0021）。undefined 表示这次没跑。 */
+  imageProjection?: { requested: number; usable: number; blocked: number; missing: number };
+  /** 图片渠道同步失败的原因。文本渠道成功不代表图片成功，必须分开显示。 */
+  imageError?: string;
 }
 
 /** 同一个错误码的提示间隔：桥重试很密，不合并就会堆出几十条一样的气泡。 */
@@ -1206,9 +1210,36 @@ export class CanvasController {
       const probe = await this.probeState();
       const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
 	      const result = await provisionBridgeChannel(this.ctx, pinOrigin, { refreshAll: true });
+
+      // 反方向：宿主的图片模型 → 画布图片渠道（ADR-0021）。文本走 chat 协议，图片走
+      // openai-image，两条渠道分开；宿主没有图片 Provider 时一个模型都不写。
+      let imageResult: Awaited<ReturnType<typeof provisionHostImageChannel>> | undefined;
+      let imageError: string | undefined;
+      try {
+        const providers = await this.ctx.media.listProviders();
+        imageResult = await provisionHostImageChannel(this.ctx, pinOrigin, providers);
+      } catch (error) {
+        // 图片渠道失败不能拖垮文本渠道的结论：分开记，界面分开说。
+        imageError = error instanceof Error ? error.message : String(error);
+      }
+
       this.patchBridge({
         noticeKey: result.created ? "bridge.channelCreated" : "bridge.channelUpdated",
-        detail: `${result.usable.length}/${result.requested.length} usable · ${result.blocked.length} blocked · ${result.missing.length} missing`,
+        detail: [
+          `text ${result.usable.length}/${result.requested.length}`,
+          `image ${imageResult ? `${imageResult.usable.length}/${imageResult.requested.length}` : "n/a"}`,
+        ].join(" · "),
+        ...(imageError ? { imageError } : {}),
+        ...(imageResult
+          ? {
+              imageProjection: {
+                requested: imageResult.requested.length,
+                usable: imageResult.usable.length,
+                blocked: imageResult.blocked.length,
+                missing: imageResult.missing.length,
+              },
+            }
+          : {}),
         projection: {
           requested: result.requested.length,
           usable: result.usable.length,

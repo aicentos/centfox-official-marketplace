@@ -64,7 +64,7 @@ export interface BridgeChannelModelPayload {
   };
 }
 
-export type BlockedReason = "unavailable" | "not-text" | "no-capability";
+export type BlockedReason = "unavailable" | "wrong-capability" | "no-capability";
 
 export interface ProjectionReport {
   channelFound: boolean;
@@ -176,7 +176,12 @@ function channelsOf(raw: unknown): Record<string, unknown>[] {
  * 读回分类：画布 UI 用的就是这张目录，所以这里是唯一可信的「用户能看见了吗」。
  * 不猜状态码、不看自己刚发的 payload。
  */
-export function classifyProjection(raw: unknown, channelId: string, wanted: string[]): ProjectionReport {
+export function classifyProjection(
+  raw: unknown,
+  channelId: string,
+  wanted: string[],
+  capability: "text" | "image" = "text",
+): ProjectionReport {
   const channel = channelsOf(raw).find((item) => text(item.id) === channelId);
   if (!channel) return { channelFound: false, usable: [], blocked: [], missing: [...wanted] };
 
@@ -196,11 +201,11 @@ export function classifyProjection(raw: unknown, channelId: string, wanted: stri
       missing.push(modelKey);
       continue;
     }
-    if (text(row.capability) !== "text") {
-      blocked.push({ modelKey, reason: "not-text" });
+    if (text(row.capability) !== capability) {
+      blocked.push({ modelKey, reason: "wrong-capability" });
       continue;
     }
-    if (!record(row.capabilityConfig).text) {
+    if (!record(row.capabilityConfig)[capability]) {
       blocked.push({ modelKey, reason: "no-capability" });
       continue;
     }
@@ -217,4 +222,142 @@ export function classifyProjection(raw: unknown, channelId: string, wanted: stri
 export function staleChannelModelKeys(existingKeys: string[], wanted: string[]): string[] {
   const keep = new Set(wanted);
   return existingKeys.filter((key) => key && !keep.has(key));
+}
+
+// --- 反方向：宿主的图片模型 → 画布渠道（ADR-0021）---
+
+/** 图片渠道单独一条：渠道协议与文本不同，混在文本渠道里会让上游按 chat 协议发送。 */
+export const BRIDGE_IMAGE_CHANNEL_NAME = `${BRIDGE_CHANNEL_PREFIX}host-image`;
+export const BRIDGE_IMAGE_PROTOCOL = "openai-image";
+
+export interface HostImageModel {
+  /** `providerId::modelId`：画布只回一个字符串，执行侧要靠它还原成宿主的两段身份。 */
+  modelKey: string;
+  providerId: string;
+  modelId: string;
+  displayName: string;
+  aspectRatios: readonly string[];
+}
+
+export interface BridgeImageChannelModelPayload {
+  modelKey: string;
+  providerModelKey: string;
+  displayName: string;
+  channelLabel: string;
+  capability: "image";
+  protocol: string;
+  enabled: boolean;
+  billingMode: "fixed_request";
+  unitPriceMicrocredits: number;
+  priceConfigured: boolean;
+  capabilityConfig: {
+    version: number;
+    image: {
+      parameters: null;
+      references: { promptMaxChars: number; maxImages: number; maxImageBytes: number; maskSupported: boolean };
+      size: { parameter: string; values: string[]; default: string; allowCustom: boolean };
+      resolution: { supported: boolean; values: string[]; default: string };
+      quality: { supported: boolean; values: string[]; default: string };
+      responseFormat: { supported: boolean; default: string };
+      outputFormat: { supported: boolean; default: string };
+      transparentBackground: { supported: boolean; default: boolean };
+      maxOutputs: number;
+    };
+  };
+}
+
+export const MEDIA_KEY_SEPARATOR = "::";
+
+export function mediaModelKey(providerId: string, modelId: string): string {
+  return `${providerId}${MEDIA_KEY_SEPARATOR}${modelId}`;
+}
+
+export function splitMediaModelKey(value: string): { providerId: string; modelId?: string } {
+  const index = value.indexOf(MEDIA_KEY_SEPARATOR);
+  if (index <= 0) return { providerId: value };
+  const providerId = value.slice(0, index);
+  const modelId = value.slice(index + MEDIA_KEY_SEPARATOR.length);
+  return modelId ? { providerId, modelId } : { providerId };
+}
+
+/**
+ * 从宿主媒体 Provider 里挑出可生成的图片模型。
+ *
+ * 只挑 `operation: generate` 且带 `image` 能力的描述；模型清单缺省表示「provider 级能力」，
+ * 用 provider 自己做 modelId——宿主的 submit 接受这种写法。视频暂不投影（见 ADR-0021）：
+ * 时长/分辨率/操作集合的校验面比图片大，没验证过就不写进画布造成"点了必然失败"的条目。
+ */
+export function selectHostImageModels(
+  providers: ReadonlyArray<{
+    id: string;
+    displayName?: string;
+    capabilities?: ReadonlyArray<{
+      operation?: string;
+      kind?: string;
+      models?: ReadonlyArray<{ id?: string; displayName?: string; modes?: readonly string[]; aspectRatios?: readonly string[] }>;
+    }>;
+  }>,
+): HostImageModel[] {
+  const selected: HostImageModel[] = [];
+  const seen = new Set<string>();
+  for (const provider of providers) {
+    for (const capability of provider.capabilities ?? []) {
+      if (capability.operation !== "generate" || capability.kind !== "image") continue;
+      const models = Array.isArray(capability.models) && capability.models.length > 0 ? capability.models : [null];
+      for (const model of models) {
+        const modelId = model?.id ?? provider.id;
+        const modelKey = mediaModelKey(provider.id, modelId);
+        if (seen.has(modelKey)) continue;
+        seen.add(modelKey);
+        selected.push({
+          modelKey,
+          providerId: provider.id,
+          modelId,
+          displayName: model?.displayName ?? provider.displayName ?? modelId,
+          aspectRatios: Array.isArray(model?.aspectRatios) ? model.aspectRatios : [],
+        });
+      }
+    }
+  }
+  return selected;
+}
+
+/**
+ * 图片能力配置的最小合规形状（`model_capability_validate.go:validateImageCapabilityConfig`）：
+ * 默认尺寸必须属于可选值、单次 1 张、提示词上限在 1..1e6。其它维度一律声明不支持——
+ * 未声明的能力让画布隐藏对应控件，比写一个点不动的开关诚实。
+ */
+export function imageCapabilityConfig(model: Pick<HostImageModel, "aspectRatios">) {
+  const ratios = model.aspectRatios.filter((ratio) => /^\d+:\d+$/.test(ratio));
+  const preferred = ratios.includes("1:1") ? "1:1" : (ratios[0] ?? "1:1");
+  return {
+    version: 1,
+    image: {
+      parameters: null,
+      references: { promptMaxChars: 32_000, maxImages: 0, maxImageBytes: 0, maskSupported: false },
+      size: { parameter: "aspect_ratio", values: ratios.length > 0 ? ratios : ["1:1"], default: preferred, allowCustom: false },
+      resolution: { supported: false, values: [] as string[], default: "" },
+      quality: { supported: false, values: [] as string[], default: "" },
+      responseFormat: { supported: false, default: "" },
+      outputFormat: { supported: false, default: "" },
+      transparentBackground: { supported: false, default: false },
+      maxOutputs: 1,
+    },
+  };
+}
+
+export function bridgeImageChannelModelPayload(model: HostImageModel): BridgeImageChannelModelPayload {
+  return {
+    modelKey: model.modelKey,
+    providerModelKey: model.modelKey,
+    displayName: model.displayName,
+    channelLabel: BRIDGE_CHANNEL_LABEL,
+    capability: "image",
+    protocol: BRIDGE_IMAGE_PROTOCOL,
+    enabled: true,
+    billingMode: "fixed_request",
+    unitPriceMicrocredits: 0,
+    priceConfigured: true,
+    capabilityConfig: imageCapabilityConfig(model),
+  };
 }

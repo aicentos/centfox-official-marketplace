@@ -16,7 +16,7 @@ import { CanvasToolCallCard } from "./features/canvas-activity/components/canvas
 import { CanvasTurnSummary } from "./features/canvas-activity/components/canvas-turn-summary";
 import type { CanvasWorkReportActions } from "./features/canvas-activity/components/canvas-work-report-card";
 import { createCanvasLedgerStore } from "./domain/canvas-action-ledger";
-import { CANVAS_TOOL_NAMES } from "./domain/canvas-tool-kinds";
+import { CANVAS_TOOL_NAMES, canvasToolHostNames } from "./domain/canvas-tool-kinds";
 
 /** 活动面板里的画布 tab id。 */
 const TAB_ID = "canvas";
@@ -249,16 +249,18 @@ export default definePlugin({
 		// （ADR-0018 二）。这是宿主唯一允许「插件渲染自己 agent 工具输出」的位置。
 		if (ctx.permissions.has("ui.slot.tool-call")) {
 			for (const name of CARD_TOOL_NAMES) {
-				safely(`tool-call:${name}`, () =>
+				for (const [variant, hostName] of canvasToolHostNames(name).entries()) {
+				safely(`tool-call:${name}:${variant}`, () =>
 					ctx.ui.registerToolCallSlot({
-						id: `open-ai-canvas:card:${name}`,
-						toolName: `mcp__open-ai-canvas__${name}`,
+						id: `open-ai-canvas:card:${name}:${variant}`,
+						toolName: hostName,
 						// 注册面只认识 toolCall；账本与出口从这里注入，卡片本身不碰 context。
 						component: function CanvasActionCard(props: PluginToolCallSlotProps): JSX.Element {
 							return <CanvasToolCallCard {...props} ledger={ledger} actions={reportActions} />;
 						},
 					}),
 				);
+				}
 			}
 		}
 
@@ -313,8 +315,33 @@ export default definePlugin({
 			} else {
 				ctx.ui.setActivityTabVisible(TAB_ID, false);
 			}
-			void controller.ensureLoaded();
+			void loadStateAndMaybeStart();
 		}, 0);
+
+		/**
+		 * 读一次服务状态；**用过的机器上自动把服务拉起来**。
+		 *
+		 * 为什么必须在插件激活时做、而不是等面板打开：插件 MCP 是 service 类型，宿主在会话
+		 * 组装时才解析它，服务没就绪就「defer mcp contribution」（宿主日志原话）。团队会话
+		 * 不挂载插件 UI，没人点启动按钮，于是工具清单里永远没有 add_node——
+		 * 用户在团队里看到的就是「本轮没有挂载影策画布 MCP」。
+		 *
+		 * 只对「用过画布」的机器自动启动（tabPinned）：首次安装时不替用户决定下载 250 MB
+		 * 载荷；打开面板就上栏，让「自动激活并打开」这件事有可见结果，而不是静默。
+		 */
+		async function loadStateAndMaybeStart(): Promise<void> {
+			await controller.ensureLoaded();
+			const state = controller.getState();
+			// 已经在跑就不抢焦点：上栏状态上面已经恢复，打开面板是用户自己的选择。
+			if (state.phase === "running") return;
+			if (getCanvasSettings().tabPinned !== true) return;
+			if (state.phase === "installing" || state.phase === "starting" || state.phase === "stopping") return;
+			// 已安装但没跑：拉起服务，让宿主下一次组装会话时能拿到 MCP 贡献。
+			if (state.phase === "idle" || state.phase === "error") {
+				await controller.ensureRunning();
+				if (controller.getState().phase === "running") openCanvasTab();
+			}
+		}
 
 		// 整套资源建好后才入册：中途抛错不会留下半份注册。
 		const activation: Activation = {

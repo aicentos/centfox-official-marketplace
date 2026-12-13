@@ -8,8 +8,18 @@
  */
 export type CanvasToolKind = "mutate" | "generate" | "observe";
 
-/** 宿主里的工具名形如 `mcp__open-ai-canvas__add_node`。 */
+/**
+ * 宿主里的工具名形如 `mcp__<serverName>__<tool>`。
+ *
+ * 插件 provider 的 serverName 不是 manifest 里的 key，而是宿主拼出来的
+ * `plugin-<pluginId>-<localName>`（buildPluginMcpRuntimeName），所以真实前缀是
+ * `mcp__plugin-open-ai-canvas-open-ai-canvas__`。旧写法 `mcp__open-ai-canvas__`
+ * 永远匹配不到——这就是 tool-call 卡一张都没出现的原因。
+ *
+ * 两种都登记、解析只看最后一段：宿主改前缀时不至于再整片失联。
+ */
 export const CANVAS_TOOL_PREFIX = "mcp__open-ai-canvas__";
+export const CANVAS_TOOL_PREFIX_PLUGIN = "mcp__plugin-open-ai-canvas-open-ai-canvas__";
 
 export const CANVAS_TOOL_KINDS: Readonly<Record<string, CanvasToolKind>> = {
 	// 项目
@@ -98,9 +108,14 @@ export interface CanvasToolIdentity {
  * 但工具名本身是稳定标识，按「最后一段」匹配更耐改。
  */
 export function canvasToolIdentity(toolName: string): CanvasToolIdentity | null {
-	const bare = toolName.startsWith(CANVAS_TOOL_PREFIX)
-		? toolName.slice(CANVAS_TOOL_PREFIX.length)
-		: toolName;
+	if (!toolName.startsWith("mcp__")) return null;
+	// 工具名本身不含 `__`，所以最后一段就是工具名；前缀是什么都不影响。
+	const bare = toolName.split("__").pop() ?? "";
 	const kind = CANVAS_TOOL_KINDS[bare];
 	return kind ? { tool: bare, kind } : null;
+}
+
+/** 需要注册的宿主工具名：插件前缀 + 旧前缀，两个都挂，宿主升级不会整片失联。 */
+export function canvasToolHostNames(tool: string): readonly string[] {
+	return [`${CANVAS_TOOL_PREFIX_PLUGIN}${tool}`, `${CANVAS_TOOL_PREFIX}${tool}`];
 }

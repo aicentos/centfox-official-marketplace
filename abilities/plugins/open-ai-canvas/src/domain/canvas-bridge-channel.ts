@@ -16,10 +16,13 @@ import type { PluginContext } from "../runtime-contract";
 import {
   BRIDGE_CHANNEL_NAME,
   BRIDGE_CHANNEL_PREFIX,
+  BRIDGE_IMAGE_CHANNEL_NAME,
   bridgeChannelModelPayload,
   bridgeChannelPayload,
+  bridgeImageChannelModelPayload,
   classifyProjection,
   selectBridgeTextModels,
+  selectHostImageModels,
   staleChannelModelKeys,
 } from "./canvas-channel-projection";
 import type { BlockedReason } from "./canvas-channel-projection";
@@ -196,4 +199,106 @@ export async function provisionBridgeChannel(
     rejected,
     removed,
   };
+}
+
+/**
+ * 宿主的图片模型 → 画布图片渠道（ADR-0021）。
+ *
+ * 与文本渠道同一套三级写入（渠道 → 渠道模型 → 价格档），只是能力换成 image、协议换成
+ * openai-image。执行侧在插件里：画布按 OpenAI 语义 POST `/bridge/v1/images/generations`，
+ * shim 挂起作业，`MediaJobExecutor` 用 `ctx.media.submit` 真正生成。
+ *
+ * 与文本渠道分开建：渠道协议不同，混在一起上游会按 chat 协议发请求。
+ */
+export async function provisionHostImageChannel(
+  ctx: PluginContext,
+  baseUrl: string | undefined,
+  providers: Parameters<typeof selectHostImageModels>[0],
+): Promise<{ channelId: string; created: boolean; requested: string[]; usable: string[]; blocked: BridgeChannelResult["blocked"]; missing: string[]; rejected: BridgeChannelResult["rejected"]; removed: number }> {
+  if (!baseUrl) {
+    throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
+  }
+  const models = selectHostImageModels(providers);
+  const requested = models.map((model) => model.modelKey);
+  const result = {
+    channelId: "",
+    created: false,
+    requested,
+    usable: [] as string[],
+    blocked: [] as BridgeChannelResult["blocked"],
+    missing: [] as string[],
+    rejected: [] as BridgeChannelResult["rejected"],
+    removed: 0,
+  };
+  if (models.length === 0) return result;
+
+  const token = await bridgeToken(ctx);
+  const payload = {
+    ...bridgeChannelPayload(baseUrl, token),
+    name: BRIDGE_IMAGE_CHANNEL_NAME,
+  };
+  const existing = await bridgeRequest<ChannelListBody>(ctx, { path: "/bridge/admin/channels", method: "GET" });
+  const claimed = channelsOf(existing);
+  const current = claimed.find((channel) => channel.name === BRIDGE_IMAGE_CHANNEL_NAME);
+
+  let channelId: string;
+  if (current) {
+    const wantBaseUrl = payload.baseUrl.replace(/\/+$/, "");
+    if ((current.baseUrl ?? "").replace(/\/+$/, "") !== wantBaseUrl) {
+      await bridgeRequest(ctx, { path: `/bridge/admin/channels/${current.id}`, method: "PATCH", body: payload });
+    }
+    channelId = current.id;
+  } else {
+    const response = await bridgeRequest<{ data?: { channel?: CanvasChannel }; channel?: CanvasChannel }>(ctx, {
+      path: "/bridge/admin/channels",
+      method: "POST",
+      body: payload,
+    });
+    channelId = idOf(response);
+    result.created = true;
+    if (!channelId) {
+      throw new BridgeError("canvas-channel-write-failed", "canvas accepted the image channel but returned no id");
+    }
+  }
+  result.channelId = channelId;
+
+  const listedModels = await bridgeRequest<ChannelModelListBody>(ctx, {
+    path: `/bridge/admin/channels/${channelId}/models`,
+    method: "GET",
+  });
+  const existingModels = channelModelsOf(listedModels);
+  const existingByKey = new Map(existingModels.map((model) => [model.modelKey, model.id]));
+
+  for (const model of models) {
+    const row = existingModels.find((item) => item.modelKey === model.modelKey);
+    if (row && row.enabled !== false) continue;
+    const body = bridgeImageChannelModelPayload(model);
+    try {
+      if (row) {
+        await bridgeRequest(ctx, { path: `/bridge/admin/channels/${channelId}/models/${row.id}`, method: "PATCH", body });
+      } else {
+        await bridgeRequest(ctx, { path: `/bridge/admin/channels/${channelId}/models`, method: "POST", body });
+      }
+    } catch (error) {
+      result.rejected.push({ modelKey: model.modelKey, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  for (const key of staleChannelModelKeys(existingModels.map((model) => model.modelKey), requested)) {
+    const id = existingByKey.get(key);
+    if (!id) continue;
+    try {
+      await bridgeRequest(ctx, { path: `/bridge/admin/channels/${channelId}/models/${id}`, method: "DELETE" });
+      result.removed += 1;
+    } catch {
+      // 删不掉不算失败：下次同步还会再试。
+    }
+  }
+
+  const catalog = await bridgeRequest<unknown>(ctx, { path: "/api/model-catalog", method: "GET" });
+  const report = classifyProjection(catalog, channelId, requested, "image");
+  result.usable = report.usable;
+  result.blocked = report.blocked;
+  result.missing = report.missing;
+  return result;
 }

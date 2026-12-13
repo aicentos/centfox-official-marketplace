@@ -9,6 +9,7 @@
  */
 import type { PluginContext } from "@astravia-org/plugin-sdk";
 import { bridgeAuthHeaders, serviceBaseUrl } from "../../domain/canvas-bridge-client";
+import { splitMediaModelKey } from "../../domain/canvas-channel-projection";
 
 export interface HostMediaJob {
   id: string;
@@ -75,11 +76,15 @@ export class MediaJobExecutor {
 
   private async run(job: HostMediaJob, base: string, auth: Record<string, string>): Promise<void> {
     try {
+      // 画布回传的 model 是 `providerId::modelId`（ADR-0021）：宿主 submit 需要两段身份。
+      // 没有分隔符时按旧约定把整串当 providerId——画布自己的模型注册走的就是那条路。
+      const identity = splitMediaModelKey(job.model);
       const submitted = await this.ctx.media.submit({
         kind: job.kind === "video" ? "video" : "image",
         mode: job.kind === "video" ? "text-to-video" : "text-to-image",
         prompt: job.prompt,
-        providerId: job.model,
+        providerId: identity.providerId,
+        ...(identity.modelId ? { modelId: identity.modelId } : {}),
         ...(job.size ? { size: job.size } : {}),
         ...(job.seconds ? { durationSeconds: job.seconds } : {}),
       } as Parameters<PluginContext["media"]["submit"]>[0]);
