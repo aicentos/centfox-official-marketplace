@@ -30,6 +30,9 @@ export function CanvasBridgePanel({
 	const counts = bridge.counts;
 	const projection = bridge.projection;
 	const registered = bridge.mediaRegistered;
+	// 反方向的读回（ADR-0021）：只在真的同步过之后才有值，没同步时按「未同步」说。
+	const imageProjection = bridge.imageProjection;
+	const imageError = bridge.imageError;
 	/**
 	 * 「已接入」以宿主读回为准，不是以发出去的条数为准。
 	 *
@@ -115,8 +118,21 @@ export function CanvasBridgePanel({
 							</Button>
 						) : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.hostToCanvasTitle")} description={t("bridge.hostToCanvasBody")}>
-						<MetricPill value={t("bridge.hostToCanvasState")} tone="muted" />
+					{/* 反方向已经是「图片已支持」：状态要分开写，不能再用一句「未支持」盖住
+					    已经能用的能力（那是把真实能力说成没有，比夸大更难被发现）。 */}
+					<SettingRow
+						title={t("bridge.hostToCanvasTitle")}
+						description={
+							imageProjection
+								? t("bridge.hostToCanvasSynced", { usable: imageProjection.usable, requested: imageProjection.requested })
+								: t("bridge.hostToCanvasBody")
+						}
+					>
+						<MetricPill
+							value={t("bridge.hostToCanvasState", { count: imageProjection?.usable ?? 0 })}
+							tone={imageProjection && imageProjection.usable > 0 ? "success" : "muted"}
+						/>
+						{imageError ? <MetricPill value={imageError} tone="danger" /> : null}
 					</SettingRow>
 				</div>
 			</section>

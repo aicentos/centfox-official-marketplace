@@ -533,12 +533,102 @@ const SCRIPT = `(function () {
 
   // 供诊断面板/控制台查看：光标有没有挂上、有没有收到过事件。
   w.__openAiCanvasAgentState = function () {
-    return { mounted: !!host, placed: placed, cursorVisible: !!cursorEl && cursorEl.style.opacity !== "0" };
+    return {
+      mounted: !!host,
+      placed: placed,
+      cursorVisible: !!cursorEl && cursorEl.style.opacity !== "0",
+      compact: compactMarks.length,
+    };
   };
+
+  /**
+   * 窄宽下的顶部栏防换行（ADR-0023）。
+   *
+   * 画布顶栏在活动面板里被拖窄时，创作 / 时间线 这类标签会折成两行、挤压彼此。
+   * 上游 CSS 允许换行，我们没有它的构建钩子，所以只能做**精确的最小干预**：
+   *   1. 只看视口顶部 180px 内的元素；
+   *   2. 用 Range 统计一段文字实际渲染成几行（rectCount > 1 才是真的换行，
+   *      scrollWidth 判断不了换行）；
+   *   3. 只给确实换行的元素加 "white-space:nowrap"，并用属性记下来，放宽后原样撤回。
+   * 不用全局 nowrap 规则：那会把正文段落也一并毁掉。
+   */
+  var compactMarks = [];
+  var compactTimer = 0;
+
+  function textLineCount(el) {
+    try {
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var rects = range.getClientRects();
+      if (!rects || rects.length === 0) return 0;
+      // 同一个盒子的多行会给出多个 rect；水平并排的片段要去重，按 top 计数。
+      var tops = {};
+      for (var i = 0; i < rects.length; i += 1) {
+        if (rects[i].width < 1 || rects[i].height < 1) continue;
+        tops[Math.round(rects[i].top)] = true;
+      }
+      return Object.keys(tops).length;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function relaxCompact() {
+    for (var i = 0; i < compactMarks.length; i += 1) {
+      var el = compactMarks[i];
+      el.style.whiteSpace = "";
+      el.removeAttribute("data-oac-nowrap");
+    }
+    compactMarks = [];
+  }
+
+  function compactHeader() {
+    if (!w.innerWidth || w.innerWidth >= 1000) {
+      relaxCompact();
+      return;
+    }
+    relaxCompact();
+    var candidates = document.body ? document.body.querySelectorAll("header *, [role='tablist'] *, nav *") : [];
+    for (var i = 0; i < candidates.length; i += 1) {
+      var el = candidates[i];
+      if (!el || el.nodeType !== 1) continue;
+      var rect = el.getBoundingClientRect();
+      // 只看顶栏区：画布顶栏高度有限，正文标题区不在这个范围内。
+      if (rect.top > 180 || rect.height < 8 || rect.width < 8) continue;
+      if (!el.firstChild || el.childElementCount > 3) continue;
+      if (textLineCount(el) < 2) continue;
+      el.style.whiteSpace = "nowrap";
+      el.setAttribute("data-oac-nowrap", "1");
+      compactMarks.push(el);
+    }
+  }
+
+  function scheduleCompact() {
+    if (compactTimer) clearTimeout(compactTimer);
+    compactTimer = w.setTimeout(function () {
+      compactTimer = 0;
+      compactHeader();
+    }, 180);
+  }
 
   function boot() {
     parkCursor();
     connect();
+    scheduleCompact();
+    // 面板被拖动改宽时也要重算；ResizeObserver 不存在就退回 resize。
+    try {
+      if (w.ResizeObserver && document.documentElement) {
+        new w.ResizeObserver(scheduleCompact).observe(document.documentElement);
+      } else {
+        w.addEventListener("resize", scheduleCompact);
+      }
+    } catch (e) {
+      w.addEventListener("resize", scheduleCompact);
+    }
+    // 上游是 SPA：路由切换会重建顶栏，DOM 变了要重新判定。节流在 scheduleCompact 里。
+    try {
+      new w.MutationObserver(scheduleCompact).observe(document.body, { childList: true, subtree: true });
+    } catch (e) {}
   }
 
   if (document.readyState === "loading") {
