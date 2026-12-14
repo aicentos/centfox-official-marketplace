@@ -962,7 +962,7 @@ var MCP_TOOLS = [
   },
   {
     name: "click_canvas",
-    description: "Click inside the canvas page (selector / text / x,y) and show it. Canvas page only.",
+    description: "Click inside the open canvas page (selector / visible text / x,y) and show an accurate cursor. Prefer one click per UI step: after clicking wait for the page to react before the next click, and never repeat the same click rapidly. Pass a short Chinese label (e.g. 点击 时间线) so the on-screen dock reads naturally. Canvas page only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -971,7 +971,7 @@ var MCP_TOOLS = [
         text: { type: "string", description: "Visible label to match when you do not know the DOM" },
         x: { type: "number", description: "Viewport x when clicking a bare coordinate" },
         y: { type: "number", description: "Viewport y when clicking a bare coordinate" },
-        label: { type: "string", description: "Short text shown next to the cursor" }
+        label: { type: "string", description: "Short Chinese action label shown in the cursor HUD and bottom dock, e.g. 点击 时间线" }
       },
       required: []
     }
@@ -4970,6 +4970,33 @@ var SCRIPT = `(function () {
   // 用户自己在用鼠标时不画虚拟指针：两个指针同屏只会互相干扰。
   var userActiveUntil = 0;
   var idleTimer = 0;
+  var dockEl = null;
+  var dockText = null;
+  var dockSteps = null;
+  var dockFollow = true;
+  var dockCollapsed = false;
+  var lastClickAt = 0;
+
+  var TOOL_LABELS = {
+    add_node: "新增节点", update_node: "修改节点", delete_node: "删除节点", duplicate_node: "复制节点",
+    connect_nodes: "连线", delete_connection: "删除连线", list_connections: "查看连线",
+    apply_workflow: "套用工作流", apply_operations: "批量操作", export_workflow: "导出工作流",
+    run_generation: "执行生成", run_nodes: "顺序生成", wait_for_task: "等待任务", get_task: "查看任务",
+    cancel_task: "取消任务", list_canvas_projects: "查看画布列表", get_canvas_project: "读取画布",
+    create_canvas_project: "新建画布", delete_canvas_project: "删除画布",
+    list_node_types: "查看节点类型", get_node_schema: "查看节点结构",
+    focus_canvas_node: "定位节点", click_canvas: "点击页面", get_canvas_snapshot: "读取画布快照",
+    get_canvas_state: "读取画布状态", list_canvas_models: "查看可用模型", get_account_quota: "查看额度",
+    get_sync_status: "查看同步状态", share_canvas: "分享画布", list_workspace_projects: "查看工作区",
+    list_workspace_units: "查看单元", list_assets: "查看素材", list_skills: "查看技能",
+    get_skill: "读取技能", list_skill_files: "查看技能文件", read_skill_file: "读取技能文件",
+    search_skill_files: "搜索技能", list_added_skills: "查看已加技能", set_skill_added: "增删技能",
+    list_skill_presets: "查看技能预设"
+  };
+
+  function toolNameZh(tool) {
+    return TOOL_LABELS[tool] || "画布操作";
+  }
 
   function box(style, html) {
     var el = document.createElement("div");
@@ -5002,7 +5029,43 @@ var SCRIPT = `(function () {
         "transition:opacity .18s ease;"
     );
 
+    dockEl = box(
+      "position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:none;" +
+        "align-items:center;gap:10px;max-width:min(560px,92vw);padding:7px 10px 7px 12px;border-radius:999px;" +
+        "background:rgba(17,20,28,.86);color:#fff;backdrop-filter:blur(14px);" +
+        "-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);" +
+        "box-shadow:0 12px 34px rgba(0,0,0,.42),0 0 0 1px rgba(34,211,238,.12) inset;" +
+        "font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
+        "pointer-events:auto;user-select:none;transition:opacity .2s ease,transform .2s ease;opacity:0;"
+    );
+    dockEl.innerHTML =
+      '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#22d3ee;box-shadow:0 0 10px #22d3ee;flex:0 0 auto;"></span>' +
+      '<span style="font-weight:600;white-space:nowrap;">影策智能体</span>' +
+      '<span data-text style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;"></span>' +
+      '<span data-steps style="color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;"></span>' +
+      '<button data-follow type="button" style="cursor:pointer;border:1px solid rgba(34,211,238,.5);background:rgba(34,211,238,.16);color:#7dd3fc;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">跟随中</button>' +
+      '<button data-min type="button" style="cursor:pointer;border:none;background:rgba(255,255,255,.1);color:#e2e8f0;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">收起</button>';
+    dockText = dockEl.querySelector("[data-text]");
+    dockSteps = dockEl.querySelector("[data-steps]");
+    var followBtn = dockEl.querySelector("[data-follow]");
+    var minBtn = dockEl.querySelector("[data-min]");
+    if (followBtn) followBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      dockFollow = !dockFollow;
+      followBtn.textContent = dockFollow ? "跟随中" : "已暂停";
+      followBtn.style.borderColor = dockFollow ? "rgba(34,211,238,.5)" : "rgba(255,255,255,.25)";
+      followBtn.style.background = dockFollow ? "rgba(34,211,238,.16)" : "rgba(255,255,255,.08)";
+      followBtn.style.color = dockFollow ? "#7dd3fc" : "#cbd5e1";
+    });
+    if (minBtn) minBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      dockCollapsed = !dockCollapsed;
+      if (dockText) dockText.style.display = dockCollapsed ? "none" : "";
+      if (dockSteps) dockSteps.style.display = dockCollapsed ? "none" : "";
+      minBtn.textContent = dockCollapsed ? "展开" : "收起";
+    });
     shadow.appendChild(rippleLayer);
+    shadow.appendChild(dockEl);
     shadow.appendChild(cursorEl);
     shadow.appendChild(hudEl);
     document.documentElement.appendChild(host);
@@ -5132,8 +5195,21 @@ var SCRIPT = `(function () {
     if (!frame) frame = w.requestAnimationFrame(paint);
   }
 
+  function dockShow(text) {
+    if (!dockEl) return;
+    if (dockText) dockText.textContent = text;
+    if (dockSteps) dockSteps.textContent = "";
+    dockEl.style.display = "flex";
+    w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+  }
+
   function hud(text) {
     if (!hudEl) return;
+    if (dockText && dockFollow) dockText.textContent = text;
+    if (dockEl && dockEl.style.display === "none") {
+      dockEl.style.display = "flex";
+      w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+    }
     hudEl.textContent = text;
     hudEl.style.opacity = "1";
     clearTimeout(hudTimer);
@@ -5216,9 +5292,9 @@ var SCRIPT = `(function () {
   }
 
   function label(event) {
-    var text = event.tool;
-    if (event.title) text += " \\u00b7 " + event.title;
-    if (event.phase === "settle") text += event.ok === false ? " \\u2717" : " \\u2713";
+    var text = toolNameZh(event.tool);
+    if (event.title) text += " · " + event.title;
+    if (event.phase === "settle") text += event.ok === false ? " ✗" : " ✓";
     return text;
   }
 
@@ -5257,31 +5333,42 @@ var SCRIPT = `(function () {
     }
   }
 
-  // 按可见文字找一个可点元素：智能体不知道深层 DOM，但知道界面上写着什么。
+  // 按可见文字找一个可点元素：优先精确匹配、最内层、可见且可接收指针的元素。
   function findByText(text) {
     var wanted = String(text || "").trim();
     if (!wanted) return null;
-    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
-    var exact = null;
-    var partial = null;
+    var nodes = document.querySelectorAll(
+      'button, [role="button"], a, [role="tab"], [role="menuitem"], [aria-label], [title], li, span, div'
+    );
+    var best = null;
     for (var i = 0; i < nodes.length; i += 1) {
       var node = nodes[i];
-      var label = (node.innerText || "").trim();
-      if (!label || label.length > 80 || label.indexOf(wanted) < 0) continue;
+      var labels = [
+        (node.innerText || "").trim(),
+        (node.getAttribute && (node.getAttribute("aria-label") || "")).trim(),
+        (node.getAttribute && (node.getAttribute("title") || "")).trim()
+      ];
+      var matchRank = -1;
+      for (var l = 0; l < labels.length; l += 1) {
+        var label = labels[l];
+        if (!label || label.length > 80) continue;
+        if (label === wanted) { matchRank = 3; break; }
+        if (label.indexOf(wanted) === 0) matchRank = Math.max(matchRank, 2);
+        else if (label.indexOf(wanted) > 0) matchRank = Math.max(matchRank, 1);
+      }
+      if (matchRank < 0) continue;
       var rect = node.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       if (rect.bottom < 0 || rect.right < 0 || rect.top > w.innerHeight || rect.left > w.innerWidth) continue;
+      var style = w.getComputedStyle(node);
+      if (style.pointerEvents === "none" || style.visibility === "hidden" || style.display === "none") continue;
       // 取最内层那个：外层容器也含同样的文字，点它只会点到空白。
       if (node.querySelector && node.querySelector("button, a, [role='button']")) continue;
       var area = rect.width * rect.height;
-      var candidate = { node: node, area: area };
-      if (label === wanted) {
-        if (!exact || area < exact.area) exact = candidate;
-      } else if (!partial || area < partial.area) {
-        partial = candidate;
-      }
+      var score = matchRank * 1000000 - area;
+      if (!best || score > best.score) best = { node: node, score: score };
     }
-    return (exact || partial || {}).node || null;
+    return best ? best.node : null;
   }
 
   function centerOf(node) {
@@ -5320,34 +5407,61 @@ var SCRIPT = `(function () {
       point = { x: Math.round(spec.x), y: Math.round(spec.y) };
     }
     if (!point) return null;
-    // 用 elementFromPoint 复核：目标可能被浮层盖住，点中心不一定落到它身上。
-    var hit = document.elementFromPoint(point.x, point.y);
-    if (node && hit && hit !== node && !node.contains(hit) && !hit.contains(node)) {
-      var nr = node.getBoundingClientRect();
-      var hx = Math.min(Math.max(point.x, nr.left + 4), nr.right - 4);
-      var hy = Math.min(Math.max(point.y, nr.top + 4), nr.bottom - 4);
-      point = { x: Math.round(hx), y: Math.round(hy) };
-      node = document.elementFromPoint(point.x, point.y) || node;
+
+    if (node && typeof node.scrollIntoView === "function") {
+      try { node.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) {}
     }
-    return { x: point.x, y: point.y, node: node || hit };
+
+    function hitsTarget(x, y, target) {
+      var el = document.elementFromPoint(x, y);
+      if (!el) return null;
+      if (!target) return el;
+      if (el === target || target.contains(el) || el.contains(target)) return el;
+      return null;
+    }
+
+    if (node) {
+      var nr = node.getBoundingClientRect();
+      // 在元素内部按 5x5 网格找真正能命中的像素点：中心被浮层盖住时换一个点。
+      var fractions = [0.5, 0.35, 0.65, 0.2, 0.8];
+      for (var fi = 0; fi < fractions.length; fi += 1) {
+        for (var fj = 0; fj < fractions.length; fj += 1) {
+          var px = Math.round(nr.left + nr.width * fractions[fi]);
+          var py = Math.round(nr.top + nr.height * fractions[fj]);
+          if (px < 0 || py < 0 || px > w.innerWidth || py > w.innerHeight) continue;
+          var hit = hitsTarget(px, py, node);
+          if (hit) return { x: px, y: py, node: hit, anchor: node };
+        }
+      }
+      // 全被遮挡：退回中心点与元素本身（可能被别的组件覆盖，但坐标仍指对位置）。
+      return { x: point.x, y: point.y, node: node, anchor: node };
+    }
+    return { x: point.x, y: point.y, node: document.elementFromPoint(point.x, point.y) };
   }
 
   function dispatchClick(point, node) {
     var hit = document.elementFromPoint(point.x, point.y);
-    var target = node || hit;
+    var target = hit || node;
     if (!target) return;
-    var types = ["pointerover", "pointerenter", "pointerdown", "mousedown", "pointerup", "mouseup", "click"];
-    for (var i = 0; i < types.length; i += 1) {
-      var type = types[i];
-      var Ctor = type.indexOf("pointer") === 0 ? w.PointerEvent : w.MouseEvent;
-      try {
-        target.dispatchEvent(
-          new Ctor(type, { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0, buttons: type.indexOf("down") >= 0 ? 1 : 0 })
-        );
-      } catch (e) {}
+    var base = { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0 };
+    var downTypes = ["pointerdown", "mousedown"];
+    var upTypes = ["pointerup", "mouseup"];
+    for (var i = 0; i < downTypes.length; i += 1) {
+      var dt = downTypes[i];
+      var DC = dt.indexOf("pointer") === 0 ? w.PointerEvent : w.MouseEvent;
+      try { target.dispatchEvent(new DC(dt, Object.assign({}, base, { buttons: 1 }))); } catch (e) {}
     }
+    for (var j = 0; j < upTypes.length; j += 1) {
+      var ut = upTypes[j];
+      var UC = ut.indexOf("pointer") === 0 ? w.PointerEvent : w.MouseEvent;
+      try { target.dispatchEvent(new UC(ut, Object.assign({}, base, { buttons: 0 }))); } catch (e) {}
+    }
+    // 只触发一次 click：再调 target.click() 会派发第二个 click，按钮被点两次、
+    // 页面在选中/未选中之间来回跳——用户看到的就是“一直在同一个页面跳动”。
     if (typeof target.click === "function") {
       try { target.click(); } catch (e) {}
+    } else {
+      try { target.dispatchEvent(new w.MouseEvent("click", base)); } catch (e) {}
     }
   }
 
@@ -5396,6 +5510,7 @@ var SCRIPT = `(function () {
 
   function runCommand(command) {
     if (!command || typeof command.type !== "string") return;
+    if (command.type === "click" && Date.now() - lastClickAt < 500) return;
     if (command.type === "toast") {
       mount();
       hud(String(command.text || ""));
@@ -5447,8 +5562,22 @@ var SCRIPT = `(function () {
         }
         // 先让光标沿弧线走到目标，到了再按下与点击：先点后移会让人以为点错了位置。
         moveTo(resolved.x, resolved.y);
+        // 目标高亮框：让用户在看点击前就知道「要点的是这个」。
+        if (resolved.anchor) {
+          var ar = resolved.anchor.getBoundingClientRect();
+          var ring = box(
+            "position:absolute;left:0;top:0;border-radius:8px;border:2px solid #22d3ee;opacity:.95;" +
+              "width:" + Math.max(8, Math.round(ar.width + 6)) + "px;height:" + Math.max(8, Math.round(ar.height + 6)) + "px;" +
+              "transform:translate3d(" + Math.round(ar.left - 3) + "px," + Math.round(ar.top - 3) + "px,0);" +
+              "box-shadow:0 0 0 3px rgba(34,211,238,.22);transition:opacity .35s ease;"
+          );
+          rippleLayer.appendChild(ring);
+          w.setTimeout(function () { ring.style.opacity = "0"; }, 900);
+          w.setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 1300);
+        }
         var delay = reduced ? 30 : moveDuration + 40;
         w.setTimeout(function () {
+          lastClickAt = Date.now();
           pressCursor();
           dispatchClick(resolved, resolved.node);
           ripple(resolved.x, resolved.y, true);

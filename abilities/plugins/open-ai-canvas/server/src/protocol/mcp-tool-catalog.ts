@@ -210,7 +210,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "click_canvas",
-    description: "Click inside the canvas page (selector / text / x,y) and show it. Canvas page only.",
+    description: "Click inside the open canvas page (selector / visible text / x,y) and show an accurate cursor. Prefer one click per UI step: after clicking wait for the page to react before the next click, and never repeat the same click rapidly. Pass a short Chinese label (e.g. 点击 时间线) so the on-screen dock reads naturally. Canvas page only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -219,7 +219,7 @@ export const MCP_TOOLS = [
         text: { type: "string", description: "Visible label to match when you do not know the DOM" },
         x: { type: "number", description: "Viewport x when clicking a bare coordinate" },
         y: { type: "number", description: "Viewport y when clicking a bare coordinate" },
-        label: { type: "string", description: "Short text shown next to the cursor" },
+        label: { type: "string", description: "Short Chinese action label shown in the cursor HUD and bottom dock, e.g. 点击 时间线" },
       },
       required: [],
     },

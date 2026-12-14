@@ -330,6 +330,9 @@ async function main() {
       check("overlay 只处理顶部区域", js.includes("rect.top > 180"));
       check("overlay 可撤回窄宽覆盖", js.includes("relaxCompact") && js.includes("data-oac-nowrap"));
       check("overlay 跟随面板宽度变化", js.includes("ResizeObserver") && js.includes("scheduleCompact"));
+      check("overlay 有底部智能体状态条与切换按钮", js.includes("影策智能体") && js.includes("data-follow") && js.includes("data-min"));
+      check("overlay 光标标签用中文动作名", js.includes("TOOL_LABELS") && js.includes("toolNameZh"));
+      check("overlay 点击只触发一次 click", js.includes("typeof target.click === \"function\"") && !js.includes('var types = ["pointerover"'));
       check("overlay.js 不可缓存", String(res.headers.get("cache-control")) === "no-cache", res.headers.get("cache-control"));
     }
 

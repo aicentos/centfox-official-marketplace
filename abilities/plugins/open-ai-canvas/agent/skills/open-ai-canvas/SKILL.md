@@ -70,7 +70,13 @@ the cursor plus a ripple at that spot. Use it to drive the canvas's own UI (tool
 a node) when the user is watching.
 
 - Locate by `text` first: you rarely know the DOM, and the labels are in the user's language.
-  Fall back to `selector` when you saw one, to `x,y` when you know the layout.
+  Prefer the exact visible label of the control you mean (e.g. 时间线、导出、运行). Fall back to
+  `selector` when you saw one, then `x,y` when you know the layout.
+- **One click per step, then wait**: after `click_canvas`, let the page react (300–800 ms or the
+  next `get_canvas_snapshot`) before clicking again. Never fire the same click twice in a row —
+  that toggles tabs/buttons on and off and looks like the page is flickering in place.
+- Always pass a short Chinese `label` (e.g. `点击 时间线`) so the cursor HUD and bottom dock show
+  what is happening in the user's language.
 - It only reaches the canvas page. The Astravia app's own sidebar is a different document — you
   cannot click it, and you must say so instead of pretending.
 - The dispatcher reports the click was delivered, not that the app acted. Confirm the outcome by
