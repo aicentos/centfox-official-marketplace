@@ -365,6 +365,9 @@ export class CanvasController {
   private bridgeExecutor: BridgeExecutor | undefined;
   private mediaExecutor: MediaJobExecutor | undefined;
   private activityAutoOpen: EventSource | undefined;
+  private activityAutoOpenOnActivity: (() => void) | undefined;
+  private activityReconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  private activityOpenRequestedAt = 0;
   private statusDisposable: { dispose(): void } | undefined;
   private subscribed = false;
   private pendingNotify = false;
@@ -1195,29 +1198,70 @@ export class CanvasController {
    * onRunning 一辈子都不会再触发——用户看到的现象就是"用了插件但面板没自己开"。
    * 事件流是真正的动作信号，收到第一条就打开一次，之后不再打扰。
    */
-  async watchActivityForAutoOpen(onActivity: () => void): Promise<void> {
+  /**
+   * 画布上有工具动作时自动把面板打开并切到该画布（团队会话里唯一能让用户看到「正在干活」的入口）。
+   *
+   * 三个曾经让它失效的点（ADR-0025）：
+   *   1. 激活时服务还没就绪 → resolveBaseUrl 为空就 return，之后再也不试。现在带退避重连。
+   *   2. 收到第一条消息就 close → 一次激活只自动打开一次，后续轮次全靠用户手点。
+   *   3. SSE 连接时会重放 backlog，被当成新动作 → 现在服务端给回放帧打 `replay: true`，
+   *      这里只对真实的新动作（phase === "start"）响应。
+   */
+  watchActivityForAutoOpen(onActivity: () => void): void {
+    if (this.disposed || typeof EventSource === "undefined") return;
+    this.activityAutoOpen?.close?.();
+    this.activityAutoOpen = undefined;
+    this.activityAutoOpenOnActivity = onActivity;
+    this.connectActivityStream();
+  }
+
+  private connectActivityStream(): void {
     if (this.disposed) return;
-    const base = await this.resolveBaseUrl().catch(() => undefined);
-    if (!base) return;
-    if (typeof EventSource === "undefined") return;
-    try {
+    const run = async (): Promise<void> => {
+      const base = await this.resolveBaseUrl().catch(() => undefined);
+      if (!base) {
+        // 服务没起：退避再试（服务就绪时 ensureLoaded/onRunning 会更新状态，这里只要到达它）。
+        this.scheduleActivityReconnect(3000);
+        return;
+      }
+      if (this.disposed || typeof EventSource === "undefined") return;
       const source = new EventSource(`${base}/__canvas/agent/events`);
-      let opened = false;
-      source.onmessage = () => {
-        if (opened) return;
-        opened = true;
+      this.activityAutoOpen = source;
+      source.onmessage = (message) => {
+        let payload: any = null;
         try {
-          onActivity();
+          payload = JSON.parse(message.data);
+        } catch {
+          return;
+        }
+        // 回放帧是历史，不是「现在在动」：不触发自动打开（否则切会话/重连都会弹面板）。
+        if (!payload || payload.type !== "activity" || payload.replay === true) return;
+        if (payload.phase !== "start") return;
+        const now = Date.now();
+        if (now - this.activityOpenRequestedAt < 1200) return;
+        this.activityOpenRequestedAt = now;
+        try {
+          this.activityAutoOpenOnActivity?.();
         } catch {
           // 打开失败不影响事件流
         }
-        source.close();
       };
-      this.activityAutoOpen?.close?.();
-      this.activityAutoOpen = source;
-    } catch {
-      // 桥没起：下一次激活再试
-    }
+      source.onerror = () => {
+        source.close();
+        if (this.activityAutoOpen === source) this.activityAutoOpen = undefined;
+        this.scheduleActivityReconnect(2000);
+      };
+    };
+    void run();
+  }
+
+  private scheduleActivityReconnect(delayMs: number): void {
+    if (this.disposed) return;
+    if (this.activityReconnectTimer) return;
+    this.activityReconnectTimer = setTimeout(() => {
+      this.activityReconnectTimer = undefined;
+      this.connectActivityStream();
+    }, delayMs);
   }
 
   startBridge(): void {
@@ -1575,6 +1619,11 @@ export class CanvasController {
     this.mediaExecutor = undefined;
     this.activityAutoOpen?.close();
     this.activityAutoOpen = undefined;
+    this.activityAutoOpenOnActivity = undefined;
+    if (this.activityReconnectTimer) {
+      clearTimeout(this.activityReconnectTimer);
+      this.activityReconnectTimer = undefined;
+    }
     // 插件卸载后宿主不该继续拿到已失效的媒体 Provider（ADR-0013）。
     this.canvasMediaRegistration?.dispose();
     this.canvasMediaRegistration = undefined;

@@ -5934,9 +5934,9 @@ function serveAgentEvents(req, res) {
     } catch {
     }
   };
-  const pushActivity = (event) => push({ type: "activity", ...event });
-  for (const event of agentActivityBacklog().slice(-6)) pushActivity(event);
-  const unsubscribe = subscribeAgentActivity(pushActivity);
+  const pushActivity = (event, replay = false) => push({ type: "activity", ...event, ...replay ? { replay: true } : {} });
+  for (const event of agentActivityBacklog().slice(-6)) pushActivity(event, true);
+  const unsubscribe = subscribeAgentActivity((event) => pushActivity(event, false));
   const unsubscribeCommands = subscribeCanvasCommands(push);
   const heartbeat = setInterval(() => {
     try {

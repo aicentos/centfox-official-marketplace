@@ -338,7 +338,7 @@ export default definePlugin({
 		// 放在下一个宏任务：激活本身处在一轮渲染里，同步广播会让宿主同轮重入渲染。
 		// 服务可能在我们激活前就 ready（上一次会话留下的进程），onRunning 不会再触发。
 		// 所以再挂一条"有活动就开面板"的轻量监听：事件流里出现任何画布动作，就把面板摆出来。
-		void controller.watchActivityForAutoOpen(() => openCanvasTab());
+		controller.watchActivityForAutoOpen(() => openCanvasTab());
 
 		const timer = setTimeout(() => {
 			// 用过画布 tab 的会话保持上栏，位置（宽度）也按上次恢复；没用过才撤下，

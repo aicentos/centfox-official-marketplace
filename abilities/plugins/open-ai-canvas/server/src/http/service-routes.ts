@@ -423,11 +423,14 @@ function serveAgentEvents(req, res) {
       // 连接已断：交由 close 事件清理
     }
   };
-  const pushActivity = (event) => push({ type: "activity", ...event });
+  const pushActivity = (event, replay = false) =>
+    push({ type: "activity", ...event, ...(replay ? { replay: true } : {}) });
 
-  for (const event of agentActivityBacklog().slice(-6)) pushActivity(event);
+  // 回放的积压事件带 replay:true：插件按它区分「历史上发生过」与「现在正在动」，
+  // 否则每次切会话/重连都会被旧事件触发一次自动打开面板。
+  for (const event of agentActivityBacklog().slice(-6)) pushActivity(event, true);
 
-  const unsubscribe = subscribeAgentActivity(pushActivity);
+  const unsubscribe = subscribeAgentActivity((event) => pushActivity(event, false));
   // 指令不积压：页面晚连上来就丢掉，重放会让光标莫名跳一下。
   const unsubscribeCommands = subscribeCanvasCommands(push);
   const heartbeat = setInterval(() => {

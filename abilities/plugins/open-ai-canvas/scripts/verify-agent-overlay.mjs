@@ -562,6 +562,11 @@ async function main() {
       await waitFor(() => late.raw.text.includes("retry:"), "重连首帧");
       // 上面已经产生 6 条（3 次调用 × 2 个阶段），回放上限 6 条：不该出现更早的编号。
       check("重连只回放最近几条", late.events.length <= 6, `replayed=${late.events.length}`);
+      check(
+        "回放的积压帧带 replay 标记（插件据此不误触发自动打开）",
+        late.events.length > 0 && late.events.every((item) => item.replay === true),
+        `replay=${late.events.filter((item) => item.replay === true).length}/${late.events.length}`,
+      );
       late.close();
     }
   } finally {
