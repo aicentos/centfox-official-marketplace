@@ -1558,7 +1558,11 @@ export class CanvasController {
       // 「需要登录」是一次状态变化，不是一次性失败：标到 state 上，界面顶部会出现登录入口。
       // 只靠气泡的话，用户关掉气泡就再也找不到该做什么。
       if (code === "canvas-login-required") this.setState({ loginRequired: true });
-      void this.notifyError(error);
+      // bridge-token-missing / canvas-unreachable 在服务刚启动时是常态竞态，
+      // 不该在右下角弹红色错误；状态行已经说明「桥还没起来」。
+      if (code !== "bridge-token-missing" && code !== "canvas-unreachable") {
+        void this.notifyError(error);
+      }
     } finally {
       this.patchBridge({ busy: false });
     }

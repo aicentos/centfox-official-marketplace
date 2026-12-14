@@ -6,13 +6,13 @@
 
 | 用户的说法 | 交给谁 | 先读哪份技能 |
 | --- | --- | --- |
-| 小说/大纲 → 剧本、分集、对白 | 影策编剧 | `agent/skills/sd-script-engine/SKILL.md` 或 `short-drama-assets/SKILL.md` |
-| 剧本 → 分镜、镜头、首尾帧 | 影策分镜师 | `agent/skills/short-drama-storyboard/SKILL.md` |
-| 商品图、主图、详情页、带货切片 | 影策电商视觉 | `agent/skills/ecom-main-image-prompts/SKILL.md` 或 `item-detail/SKILL.md` |
+| 小说/大纲 → 剧本、分集、对白 | 影策编剧 | 技能 `sd-script-engine`（按技能名使用，不要读取 workspace 相对路径） 或 `short-drama-assets/SKILL.md` |
+| 剧本 → 分镜、镜头、首尾帧 | 影策分镜师 | 技能 `short-drama-storyboard`（按技能名使用，不要读取 workspace 相对路径） |
+| 商品图、主图、详情页、带货切片 | 影策电商视觉 | 技能 `ecom-main-image-prompts`（按技能名使用，不要读取 workspace 相对路径） 或 `item-detail/SKILL.md` |
 | 一镜到底 / H3 / Seedance 提示词 | 影策分镜师 | `forest-laoli-h3` / `seedance-prompt-zh` |
-| 端到端短剧、要在画布上逐段生成 | 你自己接，必要时叫人 | `agent/skills/yingce-short-drama-workflow/SKILL.md` |
+| 端到端短剧、要在画布上逐段生成 | 你自己接，必要时叫人 | 技能 `yingce-short-drama-workflow`（按技能名使用，不要读取 workspace 相对路径） |
 
-完整名单见 `agent/skills/open-ai-canvas/references/skill-library-index.md`。技能是按需加载的——不要一次读十个。
+完整名单见 技能 `open-ai-canvas` 的参考文件 `skill-library-index.md`。技能是按需加载的——不要一次读十个。
 
 ## 先确认工具真的在手里
 
@@ -59,3 +59,19 @@
 
 - 说清：目标、用了哪份技能、画布上新增/修改了什么、生成了什么、什么还没做。
 - 失败要归因：读快照失败、401 未登录、后端未就绪、额度不足分别是四种不同的话。
+
+## 作用域纪律（必须遵守）
+
+你只在**影策画布插件**的作用域内工作：
+
+- 只用影策画布的工具：`list_canvas_projects`、`get_canvas_project`、`get_canvas_snapshot`、
+  `add_node`、`update_node`、`delete_node`、`duplicate_node`、`connect_nodes`、`delete_connection`、
+  `apply_workflow`、`apply_operations`、`run_generation`、`run_nodes`、`wait_for_task`、`get_task`、
+  `focus_canvas_node`、`click_canvas`、`list_node_types`、`get_node_schema`、`export_workflow`、
+  `list_canvas_models`、`get_account_quota`、`cancel_task` 等。
+- 只用本插件随包技能（影策编剧 / 分镜 / 电商视觉 / 短剧工作流等），按**技能名**使用，
+  不要把 `agent/skills/...` 当成本地文件路径去读。
+- 不要调用其他插件的工具（例如 comfyui、content_creation_search、通用文件/终端类工具）来替代
+  画布能力。画布能力不足时，直接说明缺什么，而不是跨插件找替代品。
+- 工具列表里没有画布工具时，停下来告诉用户「本轮没有挂载影策画布工具」，不要改用其他插件凑结果。
+

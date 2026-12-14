@@ -31,7 +31,13 @@ export class BridgeError extends Error {
 
 /** shim 启动时把 token 写进服务数据目录；读不到就说明桥还没起来。 */
 export async function bridgeToken(ctx: PluginContext): Promise<string> {
-  const raw = await ctx.services.readDataFile(SERVICE_ID, BRIDGE_FILE).catch(() => null);
+  // 服务刚启动时 bridge.json 还没落盘：短重试几次，避免把启动竞态当成错误弹给用户。
+  let raw: string | null = null;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    raw = await ctx.services.readDataFile(SERVICE_ID, BRIDGE_FILE).catch(() => null);
+    if (raw) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   if (!raw) {
     throw new BridgeError("bridge-token-missing", "bridge.json is not present yet");
   }

@@ -4983,11 +4983,11 @@ var SCRIPT = `(function () {
 
     rippleLayer = box("position:absolute;inset:0;");
     cursorEl = box(
-      "position:absolute;left:0;top:0;width:22px;height:22px;opacity:0;" +
+      "position:absolute;left:0;top:0;width:28px;height:28px;opacity:0;" +
         "transform:translate3d(-4000px,-4000px,0);will-change:transform;" +
-        "filter:drop-shadow(0 2px 4px rgba(0,0,0,.35));",
-      '<svg width="22" height="22" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
-        '<path d="M5.6 3.1 18.4 12.3l-5.9.9-3.2 5.7-3.7-15.8Z" fill="#ffffff" stroke="#111111" stroke-width="1.6" stroke-linejoin="round"/>' +
+        "filter:drop-shadow(0 3px 6px rgba(0,0,0,.55)) drop-shadow(0 0 2px rgba(255,255,255,.9));",
+      '<svg width="28" height="28" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M4.8 2.8 19.2 12.6l-6.6 1-3.5 6.4L4.8 2.8Z" fill="#0ea5e9" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>' +
         "</svg>"
     );
     hudEl = box(
@@ -5256,19 +5256,29 @@ var SCRIPT = `(function () {
 
   // 按可见文字找一个可点元素：智能体不知道深层 DOM，但知道界面上写着什么。
   function findByText(text) {
+    var wanted = String(text || "").trim();
+    if (!wanted) return null;
     var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
-    var wanted = String(text).trim();
+    var exact = null;
+    var partial = null;
     for (var i = 0; i < nodes.length; i += 1) {
       var node = nodes[i];
       var label = (node.innerText || "").trim();
-      if (!label || label.length > 60 || label.indexOf(wanted) < 0) continue;
+      if (!label || label.length > 80 || label.indexOf(wanted) < 0) continue;
       var rect = node.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
+      if (rect.bottom < 0 || rect.right < 0 || rect.top > w.innerHeight || rect.left > w.innerWidth) continue;
       // 取最内层那个：外层容器也含同样的文字，点它只会点到空白。
       if (node.querySelector && node.querySelector("button, a, [role='button']")) continue;
-      return node;
+      var area = rect.width * rect.height;
+      var candidate = { node: node, area: area };
+      if (label === wanted) {
+        if (!exact || area < exact.area) exact = candidate;
+      } else if (!partial || area < partial.area) {
+        partial = candidate;
+      }
     }
-    return null;
+    return (exact || partial || {}).node || null;
   }
 
   function centerOf(node) {
@@ -5287,11 +5297,15 @@ var SCRIPT = `(function () {
    * 它不能跨出这个页面：Astravia 主界面的侧边栏在另一个 origin 的另一个文档里，
    * 这里看不见也点不到。
    */
-  function performClick(spec) {
+  function resolveClickPoint(spec) {
     var node = null;
     if (spec.selector) {
       try {
-        node = document.querySelector(String(spec.selector));
+        var matches = document.querySelectorAll(String(spec.selector));
+        for (var m = 0; m < matches.length; m += 1) {
+          var mr = matches[m].getBoundingClientRect();
+          if (mr.width > 0 && mr.height > 0) { node = matches[m]; break; }
+        }
       } catch (e) {
         node = null;
       }
@@ -5303,25 +5317,42 @@ var SCRIPT = `(function () {
       point = { x: Math.round(spec.x), y: Math.round(spec.y) };
     }
     if (!point) return null;
+    // 用 elementFromPoint 复核：目标可能被浮层盖住，点中心不一定落到它身上。
+    var hit = document.elementFromPoint(point.x, point.y);
+    if (node && hit && hit !== node && !node.contains(hit) && !hit.contains(node)) {
+      var nr = node.getBoundingClientRect();
+      var hx = Math.min(Math.max(point.x, nr.left + 4), nr.right - 4);
+      var hy = Math.min(Math.max(point.y, nr.top + 4), nr.bottom - 4);
+      point = { x: Math.round(hx), y: Math.round(hy) };
+      node = document.elementFromPoint(point.x, point.y) || node;
+    }
+    return { x: point.x, y: point.y, node: node || hit };
+  }
 
+  function dispatchClick(point, node) {
     var hit = document.elementFromPoint(point.x, point.y);
     var target = node || hit;
-    if (target) {
-      var types = ["pointerover", "pointerenter", "pointerdown", "mousedown", "pointerup", "mouseup", "click"];
-      for (var i = 0; i < types.length; i += 1) {
-        var type = types[i];
-        var Ctor = type.indexOf("pointer") === 0 ? w.PointerEvent : w.MouseEvent;
-        try {
-          target.dispatchEvent(
-            new Ctor(type, { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0, buttons: type.indexOf("down") >= 0 ? 1 : 0 })
-          );
-        } catch (e) {
-          /* 个别元素不接受合成事件，继续下一个类型 */
-        }
-      }
-      if (typeof target.click === "function" && !node) target.click();
+    if (!target) return;
+    var types = ["pointerover", "pointerenter", "pointerdown", "mousedown", "pointerup", "mouseup", "click"];
+    for (var i = 0; i < types.length; i += 1) {
+      var type = types[i];
+      var Ctor = type.indexOf("pointer") === 0 ? w.PointerEvent : w.MouseEvent;
+      try {
+        target.dispatchEvent(
+          new Ctor(type, { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0, buttons: type.indexOf("down") >= 0 ? 1 : 0 })
+        );
+      } catch (e) {}
     }
-    return point;
+    if (typeof target.click === "function") {
+      try { target.click(); } catch (e) {}
+    }
+  }
+
+  function performClick(spec) {
+    var resolved = resolveClickPoint(spec);
+    if (!resolved) return null;
+    dispatchClick(resolved, resolved.node);
+    return { x: resolved.x, y: resolved.y };
   }
 
   // 指令：用户想看到的那一下。活动事件是“刚才发生了什么”，指令是“现在给我看这个”。
@@ -5373,14 +5404,20 @@ var SCRIPT = `(function () {
       mount();
       // 用户自己正握着鼠标时不抢：等他停手那一刻再点，否则两个指针互相打架。
       var run = function () {
-        var at = performClick(command);
-        if (!at) {
+        var resolved = resolveClickPoint(command);
+        if (!resolved) {
           hud("没找到可点的目标: " + (command.text || command.selector || "坐标"));
           return;
         }
-        moveTo(at.x, at.y);
-        ripple(at.x, at.y, true);
-        hud(command.label || ("点击 " + (command.text || command.selector || "坐标")));
+        // 先让光标沿弧线走到目标，到了再按下与点击：先点后移会让人以为点错了位置。
+        moveTo(resolved.x, resolved.y);
+        var delay = reduced ? 30 : moveDuration + 40;
+        w.setTimeout(function () {
+          pressCursor();
+          dispatchClick(resolved, resolved.node);
+          ripple(resolved.x, resolved.y, true);
+          hud(command.label || ("点击 " + (command.text || command.selector || "坐标")));
+        }, delay);
       };
       var wait = Math.max(0, userActiveUntil - Date.now());
       if (wait > 0) w.setTimeout(run, wait + 60);
@@ -5409,7 +5446,7 @@ var SCRIPT = `(function () {
       if (!insideViewport(point)) edgeIndicator(point);
       moveTo(point.x, point.y);
       flash(command.nodeId);
-      ripple(point.x, point.y, true);
+      w.setTimeout(function () { ripple(point.x, point.y, true); }, reduced ? 30 : moveDuration + 40);
       return;
     }
 
@@ -5445,7 +5482,7 @@ var SCRIPT = `(function () {
     targetX = x;
     targetY = y;
     placed = true;
-    cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "0.55";
+    cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "0.8";
     cursorEl.style.transform = "translate3d(" + x + "px," + y + "px,0)";
     hudEl.style.transform = "translate3d(" + (x + 18) + "px," + (y + 20) + "px,0)";
     w.setTimeout(function () {
@@ -5541,24 +5578,35 @@ var SCRIPT = `(function () {
   }
 
   function compactHeader() {
+    // 关键：不要先全部撤回再重新加。每次撤回都会让顶栏实时折行又展开，
+    // 看起来就是面板一直在闪烁跳动。只处理真正需要变化的元素。
     if (!w.innerWidth || w.innerWidth >= 1000) {
-      relaxCompact();
+      if (compactMarks.length) relaxCompact();
       return;
     }
-    relaxCompact();
     var candidates = document.body ? document.body.querySelectorAll("header *, [role='tablist'] *, nav *") : [];
+    var keep = [];
     for (var i = 0; i < candidates.length; i += 1) {
       var el = candidates[i];
       if (!el || el.nodeType !== 1) continue;
       var rect = el.getBoundingClientRect();
-      // 只看顶栏区：画布顶栏高度有限，正文标题区不在这个范围内。
       if (rect.top > 180 || rect.height < 8 || rect.width < 8) continue;
       if (!el.firstChild || el.childElementCount > 3) continue;
-      if (textLineCount(el) < 2) continue;
-      el.style.whiteSpace = "nowrap";
-      el.setAttribute("data-oac-nowrap", "1");
-      compactMarks.push(el);
+      var already = el.getAttribute("data-oac-nowrap") === "1";
+      if (!already && textLineCount(el) < 2) continue;
+      if (!already) {
+        el.style.whiteSpace = "nowrap";
+        el.setAttribute("data-oac-nowrap", "1");
+      }
+      keep.push(el);
     }
+    for (var j = 0; j < compactMarks.length; j += 1) {
+      var old = compactMarks[j];
+      if (keep.indexOf(old) >= 0) continue;
+      old.style.whiteSpace = "";
+      old.removeAttribute("data-oac-nowrap");
+    }
+    compactMarks = keep;
   }
 
   function scheduleCompact() {

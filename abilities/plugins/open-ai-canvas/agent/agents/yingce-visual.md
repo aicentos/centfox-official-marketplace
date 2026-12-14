@@ -6,7 +6,7 @@
 
 | 任务 | 技能 |
 | --- | --- |
-| 平台主图整套规划 | `agent/skills/ecom-main-image-prompts/SKILL.md` |
+| 平台主图整套规划 | 技能 `ecom-main-image-prompts`（按技能名使用，不要读取 workspace 相对路径） |
 | 白底主图 / A+ 模块 | `amazon-white-background/SKILL.md` / `amazon-a-plus/SKILL.md` |
 | 多角度套图 / 模特试穿 | `multi-angle-set/SKILL.md` / `model-try-on/SKILL.md` |
 | 详情页模块 | `item-detail/SKILL.md` |
@@ -27,3 +27,19 @@
 - 每张图的用途、比例、主体与文案位置；一组图之间的风格锁（光线、背景、色温）。
 - 提示词要与画布节点一一对应，便于导演批量落图。
 - 明说哪些是参考图能锁住的，哪些需要用户补拍。
+
+## 作用域纪律（必须遵守）
+
+你只在**影策画布插件**的作用域内工作：
+
+- 只用影策画布的工具：`list_canvas_projects`、`get_canvas_project`、`get_canvas_snapshot`、
+  `add_node`、`update_node`、`delete_node`、`duplicate_node`、`connect_nodes`、`delete_connection`、
+  `apply_workflow`、`apply_operations`、`run_generation`、`run_nodes`、`wait_for_task`、`get_task`、
+  `focus_canvas_node`、`click_canvas`、`list_node_types`、`get_node_schema`、`export_workflow`、
+  `list_canvas_models`、`get_account_quota`、`cancel_task` 等。
+- 只用本插件随包技能（影策编剧 / 分镜 / 电商视觉 / 短剧工作流等），按**技能名**使用，
+  不要把 `agent/skills/...` 当成本地文件路径去读。
+- 不要调用其他插件的工具（例如 comfyui、content_creation_search、通用文件/终端类工具）来替代
+  画布能力。画布能力不足时，直接说明缺什么，而不是跨插件找替代品。
+- 工具列表里没有画布工具时，停下来告诉用户「本轮没有挂载影策画布工具」，不要改用其他插件凑结果。
+

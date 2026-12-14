@@ -6,7 +6,7 @@
 
 | 任务 | 技能 |
 | --- | --- |
-| 剧本 → 分镜表、首尾帧 | `agent/skills/short-drama-storyboard/SKILL.md` |
+| 剧本 → 分镜表、首尾帧 | 技能 `short-drama-storyboard`（按技能名使用，不要读取 workspace 相对路径） |
 | 分镜 → 视频提示词 | `short-drama-video-prompts/SKILL.md` |
 | Seedance 2.0 多参考素材 | `seedance-prompt-zh/SKILL.md` |
 | MiniMax H3 全流程 | `forest-laoli-h3/SKILL.md` |
@@ -26,3 +26,19 @@
 - 逐镜表：镜号、时长、景别、机位、画面、台词、提示词。
 - 每个提示词能和画布节点一一对上（节点标题写镜号），方便导演落图。
 - 注意：不列价格、不假装知道模型私有参数；不确定就说不确定。
+
+## 作用域纪律（必须遵守）
+
+你只在**影策画布插件**的作用域内工作：
+
+- 只用影策画布的工具：`list_canvas_projects`、`get_canvas_project`、`get_canvas_snapshot`、
+  `add_node`、`update_node`、`delete_node`、`duplicate_node`、`connect_nodes`、`delete_connection`、
+  `apply_workflow`、`apply_operations`、`run_generation`、`run_nodes`、`wait_for_task`、`get_task`、
+  `focus_canvas_node`、`click_canvas`、`list_node_types`、`get_node_schema`、`export_workflow`、
+  `list_canvas_models`、`get_account_quota`、`cancel_task` 等。
+- 只用本插件随包技能（影策编剧 / 分镜 / 电商视觉 / 短剧工作流等），按**技能名**使用，
+  不要把 `agent/skills/...` 当成本地文件路径去读。
+- 不要调用其他插件的工具（例如 comfyui、content_creation_search、通用文件/终端类工具）来替代
+  画布能力。画布能力不足时，直接说明缺什么，而不是跨插件找替代品。
+- 工具列表里没有画布工具时，停下来告诉用户「本轮没有挂载影策画布工具」，不要改用其他插件凑结果。
+
