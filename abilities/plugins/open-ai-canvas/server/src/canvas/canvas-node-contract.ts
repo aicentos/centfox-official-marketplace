@@ -76,5 +76,5 @@ export const NODE_SCHEMAS: Record<string, NodeSchema> = {
 };
 
 /** ：自动布局的网格尺寸。改这里只影响没给 position 的节点。 */
-export const LAYOUT_STEP_X = 400;
-export const LAYOUT_STEP_Y = 280;
+export const LAYOUT_STEP_X = 520;
+export const LAYOUT_STEP_Y = 360;

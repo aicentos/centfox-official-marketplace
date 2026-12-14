@@ -486,6 +486,39 @@ const SCRIPT = `(function () {
       return;
     }
 
+    if (command.type === "fit") {
+      // 画布自带「适应画布」快捷键 Ctrl/Cmd+2。用合成的键盘事件触发它：
+      // 写完一批节点后如果视口还停在原处，用户会以为画布是空的/打不开。
+      var sendKey = function (target, type, mod) {
+        try {
+          target.dispatchEvent(
+            new w.KeyboardEvent(type, {
+              key: "2",
+              code: "Digit2",
+              keyCode: 50,
+              which: 50,
+              ctrlKey: mod === "ctrl",
+              metaKey: mod === "meta",
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+        } catch (e) {}
+      };
+      var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
+      var targets = [w, document];
+      for (var ti = 0; ti < targets.length; ti += 1) {
+        for (var mi = 0; mi < mods.length; mi += 1) {
+          sendKey(targets[ti], "keydown", mods[mi]);
+          sendKey(targets[ti], "keyup", mods[mi]);
+        }
+      }
+      // 兜底：找不到快捷键就点缩放栏里的「适应画布」按钮。
+      var fitButton = findByText("适应画布") || findByText("适应");
+      if (fitButton && typeof fitButton.click === "function") fitButton.click();
+      return;
+    }
+
     if (command.type === "click") {
       pressCursor();
       mount();

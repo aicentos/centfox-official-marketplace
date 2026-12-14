@@ -1687,8 +1687,8 @@ var NODE_SCHEMAS = {
   "media-conversion": { fields: ["format", "input"], description: "Media format conversion node." },
   "batch-table": { fields: ["rows", "columns"], description: "Batch processing table node." }
 };
-var LAYOUT_STEP_X = 400;
-var LAYOUT_STEP_Y = 280;
+var LAYOUT_STEP_X = 520;
+var LAYOUT_STEP_Y = 360;
 
 // server/src/canvas/workflow-compiler.ts
 import crypto3 from "node:crypto";
@@ -2565,7 +2565,9 @@ import { default as default2 } from "node:crypto";
 
 // server/src/protocol/tools/workflow/apply-operations.ts
 async function handle(_name, args, _deps) {
-  return applyCanvasOperations(args.canvas_id, args.operations, args.base_revision);
+  const result = await applyCanvasOperations(args.canvas_id, args.operations, args.base_revision);
+  if (!result.isError) publishCanvasCommand({ type: "fit", canvasId: args.canvas_id });
+  return result;
 }
 
 // server/src/protocol/tools/workflow/apply-workflow.ts
@@ -2592,6 +2594,7 @@ async function handle2(_name, args, deps) {
     }
     return applied2;
   }
+  publishCanvasCommand({ type: "fit", canvasId: args.canvas_id });
   const runTargets = args.run ? (args.workflow.nodes ?? []).filter((node) => node?.run === true) : [];
   const results = [];
   for (const node of runTargets) {
@@ -5396,6 +5399,39 @@ var SCRIPT = `(function () {
     if (command.type === "toast") {
       mount();
       hud(String(command.text || ""));
+      return;
+    }
+
+    if (command.type === "fit") {
+      // 画布自带「适应画布」快捷键 Ctrl/Cmd+2。用合成的键盘事件触发它：
+      // 写完一批节点后如果视口还停在原处，用户会以为画布是空的/打不开。
+      var sendKey = function (target, type, mod) {
+        try {
+          target.dispatchEvent(
+            new w.KeyboardEvent(type, {
+              key: "2",
+              code: "Digit2",
+              keyCode: 50,
+              which: 50,
+              ctrlKey: mod === "ctrl",
+              metaKey: mod === "meta",
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+        } catch (e) {}
+      };
+      var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
+      var targets = [w, document];
+      for (var ti = 0; ti < targets.length; ti += 1) {
+        for (var mi = 0; mi < mods.length; mi += 1) {
+          sendKey(targets[ti], "keydown", mods[mi]);
+          sendKey(targets[ti], "keyup", mods[mi]);
+        }
+      }
+      // 兜底：找不到快捷键就点缩放栏里的「适应画布」按钮。
+      var fitButton = findByText("适应画布") || findByText("适应");
+      if (fitButton && typeof fitButton.click === "function") fitButton.click();
       return;
     }
 

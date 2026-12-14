@@ -3,7 +3,7 @@
  *
  * 只做参数校验 + 调画布 API / 编排，不持有状态（状态在画布后端与 agent-activity-hub）。
  */
-import { applyCanvasOperations, errorResult, fetchCanvasDocument, jsonResult, withCanvasUrl, canvasGraphOf, compileWorkflow, setLastWorkflow } from "../shared/deps.ts";
+import { applyCanvasOperations, errorResult, fetchCanvasDocument, jsonResult, withCanvasUrl, canvasGraphOf, compileWorkflow, setLastWorkflow, publishCanvasCommand } from "../shared/deps.ts";
 import type { ToolDeps } from "../shared/deps.ts";
 import type { ToolResult } from "../shared/deps.ts";
 
@@ -36,6 +36,10 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
     }
     return applied;
   }
+
+  // 一次落地了多列节点：让画布页面自动适应内容（快捷键 Ctrl/Cmd+2），
+  // 否则新节点可能落在视口外，用户看到的是一张“打不开/看不清”的画布。
+  publishCanvasCommand({ type: "fit", canvasId: args.canvas_id });
 
   // 生成需要显式开启：一句「搭 20 镜分镜」不该把 20 次付费生成打出去。
   const runTargets = args.run
