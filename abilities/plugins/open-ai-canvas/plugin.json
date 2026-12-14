@@ -2,7 +2,7 @@
   "id": "open-ai-canvas",
   "name": "%name%",
   "icon": "https://cdn.jsdelivr.net/gh/maomaochong-ai/astravia-official-marketplace@main/abilities/plugins/open-ai-canvas/assets/icon.png",
-  "version": "0.1.69",
+  "version": "0.1.70",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
@@ -266,7 +266,7 @@
         "name": "%agent.director.name%",
         "description": "%agent.director.description%",
         "mentionHandle": "yingce",
-        "avatar": "agent/agents/avatars/avatar-yingce-director.svg",
+        "avatar": "agent/agents/avatars/avatar-yingce-director.png",
         "systemPromptPath": "agent/agents/yingce-director.md",
         "abilities": "all",
         "roles": [
@@ -278,7 +278,7 @@
         "name": "%agent.writer.name%",
         "description": "%agent.writer.description%",
         "mentionHandle": "yingce-writer",
-        "avatar": "agent/agents/avatars/avatar-yingce-writer.svg",
+        "avatar": "agent/agents/avatars/avatar-yingce-writer.png",
         "systemPromptPath": "agent/agents/yingce-writer.md",
         "abilities": "all",
         "roles": [
@@ -290,7 +290,7 @@
         "name": "%agent.storyboard.name%",
         "description": "%agent.storyboard.description%",
         "mentionHandle": "yingce-storyboard",
-        "avatar": "agent/agents/avatars/avatar-yingce-storyboard.svg",
+        "avatar": "agent/agents/avatars/avatar-yingce-storyboard.png",
         "systemPromptPath": "agent/agents/yingce-storyboard.md",
         "abilities": "all",
         "roles": [
@@ -302,7 +302,7 @@
         "name": "%agent.visual.name%",
         "description": "%agent.visual.description%",
         "mentionHandle": "yingce-visual",
-        "avatar": "agent/agents/avatars/avatar-yingce-visual.svg",
+        "avatar": "agent/agents/avatars/avatar-yingce-visual.png",
         "systemPromptPath": "agent/agents/yingce-visual.md",
         "abilities": "all",
         "roles": [
