@@ -1,5 +1,5 @@
 /**
- * 渠道投影的纯函数层（ADR-0015）。
+ * 渠道投影的纯函数层。
  *
  * 画布的创作目录读 `GET /api/model-catalog`，数据源是**系统渠道模型**，因此一条模型要能被
  * 创作页看见并使用，必须同时满足：渠道 `enabled`、渠道模型 `enabled`、能力配置可解析、
@@ -104,7 +104,7 @@ export function textCapabilityConfig(model: Pick<HostTextModel, "contextWindow" 
 
 /**
  * 只投影文本能力。shim 的 `/bridge/v1/images|videos/generations` 恒回
- * `501 host-media-not-exposed`，把媒体模型也写进画布只会造出点了必然失败的条目（ADR-0015 决策 5）。
+ * `501 host-media-not-exposed`，把媒体模型也写进画布只会造出点了必然失败的条目。
  */
 export function selectBridgeTextModels(
   models: Array<{ modelKey?: unknown; name?: unknown; input?: unknown; contextWindow?: unknown; maxTokens?: unknown }>,
@@ -224,9 +224,9 @@ export function staleChannelModelKeys(existingKeys: string[], wanted: string[]):
   return existingKeys.filter((key) => key && !keep.has(key));
 }
 
-// --- 反方向：宿主的图片模型 → 画布渠道（ADR-0021）---
+// --- 反方向：宿主的图片模型 → 画布渠道---
 
-/** 图片渠道单独一条：渠道协议与文本不同，混在文本渠道里会让上游按 chat 协议发送。 */
+/** 图片渠道单独一条：渠道协议与文本不同，混在文本渠道里会让画布按 chat 协议发送。 */
 export const BRIDGE_IMAGE_CHANNEL_NAME = `${BRIDGE_CHANNEL_PREFIX}host-image`;
 export const BRIDGE_IMAGE_PROTOCOL = "openai-image";
 
@@ -284,7 +284,7 @@ export function splitMediaModelKey(value: string): { providerId: string; modelId
  * 从宿主媒体 Provider 里挑出可生成的图片模型。
  *
  * 只挑 `operation: generate` 且带 `image` 能力的描述；模型清单缺省表示「provider 级能力」，
- * 用 provider 自己做 modelId——宿主的 submit 接受这种写法。视频暂不投影（见 ADR-0021）：
+ * 用 provider 自己做 modelId——宿主的 submit 接受这种写法。视频暂不投影（见 ）：
  * 时长/分辨率/操作集合的校验面比图片大，没验证过就不写进画布造成"点了必然失败"的条目。
  */
 export function selectHostImageModels(

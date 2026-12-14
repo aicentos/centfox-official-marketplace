@@ -8,7 +8,7 @@ import type { ToolDeps } from "../shared/deps.ts";
 import type { ToolResult } from "../shared/deps.ts";
 
 export async function handle(_name: string, _args: any, _deps: ToolDeps): Promise<ToolResult> {
-  // ADR-0002 决策 2：类型清单以画布后端为准（GET /api/agent/capabilities 的 nodeTypes）。
+  // ：类型清单以画布后端为准（GET /api/agent/capabilities 的 nodeTypes）。
   // 旧实现只回内置 18 种，note 却说「运行时通过 get_node_schema 发现」——两头都是错的。
   const runtime = await runtimeNodeTypes();
   const merged = [...new Set([...BUILTIN_NODE_TYPES, ...(runtime ?? [])])];

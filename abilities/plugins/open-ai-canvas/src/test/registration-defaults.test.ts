@@ -1,7 +1,7 @@
 /**
  * 本机注册补丁规则：注册开着但发不出验证码时，必须把「邮箱验证」关掉。
  *
- * 上游 registrationSettingValue.verificationRequired() 在字段缺失时按 true 处理，而
+ * 画布 registrationSettingValue.verificationRequired() 在字段缺失时按 true 处理，而
  * 开启验证前会检查 availableRegistrationMethods；没有邮件/短信通道时直接拒绝。桌面
  * 实例没有邮件服务，所以沿用「必须验证」的默认值等于注册不可用。
  */

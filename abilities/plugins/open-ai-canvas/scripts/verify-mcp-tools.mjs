@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 用真实 shim 进程验证 MCP 工具契约（ADR-0002 验证节、决策 2 / 4 / 6）。
+ * 用真实 shim 进程验证 MCP 工具契约（ 验证节、决策 2 / 4 / 6）。
  *
- * 为什么需要这个脚本：ADR-0002 承诺的是一个**契约**——握手、工具清单、参数 schema、
- * 未知工具/未知方法/坏 JSON 的失败形状、以及「没有会话时 MCP 工具不能替用户调上游」。
+ * 为什么需要这个脚本： 承诺的是一个**契约**——握手、工具清单、参数 schema、
+ * 未知工具/未知方法/坏 JSON 的失败形状、以及「没有会话时 MCP 工具不能替用户调画布」。
  * 这些以前只能靠人翻代码确认；工具清单从 18 涨到 20、`get_node_schema` 的语义被改写，
  * 都没有回归保护。
  *
@@ -15,7 +15,7 @@
  * - `CANVAS_STABLE_PORTS: "off"`：本脚本关心协议层，不掺 origin 钉定。
  *
  * 两段式：先起一个**没有会话**的 shim（验证匿名时的拒绝形状），停掉，写入升级前的
- * v1 明文 session.json，再起第二个（验证 v1 → v2 就地升级、解出的 token 真的进了上游
+ * v1 明文 session.json，再起第二个（验证 v1 → v2 就地升级、解出的 token 真的进了画布
  * 请求头、节点清单来自后端自报）。
  */
 import { spawn } from "node:child_process";
@@ -68,9 +68,9 @@ async function waitFor(predicate, label, timeoutMs = TIMEOUT_MS) {
 
 /**
  * 假后端：按路径回答本脚本关心的事实。
- * `/api/agent/capabilities` 故意只给类型名（真实上游就是这样），用来验证插件不会编 schema；
- * `/api/projects` 把收到的 Cookie 回显出来，用来证明「解出来的会话真的进了上游请求」；
- * `/api/skills*` 把收到的路径与查询串写进技能名里，于是「参数有没有真的映射到上游
+ * `/api/agent/capabilities` 故意只给类型名（真实画布就是这样），用来验证插件不会编 schema；
+ * `/api/projects` 把收到的 Cookie 回显出来，用来证明「解出来的会话真的进了画布请求」；
+ * `/api/skills*` 把收到的路径与查询串写进技能名里，于是「参数有没有真的映射到画布
  * 查询串」可以只靠工具返回的 JSON 判定，不必给被测实现加测试专用字段。
  */
 const FAKE_BACKEND = `#!/usr/bin/env node
@@ -388,7 +388,7 @@ async function protocolChecks(base) {
       check(`工具清单包含 ${expected}`, names.includes(expected), `count=${names.length}`);
     }
     check(
-      "工具总数符合预期（ADR-0002 十六 + ADR-0007 二 + workspace/task + ADR-0016 技能库八 + 实时预览四 + 自动化二 + 上游接口六）",
+      "工具总数符合预期（基础 16 + 工作流 2 + 工作区/任务 + 技能库 8 + 实时预览 4 + 自动化 2 + 画布接口 6）",
       tools.length === 40,
       `count=${tools.length}`,
     );
@@ -478,10 +478,10 @@ async function main() {
     log = shim.log;
     await protocolChecks(shim.base);
 
-    // ADR-0002 授权节：MCP 工具不能替一个没登录的用户调上游。
+    //  授权节：MCP 工具不能替一个没登录的用户调画布。
     const anonymous = await callTool(shim.base, "list_canvas_projects");
     check(
-      "无会话时 MCP 工具拒绝调上游",
+      "无会话时 MCP 工具拒绝调画布",
       anonymous.isError === true && /session/i.test(anonymous.text),
       anonymous.text.slice(0, 120),
     );
@@ -550,7 +550,7 @@ async function main() {
         JSON.stringify({ available: builtinSchema.available, source: builtinSchema.source }),
       );
 
-      // 上游只有类型名，没有 per-type schema：诚实回答「存在但拿不到」才是正确落实。
+      // 画布只有类型名，没有 per-type schema：诚实回答「存在但拿不到」才是正确落实。
       const runtimeSchema = textJson(await callTool(shim.base, "get_node_schema", { node_type: "runtime_only_node" })) ?? {};
       check(
         "get_node_schema 对运行时类型不编 schema",
@@ -570,9 +570,9 @@ async function main() {
       const projects = await callTool(shim.base, "list_workspace_projects", { page: 2, page_size: 10 });
       const parsed = textJson(projects) ?? {};
       check("list_workspace_projects 走 GET /api/projects", Array.isArray(parsed.projects), projects.text.slice(0, 120));
-      // 这条同时证明「加密落盘」不是「加密后自己也读不了」：解出来的 token 真的进了上游请求。
+      // 这条同时证明「加密落盘」不是「加密后自己也读不了」：解出来的 token 真的进了画布请求。
       check(
-        "解出的会话被带到上游请求头",
+        "解出的会话被带到画布请求头",
         parsed.sessionCookie === `open_ai_canvas_session=${SESSION_TOKEN}`,
         String(parsed.sessionCookie),
       );
@@ -588,7 +588,7 @@ async function main() {
       check("get_task 缺 task_id 时直接拒绝", missing.isError === true && /task_id/.test(missing.text), missing.text.slice(0, 120));
     }
 
-    // 新增：上游 HTTP 接口封装（不与既有工具重叠）
+    // 新增：画布 HTTP 接口封装（不与既有工具重叠）
     {
       const models = textJson(await callTool(shim.base, "list_canvas_models", { kind: "image" })) ?? {};
       check("list_canvas_models 读 /api/model-catalog 并按 kind 过滤", models.count === 1 && models.models?.[0]?.id === "m-image", JSON.stringify(models).slice(0, 120));
@@ -612,14 +612,14 @@ async function main() {
       check("cancel_task 缺 task_id 直接拒绝", missing.isError === true, missing.text.slice(0, 60));
     }
 
-    // ADR-0016：技能库投影。这一整块只断言「参数真的到了上游」与「返回只带该带的
-    // 东西」两件事，不重复断言上游的业务规则。
+    // ：技能库投影。这一整块只断言「参数真的到了画布」与「返回只带该带的
+    // 东西」两件事，不重复断言画布的业务规则。
     {
       const listed = textJson(await callTool(shim.base, "list_skills", { page: 2, page_size: 500, scope: "mine", tag: "drama", sort: "new" })) ?? {};
       const echo = String(listed.skills?.[0]?.name ?? "");
       check("list_skills 走 GET /api/skills", echo.startsWith("/api/skills?"), echo.slice(0, 120));
       check(
-        "list_skills 把分页与筛选映射成上游查询串（pageSize 封顶 80）",
+        "list_skills 把分页与筛选映射成画布查询串（pageSize 封顶 80）",
         ["page=2", "pageSize=80", "scope=mine", "tag=drama", "sort=new"].every((part) => echo.includes(part)),
         echo,
       );
@@ -633,7 +633,7 @@ async function main() {
 
       const detail = textJson(await callTool(shim.base, "get_skill", { skill_id: "yingce-shot-grammar" })) ?? {};
       check(
-        "get_skill 在详情无正文时回落到 SKILL.md（真实上游形状）",
+        "get_skill 在详情无正文时回落到 SKILL.md（真实画布形状）",
         typeof detail.instruction === "string" && detail.instruction.startsWith("# yingce-shot-grammar"),
         String(detail.instruction ?? "").slice(0, 40),
       );
@@ -654,7 +654,7 @@ async function main() {
       check("get_skill 缺 skill_id 时直接拒绝", missingId.isError === true && /skill_id/.test(missingId.text), missingId.text.slice(0, 120));
 
       const gone = await callTool(shim.base, "get_skill", { skill_id: "gone" });
-      check("get_skill 把上游 404 转成可读错误", gone.isError === true && /技能不存在/.test(gone.text), gone.text.slice(0, 120));
+      check("get_skill 把画布 404 转成可读错误", gone.isError === true && /技能不存在/.test(gone.text), gone.text.slice(0, 120));
 
       const files = textJson(await callTool(shim.base, "list_skill_files", { skill_id: "yingce-shot-grammar" })) ?? {};
       check(
@@ -665,7 +665,7 @@ async function main() {
 
       const file = textJson(await callTool(shim.base, "read_skill_file", { skill_id: "yingce-shot-grammar", path: "cards/shot-grammar.md" })) ?? {};
       check(
-        "read_skill_file 把 path 带进上游查询串",
+        "read_skill_file 把 path 带进画布查询串",
         file.path === "cards/shot-grammar.md" && file.content === "content of cards/shot-grammar.md",
         JSON.stringify(file).slice(0, 160),
       );
@@ -711,7 +711,7 @@ async function main() {
 
     {
       const state = await (await fetch(`${shim.base}/__canvas/state`)).json();
-      check("state 带上游版本", state.canvasVersion === "v0.0.0-verify", String(state.canvasVersion));
+      check("state 带画布版本", state.canvasVersion === "v0.0.0-verify", String(state.canvasVersion));
       check("state 带载荷版本", state.payloadVersion === "verify-mcp-tools", String(state.payloadVersion));
       check(
         "state 标出会话存在且为加密存储",

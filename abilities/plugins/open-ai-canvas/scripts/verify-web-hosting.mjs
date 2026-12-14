@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * 用真实 shim 进程验证前端产物承载（ADR-0008）。
+ * 用真实 shim 进程验证前端产物承载。
  *
- * 为什么需要这个脚本：上游发布 tag 的后端只有 `/api` 路由，`NoRoute` 是
+ * 为什么需要这个脚本：画布发布 tag 的后端只有 `/api` 路由，`NoRoute` 是
  * `SystemProxyNoRouteHandler`，任何非 `/api` 路径都回 404「请求不存在」。这正是
  * 「服务 ready、画布窗口却只显示一段 404 JSON」的成因，而它只在浏览器里看得见——
  * 宿主的健康门、`/__canvas/state` 全都正常。所以断言必须落在真实 HTTP 响应上。
@@ -134,8 +134,8 @@ async function startShim({ withWeb = true } = {}) {
       ASTRAVIA_SERVICE_RUNTIME_DIR: layout.runtimeDir,
       CANVAS_PAYLOAD_MANIFEST: layout.manifestPath,
       CANVAS_PAYLOAD_BASE_URL: "",
-      // 本脚本验的是「静态文件能不能从宿主端口取到」（ADR-0008）；
-      // 固定 origin 重定向是 ADR-0010 的事，关掉它，断言才只指向一个变量。
+      // 本脚本验的是「静态文件能不能从宿主端口取到」；
+      // 固定 origin 重定向是  的事，关掉它，断言才只指向一个变量。
       CANVAS_STABLE_PORTS: "off",
     },
     stdio: ["ignore", "pipe", "pipe"],

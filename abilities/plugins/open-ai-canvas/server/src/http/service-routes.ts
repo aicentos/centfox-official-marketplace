@@ -1,7 +1,7 @@
 /**
  * 本机运维路由：状态快照、准备页、载荷残留清理、检查更新
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -45,7 +45,7 @@ export function sendJson(res, body, status = 200) {
 /**
  * 读一个小 JSON body。
  *
- * 只在界面侧的新路由上用（ADR-0018 四）：指令很短，8KB 上限之外的一律拒掉，
+ * 只在界面侧的新路由上用：指令很短，8KB 上限之外的一律拒掉，
  * 免得一个畸形请求把 shim 的堆吃满。
  */
 function readJsonBody(req, limit = 8 * 1024) {
@@ -103,7 +103,7 @@ function directorySize(dir) {
 }
 
 /**
- * 清掉运行残留（ADR-0011）。
+ * 清掉运行残留。
  *
  * 三类东西会越积越多，而且界面上完全看不出来：
  *   1. 下载中间产物（`.partial.zip` / `.partN`）——一次失败下载就是几十上百 MB；
@@ -117,7 +117,7 @@ export function handlePayloadReset(res) {
   let freedBytes = 0;
   const current = String(MANIFEST.payloadVersion || "");
   const versionOf = (name) => name.replace(/^agent-/, "");
-  // 版本号可能是四段（上游载荷用过 1.7.3.7），所以不能只写 `\d+.\d+.\d+`：
+  // 版本号可能是四段（画布载荷用过 1.7.3.7），所以不能只写 `\d+.\d+.\d+`：
   // 写死三段就会把真正占空间的旧版本目录当成「不是版本目录」跳过。
   const looksLikeVersionDir = (name) => /^agent-\d+(\.\d+)+$/.test(name) || /^\d+(\.\d+)+$/.test(name);
 
@@ -199,7 +199,7 @@ export function handlePayloadReset(res) {
 }
 
 // /__canvas/state 是插件侧真正的就绪判据：ready 只在后端子进程已报告监听地址时为真。
-// 宿主看到的 /api/health/ready 恒 200（ADR-0003 决策 5），不能用来判断画布能不能用。
+// 宿主看到的 /api/health/ready 恒 200，不能用来判断画布能不能用。
 // origin 由调用方传入：它属于 origin.ts 的绑定结果，routes 只负责展示，不引反向依赖。
 export function stateSnapshot(runtime: { origin?: string | null; originPinned?: boolean } = {}) {
   // 首次拿到会话后补一次本机默认值（功能开关、注册可用性、渠道地址）。单次生效、失败不抛：
@@ -212,15 +212,15 @@ export function stateSnapshot(runtime: { origin?: string | null; originPinned?: 
     // 插件视图用它显示「桥在线 / 离线」，没这个字段就只能猜。
     bridge: { executorOnline: bridgeExecutorOnline(), models: BRIDGE.models.length },
     workflow: LAST_WORKFLOW,
-    // 地址栏该用的 origin（ADR-0010）。插件据此打开画布，两个端口不一致时才不用依赖 302。
+    // 地址栏该用的 origin。插件据此打开画布，两个端口不一致时才不用依赖 302。
     origin: runtime.origin ?? null,
     originPinned: Boolean(runtime.originPinned),
-    // ADR-0001 兼容节：画布上游版本。载荷里没有 VERSION 文件，发布清单里倒是一直带着
+    //  兼容节：画布画布版本。载荷里没有 VERSION 文件，发布清单里倒是一直带着
     // upstream.tag/commit，所以说真话的成本为零（MANIFEST 在 resolveRuntimeDir 里总会取一次）。
     canvasVersion: MANIFEST.upstream?.tag || null,
     canvasCommit: MANIFEST.upstream?.commit || null,
     payloadVersion: MANIFEST.payloadVersion || null,
-    // ADR-0002 决策 4：登录态。required 给视图提示「要重新登录」，storage 让「是否真的加密」可验证。
+    // ：登录态。required 给视图提示「要重新登录」，storage 让「是否真的加密」可验证。
     session: { present: Boolean(SESSION_TOKEN), storage: SESSION_KEY ? "aes-256-gcm" : "plaintext" },
   };
 }
@@ -242,7 +242,7 @@ export function servePreparation(req, res) {
 
   // 活动窗口读数（不是工作汇报的数据源）。
   //
-  // 汇报由插件侧的按回合账本渲染（ADR-0018）；这条接口保留给诊断与端到端校验：
+  // 汇报由插件侧的按回合账本渲染；这条接口保留给诊断与端到端校验：
   // 它按时间窗返回工具活动，服务端不知道会话边界，所以任何人都不要拿它当「这一轮」。
   if (req.method === "GET" && req.url?.startsWith("/__canvas/agent/summary")) {
     const query = new URLSearchParams(req.url.split("?")[1] ?? "");
@@ -252,7 +252,7 @@ export function servePreparation(req, res) {
   }
 
   /**
-   * 界面 → 画布页面（ADR-0018 四）。
+   * 界面 → 画布页面。
    *
    * 此前 publishCanvasCommand 只有 MCP 工具在用，会话里的卡片想「定位这个节点」没有
    * 通路。这条路由把它接到界面上，并回传 viewers：0 表示没有页面在收，调用方必须
@@ -296,7 +296,7 @@ export function servePreparation(req, res) {
     return;
   }
 
-  // overlay 源码：随 shim 发布，不进 web-dist（那是上游载荷，升级会整体覆盖）。
+  // overlay 源码：随 shim 发布，不进 web-dist（那是画布载荷，升级会整体覆盖）。
   if ((req.method === "GET" || req.method === "HEAD") && req.url === OVERLAY_PATH) {
     const body = Buffer.from(OVERLAY_SCRIPT, "utf8");
     res.writeHead(200, {
@@ -344,7 +344,7 @@ export function servePreparation(req, res) {
     return;
   }
 
-  // 检查更新（ADR-0017）：只探测不安装，失败也回 200——「查不到」是常态，不是错误。
+  // 检查更新：只探测不安装，失败也回 200——「查不到」是常态，不是错误。
   if (req.method === "GET" && req.url === "/__canvas/update-check") {
     void checkPayloadUpdate()
       .then((result) => sendJson(res, { ok: true, ...result }))
@@ -455,7 +455,7 @@ function serveAgentEvents(req, res) {
  *
  * 两个坑：① 后端所有响应都包在 {code,data,msg} 信封里，开关本体在 data.features；
  * ② 这个端点需登录，未登录回 401——那是“还没登录”，不是“读不到”，界面要给不同的下一步。
- * 画布自己的管理页路径写在回执里，客户端就不必硬编码一个上游路由。
+ * 画布自己的管理页路径写在回执里，客户端就不必硬编码一个画布路由。
  */
 async function readFeatureSwitches() {
   const { status, body } = await rawCanvasApi("GET", "/api/features");
@@ -470,7 +470,7 @@ async function readFeatureSwitches() {
   return { ok: true, features: seeded ?? features, settingsPath: "/admin/settings/features" };
 }
 
-// --- 模型桥（ADR-0006）---
+// --- 模型桥---
 // 画布只看见一个 OpenAI 兼容端点；真正的推理在插件运行时里用 ctx.ai 执行。
 // 为什么是接力而不是直连：这个 shim 能监听端口但没有 ctx，插件运行时反过来。
 // 两端各缺一半，队列拼起来才成立。宿主密钥始终不进这个文件、也不进画布配置。

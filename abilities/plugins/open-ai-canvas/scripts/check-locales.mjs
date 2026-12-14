@@ -91,7 +91,7 @@ checks.push(`MCP 工具 ${toolNames.length} 个，描述齐全`);
 
 for (const [key, value] of Object.entries(locales.en)) {
   if (value === "") failures.push(`en：${key} 是空字符串`);
-  // 上游专有名词（如「知乎」）没有英文写法时才允许例外，加进白名单而不是放宽整条规则。
+  // 画布专有名词（如「知乎」）没有英文写法时才允许例外，加进白名单而不是放宽整条规则。
   else if (CJK.test(value)) failures.push(`en：${key} 含中文（默认语言必须是英文）`);
 }
 for (const [key, value] of Object.entries(locales.zh)) {

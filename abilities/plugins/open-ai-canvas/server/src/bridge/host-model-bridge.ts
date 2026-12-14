@@ -1,7 +1,7 @@
 /**
  * 宿主智能体 ↔ 画布的作业通道
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -311,7 +311,7 @@ export function bridgeServeChat(req, res) {
     .catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
 }
 
-/** 媒体：宿主不开放密钥级生成接口，只能回一个可读的 501（ADR-0006 决策 4）。 */
+/** 媒体：宿主不开放密钥级生成接口，只能回一个可读的 501。 */
 /**
  * 画布的图片/视频渠道 → 宿主的媒体模型（`ctx.media`）。
  *
@@ -382,10 +382,10 @@ export function bridgeServeMediaResult(req, res, jobId) {
 }
 
 /**
- * 画布侧失败码的统一出口（ADR-0013）。
+ * 画布侧失败码的统一出口。
  *
  * 画布把「没登录」「后端没起」「参数被拒」放在不同状态码上，插件侧不该靠猜状态码分支，
- * 所以这里压成四个稳定 code：会话失效、连不上、上游拒绝、任务不存在。
+ * 所以这里压成四个稳定 code：会话失效、连不上、画布拒绝、任务不存在。
  */
 export function bridgeCanvasFailure(res, status, body) {
   const canvasMessage =
@@ -406,7 +406,7 @@ export function bridgeCanvasFailure(res, status, body) {
 }
 
 /**
- * 渠道写入的失败映射（ADR-0015）。
+ * 渠道写入的失败映射。
  *
  * 与任务路径刻意分开：这里的 4xx 意味着「画布拒了这条渠道或这个模型」，而
  * `bridgeCanvasFailure` 会把任何 4xx 压成 `canvas-task-rejected`——那会把用户引到
@@ -565,7 +565,7 @@ export function serveBridge(req, res, pathname, pinOrigin) {
     return true;
   }
 
-  // --- 以下给插件运行时管理画布渠道用（ADR-0006 决策 2）---
+  // --- 以下给插件运行时管理画布渠道用---
   if (req.method === "GET" && pathname === "/bridge/admin/channels") {
     void bridgeAdminChannels("GET", null, null).then((result) => bridgeWriteResult(res, result));
     return true;
@@ -586,7 +586,7 @@ export function serveBridge(req, res, pathname, pinOrigin) {
     return true;
   }
 
-  // 渠道模型与目录读回（ADR-0015）：模型的启用位、能力配置与价格档只能逐条写。
+  // 渠道模型与目录读回：模型的启用位、能力配置与价格档只能逐条写。
   const adminChannelModelsMatch = pathname.match(/^\/bridge\/admin\/channels\/([^/]+)\/models$/);
   if (adminChannelModelsMatch && (req.method === "GET" || req.method === "POST")) {
     const method = req.method;
@@ -626,7 +626,7 @@ export function serveBridge(req, res, pathname, pinOrigin) {
     return true;
   }
 
-  // --- 以下给画布模型目录与媒体任务用（ADR-0013）---
+  // --- 以下给画布模型目录与媒体任务用---
   if (req.method === "GET" && pathname === "/bridge/canvas/models") {
     void readCanvasCatalog().then((result) => {
       if (result.status !== 200) {
@@ -681,12 +681,12 @@ export function serveBridge(req, res, pathname, pinOrigin) {
   return true;
 }
 
-// --- 前端产物承载（ADR-0008）---
-// 为什么静态文件由 shim 发，而不是交给后端：构建农场钉的是上游发布 tag，而那些 tag 的
+// --- 前端产物承载---
+// 为什么静态文件由 shim 发，而不是交给后端：构建农场钉的是画布发布 tag，而那些 tag 的
 // NoRoute 只有 SystemProxyNoRouteHandler——任何非 /api 路径都回 404「请求不存在」
 // （backend/internal/handler/auth.go 的 fail 信封）。载荷里的 web-dist 于是没人服务，
 // 宿主的健康门照样通过，用户点开画布只看见一段 404 JSON。
 //
 // 在 shim 里补这一层是成本最低的正确位置：它本来就把载荷解到本地、本来就站在对外端口上、
 // 且与平台无关。换成让后端支持 CANVAS_STATIC_DIR，就得把载荷重新钉到一个 fork 分支并重发
-// 五个平台各约 200 MB，还丢掉「跟随上游 tag」这条自动化。
+// 五个平台各约 200 MB，还丢掉「跟随画布 tag」这条自动化。

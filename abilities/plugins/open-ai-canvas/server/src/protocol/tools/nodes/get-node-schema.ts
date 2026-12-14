@@ -10,7 +10,7 @@ import type { ToolResult } from "../shared/deps.ts";
 export async function handle(_name: string, args: any, _deps: ToolDeps): Promise<ToolResult> {
   const schema = NODE_SCHEMAS[args.node_type];
   if (schema) return jsonResult({ node_type: args.node_type, source: "builtin", available: true, ...schema });
-  // 后端只暴露类型名，没有 per-type schema 接口（ADR-0002 决策 2 的 fallback 情形），
+  // 后端只暴露类型名，没有 per-type schema 接口（ 的 fallback 情形），
   // 所以对运行时节点只能回答「它存在，但 schema 拿不到」，不能编一个出来。
   const runtime = await runtimeNodeTypes();
   const registered = Array.isArray(runtime) && runtime.includes(args.node_type);

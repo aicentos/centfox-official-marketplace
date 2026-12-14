@@ -30,7 +30,7 @@ export function CanvasBridgePanel({
 	const counts = bridge.counts;
 	const projection = bridge.projection;
 	const registered = bridge.mediaRegistered;
-	// 反方向的读回（ADR-0021）：只在真的同步过之后才有值，没同步时按「未同步」说。
+	// 反方向的读回：只在真的同步过之后才有值，没同步时按「未同步」说。
 	const imageProjection = bridge.imageProjection;
 	const imageError = bridge.imageError;
 	/**

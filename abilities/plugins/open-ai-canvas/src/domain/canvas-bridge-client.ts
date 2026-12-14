@@ -2,7 +2,7 @@
  * 桥的访问层：token、请求、基址。
  *
  * 画布侧的一切请求都要带着 shim 自己签的 Bearer token，而 token 只存在于服务数据目录的
- * `bridge.json` 里（shim 以 `0600` 写入，见 ADR-0006 决策 1）。渠道管理与媒体任务都走
+ * `bridge.json` 里（shim 以 `0600` 写入，见 ）。渠道管理与媒体任务都走
  * 这里，免得两处各写一遍读取和失败映射。
  */
 import { SERVICE_ID } from "../runtime-contract";

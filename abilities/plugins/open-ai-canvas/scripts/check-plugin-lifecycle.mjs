@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 激活所有权门禁（ADR-0014）。
+ * 激活所有权门禁。
  *
  * 为什么需要它：宿主升级插件时先激活新版本、再拆旧版本，两段生命周期会交叠。
  * 只要激活期间创建的句柄被放进模块作用域，旧激活的 cleanup 就会释放新激活
@@ -57,11 +57,11 @@ if (!/if \(current === \w+\) current = null;/.test(source)) {
   checks.push("释放后按身份清空登记");
 }
 
-// 宿主把 manifest#icon 原样塞进 token 芯片的 <img src>（ADR-0020）：包内相对路径会按
+// 宿主把 manifest#icon 原样塞进 token 芯片的 <img src>：包内相对路径会按
 // 应用 origin 解析成 404，消息气泡里就是一张破图。图标必须是可解析的绝对引用。
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "plugin.json"), "utf8"));
 if (typeof manifest.icon === "string" && !/^https?:\/\/|^[a-z0-9-]+:[a-z0-9-]+$/.test(manifest.icon)) {
-  failures.push(`plugin.json#icon 是包内路径（${manifest.icon}）：宿主 token 芯片会把它当 URL，显示破图（ADR-0020）`);
+  failures.push(`plugin.json#icon 是包内路径（${manifest.icon}）：宿主 token 芯片会把它当 URL，显示破图`);
 } else {
   checks.push("manifest 图标是可解析的绝对引用");
 }

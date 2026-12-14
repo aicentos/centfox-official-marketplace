@@ -12,7 +12,7 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
   const kind = typeof args.kind === "string" ? args.kind : "";
   const result = await callCanvasApi("GET", "/api/model-catalog");
   if (result.isError) return result;
-  // 上游把目录包在 {code,data:{models|items}} 里；只在本地裁字段，不改语义。
+  // 画布把目录包在 {code,data:{models|items}} 里；只在本地裁字段，不改语义。
   try {
     const parsed = JSON.parse(result.content[0].text);
     const data = parsed?.data ?? parsed;

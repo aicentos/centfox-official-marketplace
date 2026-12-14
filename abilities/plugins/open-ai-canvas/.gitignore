@@ -5,6 +5,5 @@ release/
 .cache/
 .payload/
 
-# public/runtime/boot.mjs 必须随源码提交：CI 只跑 vite build，由 vite 把 public/ 拷进
-# dist/assets/，再随 .astraviapkg 分发；漏提交则安装时取不到运行时（install 直接 404）。
-# 重新生成：node scripts/build-service-zip.mjs --shim
+# 服务运行时源码是 server/boot.mjs（由 scripts/build-service.mjs 生成并提交）；
+# 构建时 vite 把它发射为 dist/assets/runtime/boot.mjs 随 .astraviapkg 分发。

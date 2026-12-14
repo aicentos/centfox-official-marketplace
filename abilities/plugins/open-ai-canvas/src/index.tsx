@@ -24,7 +24,7 @@ const TAB_ID = "canvas";
 /**
  * 会话回复行里要换成卡片渲染的 MCP 工具。
  *
- * 名单来自 `canvas-tool-kinds.ts`，且是**全部** 34 个画布工具（ADR-0018 二）：
+ * 名单来自 `canvas-tool-kinds.ts`，且是**全部** 34 个画布工具：
  * 锚点是「本轮最后一次画布调用」，只要有一个工具没注册，锚点就可能落在它身上，
  * 而那张卡不存在——仪表板随之消失。名单分散在两处就一定会漏，所以只留一处。
  */
@@ -32,7 +32,7 @@ const CARD_TOOL_NAMES = CANVAS_TOOL_NAMES;
 
 /**
  * 一次激活独占的资源。宿主升级插件时会先激活新版本、再拆旧版本，两段生命周期
- * 因此交叠（ADR-0014）：句柄若放在模块作用域，旧激活的 cleanup 会释放掉新激活
+ * 因此交叠：句柄若放在模块作用域，旧激活的 cleanup 会释放掉新激活
  * 刚注册的视图，侧栏入口就此消失，直到重启 App 或重载插件。
  */
 interface Activation {
@@ -109,7 +109,7 @@ export default definePlugin({
 			}
 		};
 
-		// 本轮动作账本（ADR-0018 一）：汇报的唯一数据源。按宿主的轮次事件切分，
+		// 本轮动作账本：汇报的唯一数据源。按宿主的轮次事件切分，
 		// 时间窗不参与——「最近 30 分钟」不是「这一轮」。
 		const ledger = createCanvasLedgerStore();
 		/**
@@ -282,7 +282,7 @@ export default definePlugin({
 		});
 
 		// 会话里的可视化：本轮最后一次画布调用渲染成工作汇报仪表板，其余渲染成单行动作行
-		// （ADR-0018 二）。这是宿主唯一允许「插件渲染自己 agent 工具输出」的位置。
+		// 。这是宿主唯一允许「插件渲染自己 agent 工具输出」的位置。
 		if (ctx.permissions.has("ui.slot.tool-call")) {
 			for (const name of CARD_TOOL_NAMES) {
 				for (const [variant, hostName] of canvasToolHostNames(name).entries()) {

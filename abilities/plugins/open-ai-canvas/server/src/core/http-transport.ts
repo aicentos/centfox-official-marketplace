@@ -1,7 +1,7 @@
 /**
  * 代理探测、TLS/隧道 socket、HTTP 客户端与分片文件尺寸
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import http from "node:http";
 import net from "node:net";
@@ -29,7 +29,7 @@ export function hasPayload(dir) {
   }
 }
 
-// ZIP 解包与摘要见 ./archive.ts（ADR-0012：单 bundle、按职责分文件）。
+// ZIP 解包与摘要见 ./archive.ts（：单 bundle、按职责分文件）。
 
 // 宿主不向插件进程注入任何代理变量。实测直连 github.com:443 会在 30 秒连接超时后失败，
 // 而本机系统代理是通的：所以这里自己探测系统代理并走 CONNECT 隧道，探测不到或隧道不可用

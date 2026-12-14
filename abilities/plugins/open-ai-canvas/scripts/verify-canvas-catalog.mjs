@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 验证 ADR-0013 的两半：桥的新路由，与目录/任务的归一化。
+ * 验证  的两半：桥的新路由，与目录/任务的归一化。
  *
  * 第一半起真的 `server/boot.mjs`。清单只声明 linux-x64，所以它确定地停在
  * 「平台无运行时」；`rawCanvasApi` 因此永远拿不到 Go 后端，能断言的正是真实失败码
@@ -368,7 +368,7 @@ async function main() {
       check("失败码透传 canvas-login-required", res.json?.error?.code === "canvas-login-required", res.json?.error?.code);
     }
     {
-      // ADR-0015 的四条渠道模型路由：能到 401 就说明路由存在（写错路径会被 shim 回 404）。
+      //  的四条渠道模型路由：能到 401 就说明路由存在（写错路径会被 shim 回 404）。
       const list = await call(base, "/bridge/admin/channels/ch-1/models", token);
       check("GET 渠道模型 无画布会话时 401", list.status === 401, `status=${list.status}`);
       check("渠道模型读失败码是 canvas-login-required", list.json?.error?.code === "canvas-login-required", list.json?.error?.code);

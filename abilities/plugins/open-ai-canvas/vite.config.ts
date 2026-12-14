@@ -27,6 +27,19 @@ export default defineConfig({
       name: "openAiCanvas",
       entry: "./src/index.tsx",
     }),
+    {
+      // 服务运行时随包分发，但不再放进 public/assets（那是图片等静态资源的地方）。
+      // 构建时从 server/boot.mjs 原样发射到 dist/assets/runtime/boot.mjs，打包器对
+      // dist/assets/** 是全量收集的，既不依赖提交副本，也不再与源码漂移。
+      name: "emit-service-runtime",
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "assets/runtime/boot.mjs",
+          source: readFileSync(new URL("./server/boot.mjs", import.meta.url)),
+        });
+      },
+    },
   ],
   esbuild: {
     jsx: "automatic",

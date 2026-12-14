@@ -1,7 +1,7 @@
 /**
  * 准备流程编排（幂等、失败留状态）
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import path from "node:path";
 import { STATE, clearFailure, fail } from "./preparation-state.ts";
@@ -23,7 +23,7 @@ export async function prepareRuntime() {
     const serverDir = await resolveRuntimeDir();
     pointRuntimeAt(serverDir);
 
-    // 创作 Agent 与它要用的 node 是独立载荷。上游把 pi 打包给后端自行解包；我们多做一步，
+    // 创作 Agent 与它要用的 node 是独立载荷。画布把 pi 打包给后端自行解包；我们多做一步，
     // 把 node 也一并发，因为宿主进程的 node 可能不满足 pi 的 22.19.0 下限。
     const agentDir = await resolveAgentDir();
     if (agentDir) {

@@ -1,6 +1,6 @@
 // 发布工作流的边界检查。
 //
-// 为什么需要它：载荷构建的配方（上游前端在 web/、Go 模块叫 yingce/backend、Windows 二进制要带
+// 为什么需要它：载荷构建的配方（画布前端在 web/、Go 模块叫 yingce/backend、Windows 二进制要带
 // .exe）都属于插件。一旦有人把这些知识搬回 YAML 的 run: 里，就会出现两份事实源：
 // 2026-10-25 那次真实事故是 `working-directory: upstream`（少了 /web），报错是
 // "Bun could not find a package.json file to install from" —— 与 web 毫无字面关联，
@@ -41,7 +41,7 @@ const FORBIDDEN = [
   },
 ];
 
-// working-directory 只允许落到插件自己的目录；指向上游仓库的相对路径意味着在 YAML 里猜目录。
+// working-directory 只允许落到插件自己的目录；指向画布仓库的相对路径意味着在 YAML 里猜目录。
 const WORKDIR_ALLOWED = /^plugin\/abilities\/plugins\/open-ai-canvas$|^upstream(\/|$)/;
 
 function fail(message) {
@@ -65,7 +65,7 @@ function main(argv) {
       if (hit) fail(`工作流里出现了 "${hit[0].trim()}"：${why}`);
     }
 
-    // working-directory: 后面跟着的路径必须是插件目录，或者上游检出根（upstream 或 upstream/...）。
+    // working-directory: 后面跟着的路径必须是插件目录，或者画布检出根（upstream 或 upstream/...）。
     for (const match of text.matchAll(/working-directory:\s*(\S+)/g)) {
       const dir = match[1].replace(/^["']|["']$/g, "");
       if (!WORKDIR_ALLOWED.test(dir)) fail(`working-directory: ${dir} 不在白名单里`);

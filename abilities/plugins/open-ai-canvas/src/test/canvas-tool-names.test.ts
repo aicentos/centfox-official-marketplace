@@ -1,5 +1,5 @@
 /**
- * 宿主工具名 → 画布工具（ADR-0018 / ADR-0021 的命名事实）。
+ * 宿主工具名 → 画布工具（ /  的命名事实）。
  *
  * 宿主给插件 MCP 的 serverName 是 `plugin-<pluginId>-<localName>`，所以真实工具名是
  * `mcp__plugin-open-ai-canvas-open-ai-canvas__add_node`。曾经按

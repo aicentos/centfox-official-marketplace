@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 用真实 shim 进程验证载荷来源（ADR-0009）。
+ * 用真实 shim 进程验证载荷来源。
  *
  * 为什么需要这个脚本：改造前只剩一条「直连 github.com」的路。受限网络里它必然失败，
- * 而失败文案把用户推向「开代理」——可用户没有代理。ADR-0009 把来源改成一条链
+ * 而失败文案把用户推向「开代理」——可用户没有代理。 把来源改成一条链
  * （本地目录 → 镜像前缀 → 配置基址），这个脚本就负责把三种情形都跑一遍：
  *
  *  A. 本地载荷目录：完全不联网，清单与归档都从磁盘取；
@@ -360,7 +360,7 @@ async function main() {
     await broken.stop();
   }
 
-  // 场景 D：进程活着时上游出了新版（ADR-0017）。
+  // 场景 D：进程活着时画布出了新版。
   // 重点是「进程不重启也能换上」——以前只有完整 stop→start 才会重新取清单。
   const upgradeDir = mkdtempSync(join(tmpdir(), "payload-upgrade-"));
   writeFileSync(join(upgradeDir, ARCHIVE_NAME), ARCHIVE);
@@ -385,7 +385,7 @@ async function main() {
       `upgradeAvailable=${before.upgradeAvailable}`,
     );
 
-    // 上游出新版：同一个本地目录换上新的清单与归档，模拟镜像上的内容变了。
+    // 画布出新版：同一个本地目录换上新的清单与归档，模拟镜像上的内容变了。
     writeFileSync(join(upgradeDir, UPGRADE_ARCHIVE_NAME), UPGRADE_ARCHIVE);
     writeFileSync(
       join(upgradeDir, "payload-manifest.json"),

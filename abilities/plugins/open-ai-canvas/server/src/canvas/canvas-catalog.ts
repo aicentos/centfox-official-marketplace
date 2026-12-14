@@ -1,5 +1,5 @@
 /**
- * 画布模型目录与任务适配（ADR-0013）。
+ * 画布模型目录与任务适配。
  *
  * 真源是画布的 `GET /api/models`（`app.PublicLogicalModel`）：它按登录用户返回
  * 「画布里已经配好的模型」，每条带 `capability`、`capabilitySpec.operations` 与

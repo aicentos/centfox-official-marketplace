@@ -1,10 +1,10 @@
 /**
  * 载荷更新：检查新版本、切换运行时、失败回滚
  *
- * 回答的是「插件开着的时候上游出了新版画布，用户能不能拿到」。
+ * 回答的是「插件开着的时候画布出了新版画布，用户能不能拿到」。
  * 现状：完整 stop→start 会重新取清单（新 payloadVersion 落在新目录），所以是对的；
  * 但 shim 进程活着时不会——prepareRuntime 在 ready 后早退，清单也被缓存。
- * 本模块补的就是这一段：显式检查 + 显式升级 + 就地重启，并且只读探测不污染运行态（ADR-0017）。
+ * 本模块补的就是这一段：显式检查 + 显式升级 + 就地重启，并且只读探测不污染运行态。
  */
 import { BUNDLED_DIR, MANIFEST, PLATFORM, TARGET_PLATFORMS } from "../core/service-config.ts";
 import { STATE, clearFailure, fail, note, setStage } from "./preparation-state.ts";
@@ -53,7 +53,7 @@ function installedDir() {
 /**
  * 只读探测：取清单、比对版本，不改 MANIFEST / PROVISION_DIR。
  *
- * 「已经是最新」的判断必须比 payloadVersion，而不是只比目录存在——清单可以因为上游 tag
+ * 「已经是最新」的判断必须比 payloadVersion，而不是只比目录存在——清单可以因为画布 tag
  * 前进而换版本，同一个版本号的目录也可能只是上次残留。
  */
 export async function checkPayloadUpdate() {

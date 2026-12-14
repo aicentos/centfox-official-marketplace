@@ -1,14 +1,14 @@
 /**
- * 技能库代理：把上游 `/api/skills*` 投影成 MCP 工具（ADR-0016）。
+ * 技能库代理：把画布 `/api/skills*` 投影成 MCP 工具。
  *
- * 上游把 73 个内置技能嵌进二进制，按「技能库」维护——每个技能是一个包（`SKILL.md`
+ * 画布把 73 个内置技能嵌进二进制，按「技能库」维护——每个技能是一个包（`SKILL.md`
  * 加可选的 `cards/*.md`），库本身提供列表、详情、包内文件、包内全文检索、我的技能
- * 与场景预设。插件这边**不复制**这些文档：复制一份当场就和上游脱节，而且 73 个包
- * 加起来远超插件的更新节奏能维护的范围。这里只做两件事——把智能体的意图翻成上游
- * 请求，把上游响应裁成智能体真正需要的字段。
+ * 与场景预设。插件这边**不复制**这些文档：复制一份当场就和画布脱节，而且 73 个包
+ * 加起来远超插件的更新节奏能维护的范围。这里只做两件事——把智能体的意图翻成画布
+ * 请求，把画布响应裁成智能体真正需要的字段。
  *
  * 为什么用注入的 `CanvasApiPort` 而不是直接 import 协议层：模块依赖保持单向
- * （ADR-0012）。传输层（带会话 Cookie 的本地 HTTP）属于协议层，技能库语义属于这里，
+ * 。传输层（带会话 Cookie 的本地 HTTP）属于协议层，技能库语义属于这里，
  * 两者之间只留一个最小的请求函数接口，本文件因此可以脱离 HTTP 单独推理。
  */
 import type { ToolResult } from "../protocol/mcp-protocol-server.ts";
@@ -34,7 +34,7 @@ export const SKILL_LIBRARY_TOOL_NAMES = [
 
 export const SKILL_LIBRARY_GROUP = "skills";
 
-/** 上游 `normalizeSkillListRequest` 的上限：pageSize 超过 80 会被压回 80。 */
+/** 画布 `normalizeSkillListRequest` 的上限：pageSize 超过 80 会被压回 80。 */
 const MAX_PAGE_SIZE = 80;
 /**
  * `get_skill` 默认吐多少字符正文。
@@ -49,7 +49,7 @@ function isSkillTool(name: string): boolean {
   return (SKILL_LIBRARY_TOOL_NAMES as readonly string[]).includes(name);
 }
 
-/** 上游成功响应是 `{code, data, msg}`；失败也是这个形状，`data` 为 null。 */
+/** 画布成功响应是 `{code, data, msg}`；失败也是这个形状，`data` 为 null。 */
 function unwrap(body: any): any {
   if (body && typeof body === "object" && "data" in body) return body.data;
   return body;
@@ -96,7 +96,7 @@ function ok(data: any): ToolResult {
 /**
  * 列表项裁剪。
  *
- * 上游 `SkillItem` 有三十来个字段（同步状态、来源 commit、展示媒体、关系表残留……），
+ * 画布 `SkillItem` 有三十来个字段（同步状态、来源 commit、展示媒体、关系表残留……），
  * 对「挑一个技能来用」这件事没帮助，却会把 73 条列表撑成一大坨。保留定位、判断与
  * 计数需要的字段；正文走 `get_skill`，包内文件走 `list_skill_files`。
  */
@@ -134,7 +134,7 @@ function requireString(args: any, key: string): string | null {
   return value.trim();
 }
 
-/** 技能 ID 是上游的数据库键（目录名只是可读 slug），这里只做 URL 编码，不改写。 */
+/** 技能 ID 是画布的数据库键（目录名只是可读 slug），这里只做 URL 编码，不改写。 */
 function skillPath(skillId: string, suffix = ""): string {
   return `/api/skills/${encodeURIComponent(skillId)}${suffix}`;
 }
@@ -183,7 +183,7 @@ async function getSkill(port: CanvasApiPort, args: any): Promise<ToolResult> {
     return { isError: true, content: [{ type: "text", text: `Skill ${skillId} came back empty.` }] };
   }
 
-  // 真实上游（1.9.0）的 `/api/skills/{id}` **不带正文**：它只回元信息与文件清单，
+  // 真实画布（1.9.0）的 `/api/skills/{id}` **不带正文**：它只回元信息与文件清单，
   // 正文在包内文件里。所以「详情里没有 instruction」时补一次 SKILL.md 读取——
   // 否则 get_skill 会安静地返回空串（0.1.59 之前就是这样，用户看到"技能取不到内容"）。
   let instruction = typeof data.instruction === "string" ? data.instruction : "";
@@ -256,7 +256,7 @@ async function readSkillFile(port: CanvasApiPort, args: any): Promise<ToolResult
 
   const data = unwrap(result.body) ?? {};
   const file = data.file ?? {};
-  // 上游对二进制文件只回元信息与 binary=true；如实转述，不要假装拿到了正文。
+  // 画布对二进制文件只回元信息与 binary=true；如实转述，不要假装拿到了正文。
   if (file.binary) {
     return ok({
       skillId,

@@ -1,7 +1,7 @@
 /**
- * 稳定浏览器 origin 绑定与跳转（ADR-0010）
+ * 稳定浏览器 origin 绑定与跳转
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import http from "node:http";
 import net from "node:net";
@@ -33,7 +33,7 @@ import { isApiPath, serveWebAsset } from "./web-dist-hosting.ts";
 import { OPEN_SHELL_PATH } from "./open-shell-page.ts";
 
 
-// --- 浏览器 origin 绑定（ADR-0010）---
+// --- 浏览器 origin 绑定---
 export function loadRememberedPort() {
   try {
     const port = Number(JSON.parse(fs.readFileSync(ORIGIN_FILE, "utf8"))?.port);
@@ -95,7 +95,7 @@ export function listenStable(port: number): Promise<StableListenResult> {
 
 /** 抢一个固定回环端口当浏览器 origin；抢不到就退回宿主端口。 */
 export async function bindStableOrigin() {
-  // ADR-0010 修订：宿主不继承任意环境变量（ADR-0003 决策 7 只放行 INHERITED_ENV_KEYS
+  //  修订：宿主不继承任意环境变量（ 只放行 INHERITED_ENV_KEYS
   // 与 plugin.json 的 ${ASTRAVIA_SERVICE_*} 模板），所以 CANVAS_STABLE_PORTS=off
   // 只在手工直跑时有效。运行期真正可达的逃生门改成数据目录里的哨兵文件：
   // 用户在界面里报「端口被占 / 固定 origin 出问题」时，建一个空文件就能退回随机端口。
@@ -192,7 +192,7 @@ export function startProxy() {
   const server = http.createServer((req, res) => {
     const pathname = (req.url || "/").split("?")[0];
 
-    // ADR-0010：先把页面请求钉到稳定 origin，再谈路由。它必须排在 /__canvas/state 之前
+    // ：先把页面请求钉到稳定 origin，再谈路由。它必须排在 /__canvas/state 之前
     // 也没关系——那条路径在 shouldPinOrigin 里已被排除，探针永远拿到 JSON 而不是 302。
     if (shouldPinOrigin(req, pathname)) {
       redirectToPinnedOrigin(req, res);
@@ -205,7 +205,7 @@ export function startProxy() {
       return;
     }
 
-    // 残留分片清理（ADR-0011）：下载失败后 .partN 会留在 data/runtime 里，
+    // 残留分片清理：下载失败后 .partN 会留在 data/runtime 里，
     // 上百 MB 的孤儿没人扫。用户点“清理”时要知道清掉的是哪些字节。
     if (req.method === "POST" && pathname === "/__canvas/payload/reset") {
       handlePayloadReset(res);
@@ -218,7 +218,7 @@ export function startProxy() {
 
     // 整个 /__canvas/* 前缀都是 shim 的运维接口（后端就绪后也是）：准备页、进度、工具目录、
     // 检查更新与升级。逐条枚举漏一个，那条路径就会被下面的静态回退接走，返回 index.html
-    // 而不是 JSON（ADR-0016 决策 6、ADR-0017）。
+    // 而不是 JSON（、）。
     const ownsCanvasRoute = pathname === "/__canvas" || pathname.startsWith("/__canvas/");
     if (!goPort || ownsCanvasRoute) {
       servePreparation(req, res);
@@ -239,7 +239,7 @@ export function startProxy() {
       return;
     }
 
-    // 前端产物（ADR-0008）。/api 是后端自己的路由空间，一律透传——shim 不猜路由。
+    // 前端产物。/api 是后端自己的路由空间，一律透传——shim 不猜路由。
     if (!isApiPath(pathname) && serveWebAsset(req, res, pathname)) return;
 
     // 透传到 Go 后端
@@ -286,7 +286,7 @@ export function startProxy() {
   });
 
   // 稳定 origin 的 server 复用同一个 handler：直接转发到宿主端口 server 上，
-  // 两边路由、状态、会话捕捉只有一份实现（ADR-0010）。必须在 listen 之前就位。
+  // 两边路由、状态、会话捕捉只有一份实现。必须在 listen 之前就位。
   REQUEST_HANDLER = (req, res) => server.emit("request", req, res);
 
   // WebSocket upgrade 转发

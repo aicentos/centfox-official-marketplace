@@ -5,7 +5,7 @@ import { CanvasWorkReportCard, type CanvasWorkReportActions } from "./canvas-wor
 import { useCanvasLedgerState, useCanvasWorkReport } from "../use-canvas-work-report.ts";
 
 /**
- * 会话页底部的兜底汇报（ADR-0018 二）。
+ * 会话页底部的兜底汇报。
  *
  * 正常路径下汇报画在锚点卡上，这里什么都不显示——两处都画就是 0.1.59 那份重复。
  * 只有当宿主没有给出轮次事件（旧宿主、插件在轮次中途激活）时，锚点无法判定，

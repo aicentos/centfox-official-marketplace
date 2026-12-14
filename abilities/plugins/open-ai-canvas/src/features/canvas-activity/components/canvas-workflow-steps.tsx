@@ -5,7 +5,7 @@ import { nodeTypeTint } from "../canvas-node-visuals.ts";
 import { toolLabel } from "../../../shared/formatters/tool-label.ts";
 
 /**
- * 工作流步骤流（ADR-0018 七）。
+ * 工作流步骤流。
  *
  * 汇报的主体不是计数，而是「这些动作按什么顺序发生、现在停在哪一步」。所以每一步都画出来，
  * 用一条竖线连起来：状态点、步号、工具、目标、错误原文。进行中的那一步是唯一带脉冲的，

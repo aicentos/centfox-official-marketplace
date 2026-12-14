@@ -48,10 +48,10 @@ export function channelsToRepin(rows: BridgeChannelRow[], pinOrigin: string): Br
 /**
  * 只取更新需要的字段。
  *
- * 两个必备项都不是可选的（上游实测）：
+ * 两个必备项都不是可选的（画布实测）：
  *   · `websiteId`：渠道的 base_url 实际落在 `channel_websites` 行上，不传会把渠道
  *     重新绑到默认 website，或者直接 422；
- *   · `expectedUpdatedAt`：上游有编辑版本保护，缺失时回
+ *   · `expectedUpdatedAt`：画布有编辑版本保护，缺失时回
  *     「Key 分组已被修改或缺少编辑版本」，自愈会默默失败。
  * 反过来，GET 回执里的 apiKey 是脱敏空串，绝不能写回去——那会清掉渠道密钥。
  */

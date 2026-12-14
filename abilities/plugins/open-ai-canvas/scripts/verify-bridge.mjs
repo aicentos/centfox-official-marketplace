@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 用真实 shim 进程验证模型桥（ADR-0006）。
+ * 用真实 shim 进程验证模型桥。
  *
  * 不假装外部环境：起真的 `server/boot.mjs`，用 `CANVAS_PAYLOAD_MANIFEST` 指向一份
  * 只声明 linux-x64 的清单，让它在任何开发机上都能确定地停在「平台无运行时」——

@@ -1,7 +1,7 @@
 /**
  * 载荷分片下载、停滞看门狗、合并
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -217,4 +217,4 @@ export async function downloadPayload(url, archive) {
 // --- 下载来源解析 ---
 // Releases 的固定下载链接会 302 到 objects.githubusercontent.com，而在部分网络里连
 // github.com 的 TCP 都建不起来。api.github.com 与它 302 到的
-// release-assets.githubusercontent.com 通常可达，所以把它留作最后一搏的兜底来源（ADR-0009）。
+// release-assets.githubusercontent.com 通常可达，所以把它留作最后一搏的兜底来源。

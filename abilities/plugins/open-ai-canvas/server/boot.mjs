@@ -465,7 +465,7 @@ var STATE = {
   sampledAt: 0,
   sampledBytes: 0,
   log: [],
-  // 逐片进度（ADR-0011）：卡住时要能定位到具体分片，而不是只看到一个总百分比。
+  // 逐片进度：卡住时要能定位到具体分片，而不是只看到一个总百分比。
   chunks: [],
   error: null,
   // 机器可读的失败原因（/__canvas/state 的 code）。文案会变，code 不变：
@@ -580,30 +580,30 @@ function backendEnv() {
     ...process.env,
     CANVAS_BACKEND_ADDR: `127.0.0.1:${BACKEND_PORT}`,
     CANVAS_BACKEND_DATA_DIR: DATA_DIR,
-    // 上游发布 tag 的后端没有静态承载代码，这个变量会被忽略；留着是为了将来载荷换成
-    // 带 CANVAS_STATIC_DIR 支持的构建时不用再改这里。静态文件始终由 shim 先服务（ADR-0008）。
+    // 画布发布 tag 的后端没有静态承载代码，这个变量会被忽略；留着是为了将来载荷换成
+    // 带 CANVAS_STATIC_DIR 支持的构建时不用再改这里。静态文件始终由 shim 先服务。
     CANVAS_STATIC_DIR: WEB_DIST,
-    // 两个 origin 都要放行：稳定 origin 是页面真正的来源，宿主端口留给探针与旧标签页（ADR-0010）。
+    // 两个 origin 都要放行：稳定 origin 是页面真正的来源，宿主端口留给探针与旧标签页。
     CANVAS_CORS_ORIGINS: corsOrigins(),
     CANVAS_EXIT_WITH_PARENT: "true",
     CANVAS_PARENT_PID: String(process.pid),
     GIN_MODE: "release",
     // 公开资源基址：上传到本地存储的文件要拼出一个浏览器能取回的绝对地址，
     // 后端在它为空时直接拒绝（资源接口返回「尚未配置服务器访问地址」）。
-    // ADR-0010 之前这里写的是宿主端口，于是落库的图片地址在下次启动就全部失活；
+    //  之前这里写的是宿主端口，于是落库的图片地址在下次启动就全部失活；
     // 现在用固定 origin，旧资源地址也不会跟着端口漂。
     CANVAS_PUBLIC_BASE_URL: publicOrigin(),
     ...NODE_BIN ? { CANVAS_NODE_BIN: NODE_BIN } : {},
     ...fs3.existsSync(PI_RUNTIME) ? { CANVAS_PI_RUNTIME_DIR: PI_RUNTIME } : {},
     CANVAS_RUNTIME_AUTO_INSTALL: "false",
-    // ADR-0006 决策 2：画布渠道要指回本机回环上的模型桥（/bridge/v1），而后端默认把
+    // ：画布渠道要指回本机回环上的模型桥（/bridge/v1），而后端默认把
     // 回环/私网地址当作 SSRF 风险拒掉。只放行回环字面量，不放宽成整段私网。
     CANVAS_ALLOWED_PRIVATE_UPSTREAM_HOSTS: "127.0.0.1,localhost",
     CANVAS_OFFICIAL_PLUGIN_DIR: PLUGIN_PACKAGES,
     // 桌面端是单用户本地实例：注册必须开着，否则首次进入画布只会得到「不能注册」的登录页
-    // （上游默认 false，见 backend/internal/auth/registration.go:registrationEnabledFromEnvironment）。
+    // （画布默认 false，见 backend/internal/auth/registration.go:registrationEnabledFromEnvironment）。
     CANVAS_REGISTRATION_ENABLED: "true",
-    // 上游只有这个开关为 true 时才加载 manifest 里的协议插件（128 个 provider）。
+    // 画布只有这个开关为 true 时才加载 manifest 里的协议插件（128 个 provider）。
     // 关着时画布侧栏「插件中心」里一个渠道都看不到，看起来就像「新功能没构建出来」。
     ...PLUGIN_PACKAGES ? { ENABLE_PROVIDER_PLUGINS: "true" } : {}
   };
@@ -1050,7 +1050,7 @@ var MCP_TOOLS = [
       required: ["canvas_id", "operations"]
     }
   },
-  // --- 声明式编排（ADR-0007）---
+  // --- 声明式编排---
   {
     name: "apply_workflow",
     description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Generates only when run=true.",
@@ -1160,7 +1160,7 @@ var MCP_TOOLS = [
       required: ["task_id"]
     }
   },
-  // --- 技能库（ADR-0016）---
+  // --- 技能库---
   {
     name: "list_skills",
     description: "Browse the canvas skill library (tag/search/paging).",
@@ -3522,7 +3522,7 @@ function render(p){
 async function tick(){
   try{
     const r=await fetch('/__canvas/progress',{cache:'no-store'});
-    // 就绪那一刻代理会把所有路径交给上游应用，这里再拿到的是 HTML 而不是进度 JSON：
+    // 就绪那一刻代理会把所有路径交给画布应用，这里再拿到的是 HTML 而不是进度 JSON：
     // 这本身就是「可以进画布了」的信号，直接跳转，别把人留在进度页上。
     const type=r.headers.get('content-type')||'';
     if(!r.ok||!type.includes('json')){location.replace('/');return}
@@ -4952,6 +4952,14 @@ var SCRIPT = `(function () {
   var curY = 0;
   var targetX = 0;
   var targetY = 0;
+  // 人味移动：从起点到终点沿一条微弯的曲线，缓入缓出，而不是直线匀速。
+  var startX = 0;
+  var startY = 0;
+  var startTime = 0;
+  var moveDuration = 420;
+  var ctrlX = 0;
+  var ctrlY = 0;
+  var pressing = false;
   var placed = false;
   var lastEventAt = 0;
   var frame = 0;
@@ -5001,23 +5009,41 @@ var SCRIPT = `(function () {
   function paint() {
     frame = 0;
     if (!placed) return;
-    var dx = targetX - curX;
-    var dy = targetY - curY;
     if (reduced) {
       curX = targetX;
       curY = targetY;
     } else {
-      curX += dx * 0.22;
-      curY += dy * 0.22;
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
-        curX = targetX;
-        curY = targetY;
-      } else {
-        frame = w.requestAnimationFrame(paint);
-      }
+      var now = Date.now();
+      var t = Math.min(1, (now - startTime) / moveDuration);
+      // 缓入缓出，前段稍慢、中途加速、末段减速——像真的把鼠标移过去。
+      var eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      var inv = 1 - eased;
+      // 二次贝塞尔：起点 → 控制点 → 终点，控制点带一点横向偏移形成弧线。
+      curX = inv * inv * startX + 2 * inv * eased * ctrlX + eased * eased * targetX;
+      curY = inv * inv * startY + 2 * inv * eased * ctrlY + eased * eased * targetY;
+      if (t < 1) frame = w.requestAnimationFrame(paint);
+      else { curX = targetX; curY = targetY; }
     }
-    cursorEl.style.transform = "translate3d(" + curX + "px," + curY + "px,0)";
+    cursorEl.style.transform =
+      "translate3d(" + curX + "px," + curY + "px,0) scale(" + (pressing ? 0.82 : 1) + ")";
     hudEl.style.transform = "translate3d(" + (curX + 18) + "px," + (curY + 20) + "px,0)";
+  }
+
+  /** 点击时的按下-回弹：让观看者看出“真的按了一下”，而不是只闪一圈。 */
+  function pressCursor() {
+    if (!cursorEl) return;
+    pressing = true;
+    if (!frame && placed) {
+      cursorEl.style.transform =
+        "translate3d(" + curX + "px," + curY + "px,0) scale(0.82)";
+    }
+    w.setTimeout(function () {
+      pressing = false;
+      if (cursorEl) {
+        cursorEl.style.transform =
+          "translate3d(" + curX + "px," + curY + "px,0) scale(1)";
+      }
+    }, 140);
   }
 
   /**
@@ -5081,8 +5107,25 @@ var SCRIPT = `(function () {
     }
     // 用户刚动过鼠标时不抢注意力——但要记住位置，等他一停手就跟上。
     cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "1";
+    var dx = x - curX;
+    var dy = y - curY;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    startX = curX;
+    startY = curY;
     targetX = x;
     targetY = y;
+    if (reduced || dist < 3) {
+      curX = x;
+      curY = y;
+      if (!frame) frame = w.requestAnimationFrame(paint);
+      return;
+    }
+    // 控制点取中点向法线方向偏一点：离得越远弧度越明显，但不超过距离的 12%。
+    var bend = Math.min(90, dist * 0.12) * (dy >= 0 ? 1 : -1);
+    ctrlX = (curX + x) / 2 - (dy / dist) * bend;
+    ctrlY = (curY + y) / 2 + (dx / dist) * bend;
+    moveDuration = Math.max(260, Math.min(720, 180 + dist * 0.55));
+    startTime = Date.now();
     if (!frame) frame = w.requestAnimationFrame(paint);
   }
 
@@ -5326,6 +5369,7 @@ var SCRIPT = `(function () {
     }
 
     if (command.type === "click") {
+      pressCursor();
       mount();
       // 用户自己正握着鼠标时不抢：等他停手那一刻再点，否则两个指针互相打架。
       var run = function () {
@@ -5345,6 +5389,7 @@ var SCRIPT = `(function () {
     }
 
     if (command.type !== "focus") return;
+    pressCursor();
 
     mount();
     var text = command.label || command.nodeId || "focus";
@@ -5455,10 +5500,10 @@ var SCRIPT = `(function () {
   };
 
   /**
-   * 窄宽下的顶部栏防换行（ADR-0023）。
+   * 窄宽下的顶部栏防换行。
    *
    * 画布顶栏在活动面板里被拖窄时，创作 / 时间线 这类标签会折成两行、挤压彼此。
-   * 上游 CSS 允许换行，我们没有它的构建钩子，所以只能做**精确的最小干预**：
+   * 画布 CSS 允许换行，我们没有它的构建钩子，所以只能做**精确的最小干预**：
    *   1. 只看视口顶部 180px 内的元素；
    *   2. 用 Range 统计一段文字实际渲染成几行（rectCount > 1 才是真的换行，
    *      scrollWidth 判断不了换行）；
@@ -5538,7 +5583,7 @@ var SCRIPT = `(function () {
     } catch (e) {
       w.addEventListener("resize", scheduleCompact);
     }
-    // 上游是 SPA：路由切换会重建顶栏，DOM 变了要重新判定。节流在 scheduleCompact 里。
+    // 画布是 SPA：路由切换会重建顶栏，DOM 变了要重新判定。节流在 scheduleCompact 里。
     try {
       new w.MutationObserver(scheduleCompact).observe(document.body, { childList: true, subtree: true });
     } catch (e) {}
@@ -5780,15 +5825,15 @@ function stateSnapshot(runtime = {}) {
     // 插件视图用它显示「桥在线 / 离线」，没这个字段就只能猜。
     bridge: { executorOnline: bridgeExecutorOnline(), models: BRIDGE.models.length },
     workflow: LAST_WORKFLOW,
-    // 地址栏该用的 origin（ADR-0010）。插件据此打开画布，两个端口不一致时才不用依赖 302。
+    // 地址栏该用的 origin。插件据此打开画布，两个端口不一致时才不用依赖 302。
     origin: runtime.origin ?? null,
     originPinned: Boolean(runtime.originPinned),
-    // ADR-0001 兼容节：画布上游版本。载荷里没有 VERSION 文件，发布清单里倒是一直带着
+    //  兼容节：画布画布版本。载荷里没有 VERSION 文件，发布清单里倒是一直带着
     // upstream.tag/commit，所以说真话的成本为零（MANIFEST 在 resolveRuntimeDir 里总会取一次）。
     canvasVersion: MANIFEST.upstream?.tag || null,
     canvasCommit: MANIFEST.upstream?.commit || null,
     payloadVersion: MANIFEST.payloadVersion || null,
-    // ADR-0002 决策 4：登录态。required 给视图提示「要重新登录」，storage 让「是否真的加密」可验证。
+    // ：登录态。required 给视图提示「要重新登录」，storage 让「是否真的加密」可验证。
     session: { present: Boolean(SESSION_TOKEN), storage: SESSION_KEY ? "aes-256-gcm" : "plaintext" }
   };
 }

@@ -7,7 +7,7 @@ import { CanvasActionRow } from "./canvas-action-row.tsx";
 import { useCanvasLedgerState } from "../use-canvas-work-report.ts";
 
 /**
- * 会话回复行里的画布调用渲染器（ADR-0018 二）。
+ * 会话回复行里的画布调用渲染器。
  *
  * 一张卡有两种形态，按「它是不是本轮最后一次画布调用」切换：
  *   · 锚点卡——整块工作汇报仪表板，落在回复末尾；

@@ -13,7 +13,7 @@ import { hasWebBundle } from "./web-bundle.ts";
 
 /**
  * 后端可执行文件、前端产物、pi 运行时、插件包路径必须同时改指。
- * 漏一个就会出现「新后端 + 旧前端」这种最难查的组合（ADR-0017）。
+ * 漏一个就会出现「新后端 + 旧前端」这种最难查的组合。
  */
 export function pointRuntimeAt(serverDir) {
   setRuntimePaths({
@@ -21,7 +21,7 @@ export function pointRuntimeAt(serverDir) {
     goBinary: path.join(serverDir, BINARY_NAME),
     webDist: path.join(serverDir, "web-dist"),
   });
-  // 载荷里的前端产物由 shim 自己发（ADR-0008）。缺失时立刻带 code 失败：
+  // 载荷里的前端产物由 shim 自己发。缺失时立刻带 code 失败：
   // 否则后端照常就绪、健康门照常通过，用户只会看到一个 404 JSON。
   if (!hasWebBundle()) {
     throw codedError("web-bundle-missing", `载荷里没有前端产物 ${path.join(serverDir, "web-dist", "index.html")}`);

@@ -11,7 +11,7 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
   const query = new URLSearchParams();
   query.set("page", String(args.page ?? 1));
   query.set("pageSize", String(args.page_size ?? 50));
-  // 上游只有 GET /api/projects（列表）与 POST /api/projects（新建），没有单条详情路由，
-  // 所以这里只做列表，不造一个上游没有的 get_project。
+  // 画布只有 GET /api/projects（列表）与 POST /api/projects（新建），没有单条详情路由，
+  // 所以这里只做列表，不造一个画布没有的 get_project。
   return callCanvasApi("GET", `/api/projects?${query.toString()}`);
 }

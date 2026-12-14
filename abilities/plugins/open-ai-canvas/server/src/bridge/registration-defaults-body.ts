@@ -13,7 +13,7 @@ export interface RegistrationPatch {
 }
 
 /**
- * 上游 registrationSettingValue.verificationRequired() 在字段缺失时按 true 处理，
+ * 画布 registrationSettingValue.verificationRequired() 在字段缺失时按 true 处理，
  * 而开启验证前会检查 availableRegistrationMethods；没有邮件/短信通道时直接拒绝。
  * 桌面实例没有邮件服务，沿用「必须验证」等于注册不可用。
  */

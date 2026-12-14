@@ -6,7 +6,7 @@
  * 会在两个地方出现——活动栏里的 iframe、以及「在浏览器打开」后的系统浏览器。只有
  * 把 overlay 放进页面本身，两处才同时有光标，也不需要对坐标做任何跨窗口换算。
  *
- * 为什么能拿到准确位置：上游画布把每个节点的外层 div 标了 `data-node-id={node.id}`
+ * 为什么能拿到准确位置：画布画布把每个节点的外层 div 标了 `data-node-id={node.id}`
  * （web-dist 里 canvas-node-*.js），元素在带平移/缩放的 world layer 内，所以
  * `getBoundingClientRect()` 直接给出屏幕坐标。overlay 只读这个矩形，不自己算变换。
  *
@@ -39,6 +39,14 @@ const SCRIPT = `(function () {
   var curY = 0;
   var targetX = 0;
   var targetY = 0;
+  // 人味移动：从起点到终点沿一条微弯的曲线，缓入缓出，而不是直线匀速。
+  var startX = 0;
+  var startY = 0;
+  var startTime = 0;
+  var moveDuration = 420;
+  var ctrlX = 0;
+  var ctrlY = 0;
+  var pressing = false;
   var placed = false;
   var lastEventAt = 0;
   var frame = 0;
@@ -88,23 +96,41 @@ const SCRIPT = `(function () {
   function paint() {
     frame = 0;
     if (!placed) return;
-    var dx = targetX - curX;
-    var dy = targetY - curY;
     if (reduced) {
       curX = targetX;
       curY = targetY;
     } else {
-      curX += dx * 0.22;
-      curY += dy * 0.22;
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) {
-        curX = targetX;
-        curY = targetY;
-      } else {
-        frame = w.requestAnimationFrame(paint);
-      }
+      var now = Date.now();
+      var t = Math.min(1, (now - startTime) / moveDuration);
+      // 缓入缓出，前段稍慢、中途加速、末段减速——像真的把鼠标移过去。
+      var eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      var inv = 1 - eased;
+      // 二次贝塞尔：起点 → 控制点 → 终点，控制点带一点横向偏移形成弧线。
+      curX = inv * inv * startX + 2 * inv * eased * ctrlX + eased * eased * targetX;
+      curY = inv * inv * startY + 2 * inv * eased * ctrlY + eased * eased * targetY;
+      if (t < 1) frame = w.requestAnimationFrame(paint);
+      else { curX = targetX; curY = targetY; }
     }
-    cursorEl.style.transform = "translate3d(" + curX + "px," + curY + "px,0)";
+    cursorEl.style.transform =
+      "translate3d(" + curX + "px," + curY + "px,0) scale(" + (pressing ? 0.82 : 1) + ")";
     hudEl.style.transform = "translate3d(" + (curX + 18) + "px," + (curY + 20) + "px,0)";
+  }
+
+  /** 点击时的按下-回弹：让观看者看出“真的按了一下”，而不是只闪一圈。 */
+  function pressCursor() {
+    if (!cursorEl) return;
+    pressing = true;
+    if (!frame && placed) {
+      cursorEl.style.transform =
+        "translate3d(" + curX + "px," + curY + "px,0) scale(0.82)";
+    }
+    w.setTimeout(function () {
+      pressing = false;
+      if (cursorEl) {
+        cursorEl.style.transform =
+          "translate3d(" + curX + "px," + curY + "px,0) scale(1)";
+      }
+    }, 140);
   }
 
   /**
@@ -168,8 +194,25 @@ const SCRIPT = `(function () {
     }
     // 用户刚动过鼠标时不抢注意力——但要记住位置，等他一停手就跟上。
     cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "1";
+    var dx = x - curX;
+    var dy = y - curY;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    startX = curX;
+    startY = curY;
     targetX = x;
     targetY = y;
+    if (reduced || dist < 3) {
+      curX = x;
+      curY = y;
+      if (!frame) frame = w.requestAnimationFrame(paint);
+      return;
+    }
+    // 控制点取中点向法线方向偏一点：离得越远弧度越明显，但不超过距离的 12%。
+    var bend = Math.min(90, dist * 0.12) * (dy >= 0 ? 1 : -1);
+    ctrlX = (curX + x) / 2 - (dy / dist) * bend;
+    ctrlY = (curY + y) / 2 + (dx / dist) * bend;
+    moveDuration = Math.max(260, Math.min(720, 180 + dist * 0.55));
+    startTime = Date.now();
     if (!frame) frame = w.requestAnimationFrame(paint);
   }
 
@@ -413,6 +456,7 @@ const SCRIPT = `(function () {
     }
 
     if (command.type === "click") {
+      pressCursor();
       mount();
       // 用户自己正握着鼠标时不抢：等他停手那一刻再点，否则两个指针互相打架。
       var run = function () {
@@ -432,6 +476,7 @@ const SCRIPT = `(function () {
     }
 
     if (command.type !== "focus") return;
+    pressCursor();
 
     mount();
     var text = command.label || command.nodeId || "focus";
@@ -542,10 +587,10 @@ const SCRIPT = `(function () {
   };
 
   /**
-   * 窄宽下的顶部栏防换行（ADR-0023）。
+   * 窄宽下的顶部栏防换行。
    *
    * 画布顶栏在活动面板里被拖窄时，创作 / 时间线 这类标签会折成两行、挤压彼此。
-   * 上游 CSS 允许换行，我们没有它的构建钩子，所以只能做**精确的最小干预**：
+   * 画布 CSS 允许换行，我们没有它的构建钩子，所以只能做**精确的最小干预**：
    *   1. 只看视口顶部 180px 内的元素；
    *   2. 用 Range 统计一段文字实际渲染成几行（rectCount > 1 才是真的换行，
    *      scrollWidth 判断不了换行）；
@@ -625,7 +670,7 @@ const SCRIPT = `(function () {
     } catch (e) {
       w.addEventListener("resize", scheduleCompact);
     }
-    // 上游是 SPA：路由切换会重建顶栏，DOM 变了要重新判定。节流在 scheduleCompact 里。
+    // 画布是 SPA：路由切换会重建顶栏，DOM 变了要重新判定。节流在 scheduleCompact 里。
     try {
       new w.MutationObserver(scheduleCompact).observe(document.body, { childList: true, subtree: true });
     } catch (e) {}

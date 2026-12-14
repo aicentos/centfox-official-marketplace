@@ -114,6 +114,13 @@ Start from an existing layout with `export_workflow` when the user says "like la
 **Reuse a template** — `export_workflow` from the source canvas, edit the structure, then
 `apply_workflow` into a fresh `create_canvas_project` id.
 
+## Make the work visible
+
+Writing data is invisible until the page syncs. After every edit, call `focus_canvas_node` on the
+node you changed; when the user should see a click (toolbar, sidebar item, node), use `click_canvas`
+which really clicks and draws a human-like cursor path with a press ripple. One visible step at a
+time beats ten silent writes followed by a summary.
+
 ## Reference files
 
 Read the one that matches the step you are on — the tool schemas stay terse on purpose, the detail

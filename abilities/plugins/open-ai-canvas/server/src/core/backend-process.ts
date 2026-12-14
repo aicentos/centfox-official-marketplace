@@ -1,7 +1,7 @@
 /**
  * Go 后端子进程、端口预留、就绪信号、信号转发
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import net from "node:net";
 import fs from "node:fs";
@@ -24,30 +24,30 @@ export function backendEnv() {
     ...process.env,
     CANVAS_BACKEND_ADDR: `127.0.0.1:${BACKEND_PORT}`,
     CANVAS_BACKEND_DATA_DIR: DATA_DIR,
-    // 上游发布 tag 的后端没有静态承载代码，这个变量会被忽略；留着是为了将来载荷换成
-    // 带 CANVAS_STATIC_DIR 支持的构建时不用再改这里。静态文件始终由 shim 先服务（ADR-0008）。
+    // 画布发布 tag 的后端没有静态承载代码，这个变量会被忽略；留着是为了将来载荷换成
+    // 带 CANVAS_STATIC_DIR 支持的构建时不用再改这里。静态文件始终由 shim 先服务。
     CANVAS_STATIC_DIR: WEB_DIST,
-    // 两个 origin 都要放行：稳定 origin 是页面真正的来源，宿主端口留给探针与旧标签页（ADR-0010）。
+    // 两个 origin 都要放行：稳定 origin 是页面真正的来源，宿主端口留给探针与旧标签页。
     CANVAS_CORS_ORIGINS: corsOrigins(),
     CANVAS_EXIT_WITH_PARENT: "true",
     CANVAS_PARENT_PID: String(process.pid),
     GIN_MODE: "release",
     // 公开资源基址：上传到本地存储的文件要拼出一个浏览器能取回的绝对地址，
     // 后端在它为空时直接拒绝（资源接口返回「尚未配置服务器访问地址」）。
-    // ADR-0010 之前这里写的是宿主端口，于是落库的图片地址在下次启动就全部失活；
+    //  之前这里写的是宿主端口，于是落库的图片地址在下次启动就全部失活；
     // 现在用固定 origin，旧资源地址也不会跟着端口漂。
     CANVAS_PUBLIC_BASE_URL: publicOrigin(),
     ...(NODE_BIN ? { CANVAS_NODE_BIN: NODE_BIN } : {}),
     ...(fs.existsSync(PI_RUNTIME) ? { CANVAS_PI_RUNTIME_DIR: PI_RUNTIME } : {}),
     CANVAS_RUNTIME_AUTO_INSTALL: "false",
-    // ADR-0006 决策 2：画布渠道要指回本机回环上的模型桥（/bridge/v1），而后端默认把
+    // ：画布渠道要指回本机回环上的模型桥（/bridge/v1），而后端默认把
     // 回环/私网地址当作 SSRF 风险拒掉。只放行回环字面量，不放宽成整段私网。
     CANVAS_ALLOWED_PRIVATE_UPSTREAM_HOSTS: "127.0.0.1,localhost",
 	CANVAS_OFFICIAL_PLUGIN_DIR: PLUGIN_PACKAGES,
 	// 桌面端是单用户本地实例：注册必须开着，否则首次进入画布只会得到「不能注册」的登录页
-	// （上游默认 false，见 backend/internal/auth/registration.go:registrationEnabledFromEnvironment）。
+	// （画布默认 false，见 backend/internal/auth/registration.go:registrationEnabledFromEnvironment）。
 	CANVAS_REGISTRATION_ENABLED: "true",
-	// 上游只有这个开关为 true 时才加载 manifest 里的协议插件（128 个 provider）。
+	// 画布只有这个开关为 true 时才加载 manifest 里的协议插件（128 个 provider）。
 	// 关着时画布侧栏「插件中心」里一个渠道都看不到，看起来就像「新功能没构建出来」。
 	...(PLUGIN_PACKAGES ? { ENABLE_PROVIDER_PLUGINS: "true" } : {}),
   };
@@ -82,7 +82,7 @@ export function watchBackendOutput(chunk, sink) {
 }
 
 /**
- * 重启期间的特殊语义（ADR-0017）。
+ * 重启期间的特殊语义。
  *
  * 升级载荷后要换一个后端进程，但「子进程退了」在原有语义里等于「后端崩了」：
  * 未就绪就退会写 failed，已就绪就退会带走 shim。两条都不成立，所以用一个标志把 exit 区分开。
@@ -235,8 +235,8 @@ process.on("SIGTERM", () => forwardSignal("SIGTERM"));
 process.on("SIGINT", () => forwardSignal("SIGINT"));
 
 // ============================================================
-// MCP Server —— 28 个工具，覆盖画布完整操控能力（含 8 个内置技能库工具，ADR-0016）
-// 参考 ADR-0002（工具集与鉴权）与 ADR-0007（声明式编排）
+// MCP Server —— 28 个工具，覆盖画布完整操控能力（含 8 个内置技能库工具）
+// 参考 （工具集与鉴权）与 （声明式编排）
 // ============================================================
 
 // 节点类型、metadata 字段与布局步长见 ./contract.ts

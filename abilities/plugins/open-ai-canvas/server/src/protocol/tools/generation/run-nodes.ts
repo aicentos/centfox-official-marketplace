@@ -21,7 +21,7 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
   let stoppedAt = null;
   for (let index = 0; index < nodeIds.length; index += 1) {
     const nodeId = nodeIds[index];
-    // 逐个跑：并行跑会在上游额度与队列上互相挤压，而这里的价值是“有顺序、可停”。
+    // 逐个跑：并行跑会在画布额度与队列上互相挤压，而这里的价值是“有顺序、可停”。
     const one = await deps.dispatch("run_generation", {
       canvas_id: args.canvas_id,
       node_id: nodeId,

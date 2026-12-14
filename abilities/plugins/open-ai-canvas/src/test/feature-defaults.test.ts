@@ -2,7 +2,7 @@
  * 「功能开放」PATCH 请求体的唯一规则：在现有值上强制开三项，其余原样保留。
  *
  * 这条规则值得钉住，因为写错一次就会把用户已经在用的开关（短剧、任务中心…）
- * 一起覆盖成 false——上游 PATCH 是整结构体覆盖，不是补丁合并。
+ * 一起覆盖成 false——画布 PATCH 是整结构体覆盖，不是补丁合并。
  */
 import { describe, expect, it } from "vitest";
 import { seededFeatureRequest } from "../../server/src/bridge/feature-defaults-body.ts";

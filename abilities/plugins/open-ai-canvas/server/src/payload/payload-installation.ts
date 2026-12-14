@@ -1,7 +1,7 @@
 /**
- * 暂存、校验、解包、上游运行时与 agent 运行时落位
+ * 暂存、校验、解包、画布运行时与 agent 运行时落位
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -19,7 +19,7 @@ export async function stageArchive(spec, staging, label, approximateMB) {
   STATE.error = null;
   STATE.retries = 0;
 
-  // 本地归档最优先：本地构建或离线搬进来的 zip 直接校验，全程零网络（ADR-0009 决策 2）。
+  // 本地归档最优先：本地构建或离线搬进来的 zip 直接校验，全程零网络。
   const local = findLocalFile(spec.file);
   let localReady = false;
   if (local) {
@@ -93,7 +93,7 @@ export function megabytesOf(spec, fallback) {
 }
 
 // 安装标记随目录走：它回答「这台机器上这一版是什么时候、从哪装上的」，
-// 删除目录时一起消失，不会留下对不上的孤儿记录（ADR-0017）。
+// 删除目录时一起消失，不会留下对不上的孤儿记录。
 export const PAYLOAD_MARKER = ".payload.json";
 
 export function writePayloadMarker(directory, spec) {
@@ -200,7 +200,7 @@ export async function resolveRuntimeDir() {
     note("使用包内自带运行时");
     return BUNDLED_DIR;
   }
-  // 平台门禁先离线判一次：未申报的平台不该跑一趟网络请求才失败（ADR-0004 决策 2）。
+  // 平台门禁先离线判一次：未申报的平台不该跑一趟网络请求才失败。
   if (!TARGET_PLATFORMS.includes(PLATFORM)) throw unsupportedPlatformError();
 
   await loadManifest();

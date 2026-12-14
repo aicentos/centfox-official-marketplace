@@ -16,8 +16,8 @@ export type ToolResult = {
   isError?: true;
 };
 
-/** 技能库工具的传输端口：技能模块只要求「发一个带会话的请求」（ADR-0016）。 */
-// 技能库工具的传输端口：技能模块只要求「发一个带会话的请求」（ADR-0016）。
+/** 技能库工具的传输端口：技能模块只要求「发一个带会话的请求」。 */
+// 技能库工具的传输端口：技能模块只要求「发一个带会话的请求」。
 export const SKILL_API_PORT = { request: rawCanvasApi };
 
 export function textResult(text: string): ToolResult {
@@ -33,7 +33,7 @@ export function errorResult(message: string): ToolResult {
 }
 
 // 画布在浏览器里的地址。宿主端口每次都变，所以用它拼出来的链接写进对话、写进收藏
-// 之后就会准时失效；改用固定 origin（搬不到时自动退回宿主端口）。ADR-0010。
+// 之后就会准时失效；改用固定 origin（搬不到时自动退回宿主端口）。。
 //
 // 地址里不带画布 id：带 id 的话每换一个画布就是另一个 URL，浏览器只能再开一个标签，
 // 而且后端没就绪时 `/canvas/<id>` 会直接 502。`/__canvas/open` 是 shim 自己的外壳页，
@@ -154,11 +154,11 @@ export async function rawCanvasApi(
 }
 
 /**
- * 画布后端自报的节点类型（ADR-0002 决策 2）。
+ * 画布后端自报的节点类型。
  *
- * 上游 GET /api/agent/capabilities 只返回类型名（CloudAgentCapabilitySet.Nodes 是 []string），
+ * 画布 GET /api/agent/capabilities 只返回类型名（CloudAgentCapabilitySet.Nodes 是 []string），
  * 没有 per-type schema——所以这里能拿到的是「有哪些类型」，不是「每种类型长什么样」。
- * 拿不到（未登录、后端未就绪、上游版本大旧）返回 null，调用方退回内置表并如实报出。
+ * 拿不到（未登录、后端未就绪、画布版本大旧）返回 null，调用方退回内置表并如实报出。
  */
 export async function runtimeNodeTypes() {
   const { status, body } = await rawCanvasApi("GET", "/api/agent/capabilities");
@@ -169,7 +169,7 @@ export async function runtimeNodeTypes() {
 }
 
 /**
- * 画布渠道的创建/更新（ADR-0006 决策 2）。
+ * 画布渠道的创建/更新。
  *
  * 渠道是 system scope，密钥入库后不可再读回（publicChannel 对 system scope 只返回
  * "system" 占位），所以更新时把同一个 token 再写一次——它本来就是本地随机串，重写无害。
@@ -189,7 +189,7 @@ export async function bridgeAdminChannels(method, channelId, payload) {
 }
 
 /**
- * 画布渠道模型（ADR-0015）。
+ * 画布渠道模型。
  *
  * 为什么不建渠道时一并传 `models`：那条路径落到 `syncInitialChannelModels`，建出来的行是
  * `Enabled: false` / `PriceConfigured: false` / 无能力配置，创作目录直接把它过滤掉。
@@ -208,10 +208,10 @@ export async function bridgeAdminChannelModels(method: string, channelId?: strin
 }
 
 /**
- * 创作目录读回（ADR-0015 决策 4）。
+ * 创作目录读回。
  *
  * 走的是画布 UI 自己那条 `GET /api/model-catalog`：只有这张响应能回答「用户看得见吗」。
- * shim 不在这里判断可不可用——分类留给调用方（`channel-projection.ts`），免得把上游的
+ * shim 不在这里判断可不可用——分类留给调用方（`channel-projection.ts`），免得把画布的
  * 过滤规则抄一份到 shim。
  */
 export async function readCanvasModelCatalog() {

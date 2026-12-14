@@ -53,7 +53,7 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
     results.push({ key: node.key, node_id: nodeId, ...(result.isError ? { error: result.content[0].text } : {}) });
   }
 
-  // 记一笔最近一次应用，供插件视图显示（ADR-0007 决策 5）：用户点不点、agent 做了什么，
+  // 记一笔最近一次应用，供插件视图显示：用户点不点、agent 做了什么，
   // 应当在界面里能看到，而不是只能靠读会话记录。
   setLastWorkflow({
     at: Date.now(),

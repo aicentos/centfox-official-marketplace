@@ -1,5 +1,5 @@
 /**
- * 浏览器 origin 的持有者（ADR-0010）。
+ * 浏览器 origin 的持有者。
  *
  * 单独成文件的原因：origin 被 core（后端进程拼 CORS）、canvas（画布地址）、http（302 钉定）
  * 三层同时读到。放在 http 层会让 core → http 形成向上依赖；放到 core 后依赖方向统一。

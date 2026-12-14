@@ -1,7 +1,7 @@
 /**
  * 准备页（自包含 HTML，轮询 /__canvas/progress）
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import { STATE } from "./preparation-state.ts";
 
@@ -115,7 +115,7 @@ function render(p){
 async function tick(){
   try{
     const r=await fetch('/__canvas/progress',{cache:'no-store'});
-    // 就绪那一刻代理会把所有路径交给上游应用，这里再拿到的是 HTML 而不是进度 JSON：
+    // 就绪那一刻代理会把所有路径交给画布应用，这里再拿到的是 HTML 而不是进度 JSON：
     // 这本身就是「可以进画布了」的信号，直接跳转，别把人留在进度页上。
     const type=r.headers.get('content-type')||'';
     if(!r.ok||!type.includes('json')){location.replace('/');return}

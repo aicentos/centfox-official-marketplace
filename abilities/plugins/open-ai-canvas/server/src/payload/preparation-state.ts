@@ -1,7 +1,7 @@
 /**
  * 准备阶段的可观测状态：阶段、失败、进度快照
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import { MANIFEST, PLATFORM, supportedPlatforms } from "../core/service-config.ts";
 import { ACTIVE_PROXY } from "../core/http-transport.ts";
@@ -32,7 +32,7 @@ export const STATE = {
   sampledAt: 0,
   sampledBytes: 0,
   log: [],
-  // 逐片进度（ADR-0011）：卡住时要能定位到具体分片，而不是只看到一个总百分比。
+  // 逐片进度：卡住时要能定位到具体分片，而不是只看到一个总百分比。
   chunks: [],
   error: null,
   // 机器可读的失败原因（/__canvas/state 的 code）。文案会变，code 不变：

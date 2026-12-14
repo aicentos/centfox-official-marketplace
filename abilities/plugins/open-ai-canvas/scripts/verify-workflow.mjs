@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 验证 ADR-0007 的声明式工作流编译器。
+ * 验证  的声明式工作流编译器。
  *
  * 为什么用抽取而不是 import：`server/boot.mjs` 是打包进插件的**单一自包含文件**
  * （plugin.json 的制品就是它一个文件，`archive: "file"`），所以它不能 import 兄弟模块。
@@ -18,8 +18,8 @@ import vm from "node:vm";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // 从 **源** 读，不从 server/boot.mjs 读：后者是 esbuild 的产物，标识符可能被重写。
-// 这里测的是 compileWorkflow 的纯逻辑，与打包方式无关（ADR-0012 决策 3）。
-// 按目录读全部源码：切分后（ADR-0012）符号散落在多个模块，写死文件列表会在
+// 这里测的是 compileWorkflow 的纯逻辑，与打包方式无关。
+// 按目录读全部源码：切分后符号散落在多个模块，写死文件列表会在
 // 下一次拆分时静默失效。读取顺序固定，保证断言里的 indexOf 行为稳定。
 const SRC_DIR = join(ROOT, "server/src");
 // server/src 已分层（core/ payload/ canvas/ …），所以递归收集 .ts。
@@ -46,7 +46,7 @@ function check(name, condition, detail) {
 
 /** 取出一个 `const NAME = …;` 或 `function NAME(…) {…}` 的完整源码块（按括号配平）。 */
 function sliceBlock(name, { isFunction = false } = {}) {
-  // 锚点要容忍打包器：源里写 `const X =`，esbuild 可能输出 `var X =`（ADR-0012 决策 3）。
+  // 锚点要容忍打包器：源里写 `const X =`，esbuild 可能输出 `var X =`。
   const start = isFunction
     ? source.indexOf(`function ${name}(`)
     : source.search(new RegExp(`(?:const|let|var) ${name}(?:\\s*:[^=\\n]*)?\\s*=`));
@@ -262,7 +262,7 @@ const secondType = TYPES[1] ?? TYPES[0];
     runIndex > 0 && !/run\s*!==\s*false/.test(applySource),
     runIndex > 0 ? "found" : "not found",
   );
-  // 精确计数交给 verify-mcp-tools.mjs（它跟真实 tools/list 对账）；这里只问“ADR-0007 那两个在不在”。
+  // 精确计数交给 verify-mcp-tools.mjs（它跟真实 tools/list 对账）；这里只问“ 那两个在不在”。
   const toolCount = (source.match(/\n    name: "/g) ?? []).length;
   check("工具数量 ≥ 18（16 + apply_workflow + export_workflow）", toolCount >= 18, String(toolCount));
 }

@@ -76,7 +76,7 @@ export class MediaJobExecutor {
 
   private async run(job: HostMediaJob, base: string, auth: Record<string, string>): Promise<void> {
     try {
-      // 画布回传的 model 是 `providerId::modelId`（ADR-0021）：宿主 submit 需要两段身份。
+      // 画布回传的 model 是 `providerId::modelId`：宿主 submit 需要两段身份。
       // 没有分隔符时按旧约定把整串当 providerId——画布自己的模型注册走的就是那条路。
       const identity = splitMediaModelKey(job.model);
       const submitted = await this.ctx.media.submit({

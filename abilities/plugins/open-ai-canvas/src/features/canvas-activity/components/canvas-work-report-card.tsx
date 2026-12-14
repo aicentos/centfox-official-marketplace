@@ -8,7 +8,7 @@ import { formatWorkReportMarkdown } from "../work-report-markdown.ts";
 import { WorkflowSteps } from "./canvas-workflow-steps.tsx";
 
 /**
- * 本轮工作汇报（ADR-0018 二 + 七）。
+ * 本轮工作汇报（ 二 + 七）。
  *
  * 形态是**工作流**而不是静态摘要：步骤流按发生顺序铺开，进行中的那一步带脉冲，
  * 出错的那一步就地给出原文。顶部四格读数只做摘要，回答「改了多少」；步骤流回答

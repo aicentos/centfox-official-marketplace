@@ -325,7 +325,7 @@ async function main() {
       check("overlay 用上游的 data-node-id 定位节点", js.includes("[data-node-id]"));
       check("overlay 订阅活动流", js.includes("/__canvas/agent/events"));
       check("overlay 自带关闭开关", js.includes("openAiCanvas.agentCursor"));
-      // 窄宽防换行（ADR-0023）：只在真的折行时接管，且放宽后撤回。
+      // 窄宽防换行：只在真的折行时接管，且放宽后撤回。
       check("overlay 检测真实换行（按行数而不是 overflow）", js.includes("textLineCount") && js.includes("getClientRects"));
       check("overlay 只处理顶部区域", js.includes("rect.top > 180"));
       check("overlay 可撤回窄宽覆盖", js.includes("relaxCompact") && js.includes("data-oac-nowrap"));

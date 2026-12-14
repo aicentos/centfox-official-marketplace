@@ -5,7 +5,7 @@
  * （保留其余开关、去掉回执字段、强制开三项）不该跟着一起被测不了。
  */
 
-/** 本地桌面实例应当至少开着的三项。团队与电商需要云端基础设施，保持上游默认关闭。 */
+/** 本地桌面实例应当至少开着的三项。团队与电商需要云端基础设施，保持画布默认关闭。 */
 const LOCAL_DEFAULTS: Record<string, boolean> = {
 	imageWorkbenchEnabled: true,
 	videoWorkbenchEnabled: true,

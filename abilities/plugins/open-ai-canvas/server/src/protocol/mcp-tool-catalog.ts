@@ -1,7 +1,7 @@
 /**
  * MCP 工具清单（纯数据，28 个工具）
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 export const MCP_TOOLS = [
   // --- 画布项目管理 ---
@@ -299,7 +299,7 @@ export const MCP_TOOLS = [
       required: ["canvas_id", "operations"],
     },
   },
-  // --- 声明式编排（ADR-0007）---
+  // --- 声明式编排---
   {
     name: "apply_workflow",
     description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Generates only when run=true.",
@@ -411,7 +411,7 @@ export const MCP_TOOLS = [
       required: ["task_id"],
     },
   },
-  // --- 技能库（ADR-0016）---
+  // --- 技能库---
   {
     name: "list_skills",
     description: "Browse the canvas skill library (tag/search/paging).",

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 用真实 shim 进程验证「固定浏览器 origin」（ADR-0010）。
+ * 用真实 shim 进程验证「固定浏览器 origin」。
  *
  * 为什么需要这个脚本：宿主用 `listen(0)` 分配服务端口，所以插件每次启动的 origin
  * 都不一样；而画布把渠道、模型、apiKey 写在浏览器 localStorage（zustand persist），

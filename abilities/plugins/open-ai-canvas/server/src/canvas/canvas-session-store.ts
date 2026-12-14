@@ -1,7 +1,7 @@
 /**
  * 会话令牌加密落盘与读取
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -9,9 +9,9 @@ import path from "node:path";
 import { DATA_DIR } from "../core/service-config.ts";
 
 // --- session 存储 ---
-// ADR-0002 决策 4：登录令牌必须加密落盘。密钥来自宿主自己的服务凭据机制——
+// ：登录令牌必须加密落盘。密钥来自宿主自己的服务凭据机制——
 // `plugin.json#providers.services[0].credentials` 由宿主生成并持久化在 service-secrets.json，
-// 再以 `${ASTRAVIA_SERVICE_SECRET_SESSION_KEY}` 注入（ADR-0003 决策 7 的那套模板替换）。
+// 再以 `${ASTRAVIA_SERVICE_SECRET_SESSION_KEY}` 注入（ 的那套模板替换）。
 // 不随包发固定常量：写死在源码里的密钥等于没加密。
 // 没有密钥时（手工直跑 shim、验证脚本）退回 0600 明文，并在 /__canvas/state 里标出 storage，
 // 免得「看起来加密了」变成默认假设。
@@ -97,4 +97,4 @@ export function currentSessionToken(): string | null {
 
 // --- Go 后端环境变量与启动 ---
 // `/api` 上的跨源白名单只有这几项：页面来源是 publicOrigin()，插件侧探针走宿主端口。
-// `localhost` 与 `127.0.0.1` 是两个不同的 origin，两个都得给（ADR-0010）。
+// `localhost` 与 `127.0.0.1` 是两个不同的 origin，两个都得给。

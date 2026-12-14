@@ -1,7 +1,7 @@
 /**
- * 声明式 workflow 编译成 operations（ADR-0007）
+ * 声明式 workflow 编译成 operations
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import crypto from "node:crypto";
 import { codedError } from "../payload/payload-source-resolution.ts";
@@ -17,7 +17,7 @@ export function setLastWorkflow(value: any): void {
 // 布局步长同上（LAYOUT_STEP_X / LAYOUT_STEP_Y）。
 
 /**
- * 把声明式 workflow 编译成一批 operations（ADR-0007 决策 2）。
+ * 把声明式 workflow 编译成一批 operations。
  * 不做的事：不猜节点语义、不补默认 metadata、不代跑生成。
  * 做的事：校验类型、按依赖分层布局、按 __key 幂等。
  *

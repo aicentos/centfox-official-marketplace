@@ -10,7 +10,7 @@
  * `Secure`。`http://127.0.0.1` 被 Chromium 视为可信来源，允许接收 Secure Cookie，
  * 所以本地 http 场景同样成立。
  *
- * 只改 shim 自己的回环 origin，不影响上游自身部署（那条路径不经这里）。
+ * 只改 shim 自己的回环 origin，不影响画布自身部署（那条路径不经这里）。
  */
 export function embeddableSetCookie(values: string[]): string[] {
 	return values.map((value) => {

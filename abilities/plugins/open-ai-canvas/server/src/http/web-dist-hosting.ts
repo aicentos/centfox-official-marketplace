@@ -1,7 +1,7 @@
 /**
- * 载荷 web-dist 静态托管（ADR-0008）
+ * 载荷 web-dist 静态托管
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -162,7 +162,7 @@ export function resolveWebAsset(pathname) {
   return { file: candidate, relative: candidate === target ? normalized : `${normalized.replace(/\/$/, "")}/index.html` };
 }
 
-// 沿用上游 navigationRequest 的判定：Accept 里有 text/html 或路径没有扩展名都算导航。
+// 沿用画布 navigationRequest 的判定：Accept 里有 text/html 或路径没有扩展名都算导航。
 // 两条都要保留——只按扩展名判会把不带 Accept 的直链打回 404，只按 Accept 判则会把
 // 坏掉的 .js 当 HTML 喂给模块加载器。
 export function isNavigationRequest(req, pathname) {

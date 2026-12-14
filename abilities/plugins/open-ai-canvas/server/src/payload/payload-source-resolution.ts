@@ -1,7 +1,7 @@
 /**
  * 清单解析、镜像前缀、本地命中、候选 URL 探测
  *
- * 由 server/src/boot.ts 按职责切出（ADR-0012）。
+ * 由 server/src/boot.ts 按职责切出。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -95,7 +95,7 @@ export function mirrorPrefixes() {
     .map((item) => (item.endsWith("/") ? item : `${item}/`));
 }
 
-// 本地载荷目录：本地构建的归档放这里就完全不联网（ADR-0009 决策 2）。
+// 本地载荷目录：本地构建的归档放这里就完全不联网。
 // 顺序是「显式指定 → 数据目录 → 插件安装目录」，便于把包与载荷放在一起分发。
 export function localPayloadDirs() {
   const dirs = [];
@@ -198,7 +198,7 @@ export function describeFailure(err) {
 
 // 载荷下载只在首次安装后发生一次：校验通过就解到 staging，由调用方决定最终落点。
 
-// --- 发布清单（ADR-0005 决策 4）---
+// --- 发布清单---
 // 清单是载荷的唯一事实源：平台 → 文件名 → sha256。它本身不做签名校验——
 // 能改我们 release 的攻击者早就能改载荷本体，签名只多一套密钥管理，不增加实质阻力。
 export const SHA256_RE = /^[a-f0-9]{64}$/;
@@ -213,7 +213,7 @@ export function codedError(code: string, message: string): CodedError {
   return error;
 }
 
-/** 平台没有载荷时统一走这里：文案给用户，code 给界面（ADR-0004 决策 2）。 */
+/** 平台没有载荷时统一走这里：文案给用户，code 给界面。 */
 export function unsupportedPlatformError() {
   const published = supportedPlatforms();
   const upstream = MANIFEST.upstream?.tag ? `（对应上游 ${MANIFEST.upstream.tag}）` : "";

@@ -1,7 +1,7 @@
 // open-ai-canvas 服务制品构建脚本（两层产物）
 //
 // 为什么分两层：
-//   微型 shim（public/assets/service/boot.mjs，就是 server/boot.mjs 的副本）随 .astraviapkg 分发，
+//   微型 shim（server/boot.mjs，由 vite 构建时发射进 dist/assets/runtime/boot.mjs）随 .astraviapkg 分发，
 //   满足 plugin.json 的 artifacts 声明；重型载荷（Go 二进制 + web-dist + 官方插件包）压缩后
 //   远超 Desktop 的 50 MB 单包上限，因此改为首次启动时由 boot.mjs 下载、校验、解包。
 //
@@ -10,20 +10,20 @@
 //
 // 用法：
 //   node scripts/build-service-zip.mjs --shim [--check] [--clean]   （实现委托给 sync-shim.mjs）
-//       产物：public/assets/service/boot.mjs（vite build 会把它拷进 dist/assets/service/）
+//       产物：server/boot.mjs（vite build 时发射为 dist/assets/runtime/boot.mjs）
 //       --check 交给 sync-shim.mjs：核对五平台摘要、archive 与 destination，不一致即失败
 //       --clean 顺手删掉旧版留下的 public/open-ai-canvas-*.zip
-//   node scripts/build-service-zip.mjs --payload --canvas-dir <上游仓库>
+//   node scripts/build-service-zip.mjs --payload --canvas-dir <画布仓库>
 //       产物：.payload/payload-<version>-<platform>.zip（上传到 GitHub Release，不进仓库）
-//   node scripts/build-service-zip.mjs --agent-runtime --canvas-dir <上游仓库> [--node-bin <node>]
+//   node scripts/build-service-zip.mjs --agent-runtime --canvas-dir <画布仓库> [--node-bin <node>]
 //       产物：.payload/agent-runtime-<agentVersion>-<platform>.zip
-//   node scripts/build-service-zip.mjs --web --canvas-dir <上游仓库>
+//   node scripts/build-service-zip.mjs --web --canvas-dir <画布仓库>
 //       产物：<canvas-dir>/web/dist（五平台共用同一份，CI 里只跑一次）
-//   node scripts/build-service-zip.mjs --backend --canvas-dir <上游仓库> [--platform <p>] [--commit <sha>]
+//   node scripts/build-service-zip.mjs --backend --canvas-dir <画布仓库> [--platform <p>] [--commit <sha>]
 //       产物：<canvas-dir>/backend/yingce-backend[.exe]（CGO 必须开，编译器随 runner 走）
 //
 // 为什么 --web / --backend 也在这个脚本里，而不是写在 workflow 的 run: 里：
-// 上游的目录布局（web/ 在根下一层、Go 模块叫 yingce/backend、二进制要带 .exe）是构建
+// 画布的目录布局（web/ 在根下一层、Go 模块叫 yingce/backend、二进制要带 .exe）是构建
 // 配方，属于插件；写进 YAML 就会和这里的 PLATFORM_MAP、manifest 版本号各自演进。上一次
 // 把 `working-directory: upstream` 写成了 `upstream`，报错是 "Bun could not find a
 // package.json"，跟 web 一个字都不沾。YAML 现在只负责挑 runner、装工具链、调这几个模式。
@@ -54,10 +54,6 @@ function admZip() {
 }
 
 const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// 必须落在 public/assets/service/：vite 把它原样拷到 dist/assets/service/，而 .astraviapkg 打包器
-// 对 dist/assets/ 下的文件是全量收的（dist 根下只收 .css）。放错位置会让包装到
-// 用户机器上时读不到 shim，install 直接 404。
-const shimOutputDir = path.join(pluginRoot, "public", "assets", "service");
 const payloadOutputDir = path.join(pluginRoot, ".payload");
 
 // 固定时间戳保证字节级确定性，sha256 才能钉在 plugin.json 里
@@ -134,22 +130,22 @@ async function readVersion(canvasDir) {
   try {
     version = (await readFile(versionFile, "utf8")).trim();
   } catch {
-    die(`找不到 ${versionFile}：上游用这个文件给后端注入版本号，缺了就只能构建出 \"dev\"`);
+    die(`找不到 ${versionFile}：画布用这个文件给后端注入版本号，缺了就只能构建出 \"dev\"`);
   }
   if (!version) die(`${versionFile} 是空的`);
   return version;
 }
 
-// --- web：上游前端只构建一次，五个平台共用同一份 dist ---
-// 目录布局的知识留在这里：上游把前端放在 <仓库>/web，锁文件是 bun.lock，packageManager 是 bun。
+// --- web：画布前端只构建一次，五个平台共用同一份 dist ---
+// 目录布局的知识留在这里：画布把前端放在 <仓库>/web，锁文件是 bun.lock，packageManager 是 bun。
 async function buildWeb({ canvasDir }) {
-  if (!canvasDir) die("--web 需要 --canvas-dir（上游仓库根目录）");
+  if (!canvasDir) die("--web 需要 --canvas-dir（画布仓库根目录）");
   const webDir = path.join(canvasDir, "web");
   const pkgFile = path.join(webDir, "package.json");
   try {
     await stat(pkgFile);
   } catch {
-    die(`找不到 ${pkgFile}。--web 认为前端在 <canvas-dir>/web；上游如果改了布局，改这里，不要改 YAML。`);
+    die(`找不到 ${pkgFile}。--web 认为前端在 <canvas-dir>/web；画布如果改了布局，改这里，不要改 YAML。`);
   }
 
   const pkg = JSON.parse(await readFile(pkgFile, "utf8"));
@@ -175,10 +171,10 @@ async function buildWeb({ canvasDir }) {
 }
 
 // --- backend：每个平台在自己的 runner 上原生编译（CGO 必需，交叉编译已验证不可行）---
-// 配方取自上游 backend/Dockerfile 的 backend-build 阶段：模块名 yingce/backend，
+// 配方取自画布 backend/Dockerfile 的 backend-build 阶段：模块名 yingce/backend，
 // 入口 ./cmd/server，版本号从仓库根的 VERSION 注入 buildinfo.Version。
 async function buildBackend({ canvasDir, platform, commit }) {
-  if (!canvasDir) die("--backend 需要 --canvas-dir（上游仓库根目录）");
+  if (!canvasDir) die("--backend 需要 --canvas-dir（画布仓库根目录）");
   const config = PLATFORM_MAP[platform];
   if (!config) die(`unsupported platform ${platform}`);
 
@@ -226,23 +222,23 @@ const SHIM_ARTIFACT_DESTINATION = "server/boot.mjs";
 
 async function cleanLegacyShims() {
   let removed = 0;
-  for (const dir of [shimOutputDir, path.join(pluginRoot, "public")]) {
-    for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-      if (!entry.isFile() || !/^open-ai-canvas-.+\.zip$/.test(entry.name)) continue;
-      const target = path.join(dir, entry.name);
-      await rm(target, { force: true });
-      console.log(`[clean] 删除旧制品 ${path.relative(pluginRoot, target)}`);
-      removed += 1;
-    }
+  // 早期 shim 作为 zip 放在 public/ 下；现在 shim 就是 server/boot.mjs，由 vite 发射进
+  // dist/assets/runtime/。这里只清历史的 zip 残留。
+  for (const entry of await readdir(path.join(pluginRoot, "public"), { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isFile() || !/^open-ai-canvas-.+\.zip$/.test(entry.name)) continue;
+    const target = path.join(pluginRoot, "public", entry.name);
+    await rm(target, { force: true });
+    console.log(`[clean] 删除旧制品 ${path.relative(pluginRoot, target)}`);
+    removed += 1;
   }
   if (!removed) console.log("[clean] 没有需要清理的旧 zip 制品");
 }
 
 async function buildShim({ check }) {
-  // 单一实现：sync-shim 负责「镜像到 public/runtime + 五平台摘要」，这里只调用它，
+  // 单一实现：sync-shim 负责按 server/boot.mjs 重写五平台摘要，这里只调用它，
   // 免得两处各算一遍 sha256 然后互相不一致。
   const { sha256: digest } = syncShim({ check });
-  if (!check) console.log(`[shim] 五平台摘要已按 ${digest} 同步（plugin.json + public/assets/service/boot.mjs）`);
+  if (!check) console.log(`[shim] 五平台摘要已按 ${digest} 同步（plugin.json + server/boot.mjs）`);
 }
 
 // --- payload：上传到 Release 的重型载荷 ---
@@ -257,17 +253,17 @@ async function buildPayload({ canvasDir, platform, binary }) {
     process.exit(1);
   }
 
-  // 载荷版本与插件版本解耦（ADR-0005 决策 5）：文件名跟 PAYLOAD_VERSION 走，
+  // 载荷版本与插件版本解耦：文件名跟 PAYLOAD_VERSION 走，
   // 不跟 plugin.json 走。否则插件每升一个小版本，同样的载荷就要换个名字重传一遍，
   // 用户的 300 MB 也就白下了。
   const manifest = await readManifest();
   const version = process.env.PAYLOAD_VERSION?.trim() || manifest.version;
   console.log(`[payload] payloadVersion=${version}${process.env.PAYLOAD_VERSION ? " (PAYLOAD_VERSION)" : " (plugin.json 兜底)"}`);
   const binaryName = `yingce-backend${config.ext}`;
-  // 交叉编译时产物不在 backend/ 下（不能污染上游仓库），用 --binary 指过来。
+  // 交叉编译时产物不在 backend/ 下（不能污染画布仓库），用 --binary 指过来。
   const binaryPath = binary || path.join(canvasDir, "backend", binaryName);
   const pluginPackagesDir = path.join(canvasDir, "plugin-packages");
-  // web 只在上游 web/ 构一次（CI 里由 web job 产出并下发），这里只负责收进载荷。
+  // web 只在画布 web/ 构一次（CI 里由 web job 产出并下发），这里只负责收进载荷。
   const webDistDir = path.join(canvasDir, "web", "dist");
 
   // 缺什么就说什么：这两个文件分别在 --backend 与 --web 里生成，报 ENOENT 而不说去哪拿，
@@ -293,7 +289,7 @@ async function buildPayload({ canvasDir, platform, binary }) {
     paymentPackages += 1;
     files.push({ rel: `plugin-packages/${entry.name}`, full, buffer: await readFile(full) });
   }
-  // 零个支付插件包时，上游的 build-packages.sh 没能跑成功：载荷看着正常，后台却拿不到
+  // 零个支付插件包时，画布的 build-packages.sh 没能跑成功：载荷看着正常，后台却拿不到
   // 任何支付通道。宁可在这里失败。
   if (!paymentPackages) {
     die(`${pluginPackagesDir} 里没有任何 .yingce-plugin：先跑 sh ./plugin-packages/build-packages.sh --payments-only`);
@@ -315,13 +311,13 @@ async function buildPayload({ canvasDir, platform, binary }) {
 
 }
 // --- agent payload：创作 Agent（pi）+ 它要用的 node ---
-// 上游把 pi 打成 pi-runtime.tar.gz 交给 Go 后端自行解包；这里换成解压后的目录树，
+// 画布把 pi 打成 pi-runtime.tar.gz 交给 Go 后端自行解包；这里换成解压后的目录树，
 // 因为 boot.mjs 只有 node:zlib，没有 tar 解析器，写一个不如不发压缩包。
 const AGENT_PAYLOAD_VERSION = "0.0.1";
 const NODE_MIN_MAJOR = 22;
 const NODE_MIN_MINOR = 19;
 
-// node 不随上游仓库走，得单独挑一个：宿主的 ~/.astravia/runtimes/node/<ver>/bin/node
+// node 不随画布仓库走，得单独挑一个：宿主的 ~/.astravia/runtimes/node/<ver>/bin/node
 // 就是官方分发包，版本对得上 pi 的 engines（>=22.19.0）。
 async function pickNodeBin(explicit) {
   if (explicit) {

@@ -25,15 +25,15 @@ export interface CanvasState {
   /** 具体到这台机器的补充信息：当前平台 / 已发布平台、下载进度、后端报错原文。 */
   detail?: string;
   busy: boolean;
-  /** 地址栏该用的地址：稳定 origin（ADR-0010），旧 shim 下是宿主端口。 */
+  /** 地址栏该用的地址：稳定 origin，旧 shim 下是宿主端口。 */
   origin?: string;
-  /** 画布上游版本（ADR-0001 兼容节），来自发布清单的 upstream.tag。 */
+  /** 画布画布版本（ 兼容节），来自发布清单的 upstream.tag。 */
   canvasVersion?: string;
   /**
-   * 上游基线提交（来自清单 upstream.commit）。
+   * 画布基线提交（来自清单 upstream.commit）。
    *
    * 为什么还要 commit：canvasVersion 是发布 tag，而载荷的内容常常领先于 tag
-   * （上游发 tag 慢一拍），只显示 tag 会误导用户以为画布落后。commit 才是内容标识。
+   * （画布发 tag 慢一拍），只显示 tag 会误导用户以为画布落后。commit 才是内容标识。
    */
   canvasCommit?: string;
   /** 会话没了（从未登录或后端回401）。视图据此提示去浏览器重新登录，而不是把 401 显成普通错误。 */
@@ -42,11 +42,11 @@ export interface CanvasState {
   platform?: string;
   /** 已发布运行时载荷的平台列表，来自探针；旧 shim 不给。 */
   supportedPlatforms?: string[];
-  /** 服务输出尾部（ADR-0001 决策 5）：启动失败时用户不必去翻日志文件。 */
+  /** 服务输出尾部：启动失败时用户不必去翻日志文件。 */
   log?: string;
   bridge: BridgeState;
   workflow?: WorkflowState;
-  /** 载荷传输进度（ADR-0011）。只在准备期有值，ready 后清掉。 */
+  /** 载荷传输进度。只在准备期有值，ready 后清掉。 */
   progress?: TransferProgress;
   /** 载荷版本，来自发布清单。能回答「这台机器装的是哪一版画布运行时」。 */
   payloadVersion?: string;
@@ -56,7 +56,7 @@ export interface CanvasState {
   /** 画布后端的「功能开放」开关（只读），/__canvas/features 归一后的结果。 */
   features?: FeatureSwitches;
   featuresError?: string;
-  /** 载荷更新状态（ADR-0017）。undefined 表示还没查过。 */
+  /** 载荷更新状态。undefined 表示还没查过。 */
   update?: UpdateState;
 }
 
@@ -93,7 +93,7 @@ export interface FeatureSwitches {
   settingsPath?: string;
 }
 
-/** shim 记下的「最近一次 apply_workflow」（ADR-0007 决策 5）。 */
+/** shim 记下的「最近一次 apply_workflow」。 */
 export interface WorkflowState {
   at: number;
   canvasId: string;
@@ -139,7 +139,7 @@ export interface BridgeState {
   busy: boolean;
   noticeKey?: string;
   detail?: string;
-  /** 画布模型目录里各类模型的数量（ADR-0013）。undefined 表示还没读。 */
+  /** 画布模型目录里各类模型的数量。undefined 表示还没读。 */
   counts?: { text: number; image: number; video: number; audio: number };
   /** 目录里的模型本体。界面要按名字列出来，光有计数说服不了用户「已经读到你的模型」。 */
   catalog?: CanvasCatalogEntry[];
@@ -155,9 +155,9 @@ export interface BridgeState {
   hostModels?: number;
   /** 宿主列表里到底有没有我们的 Provider。false 时界面要明说「宿主没接上」。 */
   hostVerified?: boolean;
-  /** 上一次「让画布用上 Astravia 的模型」的读回结果（ADR-0015）：只算画布目录确认可用的。 */
+  /** 上一次「让画布用上 Astravia 的模型」的读回结果：只算画布目录确认可用的。 */
   projection?: { requested: number; usable: number; blocked: number; missing: number; removed: number };
-  /** 图片渠道（宿主图片模型 → 画布）的读回结果（ADR-0021）。undefined 表示这次没跑。 */
+  /** 图片渠道（宿主图片模型 → 画布）的读回结果。undefined 表示这次没跑。 */
   imageProjection?: { requested: number; usable: number; blocked: number; missing: number };
   /** 图片渠道同步失败的原因。文本渠道成功不代表图片成功，必须分开显示。 */
   imageError?: string;
@@ -186,17 +186,17 @@ const UPDATE_CHECK_TIMEOUT_MS = 20_000;
 
 /**
  * 包内服务工件：plugin.json#providers.services[].runtime.platforms 里登记的同一份 shim。
- * 构建脚本把 server/boot.mjs 拷成 public/assets/service/boot.mjs，vite 再原样挪进
- * dist/assets/service/，打包器从那里取。所以包内路径是 dist/assets/service/boot.mjs ——
+ * 构建时由 vite 插件把 server/boot.mjs 原样发射为 dist/assets/runtime/boot.mjs，
+ * 打包器对 dist/assets/** 全量收集。所以包内路径是 dist/assets/runtime/boot.mjs ——
  * 改成 dist/ 根下会被 .astraviapkg 的白名单漏掉。
  */
-const ARTIFACT_PATH = "dist/assets/service/boot.mjs";
+const ARTIFACT_PATH = "dist/assets/runtime/boot.mjs";
 /** 与 runtime.platforms[].artifacts[].destination 一致（archive: "file" 时是文件路径）。 */
 const ARTIFACT_DESTINATION = "server/boot.mjs";
 /**
- * shim 自述状态端点（ADR-0004 决策 2）。
+ * shim 自述状态端点。
  *
- * 宿主的 /api/health/ready 恒 200（ADR-0003 决策 5：非 200 会被宿主 SIGKILL 并连锁重试），
+ * 宿主的 /api/health/ready 恒 200（：非 200 会被宿主 SIGKILL 并连锁重试），
  * 所以它只能回答「进程通不通」，不能回答「画布能不能用」。真正的就绪判据在这里。
  */
 const STATE_PATH = "/__canvas/state";
@@ -229,16 +229,16 @@ interface ServiceProbe {
   backend?: boolean;
   bridge?: { executorOnline?: boolean; models?: number };
   workflow?: WorkflowState | null;
-  // ADR-0010：shim 争到固定回环端口时会给出该 origin；插件用它开画布，
+  // ：shim 争到固定回环端口时会给出该 origin；插件用它开画布，
   // 让浏览器标签页落在稳定 origin 上（localStorage 不会因端口漂移而丢失）。
   origin?: string;
   originPinned?: boolean;
-  // ADR-0001 兼容节 + ADR-0002 决策 4：上游版本与登录态。旧 shim 没这些字段，一律可选。
+  //  兼容节 + ：画布版本与登录态。旧 shim 没这些字段，一律可选。
   canvasVersion?: string | null;
   canvasCommit?: string | null;
   payloadVersion?: string | null;
   session?: { present?: boolean; storage?: string };
-  // ADR-0011：准备期的可观测进度。旧 shim 没这些字段，一律可选。
+  // ：准备期的可观测进度。旧 shim 没这些字段，一律可选。
   receivedBytes?: number;
   totalBytes?: number;
   speed?: number;
@@ -255,7 +255,7 @@ const FAILURE_MESSAGE_KEYS: Record<string, string> = {
   "backend-spawn-failed": "error.backendFailed",
   "backend-exited": "error.backendFailed",
   // 载荷缺前端产物：后端能起、健康门也过，但打开画布只会看到一段 404。
-  // 必须在准备阶段就带着 code 停下来（ADR-0008）。
+  // 必须在准备阶段就带着 code 停下来。
   "web-bundle-missing": "error.webBundleMissing",
 };
 
@@ -340,7 +340,7 @@ function transferProgress(probe: ServiceProbe): TransferProgress | undefined {
 }
 
 /**
- * 取服务输出尾部（ADR-0001 决策 5）。
+ * 取服务输出尾部。
  *
  * 宿主把进程 stdout/stderr 记在 PluginServiceStatus.recentOutput 里，界面本来就拿得到，
  * 以前没接上，启动失败时用户只能看到一句错误码。只留最后 40 行：块头是准备阶段的进度日志，
@@ -383,7 +383,7 @@ export class CanvasController {
   private disposed = false;
   /** 服务基址随宿主分配的端口变化，每次启动都重新解析。 */
   private baseUrl: string | undefined;
-  /** ADR-0010：浏览器该落在的 origin（shim 抢到固定端口时才有），与宿主端口分开记。 */
+  /** ：浏览器该落在的 origin（shim 抢到固定端口时才有），与宿主端口分开记。 */
   private origin: string | undefined;
 
   constructor(ctx: PluginContext, options: { onRunning?: () => void } = {}) {
@@ -561,12 +561,12 @@ export class CanvasController {
           models: typeof data.bridge.models === "number" ? data.bridge.models : 0,
         });
       }
-      // ADR-0010：shim 自述的 origin 才是「该放进地址栏的地址」。旧 shim 没这个字段，
+      // ：shim 自述的 origin 才是「该放进地址栏的地址」。旧 shim 没这个字段，
       // 此时保持 undefined，openInBrowser 自然回退到宿主端口。
       if (typeof data?.origin === "string" && /^http:\/\/127\.0\.0\.1:\d+$/.test(data.origin)) {
         this.origin = data.origin;
       }
-      // ADR-0001 兼容节与 ADR-0002 决策 4：版本、登录态随状态一起下发，视图不必再发一次请求。
+      //  兼容节与 ：版本、登录态随状态一起下发，视图不必再发一次请求。
       // 后端回 401 时 shim 会把 session.present 置回 false，所以这里不需要另开探测。
       const version = typeof data?.canvasVersion === "string" ? data.canvasVersion : undefined;
       const loginRequired = data?.session ? !data.session.present : undefined;
@@ -625,7 +625,7 @@ export class CanvasController {
     }
     const status = await this.ctx.services.getStatus(SERVICE_ID).catch(() => undefined);
     if (!status) return;
-    // ADR-0001 决策 5：宿主已把进程输出交到手上（PluginServiceStatus.recentOutput），
+    // ：宿主已把进程输出交到手上（PluginServiceStatus.recentOutput），
     // 不接就只能让用户去翻日志文件。
     this.setState({ log: tailLog(status.recentOutput) });
     const phase = phaseFromServiceStatus(status);
@@ -679,7 +679,7 @@ export class CanvasController {
         // 打开面板失败不影响服务已就绪的结论
       }
     }
-    // 就绪即自动双向同步一次（ADR-0017）。幂等，且带单次守卫，重复进画布不会重复写渠道。
+    // 就绪即自动双向同步一次。幂等，且带单次守卫，重复进画布不会重复写渠道。
     void this.autoSyncModels();
     // 功能开关也是「就绪后才读得到」的东西，顺手取一次，概览页不必等用户点。
     void this.loadFeatures();
@@ -899,7 +899,7 @@ export class CanvasController {
   }
 
   /**
-   * 清掉下载残留并让下一次启动从头拉（ADR-0011）。
+   * 清掉下载残留并让下一次启动从头拉。
    *
    * 失败后 data/runtime 里会留下整个 `.partial.zip` 与 `.partN`，为续传保留基线；
    * 但如果分片本身已经不可信（陈旧字节、半途停机），续传就是反复撞同一面墙。
@@ -919,7 +919,7 @@ export class CanvasController {
   }
 
   /**
-   * 问一次「上游有没有新版运行时」（ADR-0017）。
+   * 问一次「画布有没有新版运行时」。
    *
    * 只读探测：不改运行态，也不自动下载——自动拉起 200 MB 下载应当由用户点。
    * 失败回 noticeKey + detail，不当成致命错误：查不到更新是常态。
@@ -991,7 +991,7 @@ export class CanvasController {
   }
 
   /**
-   * 下载并切到清单里的新版运行时（ADR-0017）。
+   * 下载并切到清单里的新版运行时。
    *
    * 不调 stop()：shim 进程本身要留着——它手里有会话 cookie、模型桥和运维路由，
    * 而且重启一个后端比重新 install 一个服务快得多。重启用 shim 内部完成。
@@ -1044,7 +1044,7 @@ export class CanvasController {
         detail: undefined,
         errorCode: undefined,
       });
-      // 运行时换了：模型桥与媒体注册都指向旧后端，重同步一次（ADR-0017）。
+      // 运行时换了：模型桥与媒体注册都指向旧后端，重同步一次。
       this.autoSyncDone = false;
       await this.autoSyncModels();
       return true;
@@ -1084,7 +1084,7 @@ export class CanvasController {
 	 * 活动面板 iframe 该加载的地址：优先固定 origin。
 	 *
 	 * 宿主给的是随机端口的 baseUrl，而登录态、localStorage、已装技能都绑定在固定
-	 * origin 上（ADR-0010）。iframe 用随机端口时，用户在系统浏览器里登录完，面板里
+	 * origin 上。iframe 用随机端口时，用户在系统浏览器里登录完，面板里
 	 * 看到的还是另一个 origin 的世界——表现就是「浏览器能登录，插件侧登不上」。
 	 */
 	getViewUrl(): string | undefined {
@@ -1094,7 +1094,7 @@ export class CanvasController {
   /**
    * 拉一次工具目录（/__canvas/tools）。
    *
-   * 工具清单是插件相对上游的增量价值，不拉到界面上，用户只能从 agent 的回复里猜它能干什么。
+   * 工具清单是插件相对画布的增量价值，不拉到界面上，用户只能从 agent 的回复里猜它能干什么。
    * 只拉一次：工具集随 shim 版本变，而 shim 在插件生命周期内不会换。失败不报错，
    * 只置 toolsError——「服务没起」本来就是这个页面的常态。
    */
@@ -1188,7 +1188,7 @@ export class CanvasController {
   }
 
   /**
-   * 启动模型桥的执行侧（ADR-0006 决策 1）。它只负责长轮询取任务，不关心画布是否
+   * 启动模型桥的执行侧。它只负责长轮询取任务，不关心画布是否
    * 已经启动——shim 不在时自然重试，宿主也不会因此报错。
    */
   /**
@@ -1201,7 +1201,7 @@ export class CanvasController {
   /**
    * 画布上有工具动作时自动把面板打开并切到该画布（团队会话里唯一能让用户看到「正在干活」的入口）。
    *
-   * 三个曾经让它失效的点（ADR-0025）：
+   * 三个曾经让它失效的点：
    *   1. 激活时服务还没就绪 → resolveBaseUrl 为空就 return，之后再也不试。现在带退避重连。
    *   2. 收到第一条消息就 close → 一次激活只自动打开一次，后续轮次全靠用户手点。
    *   3. SSE 连接时会重放 backlog，被当成新动作 → 现在服务端给回放帧打 `replay: true`，
@@ -1276,7 +1276,7 @@ export class CanvasController {
   }
 
   /**
-   * 把宿主的文本模型投影成画布渠道模型（ADR-0015）。
+   * 把宿主的文本模型投影成画布渠道模型。
    *
    * 「投影」不是建一条渠道：画布创作页读 `GET /api/model-catalog`，只有启用的渠道 +
    * 启用的渠道模型 + 可解析的能力配置 + 有效价格档同时成立，模型才会被算成可用。
@@ -1291,7 +1291,7 @@ export class CanvasController {
       const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
 	      const result = await provisionBridgeChannel(this.ctx, pinOrigin, { refreshAll: true });
 
-      // 反方向：宿主的图片模型 → 画布图片渠道（ADR-0021）。文本走 chat 协议，图片走
+      // 反方向：宿主的图片模型 → 画布图片渠道。文本走 chat 协议，图片走
       // openai-image，两条渠道分开；宿主没有图片 Provider 时一个模型都不写。
       let imageResult: Awaited<ReturnType<typeof provisionHostImageChannel>> | undefined;
       let imageError: string | undefined;
@@ -1331,7 +1331,7 @@ export class CanvasController {
     });
   }
 
-  /** 读画布模型目录，只更新界面计数，不注册任何东西（ADR-0013）。 */
+  /** 读画布模型目录，只更新界面计数，不注册任何东西。 */
   async refreshCanvasCatalog(): Promise<void> {
     await this.runBridgeAction(async () => {
       const catalog = await readCanvasCatalog(this.ctx);
@@ -1344,7 +1344,7 @@ export class CanvasController {
   }
 
   /**
-   * 把画布里的图片/视频模型注册成宿主的媒体 Provider（ADR-0013）。
+   * 把画布里的图片/视频模型注册成宿主的媒体 Provider。
    *
    * 显式动作、可重复执行：重复点击先 dispose 上一份注册，宿主不会留下多份同名 Provider。
    */
@@ -1406,7 +1406,7 @@ export class CanvasController {
   }
 
   /**
-   * 撤销媒体注册（ADR-0013 决策 4：生命周期归插件，用户能自己收回）。
+   * 撤销媒体注册（：生命周期归插件，用户能自己收回）。
    *
    * 只删宿主里的 Provider，不动画布里的任何配置。
    */
@@ -1437,7 +1437,7 @@ export class CanvasController {
   private syncing = false;
 
   /**
-   * 就绪后自动双向同步模型（ADR-0017）。
+   * 就绪后自动双向同步模型。
    *
    * 为什么自动：用户配好模型再打开画布，发现画布看不到宿主模型、宿主也看不到画布模型，
    * 这是最容易被当成「插件坏了」的现象。两个方向都幂等（渠道 upsert、媒体先 dispose
@@ -1624,7 +1624,7 @@ export class CanvasController {
       clearTimeout(this.activityReconnectTimer);
       this.activityReconnectTimer = undefined;
     }
-    // 插件卸载后宿主不该继续拿到已失效的媒体 Provider（ADR-0013）。
+    // 插件卸载后宿主不该继续拿到已失效的媒体 Provider。
     this.canvasMediaRegistration?.dispose();
     this.canvasMediaRegistration = undefined;
     this.statusDisposable?.dispose();

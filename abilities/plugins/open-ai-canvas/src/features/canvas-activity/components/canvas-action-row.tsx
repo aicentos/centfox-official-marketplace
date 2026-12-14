@@ -9,7 +9,7 @@ import { nodeTypeTint } from "../canvas-node-visuals.ts";
 import { toolLabel } from "../../../shared/formatters/tool-label.ts";
 
 /**
- * 非锚点的画布调用：单行动作行（ADR-0018 二）。
+ * 非锚点的画布调用：单行动作行。
  *
  * 为什么不做成小卡片：一轮里常常连续十几次调用，卡片会让回复变成一堵墙。
  * 行只回答「这次做了什么、成没成」，汇总留给锚点卡。整行可点，点击打开画布。

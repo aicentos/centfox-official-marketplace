@@ -1,5 +1,5 @@
 /**
- * 画布渠道的投影（ADR-0015）。
+ * 画布渠道的投影。
  *
  * 「让画布用上 Astravia 的模型」不是在画布里建一条渠道就完事：画布创作页读的是
  * `GET /api/model-catalog`，而那张目录只收**启用的渠道 + 启用的渠道模型 + 可解析的能力配置 +
@@ -10,7 +10,7 @@
  * 把「我发了请求」当成「用户看得见」正是 CWE-602 的老毛病。
  *
  * 反方向（画布渠道 → 宿主）早已删除：`GET /api/admin/channels` 是 system 作用域，用户渠道不在其中
- * （ADR-0013 记录）。把画布的图片/视频模型接进宿主走媒体 Provider，不复制凭据。
+ * （ 记录）。把画布的图片/视频模型接进宿主走媒体 Provider，不复制凭据。
  */
 import type { PluginContext } from "../runtime-contract";
 import {
@@ -62,7 +62,7 @@ export interface BridgeChannelResult {
   usable: string[];
   /** 写进去了但目录判为不可用：价格档、能力配置或启用位没落地。 */
   blocked: Array<{ modelKey: string; reason: BlockedReason }>;
-  /** 目录里压根没出现：渠道或渠道模型被上游跳过。 */
+  /** 目录里压根没出现：渠道或渠道模型被画布跳过。 */
   missing: string[];
   /** 写请求本身被拒的模型（能力合同、重复键等）。 */
   rejected: Array<{ modelKey: string; message: string }>;
@@ -98,7 +98,7 @@ export async function provisionBridgeChannel(
   }
   const requested = models.map((model) => model.modelKey);
 
-  // 1. 渠道：只有接线，模型留空（带 models 会让上游建出禁用且无价的渠道模型）。
+  // 1. 渠道：只有接线，模型留空（带 models 会让画布建出禁用且无价的渠道模型）。
   const existing = await bridgeRequest<ChannelListBody>(ctx, { path: "/bridge/admin/channels", method: "GET" });
   const channelPayload = bridgeChannelPayload(baseUrl, token);
   const claimed = channelsOf(existing);
@@ -108,7 +108,7 @@ export async function provisionBridgeChannel(
   let channelId: string;
   let created: boolean;
   if (current) {
-    // 地址没变就不 PATCH：每次同步都重写渠道会让上游重建 website 绑定（孤儿行），
+    // 地址没变就不 PATCH：每次同步都重写渠道会让画布重建 website 绑定（孤儿行），
     // 并刷新 updatedAt——启动时这一步对宿主是纯开销。
     const wantBaseUrl = channelPayload.baseUrl.replace(/\/+$/, "");
     const currentBaseUrl = (current.baseUrl ?? "").replace(/\/+$/, "");
@@ -202,13 +202,13 @@ export async function provisionBridgeChannel(
 }
 
 /**
- * 宿主的图片模型 → 画布图片渠道（ADR-0021）。
+ * 宿主的图片模型 → 画布图片渠道。
  *
  * 与文本渠道同一套三级写入（渠道 → 渠道模型 → 价格档），只是能力换成 image、协议换成
  * openai-image。执行侧在插件里：画布按 OpenAI 语义 POST `/bridge/v1/images/generations`，
  * shim 挂起作业，`MediaJobExecutor` 用 `ctx.media.submit` 真正生成。
  *
- * 与文本渠道分开建：渠道协议不同，混在一起上游会按 chat 协议发请求。
+ * 与文本渠道分开建：渠道协议不同，混在一起画布会按 chat 协议发请求。
  */
 export async function provisionHostImageChannel(
   ctx: PluginContext,

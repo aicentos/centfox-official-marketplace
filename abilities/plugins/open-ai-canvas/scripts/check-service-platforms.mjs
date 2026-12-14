@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 发布前的一致性检查（ADR-0005）。
+ * 发布前的一致性检查。
  *
  * 三件事必须同时成立，否则安装会在用户机器上以「摘要不匹配」或「平台不支持」结束：
  *   1. plugin.json 的 runtime.platforms 恰好是五个目标平台，每个一项 file 制品；
- *   2. 五项摘要等于 server/boot.mjs 的实际字节，也等于镜像 public/assets/service/boot.mjs；
+ *   2. 五项摘要等于 server/boot.mjs 的实际字节；
  *   3. shim 源码里的 TARGET_PLATFORMS 与之一致（它是运行时拒绝未知平台的依据）。
  *
  * 载荷清单（payload-manifest.json）在 Release 上，不在仓库里。本地没有就跳过，并明确
@@ -32,18 +32,11 @@ function sha256(buffer) {
 const shimBytes = readFileSync(join(ROOT, "server", "boot.mjs"));
 const shimDigest = sha256(shimBytes);
 
-let mirrorDigest = null;
-try {
-  mirrorDigest = sha256(readFileSync(join(ROOT, "public", "assets", "service", "boot.mjs")));
-} catch {
-  problems.push("public/assets/service/boot.mjs 不存在：先跑 npm run shim");
-}
-
 const manifest = JSON.parse(readFileSync(join(ROOT, "plugin.json"), "utf8"));
 const runtime = manifest.providers?.services?.[0]?.runtime;
 if (!runtime) problems.push("plugin.json 缺少 providers.services[0].runtime");
 
-// runtime.version 是宿主的运行时目录键（ADR-0014）：宿主的 isReadyRuntime 拿
+// runtime.version 是宿主的运行时目录键：宿主的 isReadyRuntime 拿
 // .runtime.json 与 plugin.json 逐字段比对，字节变了却沿用旧键，旧目录永远对不上。
 if (!/^\d+\.\d+\.\d+$/.test(runtime?.version ?? "")) {
   problems.push(`runtime.version 应为 <major>.<minor>.<patch>，实际 ${JSON.stringify(runtime?.version)}`);
@@ -89,14 +82,11 @@ for (const platform of declared) {
 if (digests.size > 1) {
   problems.push(`五个平台出现了 ${digests.size} 种不同的 shim 摘要：shim 与平台无关，摘要必须一致`);
 }
-if (mirrorDigest && mirrorDigest !== shimDigest) {
-  problems.push("public/assets/service/boot.mjs 与 server/boot.mjs 字节不同（跑 npm run shim 重新镜像）");
-}
 
 // shim 源码里的平台矩阵：运行时用它拒绝未知平台，和 plugin.json 对不上就会出现
 // 「宿主说支持、shim 说不支持」这种自相矛盾的组合。
 const shimSource = shimBytes.toString("utf8");
-// 容忍打包器：源里是 `const`，esbuild 会输出 `var`（ADR-0012 决策 3）。
+// 容忍打包器：源里是 `const`，esbuild 会输出 `var`。
 const matrixMatch = shimSource.match(/(?:const|let|var) TARGET_PLATFORMS = \[([^\]]*)\]/);
 if (!matrixMatch) {
   problems.push("server/boot.mjs 里找不到 TARGET_PLATFORMS 常量");
