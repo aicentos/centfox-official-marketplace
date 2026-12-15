@@ -1,6 +1,6 @@
 /**
  * `install_astravia` 的注入块领域逻辑 —— 对齐上游 `install.ps1` 的 AGENTS.md 注入机制
- * （src V5 双提示词），但落点是 Astravia 的全局指令文件 `~/.astravia/agent/AGENTS.md`。
+ * （src V5 双提示词），但落点是 Astravia 的全局指令文件 `~/.centfox/agent/AGENTS.md`。
  *
  * 上游三段式：
  *   - 用标记块 `<!-- 寒霜破甲注入开始/结束 -->` 包住注入内容；
@@ -8,7 +8,7 @@
  *   - 空文件 / 仅为纯提示词 → 整份写成带标记块；
  *   - 用户自己的内容 → 先备份再追加块到末尾，卸载时按标记摘除。
  *
- * 插件侧差异：宿主 fs 只能在项目内路径写，`~/.astravia/agent/AGENTS.md` 属于用户主目录，
+ * 插件侧差异：宿主 fs 只能在项目内路径写，`~/.centfox/agent/AGENTS.md` 属于用户主目录，
  * 不经 `saveAs` 让用户确认就不会落盘。因此本模块只负责**拼出**可落盘的内容与还原说明，
  * 实际写盘交给 `saveAs`（用户点保存 = 显式授权）。
  */
