@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { presentTool, EXPANDABLE_FAMILIES } from "../src/features/scan-console/tool-presentation";
 import { SERVICE_TOOL_NAMES } from "../src/agent/strix-tools";
@@ -14,10 +14,8 @@ import { SERVICE_TOOL_NAMES } from "../src/agent/strix-tools";
  */
 
 describe("tool families", () => {
-	const upstreamRegistry = readFileSync(
-		"D:/open-source-projects/strix/strix/interface/tui/internal/render/registry.go",
-		"utf8",
-	);
+	const upstreamPath = process.env.STRIX_UPSTREAM_REGISTRY ?? "";
+	const upstreamRegistry = upstreamPath && existsSync(upstreamPath) ? readFileSync(upstreamPath, "utf8") : "";
 
 	it("maps every tool this plugin serves (except deliberate generics)", () => {
 		const generic = SERVICE_TOOL_NAMES.filter((name) => presentTool(name).family === "generic");
@@ -57,7 +55,7 @@ describe("tool families", () => {
 		const keys = [...upstreamRegistry.matchAll(/"([a-z_]+)":/g)]
 			.map((match) => match[1])
 			.filter((key) => !["completed", "failed", "error", "running"].includes(key));
-		expect(keys.length).toBeGreaterThanOrEqual(20);
+		if (upstreamRegistry) expect(keys.length).toBeGreaterThanOrEqual(20);
 		// 我们不是复制 24 个渲染器，而是 20 个家族 + generic（1.0.10：沙箱/环境从 generic 里分出来，
 		// 新增预算/历史/新鲜度/花名册）。家族数必须**少于**工具数：一对一复制就失去了家族化的意义。
 		const families = new Set(SERVICE_TOOL_NAMES.map((name) => presentTool(name).family));
