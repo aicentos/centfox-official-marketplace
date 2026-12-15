@@ -47,7 +47,7 @@ test("SKILL.md 声明了图标，且指向包内真实图片", () => {
 });
 
 test("市场索引登记了这一条，版本与包内三份声明一致", () => {
-  const catalog = readJson(resolve(root, ".astravia/marketplace.source.json"));
+  const catalog = readJson(resolve(root, ".centfox/marketplace.source.json"));
   const entry = catalog.abilities.find((ability) => ability.slug === "qiushi-skill");
   assert.ok(entry, "市场索引缺少 qiushi-skill");
 
