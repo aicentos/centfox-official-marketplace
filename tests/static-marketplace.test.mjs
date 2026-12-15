@@ -94,8 +94,8 @@ function fixture(t) {
     { type: 'plugin', slug: 'demo', name: 'Demo', version: '1.0.0', minAppVersion: '0.5.59', source: { path: 'abilities/plugins/demo' } },
     { type: 'skill', slug: 'guide', name: 'Guide', version: '1.0.0', source: { path: 'abilities/skills/guide' } },
   ] };
-  put('.astravia/marketplace.source.json', catalog);
-  put('.astravia/publish.json', {
+  put('.centfox/marketplace.source.json', catalog);
+  put('.centfox/publish.json', {
     sourceBranch: 'marketplace-source',
     distributionBranch: 'gh-pages',
     toolingCommit: 'a'.repeat(40),
@@ -117,7 +117,7 @@ function fixture(t) {
 test('publication settings accept only immutable App candidate commits', (t) => {
   const f = fixture(t);
   assert.deepEqual(publicationSettings(f.root).candidateAppCommits, { '0.5.59': 'b'.repeat(40) });
-  f.put('.astravia/publish.json', {
+  f.put('.centfox/publish.json', {
     sourceBranch: 'marketplace-source',
     distributionBranch: 'gh-pages',
     toolingCommit: 'a'.repeat(40),
@@ -132,7 +132,7 @@ test('publish, browse distribution, edit source, publish next version and keep t
   assert.equal(first.packages.length, 1);
   assert.equal(first.packages[0].tag, 'plugin-demo');
   assert.equal(f.builds(), 1);
-  const manifest = JSON.parse(readFileSync(join(first.site, '.astravia/marketplace.json')));
+  const manifest = JSON.parse(readFileSync(join(first.site, '.centfox/marketplace.json')));
   assert.equal(manifest.abilities[0].releases[0].version, '1.0.0');
   assert.equal(manifest.abilities[0].releases[0].artifact.url, 'https://github.com/test/market/releases/download/plugin-demo/demo-1.0.0.astraviapkg');
   assert.equal(existsSync(join(first.site, 'abilities/plugins/demo/src')), false);
@@ -150,11 +150,11 @@ test('publish, browse distribution, edit source, publish next version and keep t
   assert.equal(same.packages.length, 0);
   assert.equal(f.builds(), 2);
   f.catalog.abilities[0].version = '1.1.0';
-  f.put('.astravia/marketplace.source.json', f.catalog);
+  f.put('.centfox/marketplace.source.json', f.catalog);
   f.put('abilities/plugins/demo/plugin.json', { id: 'demo', name: 'Demo', version: '1.1.0', entry: 'dist/index.js', pluginApiVersion: '^2.0.0', permissions: [] });
   f.put('abilities/plugins/demo/ability.json', { schemaVersion: 1, type: 'plugin', slug: 'demo', version: '1.1.0' });
   const next = await f.run('next', first.site);
-  const updated = JSON.parse(readFileSync(join(next.site, '.astravia/marketplace.json')));
+  const updated = JSON.parse(readFileSync(join(next.site, '.centfox/marketplace.json')));
   // 1.0.0 与 1.1.0 的 minAppVersion / pluginApiVersion 相同：客户端只会选到 1.1.0，索引只留它。
   assert.deepEqual(updated.abilities[0].releases.map(x => x.version), ['1.1.0']);
   assert.equal(next.packages[0].tag, 'plugin-demo');
@@ -166,13 +166,13 @@ test('publish, browse distribution, edit source, publish next version and keep t
 test('migrates a current plugin package from a per-version release without changing its bytes', async (t) => {
   const f = fixture(t);
   const first = await f.run('first');
-  const manifestPath = join(first.site, '.astravia/marketplace.json');
+  const manifestPath = join(first.site, '.centfox/marketplace.json');
   const previous = JSON.parse(readFileSync(manifestPath));
   const oldRelease = previous.abilities[0].releases[0];
   oldRelease.artifact.url = 'https://github.com/test/market/releases/download/plugin-demo-1.0.0/demo-1.0.0.astraviapkg';
   writeFileSync(manifestPath, `${JSON.stringify(previous, null, 2)}\n`);
   const migrated = await f.run('migrated', first.site);
-  const updated = JSON.parse(readFileSync(join(migrated.site, '.astravia/marketplace.json')));
+  const updated = JSON.parse(readFileSync(join(migrated.site, '.centfox/marketplace.json')));
   assert.equal(migrated.packages.length, 1);
   assert.equal(migrated.packages[0].tag, 'plugin-demo');
   assert.equal(updated.abilities[0].releases[0].artifact.url, 'https://github.com/test/market/releases/download/plugin-demo/demo-1.0.0.astraviapkg');
@@ -186,7 +186,7 @@ test('same-version Skill edits remain unpublished until its version advances', a
   f.put('abilities/skills/guide/SKILL.md', '---\nname: guide\ndescription: Guide\nversion: 1.0.0\n---\nFuture guide.');
   assert.equal((await f.run('same', first.site)).changed, false);
   f.catalog.abilities[1].version = '1.1.0';
-  f.put('.astravia/marketplace.source.json', f.catalog);
+  f.put('.centfox/marketplace.source.json', f.catalog);
   f.put('abilities/skills/guide/SKILL.md', '---\nname: guide\ndescription: Guide\nversion: 1.1.0\n---\nFuture guide.');
   const next = await f.run('next', first.site);
   assert.match(readFileSync(join(next.site, 'abilities/skills/guide/SKILL.md'), 'utf8'), /Future guide/);
@@ -230,7 +230,7 @@ test('runtime path filter separates shipped bytes from presentation edits', () =
 test('bump plans and applies the next patch version in every identity file', async (t) => {
   const f = fixture(t);
   const first = await f.run('first');
-  const published = JSON.parse(readFileSync(join(first.site, '.astravia/marketplace.json')));
+  const published = JSON.parse(readFileSync(join(first.site, '.centfox/marketplace.json')));
   f.put('abilities/plugins/demo/package.json', { name: 'demo-plugin', version: '1.0.0', private: true });
   f.put('abilities/plugins/demo/package-lock.json', { name: 'demo-plugin', version: '1.0.0', lockfileVersion: 3, requires: true, packages: { '': { name: 'demo-plugin', version: '1.0.0' } } });
   assert.deepEqual(planVersionBumps({ root: f.root, published }), [{ slug: 'demo', from: '1.0.0', published: '1.0.0', to: '1.0.1' }]);
@@ -239,14 +239,14 @@ test('bump plans and applies the next patch version in every identity file', asy
     'abilities/plugins/demo/ability.json',
     'abilities/plugins/demo/package.json',
     'abilities/plugins/demo/package-lock.json',
-    '.astravia/marketplace.source.json',
+    '.centfox/marketplace.source.json',
   ]);
   const lock = JSON.parse(readFileSync(join(f.root, 'abilities/plugins/demo/package-lock.json')));
   assert.deepEqual([lock.version, lock.packages[''].version], ['1.0.1', '1.0.1']);
   for (const path of ['abilities/plugins/demo/plugin.json', 'abilities/plugins/demo/ability.json', 'abilities/plugins/demo/package.json']) {
     assert.equal(JSON.parse(readFileSync(join(f.root, path))).version, '1.0.1');
   }
-  assert.equal(JSON.parse(readFileSync(join(f.root, '.astravia/marketplace.source.json'))).abilities[0].version, '1.0.1');
+  assert.equal(JSON.parse(readFileSync(join(f.root, '.centfox/marketplace.source.json'))).abilities[0].version, '1.0.1');
   // 抬完就不再重复抬：下一次运行计划为空。
   assert.deepEqual(planVersionBumps({ root: f.root, published }), []);
 });
@@ -255,13 +255,13 @@ test('bump plans and applies the next patch version in every identity file', asy
 test('bump updates every catalog occurrence of the same plugin', async (t) => {
   const f = fixture(t);
   f.catalog.abilities.push({ type: 'bundle', slug: 'starter', name: 'Starter', description: 'Starter', version: '1.0.0', configVersion: 1, config: { members: [{ type: 'plugin', slug: 'demo', version: '1.0.0', source: { path: 'abilities/plugins/demo' } }] } });
-  f.put('.astravia/marketplace.source.json', f.catalog);
+  f.put('.centfox/marketplace.source.json', f.catalog);
   f.put('abilities/plugins/demo/plugin.json', { id: 'demo', name: 'Demo', version: '1.0.0', entry: 'dist/index.js', pluginApiVersion: '^2.0.0', permissions: [] });
   f.put('abilities/plugins/demo/ability.json', { schemaVersion: 1, type: 'plugin', slug: 'demo', version: '1.0.0' });
 
   applyVersionBump({ root: f.root, slug: 'demo', to: '1.0.1' });
 
-  const catalog = JSON.parse(readFileSync(join(f.root, '.astravia/marketplace.source.json')));
+  const catalog = JSON.parse(readFileSync(join(f.root, '.centfox/marketplace.source.json')));
   assert.equal(catalog.abilities[0].version, '1.0.1');
   assert.equal(catalog.abilities.at(-1).config.members[0].version, '1.0.1');
 });
@@ -269,10 +269,10 @@ test('rejects path traversal and a changed release declaration for an existing v
   const f = fixture(t);
   const first = await f.run('first');
   f.catalog.abilities[0].minAppVersion = '0.5.60';
-  f.put('.astravia/marketplace.source.json', f.catalog);
+  f.put('.centfox/marketplace.source.json', f.catalog);
   await assert.rejects(f.run('bad', first.site), /new version/);
   f.catalog.abilities[0].source.path = '../outside';
-  f.put('.astravia/marketplace.source.json', f.catalog);
+  f.put('.centfox/marketplace.source.json', f.catalog);
   await assert.rejects(f.run('escape'), /Unsafe/);
 });
 
@@ -334,13 +334,13 @@ for (const isPrivate of [false, true]) test(`interrupted ${isPrivate ? 'private'
   assert.equal(release.tag_name, 'plugin-demo');
   assert.ok(remoteReads.includes('marketplace-source'));
   assert.equal(remoteReads.includes('main'), false);
-  const manifest = JSON.parse(git('show', `${visible}:.astravia/marketplace.json`));
+  const manifest = JSON.parse(git('show', `${visible}:.centfox/marketplace.json`));
   assert.equal(manifest.abilities[0].releases[0].artifact.sha256, first.packages[0].release.artifact.sha256);
   if (isPrivate) assert.equal(manifest.abilities[0].releases[0].artifact.url, 'https://api.github.com/repos/test/market/releases/assets/123');
   assert.doesNotMatch(git('ls-tree', '-r', '--name-only', visible), /src\/|scripts\/|\.astraviapkg/);
   const firstVisible = visible;
   f.catalog.abilities[0].version = '1.1.0';
-  f.put('.astravia/marketplace.source.json', f.catalog);
+  f.put('.centfox/marketplace.source.json', f.catalog);
   f.put('abilities/plugins/demo/plugin.json', { id: 'demo', name: 'Demo', version: '1.1.0', entry: 'dist/index.js', pluginApiVersion: '^2.0.0', permissions: [] });
   f.put('abilities/plugins/demo/ability.json', { schemaVersion: 1, type: 'plugin', slug: 'demo', version: '1.1.0' });
   const next = await f.run('next', join(f.root, 'first/site'));
@@ -348,7 +348,7 @@ for (const isPrivate of [false, true]) test(`interrupted ${isPrivate ? 'private'
   const nextOptions = { ...options, directory: join(f.root, 'next') };
   await publishMarketplace(nextOptions);
   assert.deepEqual(release.assets.map(asset => asset.name), ['demo-1.0.0.astraviapkg', 'demo-1.1.0.astraviapkg']);
-  const nextManifest = JSON.parse(git('show', `${visible}:.astravia/marketplace.json`));
+  const nextManifest = JSON.parse(git('show', `${visible}:.centfox/marketplace.json`));
   assert.equal(nextManifest.abilities[0].releases.length, 1);
   assert.ok(nextManifest.abilities[0].releases.every(item => isPrivate ? item.artifact.url.startsWith('https://api.github.com/') : item.artifact.url.includes('/releases/download/plugin-demo/')));
   uploaded.set('demo-1.1.0.astraviapkg', Buffer.from('replaced package')); visible = undefined;
@@ -378,7 +378,7 @@ test('a detail meta key outside the host enum fails the source check', (t) => {
   mkdirSync(join(root, '.astravia'), { recursive: true });
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'SKILL.md'), '---\nname: demo\ndescription: Demo package\nversion: 1.0.0\n---\n\nBody.\n');
-  writeFileSync(join(root, '.astravia/marketplace.source.json'), JSON.stringify({
+  writeFileSync(join(root, '.centfox/marketplace.source.json'), JSON.stringify({
     schemaVersion: 3,
     name: 'fixture',
     displayName: 'Fixture',
