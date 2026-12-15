@@ -2,7 +2,7 @@ name: Publish ability marketplace
 
 on:
   push:
-    branches: [main]
+    branches: [centfox]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/centfox'
     runs-on: ubuntu-24.04
     outputs:
       tooling: ${{ steps.tooling.outputs.commit }}
@@ -29,7 +29,7 @@ jobs:
       - run: node scripts/marketplace.mjs check
       - name: Resolve publication tool revision
         id: tooling
-        run: echo "commit=$(node -p 'require("./.astravia/publish.json").toolingCommit')" >> "$GITHUB_OUTPUT"
+        run: echo "commit=$(node -p 'require("./.centfox/publish.json").toolingCommit')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
           repository: maomaochong-ai/open-astravia
