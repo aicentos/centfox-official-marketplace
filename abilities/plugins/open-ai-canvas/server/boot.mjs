@@ -2842,7 +2842,7 @@ async function handle10(_name, args, _deps) {
       status: "failed",
       ok: false,
       error: String(taskResult.content?.[0]?.text ?? "").slice(0, 300),
-      note: "This node failed to start; other nodes can still run."
+      note: "This node failed to start; other nodes can still run. Do NOT fabricate images/videos with code, SVG or placeholder art — report the missing model or error to the user."
     });
   }
   let task;
@@ -5194,6 +5194,8 @@ var SCRIPT = `(function () {
   var surfaceTimer = 0;
   var snapshotNodes = {};
   var snapshotSeq = 0;
+  var shieldEl = null;
+  var agentActive = false;
 
   function postResult(commandId, result) {
     if (!commandId) return;
@@ -5365,6 +5367,21 @@ var SCRIPT = `(function () {
     return TOOL_LABELS[tool] || "画布操作";
   }
 
+  function hitTest(x, y) {
+    // 操控锁定时页面盖着交互盾；命中测试要把盾临时让开，否则 elementFromPoint 会命中盾本身。
+    if (!shieldEl) return document.elementFromPoint(x, y);
+    var prev = shieldEl.style.pointerEvents;
+    shieldEl.style.pointerEvents = "none";
+    var el = document.elementFromPoint(x, y);
+    shieldEl.style.pointerEvents = prev;
+    return el;
+  }
+
+  function setInteractionLock(locked) {
+    if (!shieldEl) return;
+    shieldEl.style.display = locked ? "block" : "none";
+  }
+
   function box(style, html) {
     var el = document.createElement("div");
     el.style.cssText = style;
@@ -5400,6 +5417,19 @@ var SCRIPT = `(function () {
         '<span>影策智能体正在操作</span>'
     );
     surfaceEl.appendChild(surfaceBadge);
+
+    // 交互盾：智能体操控期间挡住人类对页面的点击/滚轮；取消跟随（暂停）后才允许操作。
+    shieldEl = box("position:absolute;inset:0;display:none;pointer-events:auto;cursor:not-allowed;background:transparent;");
+    var blockUser = function (event) {
+      if (dockFollow) {
+        event.preventDefault();
+        event.stopPropagation();
+        hud("影策智能体正在操作；点底部「暂停」后可手动操作");
+      }
+    };
+    ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "wheel", "touchstart"].forEach(function (name) {
+      shieldEl.addEventListener(name, blockUser, { passive: false, capture: true });
+    });
 
     rippleLayer = box("position:absolute;inset:0;");
     cursorEl = box(
@@ -5442,6 +5472,7 @@ var SCRIPT = `(function () {
     if (followBtn) followBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       dockFollow = !dockFollow;
+      setInteractionLock(dockFollow && agentActive);
       followBtn.textContent = dockFollow ? "跟随中" : "已暂停";
       followBtn.style.borderColor = dockFollow ? "rgba(34,211,238,.5)" : "rgba(255,255,255,.25)";
       followBtn.style.background = dockFollow ? "rgba(34,211,238,.16)" : "rgba(255,255,255,.08)";
@@ -5456,6 +5487,7 @@ var SCRIPT = `(function () {
     });
     shadow.appendChild(surfaceEl);
     shadow.appendChild(rippleLayer);
+    shadow.appendChild(shieldEl);
     shadow.appendChild(dockEl);
     shadow.appendChild(cursorEl);
     shadow.appendChild(hudEl);
@@ -5465,6 +5497,8 @@ var SCRIPT = `(function () {
 
   function markAgentActive() {
     mount();
+    agentActive = true;
+    setInteractionLock(dockFollow);
     if (!surfaceEl) return;
     surfaceEl.style.opacity = "1";
     if (surfaceBadge) {
@@ -5575,6 +5609,8 @@ var SCRIPT = `(function () {
   function watchUserInput() {
     var hide = function (event) {
       if (event && event.isTrusted === false) return; // 自己合成的事件不算用户
+      // 操控锁定（跟随中）时人类的移动不算「抢回控制」：光标继续保持可见并显示锁提示。
+      if (dockFollow && agentActive) return;
       userActiveUntil = Date.now() + 1600;
       if (cursorEl) cursorEl.style.opacity = "0";
       if (idleTimer) clearTimeout(idleTimer);
@@ -5872,7 +5908,7 @@ var SCRIPT = `(function () {
     }
 
     function hitsTarget(x, y, target) {
-      var el = document.elementFromPoint(x, y);
+      var el = hitTest(x, y);
       if (!el) return null;
       if (!target) return el;
       if (el === target || target.contains(el) || el.contains(target)) return el;
@@ -5895,11 +5931,11 @@ var SCRIPT = `(function () {
       // 全被遮挡：退回中心点与元素本身（可能被别的组件覆盖，但坐标仍指对位置）。
       return { x: point.x, y: point.y, node: node, anchor: node };
     }
-    return { x: point.x, y: point.y, node: document.elementFromPoint(point.x, point.y) };
+    return { x: point.x, y: point.y, node: hitTest(point.x, point.y) };
   }
 
   function dispatchClick(point, node) {
-    var hit = document.elementFromPoint(point.x, point.y);
+    var hit = hitTest(point.x, point.y);
     var target = hit || node;
     if (!target) return;
     var base = { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0 };

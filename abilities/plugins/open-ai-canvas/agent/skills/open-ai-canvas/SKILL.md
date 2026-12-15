@@ -199,6 +199,10 @@ when asked (`set_skill_added`).
 
 - Read-only library management: no create/edit/delete/favourite of skills, no package-level search.
 - No prompt-free generation, no model installation, no quota purchase.
+- When no image/video model is configured or quota is insufficient: build the workflow structure
+  (nodes, connections, prompts) and stop before generation. **Never** write code, SVG, HTML, Canvas
+  or placeholder art to fake image/video output, and never put fake assets into image/video nodes.
+  Tell the user which model is missing and where to configure it; generation waits for that.
 - Model bridging is asymmetric: host text models project into the canvas; canvas image/video
   models register as host providers. Reference images are not bridged.
 - Node drag/zoom on the canvas is the user's. Off-screen targets get an edge arrow; the viewport is not moved for you.

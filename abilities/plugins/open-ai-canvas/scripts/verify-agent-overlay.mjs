@@ -337,6 +337,8 @@ async function main() {
       check("overlay 支持页面快照与 ref 点击", js.includes("collectInteractive") && js.includes("snapshotNodes") && js.includes("spec.ref"));
       check("overlay 支持等待条件/滚动/键盘", js.includes("waitCondition") && js.includes("doScroll") && js.includes("doKeyboard"));
       check("overlay 通过 command-result 回执", js.includes("/__canvas/agent/command-result") && js.includes("postResult"));
+      check("overlay 跟随中锁定人类交互（交互盾 + hitTest 让开）", js.includes("shieldEl") && js.includes("setInteractionLock") && js.includes("hitTest"));
+      check("overlay 取消跟随后解锁、恢复跟随时重新锁定", js.includes("setInteractionLock(dockFollow && agentActive)"));
       check("overlay 光标标签用中文动作名", js.includes("TOOL_LABELS") && js.includes("toolNameZh"));
       check("overlay 点击只触发一次 click", js.includes("typeof target.click === \"function\"") && !js.includes('var types = ["pointerover"'));
       check("overlay.js 不可缓存", String(res.headers.get("cache-control")) === "no-cache", res.headers.get("cache-control"));
