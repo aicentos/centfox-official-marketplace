@@ -11,7 +11,7 @@ describe("isOutsideProject", () => {
 	});
 
 	it("rejects absolute paths outside the project", () => {
-		expect(isOutsideProject("/Users/me/.astravia/image-cache/a.png", "/work")).toBe(true);
+		expect(isOutsideProject("/Users/me/.centfox/image-cache/a.png", "/work")).toBe(true);
 		expect(isOutsideProject("/outside.apk", "/work")).toBe(true);
 		// 前缀相同但不是子目录
 		expect(isOutsideProject("/workshop/demo.apk", "/work")).toBe(true);
