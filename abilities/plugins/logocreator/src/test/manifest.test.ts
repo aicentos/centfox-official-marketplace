@@ -134,11 +134,11 @@ describe("plugin identity", () => {
 });
 
 describe("marketplace registration", () => {
-	const catalog = JSON.parse(readFileSync(join(MARKETPLACE_ROOT, ".astravia/marketplace.source.json"), "utf8"));
+	const catalog = JSON.parse(readFileSync(join(MARKETPLACE_ROOT, ".centfox/marketplace.source.json"), "utf8"));
 	const entry = catalog.abilities.find((item: { slug: string }) => item.slug === "logocreator");
 
 	it("is registered in the source catalog", () => {
-		expect(entry, "logocreator must be registered in .astravia/marketplace.source.json").toBeTruthy();
+		expect(entry, "logocreator must be registered in .centfox/marketplace.source.json").toBeTruthy();
 	});
 
 	it("agrees with the package on type, version and path", () => {
@@ -269,7 +269,7 @@ describe("the skill", () => {
 
 describe("the team agent", () => {
 	const declared = plugin.agent?.agents?.[0];
-	const catalogEntry = JSON.parse(readFileSync(join(MARKETPLACE_ROOT, ".astravia/marketplace.source.json"), "utf8")).abilities.find(
+	const catalogEntry = JSON.parse(readFileSync(join(MARKETPLACE_ROOT, ".centfox/marketplace.source.json"), "utf8")).abilities.find(
 		(item: { slug: string }) => item.slug === "logocreator",
 	);
 
