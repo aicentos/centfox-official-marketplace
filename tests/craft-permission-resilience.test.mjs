@@ -7,7 +7,7 @@
  *   activation failed … "message":"Plugin permission denied: ui.slot.tool-call"
  *   snapshot candidate rejected …
  *
- * 授权表（`~/.astravia/plugins-manifest.json`）里 craft-anything / gridcraft 的
+ * 授权表（`~/.centfox/plugins-manifest.json`）里 craft-anything / gridcraft 的
  * `grantedPermissions` 是空数组，其余 craft 是 14 项。宿主的 `registerToolCallSlot` 走
  * `permissions.require()`，未授权直接抛；抛点在 `activate()` 中间，于是同一次激活里
  * **后注册的标签页也没了** —— 用户在「添加」里看不到这个插件。
