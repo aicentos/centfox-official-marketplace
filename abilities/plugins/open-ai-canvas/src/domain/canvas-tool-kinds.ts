@@ -57,6 +57,10 @@ export const CANVAS_TOOL_KINDS: Readonly<Record<string, CanvasToolKind>> = {
 	// 实时预览
 	focus_canvas_node: "observe",
 	click_canvas: "observe",
+	canvas_page_snapshot: "observe",
+	wait_for_ui: "observe",
+	scroll_canvas: "observe",
+	canvas_keyboard: "observe",
 	get_canvas_snapshot: "observe",
 	get_canvas_state: "observe",
 	// 编排

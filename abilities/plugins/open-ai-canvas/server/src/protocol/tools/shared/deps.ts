@@ -30,7 +30,7 @@ export { canvasGraphOf, canvasRevisionOf } from "../../../canvas/canvas-document
 export { BUILTIN_NODE_TYPES, NODE_SCHEMAS, normalizeNodeMetadata } from "../../../canvas/canvas-node-contract.ts";
 export { compileWorkflow, setLastWorkflow } from "../../../canvas/workflow-compiler.ts";
 export { callSkillTool } from "../../../canvas/canvas-skill-library.ts";
-export { canvasPageViewerCount, publishCanvasCommand } from "../../../agent/agent-activity-hub.ts";
+export { canvasPageViewerCount, publishCanvasCommand, publishCanvasCommandAndWait } from "../../../agent/agent-activity-hub.ts";
 export { setOpenTarget } from "../../../canvas/canvas-open-target.ts";
 export { publicOrigin } from "../../../core/public-origin.ts";
 export { default as crypto } from "node:crypto";

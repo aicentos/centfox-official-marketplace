@@ -28,6 +28,10 @@ import { handle as getNodeSchema } from "./nodes/get-node-schema.ts";
 import { handle as listNodeTypes } from "./nodes/list-node-types.ts";
 import { handle as updateNode } from "./nodes/update-node.ts";
 import { handle as clickCanvas } from "./preview/click-canvas.ts";
+import { handle as pageSnapshot } from "./preview/page-snapshot.ts";
+import { handle as waitForUi } from "./preview/wait-for-ui.ts";
+import { handle as scrollCanvas } from "./preview/scroll-canvas.ts";
+import { handle as canvasKeyboard } from "./preview/canvas-keyboard.ts";
 import { handle as focusNode } from "./preview/focus-node.ts";
 import { handle as getCanvasState } from "./preview/get-canvas-state.ts";
 import { handle as getSnapshot } from "./preview/get-snapshot.ts";
@@ -81,6 +85,10 @@ export const TOOL_HANDLERS: Record<string, ToolHandler> = {
   // 实时预览
   focus_canvas_node: focusNode,
   click_canvas: clickCanvas,
+  canvas_page_snapshot: pageSnapshot,
+  wait_for_ui: waitForUi,
+  scroll_canvas: scrollCanvas,
+  canvas_keyboard: canvasKeyboard,
   get_canvas_snapshot: getSnapshot,
   get_canvas_state: getCanvasState,
   list_canvas_models: listCanvasModels,

@@ -977,6 +977,55 @@ var MCP_TOOLS = [
     }
   },
   {
+    name: "canvas_page_snapshot",
+    description: "Snapshot the open canvas page: returns visible interactive elements with stable refs (ref, role, name, rect). Use the ref with click_canvas {ref} instead of guessing text. Call again after the page changes.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "wait_for_ui",
+    description: "Wait until an element on the canvas page becomes visible/hidden/enabled/disabled. Pass ref (from canvas_page_snapshot), selector, or visible text. Use after a click or action to verify the page actually changed before the next step.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", description: "Ref from canvas_page_snapshot" },
+        selector: { type: "string", description: "CSS selector" },
+        text: { type: "string", description: "Visible label text" },
+        state: { type: "string", enum: ["visible", "hidden", "enabled", "disabled"], description: "State to wait for (default visible)" },
+        timeout_ms: { type: "number", description: "Timeout in ms (default 3000, max 30000)" }
+      },
+      required: []
+    }
+  },
+  {
+    name: "scroll_canvas",
+    description: "Scroll the open canvas page, or bring a ref/node into view. Use dx/dy for wheel-style scroll (positive dy scrolls down), or ref/node_id to center that element.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dx: { type: "number", description: "Horizontal scroll delta" },
+        dy: { type: "number", description: "Vertical scroll delta (positive scrolls down)" },
+        ref: { type: "string", description: "Ref from canvas_page_snapshot to bring into view" },
+        node_id: { type: "string", description: "Canvas node id to bring into view" }
+      },
+      required: []
+    }
+  },
+  {
+    name: "canvas_keyboard",
+    description: "Send keyboard input to the open canvas page: mode=type writes text into the focused (or targeted) input, mode=press sends a single key such as Enter, Escape, Delete. Optionally target by ref or selector.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        mode: { type: "string", enum: ["type", "press"], description: "type text or press one key" },
+        text: { type: "string", description: "Text to type (mode=type)" },
+        key: { type: "string", description: "Key to press, e.g. Enter, Escape, ArrowDown (mode=press)" },
+        ref: { type: "string", description: "Optional ref to focus first" },
+        selector: { type: "string", description: "Optional CSS selector to focus first" }
+      },
+      required: ["mode"]
+    }
+  },
+  {
     name: "get_canvas_snapshot",
     description: "Compact view of one canvas: revision, node counts by type, and each node's id/type/title/position/size. Use it instead of get_canvas_state when you only need to orient yourself or pick a target — the full document is much larger.",
     inputSchema: {
@@ -1277,6 +1326,10 @@ var MCP_TOOL_GROUPS = {
   get_sync_status: "projects",
   focus_canvas_node: "preview",
   click_canvas: "preview",
+  canvas_page_snapshot: "preview",
+  wait_for_ui: "preview",
+  scroll_canvas: "preview",
+  canvas_keyboard: "preview",
   get_canvas_snapshot: "preview",
   duplicate_node: "nodes",
   run_nodes: "automation",
@@ -1415,6 +1468,31 @@ function subscribeCanvasCommands(listener) {
   return () => {
     commandListeners.delete(listener);
   };
+}
+var pendingCommandResults = /* @__PURE__ */ new Map();
+function publishCanvasCommandAndWait(command, timeoutMs = 5e3) {
+  if (canvasPageViewerCount() === 0) {
+    return Promise.resolve({ ok: false, error: "no-viewer" });
+  }
+  const frame = publishCanvasCommand(command);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingCommandResults.delete(frame.id);
+      resolve({ ok: false, error: "timeout" });
+    }, timeoutMs);
+    pendingCommandResults.set(frame.id, {
+      timer,
+      resolve: (result) => resolve({ ok: true, result })
+    });
+  });
+}
+function resolveCanvasCommandResult(id, result) {
+  const pending = pendingCommandResults.get(id);
+  if (!pending) return false;
+  clearTimeout(pending.timer);
+  pendingCommandResults.delete(id);
+  pending.resolve(result);
+  return true;
 }
 function canvasPageViewerCount() {
   return listeners.size;
@@ -2990,33 +3068,154 @@ async function handle18(_name, args, _deps) {
 
 // server/src/protocol/tools/preview/click-canvas.ts
 async function handle19(_name, args, _deps) {
+  const hasRef = typeof args.ref === "string" && args.ref.trim().length > 0;
   const hasSelector = typeof args.selector === "string" && args.selector.trim().length > 0;
   const hasText = typeof args.text === "string" && args.text.trim().length > 0;
   const hasPoint = Number.isFinite(args.x) && Number.isFinite(args.y);
-  if (!hasSelector && !hasText && !hasPoint) {
-    return errorResult("Give one of: selector, text, or x+y.");
+  if (!hasRef && !hasSelector && !hasText && !hasPoint) {
+    return errorResult("Give one of: ref (from canvas_page_snapshot), selector, text, or x+y.");
   }
   const viewers = canvasPageViewerCount();
-  if (viewers > 0) {
-    publishCanvasCommand({
+  if (viewers === 0) {
+    return jsonResult({
+      issued: false,
+      viewers: 0,
+      target: hasRef ? args.ref : hasSelector ? args.selector : hasText ? args.text : `${args.x},${args.y}`,
+      note: "No canvas page is open, so the click was dropped. Open the canvas tab (or /__canvas/open) and call again."
+    });
+  }
+  const response = await publishCanvasCommandAndWait(
+    {
       type: "click",
+      ...hasRef ? { ref: String(args.ref).trim() } : {},
       ...hasSelector ? { selector: String(args.selector).trim() } : {},
       ...hasText ? { text: String(args.text).trim() } : {},
       ...hasPoint ? { x: Number(args.x), y: Number(args.y) } : {},
       ...args.label ? { label: String(args.label) } : {},
       ...typeof args.canvas_id === "string" ? { canvasId: args.canvas_id } : {}
+    },
+    4e3
+  );
+  const target2 = hasRef ? args.ref : hasSelector ? args.selector : hasText ? args.text : `${args.x},${args.y}`;
+  if (!response.ok) {
+    return jsonResult({
+      issued: true,
+      viewers,
+      target: target2,
+      clicked: false,
+      reason: response.error === "timeout" ? "page did not acknowledge the click" : response.error,
+      note: "The click may not have reached the canvas page; take a snapshot before retrying."
     });
   }
+  const result = response.result || {};
   return jsonResult({
-    issued: viewers > 0,
+    issued: true,
     viewers,
-    target: hasSelector ? args.selector : hasText ? args.text : `${args.x},${args.y}`,
-    note: viewers > 0 ? "The click was delivered to the open canvas page. Whether the app acted on it depends on what is at that spot — check the page." : "No canvas page is open, so the click was dropped. Open the canvas tab (or /__canvas/open) and call again."
+    target: target2,
+    clicked: result.ok !== false,
+    point: result.point ?? null,
+    clickedLabel: result.target ?? "",
+    note: "The click was executed in the canvas page; snapshot again before the next action."
   });
 }
 
+// server/src/protocol/tools/preview/page-snapshot.ts
+async function handle20(_name, _args, _deps) {
+  if (canvasPageViewerCount() === 0) {
+    return errorResult("No canvas page is open. Open the canvas tab or /__canvas/open, then call again.");
+  }
+  const response = await publishCanvasCommandAndWait({ type: "snapshot" }, 5e3);
+  if (!response.ok) {
+    return errorResult(
+      response.error === "timeout" ? "Canvas page did not answer the snapshot in time (is it still loading?)" : `Snapshot failed: ${response.error}`
+    );
+  }
+  const result = response.result || {};
+  return jsonResult({
+    canvasId: result.canvasId ?? null,
+    title: result.title ?? "",
+    elements: Array.isArray(result.elements) ? result.elements : [],
+    note: "Use click_canvas {ref} with a ref from this list. Call canvas_page_snapshot again after the page changes."
+  });
+}
+
+// server/src/protocol/tools/preview/wait-for-ui.ts
+var STATES = ["visible", "hidden", "enabled", "disabled"];
+async function handle21(_name, args, _deps) {
+  const state = typeof args.state === "string" ? args.state : "visible";
+  if (!STATES.includes(state)) {
+    return errorResult(`state must be one of: ${STATES.join(", ")}`);
+  }
+  const target2 = {};
+  if (typeof args.ref === "string" && args.ref.trim()) target2.ref = args.ref.trim();
+  else if (typeof args.selector === "string" && args.selector.trim()) target2.selector = args.selector.trim();
+  else if (typeof args.text === "string" && args.text.trim()) target2.text = args.text.trim();
+  else return errorResult("Give one of: ref, selector, or text.");
+  if (canvasPageViewerCount() === 0) {
+    return errorResult("No canvas page is open to wait on.");
+  }
+  const timeoutMs = Math.max(200, Math.min(3e4, Number(args.timeout_ms) || 3e3));
+  const response = await publishCanvasCommandAndWait(
+    { type: "wait", ...target2, state, timeoutMs },
+    timeoutMs + 1500
+  );
+  if (!response.ok) {
+    return jsonResult({ satisfied: false, reason: response.error, timeoutMs });
+  }
+  const result = response.result || {};
+  return jsonResult({
+    satisfied: result.satisfied !== false,
+    matched: Boolean(result.matched),
+    timeout: Boolean(result.timeout),
+    timeoutMs,
+    target: target2.ref || target2.selector || target2.text,
+    state
+  });
+}
+
+// server/src/protocol/tools/preview/scroll-canvas.ts
+async function handle22(_name, args, _deps) {
+  const command = { type: "scroll" };
+  if (typeof args.ref === "string" && args.ref.trim()) command.toRef = args.ref.trim();
+  else if (typeof args.node_id === "string" && args.node_id.trim()) command.toNodeId = args.node_id.trim();
+  else {
+    const dx = Number(args.dx);
+    const dy = Number(args.dy);
+    if (!Number.isFinite(dx) && !Number.isFinite(dy)) {
+      return errorResult("Give one of: ref, node_id, or dx/dy.");
+    }
+    if (Number.isFinite(dx)) command.dx = dx;
+    if (Number.isFinite(dy)) command.dy = dy;
+  }
+  if (canvasPageViewerCount() === 0) {
+    return errorResult("No canvas page is open to scroll.");
+  }
+  const response = await publishCanvasCommandAndWait(command, 4e3);
+  if (!response.ok) return jsonResult({ ok: false, reason: response.error });
+  return jsonResult({ ok: response.result?.ok !== false, ...response.result || {} });
+}
+
+// server/src/protocol/tools/preview/canvas-keyboard.ts
+async function handle23(_name, args, _deps) {
+  const mode = args.mode === "type" ? "type" : "press";
+  if (mode === "type") {
+    if (typeof args.text !== "string") return errorResult("text is required when mode=type.");
+  } else if (typeof args.key !== "string" || !args.key.trim()) {
+    return errorResult("key is required when mode=press (e.g. Enter, Escape, Delete).");
+  }
+  if (canvasPageViewerCount() === 0) return errorResult("No canvas page is open.");
+  const command = { type: "keyboard", mode };
+  if (mode === "type") command.text = String(args.text);
+  else command.key = String(args.key).trim();
+  const targetKey = ["ref", "selector"].find((key) => typeof args[key] === "string" && args[key].trim());
+  if (targetKey) command[targetKey] = String(args[targetKey]).trim();
+  const response = await publishCanvasCommandAndWait(command, 4e3);
+  if (!response.ok) return jsonResult({ ok: false, reason: response.error });
+  return jsonResult({ ok: response.result?.ok !== false, mode, ...response.result || {} });
+}
+
 // server/src/protocol/tools/preview/focus-node.ts
-async function handle20(_name, args, _deps) {
+async function handle24(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3045,7 +3244,7 @@ async function handle20(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-canvas-state.ts
-async function handle21(_name, args, _deps) {
+async function handle25(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3057,7 +3256,7 @@ async function handle21(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-snapshot.ts
-async function handle22(_name, args, _deps) {
+async function handle26(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3082,7 +3281,7 @@ async function handle22(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/create-project.ts
-async function handle23(_name, args, _deps) {
+async function handle27(_name, args, _deps) {
   const canvasId = args.canvas_id || default2.randomUUID();
   const title = args.title || "Untitled";
   const created = await applyCanvasOperations(canvasId, [
@@ -3092,17 +3291,17 @@ async function handle23(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/delete-project.ts
-async function handle24(_name, args, _deps) {
+async function handle28(_name, args, _deps) {
   return callCanvasApi("DELETE", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/get-project.ts
-async function handle25(_name, args, _deps) {
+async function handle29(_name, args, _deps) {
   return callCanvasApi("GET", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/list-projects.ts
-async function handle26(_name, args, _deps) {
+async function handle30(_name, args, _deps) {
   const params = new URLSearchParams();
   if (args.page) params.set("page", String(args.page));
   if (args.page_size) params.set("pageSize", String(args.page_size));
@@ -3110,47 +3309,47 @@ async function handle26(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/skills/get-skill.ts
-async function handle27(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-added-skills.ts
-async function handle28(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-skill-files.ts
-async function handle29(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-skill-presets.ts
-async function handle30(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-skills.ts
 async function handle31(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/read-skill-file.ts
+// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle32(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/search-skill-files.ts
+// server/src/protocol/tools/skills/list-skill-files.ts
 async function handle33(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/set-skill-added.ts
+// server/src/protocol/tools/skills/list-skill-presets.ts
 async function handle34(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
+// server/src/protocol/tools/skills/list-skills.ts
+async function handle35(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
+// server/src/protocol/tools/skills/read-skill-file.ts
+async function handle36(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
+// server/src/protocol/tools/skills/search-skill-files.ts
+async function handle37(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
+// server/src/protocol/tools/skills/set-skill-added.ts
+async function handle38(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
 // server/src/protocol/tools/workspace/list-workspace-projects.ts
-async function handle35(_name, args, _deps) {
+async function handle39(_name, args, _deps) {
   const query = new URLSearchParams();
   query.set("page", String(args.page ?? 1));
   query.set("pageSize", String(args.page_size ?? 50));
@@ -3158,7 +3357,7 @@ async function handle35(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/workspace/list-workspace-units.ts
-async function handle36(_name, args, _deps) {
+async function handle40(_name, args, _deps) {
   if (typeof args.project_id !== "string" || !args.project_id) {
     return { isError: true, content: [{ type: "text", text: "project_id is required (from list_workspace_projects)." }] };
   }
@@ -3166,7 +3365,7 @@ async function handle36(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/list-canvas-models.ts
-async function handle37(_name, args, _deps) {
+async function handle41(_name, args, _deps) {
   const kind = typeof args.kind === "string" ? args.kind : "";
   const result = await callCanvasApi("GET", "/api/model-catalog");
   if (result.isError) return result;
@@ -3206,14 +3405,14 @@ async function handle37(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/get-account-quota.ts
-async function handle38(_name, _args, _deps) {
+async function handle42(_name, _args, _deps) {
   const result = await callCanvasApi("GET", "/api/library/info");
   if (result.isError) return result;
   return result;
 }
 
 // server/src/protocol/tools/projects/share-canvas.ts
-async function handle39(_name, args, _deps) {
+async function handle43(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3226,7 +3425,7 @@ async function handle39(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/get-sync-status.ts
-async function handle40(_name, args, _deps) {
+async function handle44(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3236,12 +3435,12 @@ async function handle40(_name, args, _deps) {
 // server/src/protocol/tools/registry.ts
 var TOOL_HANDLERS = {
   // 项目
-  list_canvas_projects: handle26,
-  share_canvas: handle39,
-  get_sync_status: handle40,
-  get_canvas_project: handle25,
-  create_canvas_project: handle23,
-  delete_canvas_project: handle24,
+  list_canvas_projects: handle30,
+  share_canvas: handle43,
+  get_sync_status: handle44,
+  get_canvas_project: handle29,
+  create_canvas_project: handle27,
+  delete_canvas_project: handle28,
   // 节点
   add_node: handle13,
   update_node: handle18,
@@ -3261,28 +3460,32 @@ var TOOL_HANDLERS = {
   list_assets: handle8,
   cancel_task: handle9,
   // 实时预览
-  focus_canvas_node: handle20,
+  focus_canvas_node: handle24,
   click_canvas: handle19,
-  get_canvas_snapshot: handle22,
-  get_canvas_state: handle21,
-  list_canvas_models: handle37,
-  get_account_quota: handle38,
+  canvas_page_snapshot: handle20,
+  wait_for_ui: handle21,
+  scroll_canvas: handle22,
+  canvas_keyboard: handle23,
+  get_canvas_snapshot: handle26,
+  get_canvas_state: handle25,
+  list_canvas_models: handle41,
+  get_account_quota: handle42,
   // 编排
   apply_workflow: handle2,
   export_workflow: handle3,
   apply_operations: handle,
   // 技能库
-  list_skills: handle31,
-  get_skill: handle27,
-  list_skill_files: handle29,
-  read_skill_file: handle32,
-  search_skill_files: handle33,
-  list_added_skills: handle28,
-  set_skill_added: handle34,
-  list_skill_presets: handle30,
+  list_skills: handle35,
+  get_skill: handle31,
+  list_skill_files: handle33,
+  read_skill_file: handle36,
+  search_skill_files: handle37,
+  list_added_skills: handle32,
+  set_skill_added: handle38,
+  list_skill_presets: handle34,
   // 工作区
-  list_workspace_projects: handle35,
-  list_workspace_units: handle36
+  list_workspace_projects: handle39,
+  list_workspace_units: handle40
 };
 var TOOL_NAMES = Object.keys(TOOL_HANDLERS);
 
@@ -4986,6 +5189,157 @@ var SCRIPT = `(function () {
   var surfaceEl = null;
   var surfaceBadge = null;
   var surfaceTimer = 0;
+  var snapshotNodes = {};
+  var snapshotSeq = 0;
+
+  function postResult(commandId, result) {
+    if (!commandId) return;
+    try {
+      fetch("/__canvas/agent/command-result", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: commandId, result: result }),
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function elementLabelOf(node) {
+    var text = (node.innerText || "").trim();
+    if (text) return text.replace(/s+/g, " ").slice(0, 80);
+    var attr = node.getAttribute("aria-label") || node.getAttribute("title") || node.getAttribute("alt") || node.getAttribute("placeholder") || "";
+    return String(attr).trim().slice(0, 80);
+  }
+
+  function isVisibleRect(rect) {
+    return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.right >= 0 && rect.top <= w.innerHeight && rect.left <= w.innerWidth;
+  }
+
+  /**
+   * 页面快照：把可见的可交互元素整理成带稳定 ref 的列表（参考 ego 的 snapshot + @ref）。
+   * Agent 用 ref 点击，不再依赖文本猜测；下一次快照会重建映射，旧的 ref 明确失效。
+   */
+  function collectInteractive() {
+    snapshotSeq += 1;
+    snapshotNodes = {};
+    var next = 0;
+    var elements = [];
+    var nodes = document.querySelectorAll(
+      'button, a, input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [contenteditable="true"]'
+    );
+    for (var i = 0; i < nodes.length && elements.length < 160; i += 1) {
+      var node = nodes[i];
+      var rect = node.getBoundingClientRect();
+      if (!isVisibleRect(rect)) continue;
+      var style = w.getComputedStyle(node);
+      if (style.visibility === "hidden" || style.display === "none" || style.pointerEvents === "none") continue;
+      next += 1;
+      var ref = "e" + next;
+      snapshotNodes[ref] = node;
+      elements.push({
+        ref: ref,
+        tag: node.tagName.toLowerCase(),
+        role: node.getAttribute("role") || node.tagName.toLowerCase(),
+        name: elementLabelOf(node),
+        rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+        inViewport: true,
+        disabled: Boolean(node.disabled) || node.getAttribute("aria-disabled") === "true",
+      });
+    }
+    return {
+      canvasId: shownCanvasId(),
+      path: w.location.pathname,
+      title: document.title,
+      snapshotId: snapshotSeq,
+      elements: elements,
+    };
+  }
+
+  function waitCondition(command) {
+    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
+    var found = null;
+    if (command.ref) {
+      found = snapshotNodes[command.ref] || null;
+    } else if (command.selector) {
+      try { found = document.querySelector(String(command.selector)); } catch (e) { found = null; }
+    } else if (command.text) {
+      found = findByText(command.text);
+    }
+    if (!found) return { matched: false, satisfied: command.state === "hidden" };
+    var rect = found.getBoundingClientRect();
+    var visible = isVisibleRect(rect);
+    var state = command.state || "visible";
+    if (state === "hidden") return { matched: true, satisfied: !visible, node: found };
+    if (state === "enabled") return { matched: true, satisfied: visible && !found.disabled && found.getAttribute("aria-disabled") !== "true", node: found };
+    if (state === "disabled") return { matched: true, satisfied: Boolean(found.disabled) || found.getAttribute("aria-disabled") === "true", node: found };
+    return { matched: true, satisfied: visible, node: found };
+  }
+
+  function doScroll(command) {
+    function centerNode(node) {
+      if (!node) return false;
+      try { node.scrollIntoView({ block: "center", inline: "center" }); } catch (e) {}
+      var rect = node.getBoundingClientRect();
+      return isVisibleRect(rect);
+    }
+    if (command.toRef) {
+      var node = snapshotNodes[command.toRef];
+      centerNode(node);
+      var r = node ? node.getBoundingClientRect() : null;
+      return { ok: Boolean(node), rect: r ? { x: Math.round(r.left), y: Math.round(r.top) } : null };
+    }
+    if (command.toNodeId) {
+      var n = document.querySelector('[data-node-id="' + String(command.toNodeId).replace(/"/g, "") + '"]');
+      if (n && !isVisibleRect(n.getBoundingClientRect())) runFit();
+      centerNode(n);
+      return { ok: Boolean(n) };
+    }
+    var dx = Number(command.dx || 0);
+    var dy = Number(command.dy || 0);
+    try {
+      var el = document.elementFromPoint(Math.round(w.innerWidth / 2), Math.round(w.innerHeight / 2)) || w;
+      el.dispatchEvent(new w.WheelEvent("wheel", { deltaX: dx, deltaY: dy, bubbles: true, cancelable: true, clientX: w.innerWidth / 2, clientY: w.innerHeight / 2 }));
+      w.scrollBy(dx, dy);
+    } catch (e) {}
+    return { ok: true, scrollY: w.scrollY, scrollX: w.scrollX };
+  }
+
+  function doKeyboard(command) {
+    var target = null;
+    if (command.ref) target = snapshotNodes[command.ref] || null;
+    if (!target && command.selector) {
+      try { target = document.querySelector(String(command.selector)); } catch (e) { target = null; }
+    }
+    if (!target) target = document.activeElement || document.body;
+    try { if (target && typeof target.focus === "function") target.focus(); } catch (e) {}
+    if (command.mode === "type") {
+      var text = String(command.text || "");
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        var proto = target.tagName === "TEXTAREA" ? w.HTMLTextAreaElement.prototype : w.HTMLInputElement.prototype;
+        var setter = Object.getOwnPropertyDescriptor(proto, "value");
+        if (setter && setter.set) setter.set.call(target, text);
+        else target.value = text;
+        target.dispatchEvent(new w.Event("input", { bubbles: true }));
+        return { ok: true, typed: text.length };
+      }
+      if (target && target.isContentEditable) {
+        target.textContent = text;
+        target.dispatchEvent(new w.InputEvent("input", { bubbles: true }));
+        return { ok: true, typed: text.length };
+      }
+      return { ok: false, error: "target-not-editable" };
+    }
+    var key = String(command.key || "");
+    if (!key) return { ok: false, error: "key-required" };
+    var keyTarget = (command.selector || command.ref) ? target : (document.activeElement || w);
+    var eventTarget = command.selector || command.ref ? target : w;
+    var init = { key: key, bubbles: true, cancelable: true };
+    try {
+      eventTarget.dispatchEvent(new w.KeyboardEvent("keydown", init));
+      eventTarget.dispatchEvent(new w.KeyboardEvent("keyup", init));
+    } catch (e) {}
+    return { ok: true, key: key };
+  }
+
 
   var TOOL_LABELS = {
     add_node: "新增节点", update_node: "修改节点", delete_node: "删除节点", duplicate_node: "复制节点",
@@ -5483,7 +5837,11 @@ var SCRIPT = `(function () {
    */
   function resolveClickPoint(spec) {
     var node = null;
-    if (spec.selector) {
+    if (spec.ref) {
+      node = snapshotNodes[String(spec.ref)] || null;
+      if (node && !document.body.contains(node)) node = null;
+    }
+    if (!node && spec.selector) {
       try {
         var matches = document.querySelectorAll(String(spec.selector));
         for (var m = 0; m < matches.length; m += 1) {
@@ -5633,7 +5991,7 @@ var SCRIPT = `(function () {
     if (fitButton && typeof fitButton.click === "function") fitButton.click();
   }
 
-  function runCommand(command) {
+  function runCommand(command, commandId) {
     if (!command || typeof command.type !== "string") return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
     if ((command.type === "click" || command.type === "focus") && !canControl()) return;
@@ -5647,6 +6005,46 @@ var SCRIPT = `(function () {
     if (command.type === "fit") {
       if (!canControl()) return;
       runFit();
+      postResult(commandId, { ok: true });
+      return;
+    }
+
+    if (command.type === "snapshot") {
+      var snap = collectInteractive();
+      postResult(commandId, { ok: true, ...snap });
+      return;
+    }
+
+    if (command.type === "wait") {
+      var timeoutMs = Math.max(200, Math.min(30000, Number(command.timeoutMs) || 3000));
+      var deadline = Date.now() + timeoutMs;
+      var pollWait = function () {
+        var check = waitCondition(command);
+        if (check.satisfied) {
+          postResult(commandId, { ok: true, matched: check.matched });
+          return;
+        }
+        if (Date.now() >= deadline) {
+          postResult(commandId, { ok: true, matched: check.matched, satisfied: false, timeout: true });
+          return;
+        }
+        w.setTimeout(pollWait, 150);
+      };
+      pollWait();
+      return;
+    }
+
+    if (command.type === "scroll") {
+      if (!canControl()) return;
+      markAgentActive();
+      postResult(commandId, doScroll(command));
+      return;
+    }
+
+    if (command.type === "keyboard") {
+      if (!canControl()) return;
+      markAgentActive();
+      postResult(commandId, doKeyboard(command));
       return;
     }
 
@@ -5682,7 +6080,12 @@ var SCRIPT = `(function () {
           pressCursor();
           dispatchClick(resolved, resolved.node);
           ripple(resolved.x, resolved.y, true);
-          hud(command.label || ("点击 " + (command.text || command.selector || "坐标")));
+          hud(command.label || ("点击 " + (command.text || command.selector || command.ref || "坐标")));
+          postResult(commandId, {
+            ok: true,
+            point: { x: resolved.x, y: resolved.y },
+            target: resolved.anchor ? elementLabelOf(resolved.anchor) : "",
+          });
         }, delay);
       };
       var wait = Math.max(0, userActiveUntil - Date.now());
@@ -5786,7 +6189,7 @@ var SCRIPT = `(function () {
         return;
       }
       if (payload && payload.type === "command") {
-        runCommand(payload.command);
+        runCommand(payload.command, payload.id);
         return;
       }
       if (payload && payload.type === "activity" && payload.replay === true) return;
@@ -6194,6 +6597,18 @@ function servePreparation(req, res) {
   if (req.method === "GET" && req.url === "/__canvas/open-target") {
     const canvasId = openTarget();
     sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    return;
+  }
+  if (req.method === "POST" && req.url === "/__canvas/agent/command-result") {
+    void readJsonBody2(req).then((body) => {
+      const id = Number(body?.id);
+      if (!Number.isFinite(id)) {
+        sendJson(res, { ok: false, code: "invalid-id" }, 400);
+        return;
+      }
+      const accepted = resolveCanvasCommandResult(id, body?.result ?? null);
+      sendJson(res, { ok: true, accepted });
+    }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
     return;
   }
   if (req.url === "/__canvas/agent/policy") {

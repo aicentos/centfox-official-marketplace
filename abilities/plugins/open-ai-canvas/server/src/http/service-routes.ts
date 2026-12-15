@@ -31,6 +31,7 @@ import {
   publishCanvasCommand,
   subscribeAgentActivity,
   subscribeCanvasCommands,
+  resolveCanvasCommandResult,
 } from "../agent/agent-activity-hub.ts";
 
 export function sendJson(res, body, status = 200) {
@@ -291,6 +292,21 @@ export function servePreparation(req, res) {
 
   // 宿主 Agent 的操作流（SSE）。页面里的 overlay 靠它拿事件；没有它，画布上不会有
   // 任何「智能体正在动」的痕迹。同一 origin，所以不需要 CORS，也不能被缓存。
+  if (req.method === "POST" && req.url === "/__canvas/agent/command-result") {
+    void readJsonBody(req)
+      .then((body: any) => {
+        const id = Number(body?.id);
+        if (!Number.isFinite(id)) {
+          sendJson(res, { ok: false, code: "invalid-id" }, 400);
+          return;
+        }
+        const accepted = resolveCanvasCommandResult(id, body?.result ?? null);
+        sendJson(res, { ok: true, accepted });
+      })
+      .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+    return;
+  }
+
   if (req.url === "/__canvas/agent/policy") {
     if (req.method === "GET") {
       sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });

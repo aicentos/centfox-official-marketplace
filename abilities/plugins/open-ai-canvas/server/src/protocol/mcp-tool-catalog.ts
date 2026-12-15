@@ -225,6 +225,59 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: "canvas_page_snapshot",
+    description:
+      "Snapshot the open canvas page: returns visible interactive elements with stable refs (ref, role, name, rect). Use the ref with click_canvas {ref} instead of guessing text. Call again after the page changes.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "wait_for_ui",
+    description:
+      "Wait until an element on the canvas page becomes visible/hidden/enabled/disabled. Pass ref (from canvas_page_snapshot), selector, or visible text. Use after a click or action to verify the page actually changed before the next step.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", description: "Ref from canvas_page_snapshot" },
+        selector: { type: "string", description: "CSS selector" },
+        text: { type: "string", description: "Visible label text" },
+        state: { type: "string", enum: ["visible", "hidden", "enabled", "disabled"], description: "State to wait for (default visible)" },
+        timeout_ms: { type: "number", description: "Timeout in ms (default 3000, max 30000)" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "scroll_canvas",
+    description:
+      "Scroll the open canvas page, or bring a ref/node into view. Use dx/dy for wheel-style scroll (positive dy scrolls down), or ref/node_id to center that element.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dx: { type: "number", description: "Horizontal scroll delta" },
+        dy: { type: "number", description: "Vertical scroll delta (positive scrolls down)" },
+        ref: { type: "string", description: "Ref from canvas_page_snapshot to bring into view" },
+        node_id: { type: "string", description: "Canvas node id to bring into view" },
+      },
+      required: [],
+    },
+  },
+  {
+    name: "canvas_keyboard",
+    description:
+      "Send keyboard input to the open canvas page: mode=type writes text into the focused (or targeted) input, mode=press sends a single key such as Enter, Escape, Delete. Optionally target by ref or selector.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        mode: { type: "string", enum: ["type", "press"], description: "type text or press one key" },
+        text: { type: "string", description: "Text to type (mode=type)" },
+        key: { type: "string", description: "Key to press, e.g. Enter, Escape, ArrowDown (mode=press)" },
+        ref: { type: "string", description: "Optional ref to focus first" },
+        selector: { type: "string", description: "Optional CSS selector to focus first" },
+      },
+      required: ["mode"],
+    },
+  },
+  {
     name: "get_canvas_snapshot",
     description:
       "Compact view of one canvas: revision, node counts by type, and each node's id/type/title/position/size. Use it instead of get_canvas_state when you only need to orient yourself or pick a target — the full document is much larger.",
@@ -540,6 +593,10 @@ export const MCP_TOOL_GROUPS: Record<string, string> = {
   get_sync_status: "projects",
   focus_canvas_node: "preview",
   click_canvas: "preview",
+  canvas_page_snapshot: "preview",
+  wait_for_ui: "preview",
+  scroll_canvas: "preview",
+  canvas_keyboard: "preview",
   get_canvas_snapshot: "preview",
   duplicate_node: "nodes",
   run_nodes: "automation",
