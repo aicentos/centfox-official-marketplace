@@ -36,7 +36,7 @@ describe("版本号一致性", () => {
 
 	it("市场源里 dbx-pro 条目的版本与插件版本一致", (t) => {
 		if (!existsSync(MARKETPLACE_SOURCE)) {
-			t.skip("不在仓库内运行（找不到 .astravia/marketplace.source.json）");
+			t.skip("不在仓库内运行（找不到 .centfox/marketplace.source.json）");
 			return;
 		}
 		const catalog = readJson(MARKETPLACE_SOURCE);
