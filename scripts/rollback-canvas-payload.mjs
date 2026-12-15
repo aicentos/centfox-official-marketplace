@@ -12,8 +12,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const TAG = "plugin-open-ai-canvas-payloads";
-const REPO = "maomaochong-ai/astravia-official-marketplace";
-const MANIFEST = "D:/open-source-projects/astravia-official-marketplace/.tmp/payload-manifest.json";
+const REPO = "aicentos/centfox-official-marketplace";
+const MANIFEST = "D:/open-source-projects/centfox-official-marketplace/.tmp/payload-manifest.json";
 
 const option = (name) => {
 	const index = process.argv.indexOf(name);
@@ -39,7 +39,7 @@ function assetDigests() {
 	return map;
 }
 
-execFileSync("gh", ["release", "download", TAG, "--repo", REPO, "--pattern", "payload-manifest.json", "--dir", "D:/open-source-projects/astravia-official-marketplace/.tmp", "--clobber"]);
+execFileSync("gh", ["release", "download", TAG, "--repo", REPO, "--pattern", "payload-manifest.json", "--dir", "D:/open-source-projects/centfox-official-marketplace/.tmp", "--clobber"]);
 const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
 const digests = assetDigests();
 
