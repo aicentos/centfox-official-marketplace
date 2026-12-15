@@ -8,7 +8,7 @@ import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
-const catalog = readJson(resolve(root, ".astravia/marketplace.source.json"));
+const catalog = readJson(resolve(root, ".centfox/marketplace.source.json"));
 const bySlug = new Map(catalog.abilities.map((ability) => [ability.slug, ability]));
 const trackedFiles = new Set(execFileSync("git", ["ls-files", "-z"], { cwd: root }).toString("utf8").split("\0"));
 
@@ -820,7 +820,7 @@ for (const slug of ["zhihu-research", "zhihu-search", "zhihu-search-mcp"]) {
       assert.match(text, /Astravia/u);
       assert.doesNotMatch(text, /uvx|--from|stdio|ZHIHU_ACCESS_SECRET|PyPI|SHA-256|configVersion/u);
       const links = blocks.filter((block) => block.type === "links").flatMap((block) => block.items);
-      assert.ok(links.some((link) => link.href.includes("astravia-official-marketplace") && link.href.includes("README")));
+      assert.ok(links.some((link) => link.href.includes("centfox-official-marketplace") && link.href.includes("README")));
       if (slug !== "zhihu-search") {
         assert.match(text, /\buv\b/u, "Do not hide the current runtime prerequisite");
         assert.match(text, /Access Secret/u, "Name the credential the installation dialog asks for");
