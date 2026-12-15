@@ -1,6 +1,6 @@
 # Centfox Official Marketplace
 
-Official ability marketplace for the Astravia desktop application's GitHub ability source.
+Official ability marketplace for the Centfox desktop application's GitHub ability source.
 
 The catalog includes document skills, Notion, Cloudflare, Xiaohongshu, X API and
 [Zhihu Research](abilities/bundles/zhihu-research/README.md). Zhihu Research combines a research
