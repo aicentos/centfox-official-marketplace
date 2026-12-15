@@ -1,4 +1,4 @@
-# Astravia Official Marketplace
+# Centfox Official Marketplace
 
 Official ability marketplace for the Astravia desktop application's GitHub ability source.
 
@@ -26,7 +26,7 @@ not globally install Wrangler; account operations should use least privilege and
 ## Repository layout
 
 ```text
-.astravia/marketplace.source.json
+.centfox/marketplace.source.json
 abilities/skills/<slug>/SKILL.md
 abilities/mcp/<slug>/mcp.json
 abilities/plugins/<slug>/plugin.json
@@ -80,7 +80,7 @@ unless I ask.
 If you are an AI agent working in this repository, `AGENTS.md` is your instruction file: follow it end to end rather than inferring the format from existing packages.
 
 1. Add source and presentation files under abilities/.
-2. Register the ability in .astravia/marketplace.source.json. Plugins declare minAppVersion; CI generates releases metadata.
+2. Register the ability in .centfox/marketplace.source.json. Plugins declare minAppVersion; CI generates releases metadata.
 3. Increase the ability version when ready to publish runtime changes.
 4. Submit a normal PR. Checks validate the source and build a candidate; a maintainer reviews it.
 5. After merge into main, CI builds unpublished versions, uploads verified Release assets, then updates gh-pages.
