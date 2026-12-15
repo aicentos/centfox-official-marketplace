@@ -127,6 +127,19 @@ node you changed; when the user should see a click (toolbar, sidebar item, node)
 which really clicks and draws a human-like cursor path with a press ripple. One visible step at a
 time beats ten silent writes followed by a summary.
 
+## Observe → act → verify (like a browser agent)
+
+1. Before clicking, look: `get_canvas_snapshot` tells you what nodes exist and where; if you must
+   drive the canvas UI, click by exact visible text and read the returned `viewers`.
+2. Act once: one `click_canvas` or one write per step. The cursor arrives first, the page reacts,
+   then you verify (snapshot or the next event) before the next step. Never retry the same click
+   blindly — if the page did not change, the target was wrong, not slow.
+3. After any write or workflow, the canvas page fits the content and outlines the node you touched;
+   call `focus_canvas_node` for the node the user should look at next.
+4. The activity tab shows a bottom dock with the current step and a follow/pause switch; the whole
+   page is outlined in cyan while an agent is operating it. The same page opened in an external
+   browser shows the same dock and cursor — they share one task state through the local bridge.
+
 ## Reference files
 
 Read the one that matches the step you are on — the tool schemas stay terse on purpose, the detail

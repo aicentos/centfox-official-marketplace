@@ -331,6 +331,9 @@ async function main() {
       check("overlay 可撤回窄宽覆盖", js.includes("relaxCompact") && js.includes("data-oac-nowrap"));
       check("overlay 跟随面板宽度变化", js.includes("ResizeObserver") && js.includes("scheduleCompact"));
       check("overlay 有底部智能体状态条与切换按钮", js.includes("影策智能体") && js.includes("data-follow") && js.includes("data-min"));
+      check("overlay 有智能体接管表面与呼吸徽标", js.includes("oac-surface-breathe") && js.includes("影策智能体正在操作"));
+      check("overlay 按嵌入/外部区分操控面", js.includes("surface=") && js.includes("canControl"));
+      check("overlay 节点不在视口时自动适应画布", js.includes("runFit"));
       check("overlay 光标标签用中文动作名", js.includes("TOOL_LABELS") && js.includes("toolNameZh"));
       check("overlay 点击只触发一次 click", js.includes("typeof target.click === \"function\"") && !js.includes('var types = ["pointerover"'));
       check("overlay.js 不可缓存", String(res.headers.get("cache-control")) === "no-cache", res.headers.get("cache-control"));

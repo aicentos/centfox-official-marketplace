@@ -124,6 +124,25 @@ export function CanvasRunPanel({
 							{t("session.recheck")}
 						</Button>
 					</SettingRow>
+					<SettingRow title={t("run.agentControl.title")} description={t("run.agentControl.hint")}>
+						<Button
+							size="sm"
+							variant={state.agentControlBoth === false ? "outline" : "primary"}
+							disabled={!running}
+							onClick={() => void controller.setAgentControlBoth(state.agentControlBoth === false)}
+						>
+							{state.agentControlBoth === false ? t("run.agentControl.off") : t("run.agentControl.on")}
+						</Button>
+						{state.agentViewers ? (
+							<MetricPill
+								value={t("run.agentControl.viewers", {
+									tab: state.agentViewers.tab,
+									external: state.agentViewers.external,
+								})}
+								tone="muted"
+							/>
+						) : null}
+					</SettingRow>
 					<SettingRow title={t("run.metric.payload")}>
 						<MetricPill value={state.payloadVersion ?? "—"} tone={state.payloadVersion ? "success" : "muted"} />
 					</SettingRow>

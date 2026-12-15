@@ -9,6 +9,7 @@ import { SERVICE_ID } from "./runtime-contract";
 import { BridgeExecutor } from "./features/canvas-workspace/bridge-executor";
 import { MediaJobExecutor } from "./features/canvas-workspace/media-job-executor";
 import { BridgeChannelError, provisionBridgeChannel, provisionHostImageChannel } from "./domain/canvas-bridge-channel";
+import { rememberAgentControlBoth } from "./domain/canvas-settings";
 import {
   CANVAS_MEDIA_PROVIDER_ID,
   readCanvasCatalog,
@@ -58,6 +59,10 @@ export interface CanvasState {
   featuresError?: string;
   /** 载荷更新状态。undefined 表示还没查过。 */
   update?: UpdateState;
+  /** 智能体是否同时操控活动栏内嵌页与外部浏览器（默认 true）。 */
+  agentControlBoth?: boolean;
+  /** 当前在线的画布页面数：活动栏内嵌与外部浏览器分开计数。 */
+  agentViewers?: { tab: number; external: number };
 }
 
 /** 下载/解包阶段的可观测进度。0 字节是常态，不能当成「没在动」。 */
@@ -155,6 +160,10 @@ export interface BridgeState {
   hostModels?: number;
   /** 宿主列表里到底有没有我们的 Provider。false 时界面要明说「宿主没接上」。 */
   hostVerified?: boolean;
+  /** 智能体是否同时操控活动栏内嵌页与外部浏览器（默认 true）。 */
+  agentControlBoth?: boolean;
+  /** 当前在线的画布页面数：活动栏内嵌与外部浏览器分开计数。 */
+  agentViewers?: { tab: number; external: number };
   /** 上一次「让画布用上 Astravia 的模型」的读回结果：只算画布目录确认可用的。 */
   projection?: { requested: number; usable: number; blocked: number; missing: number; removed: number };
   /** 图片渠道（宿主图片模型 → 画布）的读回结果。undefined 表示这次没跑。 */
@@ -683,6 +692,44 @@ export class CanvasController {
     void this.autoSyncModels();
     // 功能开关也是「就绪后才读得到」的东西，顺手取一次，概览页不必等用户点。
     void this.loadFeatures();
+    void this.loadAgentPolicy();
+  }
+
+  /** 读取智能体操控策略与在线页面数。失败不打扰用户：默认策略即可用。 */
+  async loadAgentPolicy(): Promise<void> {
+    const base = this.getViewUrl();
+    if (!base) return;
+    try {
+      const response = await fetch(`${base}/__canvas/agent/policy`, { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as { controlBoth?: boolean; viewers?: { tab?: number; external?: number } };
+      this.setState({
+        ...(typeof data.controlBoth === "boolean" ? { agentControlBoth: data.controlBoth } : {}),
+        ...(data.viewers
+          ? { agentViewers: { tab: Number(data.viewers.tab ?? 0), external: Number(data.viewers.external ?? 0) } }
+          : {}),
+      });
+    } catch {
+      // 服务未就绪或旧 shim：保持当前状态
+    }
+  }
+
+  /** 切换「智能体是否同时操控活动栏与外部浏览器」，并同步写入 shim 策略文件。 */
+  async setAgentControlBoth(value: boolean): Promise<void> {
+    this.setState({ agentControlBoth: value });
+    rememberAgentControlBoth(value);
+    const base = this.getViewUrl();
+    if (!base) return;
+    try {
+      await fetch(`${base}/__canvas/agent/policy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ controlBoth: value }),
+      });
+      await this.loadAgentPolicy();
+    } catch {
+      // 写策略失败时界面仍显示用户选择；下次拉取会校正
+    }
   }
 
   async ensureRunning(): Promise<void> {

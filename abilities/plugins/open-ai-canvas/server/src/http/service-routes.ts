@@ -291,6 +291,29 @@ export function servePreparation(req, res) {
 
   // 宿主 Agent 的操作流（SSE）。页面里的 overlay 靠它拿事件；没有它，画布上不会有
   // 任何「智能体正在动」的痕迹。同一 origin，所以不需要 CORS，也不能被缓存。
+  if (req.url === "/__canvas/agent/policy") {
+    if (req.method === "GET") {
+      sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
+      return;
+    }
+    if (req.method === "POST") {
+      void readJsonBody(req)
+        .then((body: any) => {
+          const next: Record<string, boolean> = {};
+          if (typeof body?.controlBoth === "boolean") next.controlBoth = body.controlBoth;
+          const saved = saveAgentPolicy(next);
+          sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
+        })
+        .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+      return;
+    }
+  }
+
+  if (req.method === "GET" && req.url === "/__canvas/agent/viewers") {
+    sendJson(res, { ok: true, ...surfaceCounts });
+    return;
+  }
+
   if (req.method === "GET" && req.url === "/__canvas/agent/events") {
     serveAgentEvents(req, res);
     return;
@@ -407,7 +430,39 @@ export function servePreparation(req, res) {
  * 会让光标在重连后无端跑一圈。心跳必须发——否则中间任何一层空闲超时会把连接静默掐掉，
  * 而 EventSource 只在写失败时才重连，看起来就是「光标再也不动了」。
  */
+// --- 智能体操控策略与页面计数 ---
+// controlBoth=true：活动栏内嵌页与外部浏览器同时执行指令；false：仅活动栏内嵌页执行（外部浏览器只读展示）。
+// 计数按 SSE 连接的 surface 参数统计，用来避免「只允许内嵌页」时外部浏览器也去点。
+const AGENT_POLICY_FILE = path.join(DATA_DIR, "agent-policy.json");
+let agentPolicy: { controlBoth: boolean } = { controlBoth: true };
+try {
+  const raw = fs.readFileSync(AGENT_POLICY_FILE, "utf8");
+  const parsed = JSON.parse(raw);
+  if (typeof parsed?.controlBoth === "boolean") agentPolicy.controlBoth = parsed.controlBoth;
+} catch {
+  // 尚未写入过策略：用默认值
+}
+const surfaceCounts = { tab: 0, external: 0 };
+
+function saveAgentPolicy(next) {
+  agentPolicy = { ...agentPolicy, ...next } as { controlBoth: boolean };
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(AGENT_POLICY_FILE, JSON.stringify(agentPolicy), "utf8");
+  } catch {
+    // 写盘失败不阻断本次生效：内存值已经更新
+  }
+  return agentPolicy;
+}
+
 function serveAgentEvents(req, res) {
+  const surfaceParam = new URL(req.url || "/", "http://127.0.0.1").searchParams.get("surface");
+  const surface = surfaceParam === "external" ? "external" : "tab";
+  surfaceCounts[surface] += 1;
+  res.on("close", () => {
+    surfaceCounts[surface] = Math.max(0, surfaceCounts[surface] - 1);
+  });
+
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",

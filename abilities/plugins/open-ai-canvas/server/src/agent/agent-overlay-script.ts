@@ -60,6 +60,16 @@ const SCRIPT = `(function () {
   var dockFollow = true;
   var dockCollapsed = false;
   var lastClickAt = 0;
+  var stepCount = 0;
+  // 活动栏内嵌：画布在 /__canvas/open 外壳页里，外壳页又在宿主的活动栏 iframe 里（三层）；
+  // 外部浏览器打开同一个外壳页时只有两层。用 parent !== top 区分，而不是只看 !== top。
+  var embedded = false;
+  try { embedded = w.self !== w.top && w.parent !== w.top; } catch (e) { embedded = true; }
+  var controlPolicy = { controlBoth: true };
+  var viewerCounts = { tab: 0, external: 0 };
+  var surfaceEl = null;
+  var surfaceBadge = null;
+  var surfaceTimer = 0;
 
   var TOOL_LABELS = {
     add_node: "新增节点", update_node: "修改节点", delete_node: "删除节点", duplicate_node: "复制节点",
@@ -94,6 +104,29 @@ const SCRIPT = `(function () {
     host = box("position:fixed;inset:0;z-index:2147483000;pointer-events:none;");
     host.setAttribute("aria-hidden", "true");
     shadow = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+
+    var styleEl = document.createElement("style");
+    styleEl.textContent =
+      "@keyframes oac-surface-breathe{0%,100%{opacity:.55}50%{opacity:.95}}" +
+      "@keyframes oac-dot-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.45}}";
+    shadow.appendChild(styleEl);
+
+    // 智能体接管表面：整页青色描边 + 呼吸光晕 + 顶部徽标，表示「这一页正被智能体操作」。
+    surfaceEl = box(
+      "position:absolute;inset:0;pointer-events:none;border:2px solid rgba(34,211,238,.55);" +
+        "box-shadow:inset 0 0 0 1px rgba(34,211,238,.18),inset 0 0 38px rgba(34,211,238,.10);" +
+        "opacity:0;transition:opacity .35s ease;"
+    );
+    surfaceBadge = box(
+      "position:absolute;top:12px;left:50%;transform:translate(-50%,-8px);pointer-events:none;" +
+        "display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;" +
+        "background:rgba(9,14,24,.86);color:#e0f2fe;border:1px solid rgba(34,211,238,.45);" +
+        "box-shadow:0 8px 22px rgba(0,0,0,.35);font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
+        "opacity:0;transition:opacity .25s ease,transform .25s ease;white-space:nowrap;",
+      '<span style="width:7px;height:7px;border-radius:99px;background:#22d3ee;box-shadow:0 0 8px #22d3ee;animation:oac-dot-pulse 1.4s ease-in-out infinite;"></span>' +
+        '<span>影策智能体正在操作</span>'
+    );
+    surfaceEl.appendChild(surfaceBadge);
 
     rippleLayer = box("position:absolute;inset:0;");
     cursorEl = box(
@@ -148,12 +181,57 @@ const SCRIPT = `(function () {
       if (dockSteps) dockSteps.style.display = dockCollapsed ? "none" : "";
       minBtn.textContent = dockCollapsed ? "展开" : "收起";
     });
+    shadow.appendChild(surfaceEl);
     shadow.appendChild(rippleLayer);
     shadow.appendChild(dockEl);
     shadow.appendChild(cursorEl);
     shadow.appendChild(hudEl);
     document.documentElement.appendChild(host);
     watchUserInput();
+  }
+
+  function markAgentActive() {
+    mount();
+    if (!surfaceEl) return;
+    surfaceEl.style.opacity = "1";
+    if (surfaceBadge) {
+      surfaceBadge.style.opacity = "1";
+      surfaceBadge.style.transform = "translate(-50%,0)";
+    }
+    surfaceEl.style.animation = "oac-surface-breathe 2.6s ease-in-out infinite";
+    if (surfaceTimer) clearTimeout(surfaceTimer);
+    surfaceTimer = w.setTimeout(function () {
+      if (!surfaceEl) return;
+      surfaceEl.style.opacity = "0";
+      surfaceEl.style.animation = "";
+      if (surfaceBadge) {
+        surfaceBadge.style.opacity = "0";
+        surfaceBadge.style.transform = "translate(-50%,-8px)";
+      }
+    }, 9000);
+  }
+
+  function canControl() {
+    if (controlPolicy.controlBoth) return true;
+    if (embedded) return true;
+    // 仅内嵌页操控时，如果活动栏页在线就只由它执行，避免外部浏览器重复点击；没有内嵌页时外部仍可操控。
+    return viewerCounts.tab === 0;
+  }
+
+  function refreshPolicy() {
+    try {
+      fetch("/__canvas/agent/policy", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          if (typeof data.controlBoth === "boolean") controlPolicy.controlBoth = data.controlBoth;
+          if (data.viewers) {
+            viewerCounts.tab = Number(data.viewers.tab || 0);
+            viewerCounts.external = Number(data.viewers.external || 0);
+          }
+        })
+        .catch(function () {});
+    } catch (e) {}
   }
 
   function paint() {
@@ -289,12 +367,13 @@ const SCRIPT = `(function () {
 
   function hud(text) {
     if (!hudEl) return;
-    if (dockText && dockFollow) dockText.textContent = text;
+    if (dockText) dockText.textContent = text;
+    if (dockSteps) dockSteps.textContent = stepCount > 0 ? "第 " + stepCount + " 步" : "";
     if (dockEl && dockEl.style.display === "none") {
       dockEl.style.display = "flex";
       w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
     }
-    hudEl.textContent = text;
+    if (dockFollow) hudEl.textContent = text;
     hudEl.style.opacity = "1";
     clearTimeout(hudTimer);
     hudTimer = w.setTimeout(function () {
@@ -385,11 +464,16 @@ const SCRIPT = `(function () {
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
     mount();
+    markAgentActive();
     var text = label(event);
-
     if (event.phase === "start") {
+      stepCount += 1;
+      if (!dockFollow) { hud(text); return; }
       var early = pointFor(event.nodeId);
-      if (early) moveTo(early.x, early.y);
+      if (early) {
+        if (!insideViewport(early)) runFit();
+        moveTo(early.x, early.y);
+      }
       hud(text);
       return;
     }
@@ -401,20 +485,30 @@ const SCRIPT = `(function () {
       return;
     }
 
+    if (!dockFollow) { hud(text); return; }
     var point = pointFor(event.nodeId);
     if (!point) {
-      hud(text);
+      // 刚落地的节点可能不在当前视口：自动适应画布，让画面跟着操作记录变化。
+      runFit();
+      var deadline = Date.now() + 5000;
+      var waitPoint = function () {
+        var later = pointFor(event.nodeId);
+        if (later) { moveTo(later.x, later.y); hud(text); return; }
+        if (Date.now() < deadline) w.setTimeout(waitPoint, 220);
+        else hud(text);
+      };
+      w.setTimeout(waitPoint, 320);
       return;
     }
+    if (!insideViewport(point)) runFit();
     moveTo(point.x, point.y);
     hud(text);
-    if (reduced) {
-      ripple(point.x, point.y, event.ok);
-    } else {
-      w.setTimeout(function () {
-        ripple(point.x, point.y, event.ok);
-      }, 150);
-    }
+    w.setTimeout(function () {
+      var fresh = pointFor(event.nodeId) || point;
+      moveTo(fresh.x, fresh.y);
+      if (reduced) ripple(fresh.x, fresh.y, event.ok);
+      else ripple(fresh.x, fresh.y, event.ok);
+    }, 360);
   }
 
   // 按可见文字找一个可点元素：优先精确匹配、最内层、可见且可接收指针的元素。
@@ -592,9 +686,42 @@ const SCRIPT = `(function () {
     return point.x > 40 && point.y > 40 && point.x < w.innerWidth - 40 && point.y < w.innerHeight - 40;
   }
 
+  function runFit() {
+    // 画布自带「适应画布」快捷键 Ctrl/Cmd+2：写完一批节点后如果视口还停在原处，
+    // 用户会以为画布是空的/打不开。合成键盘事件触发，兜底点界面上的「适应画布」按钮。
+    var sendKey = function (target, type, mod) {
+      try {
+        target.dispatchEvent(
+          new w.KeyboardEvent(type, {
+            key: "2",
+            code: "Digit2",
+            keyCode: 50,
+            which: 50,
+            ctrlKey: mod === "ctrl",
+            metaKey: mod === "meta",
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      } catch (e) {}
+    };
+    var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
+    var targets = [w, document];
+    for (var ti = 0; ti < targets.length; ti += 1) {
+      for (var mi = 0; mi < mods.length; mi += 1) {
+        sendKey(targets[ti], "keydown", mods[mi]);
+        sendKey(targets[ti], "keyup", mods[mi]);
+      }
+    }
+    var fitButton = findByText("适应画布") || findByText("适应");
+    if (fitButton && typeof fitButton.click === "function") fitButton.click();
+  }
+
   function runCommand(command) {
     if (!command || typeof command.type !== "string") return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
+    if ((command.type === "click" || command.type === "focus") && !canControl()) return;
+    markAgentActive();
     if (command.type === "toast") {
       mount();
       hud(String(command.text || ""));
@@ -602,39 +729,13 @@ const SCRIPT = `(function () {
     }
 
     if (command.type === "fit") {
-      // 画布自带「适应画布」快捷键 Ctrl/Cmd+2。用合成的键盘事件触发它：
-      // 写完一批节点后如果视口还停在原处，用户会以为画布是空的/打不开。
-      var sendKey = function (target, type, mod) {
-        try {
-          target.dispatchEvent(
-            new w.KeyboardEvent(type, {
-              key: "2",
-              code: "Digit2",
-              keyCode: 50,
-              which: 50,
-              ctrlKey: mod === "ctrl",
-              metaKey: mod === "meta",
-              bubbles: true,
-              cancelable: true,
-            })
-          );
-        } catch (e) {}
-      };
-      var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
-      var targets = [w, document];
-      for (var ti = 0; ti < targets.length; ti += 1) {
-        for (var mi = 0; mi < mods.length; mi += 1) {
-          sendKey(targets[ti], "keydown", mods[mi]);
-          sendKey(targets[ti], "keyup", mods[mi]);
-        }
-      }
-      // 兜底：找不到快捷键就点缩放栏里的「适应画布」按钮。
-      var fitButton = findByText("适应画布") || findByText("适应");
-      if (fitButton && typeof fitButton.click === "function") fitButton.click();
+      if (!canControl()) return;
+      runFit();
       return;
     }
 
     if (command.type === "click") {
+      stepCount += 1;
       pressCursor();
       mount();
       // 用户自己正握着鼠标时不抢：等他停手那一刻再点，否则两个指针互相打架。
@@ -692,7 +793,7 @@ const SCRIPT = `(function () {
         // 画布是 transform 视口，这一步通常无效，但代价为零，有滚动容器时能省一次手动平移。
         try { node.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); } catch (e) {}
       }
-      if (!insideViewport(point)) edgeIndicator(point);
+      if (!insideViewport(point)) { runFit(); }
       moveTo(point.x, point.y);
       flash(command.nodeId);
       w.setTimeout(function () { ripple(point.x, point.y, true); }, reduced ? 30 : moveDuration + 40);
@@ -748,7 +849,9 @@ const SCRIPT = `(function () {
       hud("这个页面由画布自己打开，光标不可用");
       return;
     }
-    var source = new w.EventSource("/__canvas/agent/events");
+    refreshPolicy();
+    setInterval(refreshPolicy, 2000);
+    var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
       failures = 0;
@@ -770,6 +873,7 @@ const SCRIPT = `(function () {
         runCommand(payload.command);
         return;
       }
+      if (payload && payload.type === "activity" && payload.replay === true) return;
       apply(payload);
     };
     // 断线由 EventSource 自己重连，这里不留定时器，也不在重连时清掉已有光标。
