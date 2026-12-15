@@ -122,7 +122,7 @@ export function InjectBlockCard({ library, notify, packId, onPackChange }: Injec
 							))}
 						</div>
 					) : null}
-					<span className="fb-wrap ms-auto font-mono text-[10.5px] text-text-4">~/.astravia/agent/{ASTRAVIA_AGENTS_FILE}</span>
+					<span className="fb-wrap ms-auto font-mono text-[10.5px] text-text-4">~/.centfox/agent/{ASTRAVIA_AGENTS_FILE}</span>
 					<button
 						type="button"
 						onClick={copy}
