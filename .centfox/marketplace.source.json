@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
-  "name": "astravia-official-marketplace",
-  "displayName": "Astravia Official Marketplace",
-  "repository": "https://github.com/maomaochong-ai/astravia-official-marketplace",
+  "name": "centfox-official-marketplace",
+  "displayName": "Centfox Official Marketplace",
+  "repository": "https://github.com/aicentos/centfox-official-marketplace",
   "minAppVersion": "0.5.59",
   "abilities": [
     {
