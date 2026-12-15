@@ -6,7 +6,7 @@
  * ② 同步结果（`bridge.noticeKey` / `detail`）必须在界面上有落点。控制器把它写进状态之后
  *    没有任何组件渲染，用户只能看到读数不动，看不到原因。
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@astravia-org/plugin-sdk", () => ({
@@ -65,7 +65,8 @@ describe("bridge panel", () => {
 		mount({ bridge: { noticeKey: "bridge.autoSynced", detail: "12/12 host→canvas · 8 canvas→host" } });
 		expect(screen.getByText("bridge.status.label")).toBeTruthy();
 		expect(screen.getByText("bridge.autoSynced")).toBeTruthy();
-		expect(screen.getByTitle("12/12 host→canvas · 8 canvas→host")).toBeTruthy();
+		fireEvent.focus(screen.getByRole("button", { name: "bridge.status.label" }));
+		expect(screen.getByRole("tooltip").textContent).toContain("12/12 host→canvas · 8 canvas→host");
 	});
 
 	it("keeps the status strip present before any sync", () => {

@@ -2,7 +2,7 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
 import type { JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
-import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { InfoTip, MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
 
 /**
  * 模型桥：两个方向、三类模型的完整矩阵。
@@ -45,10 +45,10 @@ export function CanvasBridgePanel({
 			{/* 固定高度状态条：更新时只替换文字，不改变页面高度。 */}
 			<div
 				className="flex h-8 min-w-0 items-center gap-2 rounded-lg bg-muted/50 px-3 text-[11.5px] text-muted-foreground"
-				title={bridge.detail ?? undefined}
 			>
 				<span className="shrink-0 font-medium text-foreground">{t("bridge.status.label")}</span>
 				<span className="min-w-0 flex-1 truncate">{syncText}</span>
+				{bridge.detail ? <InfoTip text={bridge.detail} label={t("bridge.status.label")} /> : null}
 				{bridge.busy ? <span className="shrink-0">{t("bridge.notice.running")}</span> : null}
 			</div>
 

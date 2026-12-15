@@ -1348,6 +1348,16 @@ export class CanvasController {
    * 所以 `provisionBridgeChannel` 写完后会读回同一张目录，这里报的是**目录确认的条数**，
    * 不是自己发出去的条数。
    */
+  /** 把桥错误码翻成当前语言的说明，不把裸 HTTP/英文异常甩给用户。 */
+  private bridgeErrorText(error: unknown): string {
+    const code = error instanceof BridgeChannelError ? error.code : undefined;
+    if (code) {
+      const translated = this.ctx.i18n.t(`bridge.error.${code}`);
+      if (translated && translated !== `bridge.error.${code}`) return translated;
+    }
+    return error instanceof Error && error.message ? error.message : String(error);
+  }
+
   async connectHostModelsToCanvas(): Promise<void> {
     await this.runBridgeAction(async () => {
       const baseUrl = await this.resolveBaseUrl();
@@ -1361,7 +1371,7 @@ export class CanvasController {
         textProjection = await provisionBridgeChannel(this.ctx, pinOrigin, { refreshAll: true });
       } catch (error) {
         // 宿主没有文本模型时也要继续同步图片/视频方向，不让一个方向拖死其余。
-        textError = error instanceof Error ? error.message : String(error);
+        textError = this.bridgeErrorText(error);
       }
 
       let imageResult: Awaited<ReturnType<typeof provisionHostImageChannel>> | undefined;
@@ -1373,15 +1383,15 @@ export class CanvasController {
         try {
           imageResult = await provisionHostImageChannel(this.ctx, pinOrigin, providers);
         } catch (error) {
-          imageError = error instanceof Error ? error.message : String(error);
+          imageError = this.bridgeErrorText(error);
         }
         try {
           videoResult = await provisionHostVideoChannel(this.ctx, pinOrigin, providers);
         } catch (error) {
-          videoError = error instanceof Error ? error.message : String(error);
+          videoError = this.bridgeErrorText(error);
         }
       } catch (error) {
-        imageError = error instanceof Error ? error.message : String(error);
+        imageError = this.bridgeErrorText(error);
         videoError = imageError;
       }
 
@@ -1671,7 +1681,7 @@ export class CanvasController {
       patch.videoError = undefined;
       notes.push(`video ${videoResult.usable.length}/${videoResult.requested.length}`);
     } catch (error) {
-      patch.videoError = error instanceof Error ? error.message : String(error);
+      patch.videoError = this.bridgeErrorText(error);
     }
 
     // 画布文本模型 → 宿主模型入口
@@ -1679,7 +1689,7 @@ export class CanvasController {
       await this.syncCanvasTextToHost(pinOrigin);
       notes.push(`canvas text ${this.state.bridge.textHostRegistered ?? 0}`);
     } catch (error) {
-      patch.textHostError = error instanceof Error ? error.message : String(error);
+      patch.textHostError = this.bridgeErrorText(error);
     }
 
     if (notes.length > 0) {
@@ -1689,7 +1699,7 @@ export class CanvasController {
     if (failure !== undefined) {
       const code = failure instanceof BridgeChannelError ? failure.code : "canvas-channel-write-failed";
       patch.noticeKey = `bridge.error.${code}`;
-      patch.detail = notes.length > 0 ? notes.join(" · ") : patch.detail;
+      patch.detail = notes.length > 0 ? notes.join(" · ") : this.bridgeErrorText(failure);
     }
     this.patchBridge(patch);
     // 顺手查一次版本：清单在准备阶段已经取过，peek 走的是同一份缓存，不会多一次网络往返。
@@ -1704,7 +1714,7 @@ export class CanvasController {
       await action();
     } catch (error) {
       const code = error instanceof BridgeChannelError ? error.code : "canvas-channel-write-failed";
-      this.patchBridge({ noticeKey: `bridge.error.${code}`, detail: error instanceof Error ? error.message : undefined });
+      this.patchBridge({ noticeKey: `bridge.error.${code}`, detail: this.bridgeErrorText(error) });
       // 「需要登录」是一次状态变化，不是一次性失败：标到 state 上，界面顶部会出现登录入口。
       // 只靠气泡的话，用户关掉气泡就再也找不到该做什么。
       if (code === "canvas-login-required") this.setState({ loginRequired: true });

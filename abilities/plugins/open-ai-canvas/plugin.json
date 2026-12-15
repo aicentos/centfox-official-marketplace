@@ -2,7 +2,7 @@
   "id": "open-ai-canvas",
   "name": "%name%",
   "icon": "https://cdn.jsdelivr.net/gh/maomaochong-ai/astravia-official-marketplace@main/abilities/plugins/open-ai-canvas/assets/icon.png",
-  "version": "0.1.80",
+  "version": "0.1.81",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",

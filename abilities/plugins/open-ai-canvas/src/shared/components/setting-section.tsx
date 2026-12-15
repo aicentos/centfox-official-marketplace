@@ -1,11 +1,130 @@
 import { cn } from "@astravia-org/ui";
-import type { JSX, ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
+
+const TIP_WIDTH = 320;
+const TIP_GAP = 8;
 
 /**
- * 分区标题：标题一行，读到的现状说明放**标题下方**（右侧只留极短的状态词）。
+ * 详情提示：卡片行内的圆形感叹号按钮，悬停/聚焦时从 portal 弹出一块毛玻璃卡片。
  *
- * 上一版把说明塞在标题右侧并 `truncate`——中文一段话进去必然被截成「…」，用户只能看到
- * 半句。标题下方有整行宽度，两行足够把「这是什么/为什么是这样」说完。
+ * 为什么不直接用 `title` 属性或行内说明文字：
+ * - 原生 `title` 的显示时机、字体、语言都不由我们控制（截图里中文界面弹的是英文系统提示）；
+ * - 行内说明把行高撑得不一致，两行截断又会吞掉后半句；
+ * - 装在 `overflow-hidden` 的圆角卡片里会被裁掉，所以提示必须 portal 到 body 并 fixed 定位。
+ */
+export function InfoTip({ text, label }: { text: ReactNode; label?: string }): JSX.Element {
+	const [open, setOpen] = useState(false);
+	const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null);
+	const buttonRef = useRef<HTMLButtonElement | null>(null);
+	const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+	const clearClose = useCallback(() => {
+		if (closeTimer.current) clearTimeout(closeTimer.current);
+		closeTimer.current = undefined;
+	}, []);
+
+	const place = useCallback(() => {
+		const button = buttonRef.current;
+		if (!button || typeof window === "undefined") return;
+		const rect = button.getBoundingClientRect();
+		const width = Math.min(TIP_WIDTH, window.innerWidth - 24);
+		const left = Math.min(
+			Math.max(12, rect.left + rect.width / 2 - width / 2),
+			Math.max(12, window.innerWidth - width - 12),
+		);
+		const estimatedHeight = 120;
+		const below = rect.bottom + TIP_GAP + estimatedHeight <= window.innerHeight;
+		const top = below ? rect.bottom + TIP_GAP : Math.max(12, rect.top - TIP_GAP - estimatedHeight);
+		setPos({ left, top, width });
+	}, []);
+
+	const show = useCallback(() => {
+		clearClose();
+		place();
+		setOpen(true);
+	}, [clearClose, place]);
+
+	const scheduleHide = useCallback(() => {
+		clearClose();
+		closeTimer.current = setTimeout(() => setOpen(false), 140);
+	}, [clearClose]);
+
+	useEffect(() => () => clearClose(), [clearClose]);
+
+	useEffect(() => {
+		if (!open) return undefined;
+		const onKey = (event: KeyboardEvent): void => {
+			if (event.key === "Escape") setOpen(false);
+		};
+		const onScroll = (): void => setOpen(false);
+		window.addEventListener("keydown", onKey);
+		window.addEventListener("scroll", onScroll, true);
+		window.addEventListener("resize", place);
+		return () => {
+			window.removeEventListener("keydown", onKey);
+			window.removeEventListener("scroll", onScroll, true);
+			window.removeEventListener("resize", place);
+		};
+	}, [open, place]);
+
+	useLayoutEffect(() => {
+		if (open) place();
+	}, [open, place]);
+
+	if (!text) return <></>;
+
+	// 不 portal 到 body：插件 Tailwind 规则被宿主作用域包住，body 上拿不到样式。
+	// 固定定位在 overflow-hidden 的圆角卡片里不会被裁剪（fixed 的包含块是视口）。
+	const tooltip =
+		open && pos ? (
+			<div
+				role="tooltip"
+				onMouseEnter={clearClose}
+				onMouseLeave={scheduleHide}
+				style={{ left: pos.left, top: pos.top, width: pos.width, zIndex: 2147482000 }}
+				className={cn(
+					"fixed rounded-xl border border-border/50 px-3.5 py-2.5 text-[12px] leading-[1.6] text-foreground",
+					"bg-background/70 shadow-[0_12px_34px_rgba(0,0,0,0.18)] backdrop-blur-xl",
+					"whitespace-normal break-words",
+				)}
+			>
+				{text}
+			</div>
+		) : null;
+
+	return (
+		<span
+			className="inline-flex items-center"
+			onMouseEnter={show}
+			onMouseLeave={scheduleHide}
+		>
+			<button
+				ref={buttonRef}
+				type="button"
+				aria-label={label ?? "详情"}
+				onFocus={show}
+				onBlur={scheduleHide}
+				onClick={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					if (open) setOpen(false);
+					else show();
+				}}
+				className={cn(
+					"inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-border/70",
+					"text-[10px] leading-none font-semibold text-muted-foreground transition-colors",
+					"hover:border-primary/50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+				)}
+			>
+				i
+			</button>
+			{tooltip}
+		</span>
+	);
+}
+
+/**
+ * 分区标题：标题 + 详情按钮，右侧只留极短的状态词。说明统一收进 InfoTip。
  */
 export function SectionHeading({
 	title,
@@ -18,27 +137,19 @@ export function SectionHeading({
 	status?: ReactNode;
 }): JSX.Element {
 	return (
-		<div className="mb-2 flex min-w-0 items-start gap-2 px-0.5">
-			<div className="min-w-0 flex-1">
-				<h2 className="m-0 text-[13px] font-semibold text-foreground">{title}</h2>
-				{hint ? (
-					<div className="mt-1 line-clamp-2 text-[11.5px] leading-[1.5] text-muted-foreground">{hint}</div>
-				) : null}
+		<div className="mb-2 flex min-w-0 items-center gap-2 px-0.5">
+			<div className="flex min-w-0 flex-1 items-center gap-1.5">
+				<h2 className="m-0 truncate text-[13px] font-semibold text-foreground">{title}</h2>
+				{hint ? <InfoTip text={hint} label={`${title} 详情`} /> : null}
 			</div>
-			{status ? (
-				<span className="mt-0.5 shrink-0 text-[11.5px] text-muted-foreground">{status}</span>
-			) : null}
+			{status ? <span className="shrink-0 text-[11.5px] text-muted-foreground">{status}</span> : null}
 		</div>
 	);
 }
 
 /**
- * 一行设置 / 读数：左标题（+ 最多两行说明），右动作或读数。
- *
- * 行间保留分割线：卡片本身是圆角容器，行与行之间没有线时，多行读数会糊成一整块，
- * 用户分不清哪一行是哪一项（截图里"已停止/地址/浏览器会话"连成一片就是这个原因）。
- * 线画在容器上（`divide-y`），不画在行上——行自己画线会与圆角边缘对不齐。
- * 说明限制两行：超出部分收成省略号，宁可少说一句，也不让卡片被一行十几个字挤扁。
+ * 一行设置 / 读数：左标题（+ 详情按钮），右动作或读数。
+ * 描述文字不再撑在行内，统一收进标题旁的圆形详情按钮，悬停/聚焦查看完整内容。
  */
 export function SettingRow({
 	title,
@@ -52,15 +163,13 @@ export function SettingRow({
 	className?: string;
 }): JSX.Element {
 	return (
-		<div className={cn("relative flex items-start justify-between gap-4 px-3.5 py-2.5", className)}>
-			<div className="min-w-0 flex-1">
-				<div className="line-clamp-2 text-[13px] font-medium leading-[1.45] text-foreground">{title}</div>
-				{description ? (
-					<div className="mt-1 line-clamp-2 text-[11.5px] leading-[1.55] text-muted-foreground">{description}</div>
-				) : null}
+		<div className={cn("relative flex items-center justify-between gap-4 px-3.5 py-2.5", className)}>
+			<div className="flex min-w-0 flex-1 items-center gap-1.5">
+				<div className="min-w-0 truncate text-[13px] font-medium leading-[1.45] text-foreground">{title}</div>
+				{description ? <InfoTip text={description} label="详情" /> : null}
 			</div>
 			{children ? (
-				<div className="flex shrink-0 items-center gap-1.5 pt-0.5">{children}</div>
+				<div className="flex shrink-0 items-center gap-1.5">{children}</div>
 			) : null}
 		</div>
 	);
@@ -68,8 +177,6 @@ export function SettingRow({
 
 /**
  * 数值胶囊：等宽数字 + 弱化单位。
- *
- * 单独一个数字浮在行尾时，位数变化会让整行左右跳；装进胶囊并统一等宽之后位置稳定。
  */
 export function MetricPill({ value, unit, tone = "default" }: { value: ReactNode; unit?: string; tone?: "default" | "success" | "warning" | "danger" | "muted" }): JSX.Element {
 	const TONE = {
