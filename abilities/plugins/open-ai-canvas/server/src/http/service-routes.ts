@@ -23,7 +23,7 @@ import { AGENT_DIR, PROVISION_DIR } from "../payload/payload-source-resolution.t
 import { BRIDGE, bridgeExecutorOnline } from "../bridge/host-model-bridge.ts";
 import { OVERLAY_PATH, OVERLAY_SCRIPT } from "../agent/agent-overlay-script.ts";
 import { OPEN_SHELL_PATH, openShellPage } from "./open-shell-page.ts";
-import { canvasPathFor, openTarget } from "../canvas/canvas-open-target.ts";
+import { canvasPathFor, clearOpenTarget, openTarget } from "../canvas/canvas-open-target.ts";
 import {
   activitySummary,
   agentActivityBacklog,
@@ -31,6 +31,7 @@ import {
   publishCanvasCommand,
   subscribeAgentActivity,
   subscribeCanvasCommands,
+  resolveCanvasCommandResult,
 } from "../agent/agent-activity-hub.ts";
 
 export function sendJson(res, body, status = 200) {
@@ -285,12 +286,74 @@ export function servePreparation(req, res) {
   if (req.method === "GET" && req.url === "/__canvas/open-target") {
     const canvasId = openTarget();
     // origin 一并给出：外壳页据此把自己搬到固定 origin，两处共用一套 localStorage。
-    sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    if (!canvasId) {
+      sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    // 目标画布可能已经被删除或属于别的账号：先向后端确认。不确认的话外壳页会一直
+    // 切向一个不存在的 /canvas/<id>，前端报 record not found 或被重定向回首页，然后
+    // 外壳下次轮询又切回去——表现为页面反复闪烁、画布一直停准备页。
+    const cached = openTargetCheck;
+    const now = Date.now();
+    if (cached.id === canvasId && now - cached.at < 2000) {
+      if (cached.ok) sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+      else sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    void rawCanvasApi("GET", `/api/canvas-projects/${encodeURIComponent(canvasId)}`).then((check) => {
+      const ok = check.status < 400 && check.body && check.body.code !== 404 && check.body?.data !== null;
+      openTargetCheck = { id: canvasId, ok, at: Date.now() };
+      if (!ok) {
+        clearOpenTarget();
+        sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null, dropped: canvasId });
+        return;
+      }
+      sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    });
     return;
   }
 
   // 宿主 Agent 的操作流（SSE）。页面里的 overlay 靠它拿事件；没有它，画布上不会有
   // 任何「智能体正在动」的痕迹。同一 origin，所以不需要 CORS，也不能被缓存。
+  if (req.method === "POST" && req.url === "/__canvas/agent/command-result") {
+    void readJsonBody(req)
+      .then((body: any) => {
+        const id = Number(body?.id);
+        if (!Number.isFinite(id)) {
+          sendJson(res, { ok: false, code: "invalid-id" }, 400);
+          return;
+        }
+        const accepted = resolveCanvasCommandResult(id, body?.result ?? null);
+        sendJson(res, { ok: true, accepted });
+      })
+      .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+    return;
+  }
+
+  if (req.url === "/__canvas/agent/policy") {
+    if (req.method === "GET") {
+      sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
+      return;
+    }
+    if (req.method === "POST") {
+      void readJsonBody(req)
+        .then((body: any) => {
+          const next: Record<string, boolean> = {};
+          if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
+          if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
+          const saved = saveAgentPolicy(next);
+          sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
+        })
+        .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+      return;
+    }
+  }
+
+  if (req.method === "GET" && req.url === "/__canvas/agent/viewers") {
+    sendJson(res, { ok: true, ...surfaceCounts });
+    return;
+  }
+
   if (req.method === "GET" && req.url === "/__canvas/agent/events") {
     serveAgentEvents(req, res);
     return;
@@ -407,7 +470,45 @@ export function servePreparation(req, res) {
  * 会让光标在重连后无端跑一圈。心跳必须发——否则中间任何一层空闲超时会把连接静默掐掉，
  * 而 EventSource 只在写失败时才重连，看起来就是「光标再也不动了」。
  */
+// --- 智能体操控策略与页面计数 ---
+// controlTab / controlExternal 分别控制活动栏内嵌页与外部浏览器是否执行智能体指令。
+// 计数按 SSE 连接的 surface 参数统计，用来避免「只允许内嵌页」时外部浏览器也去点。
+const AGENT_POLICY_FILE = path.join(DATA_DIR, "agent-policy.json");
+let agentPolicy: { controlTab: boolean; controlExternal: boolean } = { controlTab: true, controlExternal: true };
+try {
+  const raw = fs.readFileSync(AGENT_POLICY_FILE, "utf8");
+  const parsed = JSON.parse(raw);
+  if (typeof parsed?.controlTab === "boolean") agentPolicy.controlTab = parsed.controlTab;
+  if (typeof parsed?.controlExternal === "boolean") agentPolicy.controlExternal = parsed.controlExternal;
+  if (typeof parsed?.controlBoth === "boolean" && parsed.controlTab === undefined && parsed.controlExternal === undefined) {
+    agentPolicy.controlTab = parsed.controlBoth;
+    agentPolicy.controlExternal = parsed.controlBoth;
+  }
+} catch {
+  // 尚未写入过策略：用默认值
+}
+const surfaceCounts = { tab: 0, external: 0 };
+let openTargetCheck: { id: string | null; ok: boolean; at: number } = { id: null, ok: false, at: 0 };
+
+function saveAgentPolicy(next) {
+  agentPolicy = { ...agentPolicy, ...next } as { controlTab: boolean; controlExternal: boolean };
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(AGENT_POLICY_FILE, JSON.stringify(agentPolicy), "utf8");
+  } catch {
+    // 写盘失败不阻断本次生效：内存值已经更新
+  }
+  return agentPolicy;
+}
+
 function serveAgentEvents(req, res) {
+  const surfaceParam = new URL(req.url || "/", "http://127.0.0.1").searchParams.get("surface");
+  const surface = surfaceParam === "external" ? "external" : "tab";
+  surfaceCounts[surface] += 1;
+  res.on("close", () => {
+    surfaceCounts[surface] = Math.max(0, surfaceCounts[surface] - 1);
+  });
+
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",

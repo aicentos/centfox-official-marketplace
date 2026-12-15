@@ -2,18 +2,13 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
 import type { JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
-import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { InfoTip, MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
 
 /**
- * 模型桥。
+ * 模型桥：两个方向、三类模型的完整矩阵。
  *
- * 与概览页同一版式：分区标题在卡片外，卡片里只有行。两个方向各一张卡，行左写「是什么 + 一句
- * 约束」，行右给读数或动作；不再有表头、指标网格与卡内标题栏。
- *
- * 两个方向的按钮**各接各的动作**：上一版文本通道那张卡的「接通模型」挂的是媒体 Provider 注册，
- * 点下去登记的是画布模型，宿主模型一条都没进画布——这就是「双向同步异常」的直接来源。
- * 卡片顶部另有一行「同步结果」，`bridge.noticeKey` / `detail` 以前只写进状态、界面上没有任何
- * 地方渲染，用户只能看到读数不动，看不到原因。
+ * 版式与概览一致：分区标题在卡片外，卡片里只有行。同步结果固定占一行高度，更新时只换文字，
+ * 不会把页面上下顶来顶去。
  */
 export function CanvasBridgePanel({
 	state,
@@ -29,55 +24,65 @@ export function CanvasBridgePanel({
 	const running = state.phase === "running";
 	const counts = bridge.counts;
 	const projection = bridge.projection;
-	const registered = bridge.mediaRegistered;
-	// 反方向的读回：只在真的同步过之后才有值，没同步时按「未同步」说。
 	const imageProjection = bridge.imageProjection;
-	const imageError = bridge.imageError;
-	/**
-	 * 「已接入」以宿主读回为准，不是以发出去的条数为准。
-	 *
-	 * 三种情况要分得清：宿主确认了（hostVerified true）、插件发了但宿主列表里没有
-	 * （false，权限被撤或 id 冲突）、还没读（undefined，未接入过）。
-	 */
+	const videoProjection = bridge.videoProjection;
+	const registered = bridge.mediaRegistered;
 	const hostVerified = bridge.hostVerified;
-	const hostState =
-		hostVerified === true
-			? { value: bridge.hostModels ?? registered ?? 0, unit: t("bridge.mediaRow.unitModels"), tone: "success" as const }
-			: hostVerified === false
-				? { value: t("bridge.mediaRow.unverified"), unit: undefined, tone: "warning" as const }
-				: registered !== undefined
-					? { value: t("bridge.mediaRow.unverified"), unit: undefined, tone: "warning" as const }
-					: { value: t("bridge.mediaRow.idle"), unit: undefined, tone: "muted" as const };
-	const hostHint = hostVerified === true ? t("bridge.hostConfirmed", { count: bridge.hostModels ?? 0 }) : t("bridge.mediaIdle");
+	const textHostRegistered = bridge.textHostRegistered;
+	const textHostAvailable = bridge.textHostAvailable;
+	const canAct = !busy && running && !bridge.busy;
+	const hasAnyRegistered =
+		(registered ?? 0) > 0 || (textHostRegistered ?? 0) > 0 || hostVerified === true;
+
+	const syncText = bridge.noticeKey
+		? t(bridge.noticeKey)
+		: bridge.detail
+			? bridge.detail
+			: t("bridge.status.idle");
 
 	return (
-		<div className="flex flex-col gap-6">
-			{bridge.noticeKey || bridge.detail ? (
-				<section>
-					<SectionHeading title={t("bridge.notice.title")} hint={bridge.busy ? t("bridge.notice.running") : undefined} />
-					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
-						<SettingRow
-							title={bridge.noticeKey ? t(bridge.noticeKey) : t("bridge.notice.idle")}
-							description={bridge.detail ?? undefined}
-						/>
-					</div>
-				</section>
-			) : null}
+		<div className="flex flex-col gap-5">
+			{/* 固定高度状态条：更新时只替换文字，不改变页面高度。 */}
+			<div
+				className="flex h-8 min-w-0 items-center gap-2 rounded-lg bg-muted/50 px-3 text-[11.5px] text-muted-foreground"
+			>
+				<span className="shrink-0 font-medium text-foreground">{t("bridge.status.label")}</span>
+				<span className="min-w-0 flex-1 truncate">{syncText}</span>
+				{bridge.detail ? <InfoTip text={bridge.detail} label={t("bridge.status.label")} /> : null}
+				{bridge.busy ? <span className="shrink-0">{t("bridge.notice.running")}</span> : null}
+			</div>
 
 			<section>
-				<SectionHeading title={t("bridge.channel.text")} status={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")} />
+				<SectionHeading title={t("bridge.matrix.hostToCanvas")} hint={t("bridge.projectionScope")} />
 				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
-					<SettingRow title={t("bridge.metric.title")} description={t("bridge.description")}>
-						<MetricPill value={projection?.usable ?? 0} unit={`/ ${projection?.requested ?? 0}`} tone={projection && projection.blocked > 0 ? "warning" : "success"} />
+					<SettingRow title={t("bridge.kind.text")} description={t("bridge.matrix.hostTextHint")}>
+						<MetricPill
+							value={`${projection?.usable ?? 0} / ${projection?.requested ?? 0}`}
+							tone={projection && projection.usable > 0 ? "success" : "muted"}
+						/>
+						{bridge.textError ? <MetricPill value={bridge.textError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.metric.blocked")} description={t("bridge.caveat")}>
-						<MetricPill value={projection?.blocked ?? 0} tone={projection && projection.blocked > 0 ? "warning" : "muted"} />
+					<SettingRow title={t("bridge.kind.image")} description={t("bridge.matrix.hostImageHint")}>
+						<MetricPill
+							value={`${imageProjection?.usable ?? 0} / ${imageProjection?.requested ?? 0}`}
+							tone={imageProjection && imageProjection.usable > 0 ? "success" : "muted"}
+						/>
+						{bridge.imageError ? <MetricPill value={bridge.imageError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.metric.missing")}>
-						<MetricPill value={projection?.missing ?? 0} tone="muted" />
+					<SettingRow title={t("bridge.kind.video")} description={t("bridge.matrix.hostVideoHint")}>
+						<MetricPill
+							value={`${videoProjection?.usable ?? 0} / ${videoProjection?.requested ?? 0}`}
+							tone={videoProjection && videoProjection.usable > 0 ? "success" : "muted"}
+						/>
+						{bridge.videoError ? <MetricPill value={bridge.videoError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.connectHost")} description={t("bridge.projectionScope")}>
-						<Button size="sm" variant="primary" disabled={busy || !running || bridge.busy} onClick={() => void controller.connectHostModelsToCanvas()}>
+					<SettingRow title={t("bridge.matrix.hostAction")} description={t("bridge.matrix.hostActionHint")}>
+						<Button
+							size="sm"
+							variant="primary"
+							disabled={!canAct}
+							onClick={() => void controller.connectHostModelsToCanvas()}
+						>
 							{t("action.bridgeModels")}
 						</Button>
 					</SettingRow>
@@ -85,54 +90,59 @@ export function CanvasBridgePanel({
 			</section>
 
 			<section>
-				{/* 这一向是「画布的图片/视频模型 → 宿主的生成入口」。方向必须写在标题上：
-				    上一版标题只写「媒体通道」，行文却让用户去画布配渠道，读起来像本末倒置。 */}
 				<SectionHeading
-					title={t("bridge.channel.media")}
-					hint={t("bridge.mediaDirection")}
-					status={hostHint}
+					title={t("bridge.matrix.canvasToHost")}
+					status={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")}
 				/>
 				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
-					<SettingRow title={t("bridge.mediaRow.state")} description={t("bridge.mediaRow.stateHint")}>
-						<MetricPill value={hostState.value} unit={hostState.unit} tone={hostState.tone} />
-					</SettingRow>
 					<SettingRow
-						title={t("bridge.mediaRow.kinds")}
+						title={t("bridge.kind.text")}
 						description={
-							registered === undefined
-								? t("bridge.mediaIdle")
-								: t("bridge.mediaRegisteredModels", { count: registered })
+							bridge.textHostError
+								? bridge.textHostError
+								: t("bridge.matrix.canvasTextHint", {
+										registered: textHostRegistered ?? 0,
+										available: textHostAvailable ?? counts?.text ?? 0,
+									})
 						}
 					>
-						<MetricPill value={counts ? counts.image : 0} unit={t("bridge.kind.image")} tone={counts && counts.image > 0 ? "success" : "muted"} />
-						<MetricPill value={counts ? counts.video : 0} unit={t("bridge.kind.video")} tone={counts && counts.video > 0 ? "success" : "muted"} />
+						<MetricPill
+							value={`${textHostRegistered ?? 0} / ${textHostAvailable ?? counts?.text ?? 0}`}
+							tone={(textHostRegistered ?? 0) > 0 ? "success" : "muted"}
+						/>
 					</SettingRow>
-					<SettingRow title={t("bridge.mediaRow.connect")} description={t("bridge.mediaRow.connectHint")}>
-						<Button size="sm" variant="primary" disabled={busy || !running || bridge.busy} onClick={() => void controller.connectCanvasMediaToHost()}>
-							{hostVerified ? t("bridge.mediaRow.reconnect") : t("bridge.mediaRow.doConnect")}
+					<SettingRow title={t("bridge.kind.image")} description={t("bridge.matrix.canvasMediaHint")}>
+						<MetricPill
+							value={`${counts?.image ?? 0}`}
+							tone={(counts?.image ?? 0) > 0 ? "success" : "muted"}
+						/>
+						{registered !== undefined ? (
+							<MetricPill
+								value={hostVerified === true ? t("bridge.mediaRow.verified") : t("bridge.mediaRow.unverified")}
+								tone={hostVerified === true ? "success" : "warning"}
+							/>
+						) : null}
+					</SettingRow>
+					<SettingRow title={t("bridge.kind.video")} description={t("bridge.matrix.canvasMediaHint")}>
+						<MetricPill
+							value={`${counts?.video ?? 0}`}
+							tone={(counts?.video ?? 0) > 0 ? "success" : "muted"}
+						/>
+					</SettingRow>
+					<SettingRow title={t("bridge.matrix.canvasAction")} description={t("bridge.mediaRow.connectHint")}>
+						<Button
+							size="sm"
+							variant="primary"
+							disabled={!canAct}
+							onClick={() => void controller.connectCanvasMediaToHost()}
+						>
+							{hasAnyRegistered ? t("bridge.mediaRow.reconnect") : t("bridge.mediaRow.doConnect")}
 						</Button>
-						{/* 「撤销登记」只在真的登记过时才出现：一直灰着摆在那里就是死功能。 */}
-						{hostVerified === true || (registered ?? 0) > 0 ? (
+						{hasAnyRegistered ? (
 							<Button size="sm" variant="ghost" disabled={busy} onClick={() => void controller.disconnectCanvasMediaFromHost()}>
 								{t("bridge.disconnectMedia")}
 							</Button>
 						) : null}
-					</SettingRow>
-					{/* 反方向已经是「图片已支持」：状态要分开写，不能再用一句「未支持」盖住
-					    已经能用的能力（那是把真实能力说成没有，比夸大更难被发现）。 */}
-					<SettingRow
-						title={t("bridge.hostToCanvasTitle")}
-						description={
-							imageProjection
-								? t("bridge.hostToCanvasSynced", { usable: imageProjection.usable, requested: imageProjection.requested })
-								: t("bridge.hostToCanvasBody")
-						}
-					>
-						<MetricPill
-							value={t("bridge.hostToCanvasState", { count: imageProjection?.usable ?? 0 })}
-							tone={imageProjection && imageProjection.usable > 0 ? "success" : "muted"}
-						/>
-						{imageError ? <MetricPill value={imageError} tone="danger" /> : null}
 					</SettingRow>
 				</div>
 			</section>

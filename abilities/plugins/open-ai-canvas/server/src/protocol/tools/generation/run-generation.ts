@@ -69,7 +69,7 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
       status: "failed",
       ok: false,
       error: String(taskResult.content?.[0]?.text ?? "").slice(0, 300),
-      note: "This node failed to start; other nodes can still run.",
+      note: "This node failed to start; other nodes can still run. Do NOT fabricate images/videos with code, SVG or placeholder art — report the missing model or error to the user.",
     });
   }
 

@@ -25,6 +25,11 @@ export function openTarget(): string | null {
   return target;
 }
 
+/** 目标画布已不存在（被删/换了账号）时清掉，避免外壳页反复切向一个 404 画布。 */
+export function clearOpenTarget(): void {
+  target = null;
+}
+
 export function canvasPathFor(canvasId: string | null): string {
   return canvasId ? `/canvas/${canvasId}` : "/";
 }

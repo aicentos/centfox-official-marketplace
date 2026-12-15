@@ -35,9 +35,20 @@
 3. `get_node_schema` 拿不准字段时先查，别猜 metadata。
 4. 写完之后 `focus_canvas_node` 把用户的目光带到落点。
 
-## 四、生成
+## 三·五、每一步都要可验证
+
+- 写节点 / 套用工作流后，画布会自动适应视口并高亮落点；仍要用 `focus_canvas_node` 指向用户下一步该看的节点。
+- 界面操作前先确认画布真的加载完成：`canvas_page_snapshot` 若超时或返回空列表，说明页面仍在加载或目标画布 id 不存在——先核对/创建画布，不要连续盲点（工具事件更新 dock 不代表页面已就绪）。
+- 用界面操作时先 `canvas_page_snapshot` 拿 ref，再 `click_canvas {ref}`；点击返回回执后用
+  `wait_for_ui` 确认页面变化，或重新快照。输入文本用 `canvas_keyboard`，滚动用 `scroll_canvas`。
+  一次只点一个控件，不要连点同一控件。
+- 底部状态条会显示当前步骤；外部浏览器与活动栏显示同一份过程，若「同时操控」被关闭，外部浏览器只同步显示不执行。
+
+## 四、生成（模型缺失时不伪造）
 
 1. 先 `list_canvas_models` 与 `get_account_quota`：没有可用模型或额度不够时，先告诉用户，不要提交。
+   工作流结构（节点/连线/提示词）照常搭完；**禁止**用代码、SVG、绘图或占位图自行生成图片/视频
+   来补空缺，也不要把假素材写进 image/video 节点。
 2. `run_generation` 单节点；多节点用 `run_nodes`（按顺序，失败即停）。
 3. 超时用 `wait_for_task` 接着等；不要的用 `cancel_task`。
 4. 生成结果落到画布后再 `focus_canvas_node`，让用户看到成品。

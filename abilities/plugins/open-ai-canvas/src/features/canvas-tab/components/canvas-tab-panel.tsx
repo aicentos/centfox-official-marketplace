@@ -32,6 +32,8 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 	}, [state.phase, controller]);
 
 	// 优先固定 origin：登录态与 localStorage 都在那个 origin 上，用随机端口会落到另一个世界。
+	// 加载 /__canvas/open 外壳页而不是根路径：根路径是画布的创作首页，有画布时外壳页会
+	// 自动跟随服务端记住的目标画布（与外部浏览器打开的是同一个地址、同一套状态）。
 	const baseUrl = state.phase === "running" ? controller.getViewUrl() : undefined;
 
 	if (!baseUrl) {
@@ -71,7 +73,7 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 	return (
 		<iframe
 			title="Yingce Canvas"
-			src={baseUrl}
+			src={`${baseUrl}/__canvas/open`}
 			// min-w-0：面板被拖窄时 iframe 必须跟着收，否则内部按旧宽度排版、文字挤成一团。
 			className="h-full w-full min-w-0 border-0 bg-background"
 			// 画布要读写自己的 localStorage / 剪贴板；不给 allow-same-origin 会变成不透明源，

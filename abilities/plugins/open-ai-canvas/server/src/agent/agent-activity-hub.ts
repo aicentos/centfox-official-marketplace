@@ -42,10 +42,29 @@ export type CanvasPageCommand =
   | { type: "focus"; canvasId?: string; nodeId?: string; label?: string }
   | { type: "fit"; canvasId?: string }
   | { type: "toast"; text: string; tone?: "info" | "warn" }
+  | { type: "snapshot"; label?: string }
+  | {
+      type: "wait";
+      selector?: string;
+      text?: string;
+      ref?: string;
+      state?: "visible" | "hidden" | "enabled" | "disabled";
+      timeoutMs?: number;
+    }
+  | { type: "scroll"; dx?: number; dy?: number; toRef?: string; toNodeId?: string }
+  | {
+      type: "keyboard";
+      mode: "press" | "type";
+      key?: string;
+      text?: string;
+      ref?: string;
+      selector?: string;
+    }
   | {
       type: "click";
-      /** CSS 选择器、可见文字、或页面坐标，三选一（按顺序尝试）。 */
+      /** CSS 选择器、快照 ref、可见文字、或页面坐标（按顺序尝试）。 */
       selector?: string;
+      ref?: string;
       text?: string;
       x?: number;
       y?: number;
@@ -237,6 +256,46 @@ export function subscribeCanvasCommands(listener: (frame: CanvasCommandFrame) =>
   return () => {
     commandListeners.delete(listener);
   };
+}
+
+// --- 指令回执：页面执行完把结果带回给发起命令的工具 ---
+const pendingCommandResults = new Map<
+  number,
+  { resolve: (result: any) => void; timer: ReturnType<typeof setTimeout> }
+>();
+
+/**
+ * 发一条命令并等页面回执（快照、点击确认、等待条件都用它）。
+ * 没有页面在听时立刻返回 no-viewer；超时返回 timeout——调用方据此决定是否重试。
+ */
+export function publishCanvasCommandAndWait(
+  command: CanvasPageCommand,
+  timeoutMs = 5000,
+): Promise<{ ok: boolean; error?: string; result?: any }> {
+  if (canvasPageViewerCount() === 0) {
+    return Promise.resolve({ ok: false, error: "no-viewer" });
+  }
+  const frame = publishCanvasCommand(command);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingCommandResults.delete(frame.id);
+      resolve({ ok: false, error: "timeout" });
+    }, timeoutMs);
+    pendingCommandResults.set(frame.id, {
+      timer,
+      resolve: (result) => resolve({ ok: true, result }),
+    });
+  });
+}
+
+/** 页面回传结果（POST /__canvas/agent/command-result 调用）。 */
+export function resolveCanvasCommandResult(id: number, result: unknown): boolean {
+  const pending = pendingCommandResults.get(id);
+  if (!pending) return false;
+  clearTimeout(pending.timer);
+  pendingCommandResults.delete(id);
+  pending.resolve(result);
+  return true;
 }
 
 /** 当前有多少个页面在听。没有页面时就不要声称已经“展示给用户”了。 */

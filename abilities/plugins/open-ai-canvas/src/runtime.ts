@@ -8,7 +8,8 @@ import type { PluginContext, PluginServiceStatus } from "./runtime-contract";
 import { SERVICE_ID } from "./runtime-contract";
 import { BridgeExecutor } from "./features/canvas-workspace/bridge-executor";
 import { MediaJobExecutor } from "./features/canvas-workspace/media-job-executor";
-import { BridgeChannelError, provisionBridgeChannel, provisionHostImageChannel } from "./domain/canvas-bridge-channel";
+import { BridgeChannelError, provisionBridgeChannel, provisionHostImageChannel, provisionHostVideoChannel } from "./domain/canvas-bridge-channel";
+import { registerCanvasTextProvider } from "./domain/canvas-text-host-provider";
 import {
   CANVAS_MEDIA_PROVIDER_ID,
   readCanvasCatalog,
@@ -58,6 +59,11 @@ export interface CanvasState {
   featuresError?: string;
   /** 载荷更新状态。undefined 表示还没查过。 */
   update?: UpdateState;
+  /** 智能体是否同时操控活动栏内嵌页与外部浏览器（默认 true）。 */
+  agentControlTab?: boolean;
+  agentControlExternal?: boolean;
+  /** 当前在线的画布页面数：活动栏内嵌与外部浏览器分开计数。 */
+  agentViewers?: { tab: number; external: number };
 }
 
 /** 下载/解包阶段的可观测进度。0 字节是常态，不能当成「没在动」。 */
@@ -155,12 +161,25 @@ export interface BridgeState {
   hostModels?: number;
   /** 宿主列表里到底有没有我们的 Provider。false 时界面要明说「宿主没接上」。 */
   hostVerified?: boolean;
+  /** 智能体是否同时操控活动栏内嵌页与外部浏览器（默认 true）。 */
+  agentControlTab?: boolean;
+  agentControlExternal?: boolean;
+  /** 当前在线的画布页面数：活动栏内嵌与外部浏览器分开计数。 */
+  agentViewers?: { tab: number; external: number };
   /** 上一次「让画布用上 Astravia 的模型」的读回结果：只算画布目录确认可用的。 */
   projection?: { requested: number; usable: number; blocked: number; missing: number; removed: number };
   /** 图片渠道（宿主图片模型 → 画布）的读回结果。undefined 表示这次没跑。 */
   imageProjection?: { requested: number; usable: number; blocked: number; missing: number };
   /** 图片渠道同步失败的原因。文本渠道成功不代表图片成功，必须分开显示。 */
   imageError?: string;
+  /** 视频渠道（宿主视频模型 → 画布）的读回结果。 */
+  videoProjection?: { requested: number; usable: number; blocked: number; missing: number };
+  videoError?: string;
+  /** 画布文本模型接进宿主的数量。 */
+  textHostRegistered?: number;
+  textHostAvailable?: number;
+  textHostError?: string;
+  textError?: string;
 }
 
 /** 同一个错误码的提示间隔：桥重试很密，不合并就会堆出几十条一样的气泡。 */
@@ -683,6 +702,52 @@ export class CanvasController {
     void this.autoSyncModels();
     // 功能开关也是「就绪后才读得到」的东西，顺手取一次，概览页不必等用户点。
     void this.loadFeatures();
+    void this.loadAgentPolicy();
+  }
+
+  /** 读取智能体操控策略与在线页面数。失败不打扰用户：默认策略即可用。 */
+  async loadAgentPolicy(): Promise<void> {
+    const base = this.getViewUrl();
+    if (!base) return;
+    try {
+      const response = await fetch(`${base}/__canvas/agent/policy`, { cache: "no-store" });
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        controlTab?: boolean;
+        controlExternal?: boolean;
+        viewers?: { tab?: number; external?: number };
+      };
+      this.setState({
+        ...(typeof data.controlTab === "boolean" ? { agentControlTab: data.controlTab } : {}),
+        ...(typeof data.controlExternal === "boolean" ? { agentControlExternal: data.controlExternal } : {}),
+        ...(data.viewers
+          ? { agentViewers: { tab: Number(data.viewers.tab ?? 0), external: Number(data.viewers.external ?? 0) } }
+          : {}),
+      });
+    } catch {
+      // 服务未就绪或旧 shim：保持当前状态
+    }
+  }
+
+  /** 分别切换活动栏内嵌页 / 外部浏览器的智能体操控开关，并同步写入 shim 策略文件。 */
+  async setAgentControl(input: { tab?: boolean; external?: boolean }): Promise<void> {
+    if (typeof input.tab === "boolean") this.setState({ agentControlTab: input.tab });
+    if (typeof input.external === "boolean") this.setState({ agentControlExternal: input.external });
+    const base = this.getViewUrl();
+    if (!base) return;
+    try {
+      await fetch(`${base}/__canvas/agent/policy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(typeof input.tab === "boolean" ? { controlTab: input.tab } : {}),
+          ...(typeof input.external === "boolean" ? { controlExternal: input.external } : {}),
+        }),
+      });
+      await this.loadAgentPolicy();
+    } catch {
+      // 写策略失败时界面仍显示用户选择；下次拉取会校正
+    }
   }
 
   async ensureRunning(): Promise<void> {
@@ -1283,33 +1348,67 @@ export class CanvasController {
    * 所以 `provisionBridgeChannel` 写完后会读回同一张目录，这里报的是**目录确认的条数**，
    * 不是自己发出去的条数。
    */
+  /** 把桥错误码翻成当前语言的说明，不把裸 HTTP/英文异常甩给用户。 */
+  private bridgeErrorText(error: unknown): string {
+    const code = error instanceof BridgeChannelError ? error.code : undefined;
+    if (code) {
+      const translated = this.ctx.i18n.t(`bridge.error.${code}`);
+      if (translated && translated !== `bridge.error.${code}`) return translated;
+    }
+    return error instanceof Error && error.message ? error.message : String(error);
+  }
+
   async connectHostModelsToCanvas(): Promise<void> {
     await this.runBridgeAction(async () => {
       const baseUrl = await this.resolveBaseUrl();
       // 同 autoSync：渠道地址钉在稳定 origin，不用宿主随机端口。
       const probe = await this.probeState();
       const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
-	      const result = await provisionBridgeChannel(this.ctx, pinOrigin, { refreshAll: true });
 
-      // 反方向：宿主的图片模型 → 画布图片渠道。文本走 chat 协议，图片走
-      // openai-image，两条渠道分开；宿主没有图片 Provider 时一个模型都不写。
+      let textProjection: Awaited<ReturnType<typeof provisionBridgeChannel>> | undefined;
+      let textError: string | undefined;
+      try {
+        textProjection = await provisionBridgeChannel(this.ctx, pinOrigin, { refreshAll: true });
+      } catch (error) {
+        // 宿主没有文本模型时也要继续同步图片/视频方向，不让一个方向拖死其余。
+        textError = this.bridgeErrorText(error);
+      }
+
       let imageResult: Awaited<ReturnType<typeof provisionHostImageChannel>> | undefined;
       let imageError: string | undefined;
+      let videoResult: Awaited<ReturnType<typeof provisionHostVideoChannel>> | undefined;
+      let videoError: string | undefined;
       try {
         const providers = await this.ctx.media.listProviders();
-        imageResult = await provisionHostImageChannel(this.ctx, pinOrigin, providers);
+        try {
+          imageResult = await provisionHostImageChannel(this.ctx, pinOrigin, providers);
+        } catch (error) {
+          imageError = this.bridgeErrorText(error);
+        }
+        try {
+          videoResult = await provisionHostVideoChannel(this.ctx, pinOrigin, providers);
+        } catch (error) {
+          videoError = this.bridgeErrorText(error);
+        }
       } catch (error) {
-        // 图片渠道失败不能拖垮文本渠道的结论：分开记，界面分开说。
-        imageError = error instanceof Error ? error.message : String(error);
+        imageError = this.bridgeErrorText(error);
+        videoError = imageError;
       }
 
       this.patchBridge({
-        noticeKey: result.created ? "bridge.channelCreated" : "bridge.channelUpdated",
+        noticeKey: textError
+          ? "bridge.error.canvas-channel-write-failed"
+          : textProjection?.created
+            ? "bridge.channelCreated"
+            : "bridge.channelUpdated",
         detail: [
-          `text ${result.usable.length}/${result.requested.length}`,
+          textProjection ? `text ${textProjection.usable.length}/${textProjection.requested.length}` : "text error",
           `image ${imageResult ? `${imageResult.usable.length}/${imageResult.requested.length}` : "n/a"}`,
+          `video ${videoResult ? `${videoResult.usable.length}/${videoResult.requested.length}` : "n/a"}`,
         ].join(" · "),
-        ...(imageError ? { imageError } : {}),
+        ...(textError ? { textError } : { textError: undefined }),
+        ...(imageError ? { imageError } : { imageError: undefined }),
+        ...(videoError ? { videoError } : { videoError: undefined }),
         ...(imageResult
           ? {
               imageProjection: {
@@ -1320,13 +1419,27 @@ export class CanvasController {
               },
             }
           : {}),
-        projection: {
-          requested: result.requested.length,
-          usable: result.usable.length,
-          blocked: result.blocked.length,
-          missing: result.missing.length,
-          removed: result.removed,
-        },
+        ...(videoResult
+          ? {
+              videoProjection: {
+                requested: videoResult.requested.length,
+                usable: videoResult.usable.length,
+                blocked: videoResult.blocked.length,
+                missing: videoResult.missing.length,
+              },
+            }
+          : {}),
+        ...(textProjection
+          ? {
+              projection: {
+                requested: textProjection.requested.length,
+                usable: textProjection.usable.length,
+                blocked: textProjection.blocked.length,
+                missing: textProjection.missing.length,
+                removed: textProjection.removed,
+              },
+            }
+          : {}),
       });
     });
   }
@@ -1348,6 +1461,19 @@ export class CanvasController {
    *
    * 显式动作、可重复执行：重复点击先 dispose 上一份注册，宿主不会留下多份同名 Provider。
    */
+  /** 画布文本模型登记到宿主模型入口；失败只记 state，不影响媒体方向。 */
+  private async syncCanvasTextToHost(origin: string | undefined): Promise<void> {
+    await this.canvasTextRegistration?.dispose().catch(() => undefined);
+    this.canvasTextRegistration = undefined;
+    const { result, dispose } = await registerCanvasTextProvider(this.ctx, origin);
+    this.canvasTextRegistration = { dispose };
+    this.patchBridge({
+      textHostRegistered: result.registered,
+      textHostAvailable: result.available,
+      textHostError: undefined,
+    });
+  }
+
   async connectCanvasMediaToHost(): Promise<void> {
     await this.runBridgeAction(async () => {
       this.canvasMediaRegistration?.dispose();
@@ -1367,6 +1493,11 @@ export class CanvasController {
           detail: "canvas has no image/video channel · configure one in canvas settings, then retry",
         });
         return;
+      }
+      try {
+        await this.syncCanvasTextToHost(this.origin ?? this.baseUrl);
+      } catch (error) {
+        this.patchBridge({ textHostError: error instanceof Error ? error.message : String(error) });
       }
       this.patchBridge({
         counts: result.counts,
@@ -1414,7 +1545,11 @@ export class CanvasController {
     await this.runBridgeAction(async () => {
       this.canvasMediaRegistration?.dispose();
       this.canvasMediaRegistration = undefined;
+      await this.canvasTextRegistration?.dispose().catch(() => undefined);
+      this.canvasTextRegistration = undefined;
       this.patchBridge({
+        textHostRegistered: undefined,
+        textHostAvailable: undefined,
         mediaRegistered: undefined,
         hostModels: undefined,
         hostVerified: undefined,
@@ -1424,6 +1559,7 @@ export class CanvasController {
   }
 
   private canvasMediaRegistration: { dispose(): void } | undefined;
+  private canvasTextRegistration: { dispose(): Promise<void> } | undefined;
   /**
    * 自动同步只在成功跑完一次后置位（每次就绪/升级后重置）。
    *
@@ -1532,6 +1668,30 @@ export class CanvasController {
       if (code !== "no-media-models" && code !== "bridge-token-missing") failure ??= error;
     }
 
+    // 宿主视频模型 → 画布视频渠道
+    try {
+      const providers = await this.ctx.media.listProviders();
+      const videoResult = await provisionHostVideoChannel(this.ctx, pinOrigin, providers);
+      patch.videoProjection = {
+        requested: videoResult.requested.length,
+        usable: videoResult.usable.length,
+        blocked: videoResult.blocked.length,
+        missing: videoResult.missing.length,
+      };
+      patch.videoError = undefined;
+      notes.push(`video ${videoResult.usable.length}/${videoResult.requested.length}`);
+    } catch (error) {
+      patch.videoError = this.bridgeErrorText(error);
+    }
+
+    // 画布文本模型 → 宿主模型入口
+    try {
+      await this.syncCanvasTextToHost(pinOrigin);
+      notes.push(`canvas text ${this.state.bridge.textHostRegistered ?? 0}`);
+    } catch (error) {
+      patch.textHostError = this.bridgeErrorText(error);
+    }
+
     if (notes.length > 0) {
       patch.detail = notes.join(" · ");
       if (failure === undefined) patch.noticeKey = "bridge.autoSynced";
@@ -1539,7 +1699,7 @@ export class CanvasController {
     if (failure !== undefined) {
       const code = failure instanceof BridgeChannelError ? failure.code : "canvas-channel-write-failed";
       patch.noticeKey = `bridge.error.${code}`;
-      patch.detail = notes.length > 0 ? notes.join(" · ") : patch.detail;
+      patch.detail = notes.length > 0 ? notes.join(" · ") : this.bridgeErrorText(failure);
     }
     this.patchBridge(patch);
     // 顺手查一次版本：清单在准备阶段已经取过，peek 走的是同一份缓存，不会多一次网络往返。
@@ -1554,7 +1714,7 @@ export class CanvasController {
       await action();
     } catch (error) {
       const code = error instanceof BridgeChannelError ? error.code : "canvas-channel-write-failed";
-      this.patchBridge({ noticeKey: `bridge.error.${code}`, detail: error instanceof Error ? error.message : undefined });
+      this.patchBridge({ noticeKey: `bridge.error.${code}`, detail: this.bridgeErrorText(error) });
       // 「需要登录」是一次状态变化，不是一次性失败：标到 state 上，界面顶部会出现登录入口。
       // 只靠气泡的话，用户关掉气泡就再也找不到该做什么。
       if (code === "canvas-login-required") this.setState({ loginRequired: true });

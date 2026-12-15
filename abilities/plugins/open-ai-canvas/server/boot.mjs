@@ -977,6 +977,55 @@ var MCP_TOOLS = [
     }
   },
   {
+    name: "canvas_page_snapshot",
+    description: "Snapshot the open canvas page: returns visible interactive elements with stable refs (ref, role, name, rect). Use the ref with click_canvas {ref} instead of guessing text. Call again after the page changes.",
+    inputSchema: { type: "object", properties: {} }
+  },
+  {
+    name: "wait_for_ui",
+    description: "Wait until an element on the canvas page becomes visible/hidden/enabled/disabled. Pass ref (from canvas_page_snapshot), selector, or visible text. Use after a click or action to verify the page actually changed before the next step.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", description: "Ref from canvas_page_snapshot" },
+        selector: { type: "string", description: "CSS selector" },
+        text: { type: "string", description: "Visible label text" },
+        state: { type: "string", enum: ["visible", "hidden", "enabled", "disabled"], description: "State to wait for (default visible)" },
+        timeout_ms: { type: "number", description: "Timeout in ms (default 3000, max 30000)" }
+      },
+      required: []
+    }
+  },
+  {
+    name: "scroll_canvas",
+    description: "Scroll the open canvas page, or bring a ref/node into view. Use dx/dy for wheel-style scroll (positive dy scrolls down), or ref/node_id to center that element.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        dx: { type: "number", description: "Horizontal scroll delta" },
+        dy: { type: "number", description: "Vertical scroll delta (positive scrolls down)" },
+        ref: { type: "string", description: "Ref from canvas_page_snapshot to bring into view" },
+        node_id: { type: "string", description: "Canvas node id to bring into view" }
+      },
+      required: []
+    }
+  },
+  {
+    name: "canvas_keyboard",
+    description: "Send keyboard input to the open canvas page: mode=type writes text into the focused (or targeted) input, mode=press sends a single key such as Enter, Escape, Delete. Optionally target by ref or selector.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        mode: { type: "string", enum: ["type", "press"], description: "type text or press one key" },
+        text: { type: "string", description: "Text to type (mode=type)" },
+        key: { type: "string", description: "Key to press, e.g. Enter, Escape, ArrowDown (mode=press)" },
+        ref: { type: "string", description: "Optional ref to focus first" },
+        selector: { type: "string", description: "Optional CSS selector to focus first" }
+      },
+      required: ["mode"]
+    }
+  },
+  {
     name: "get_canvas_snapshot",
     description: "Compact view of one canvas: revision, node counts by type, and each node's id/type/title/position/size. Use it instead of get_canvas_state when you only need to orient yourself or pick a target — the full document is much larger.",
     inputSchema: {
@@ -1277,6 +1326,10 @@ var MCP_TOOL_GROUPS = {
   get_sync_status: "projects",
   focus_canvas_node: "preview",
   click_canvas: "preview",
+  canvas_page_snapshot: "preview",
+  wait_for_ui: "preview",
+  scroll_canvas: "preview",
+  canvas_keyboard: "preview",
   get_canvas_snapshot: "preview",
   duplicate_node: "nodes",
   run_nodes: "automation",
@@ -1416,6 +1469,31 @@ function subscribeCanvasCommands(listener) {
     commandListeners.delete(listener);
   };
 }
+var pendingCommandResults = /* @__PURE__ */ new Map();
+function publishCanvasCommandAndWait(command, timeoutMs = 5e3) {
+  if (canvasPageViewerCount() === 0) {
+    return Promise.resolve({ ok: false, error: "no-viewer" });
+  }
+  const frame = publishCanvasCommand(command);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      pendingCommandResults.delete(frame.id);
+      resolve({ ok: false, error: "timeout" });
+    }, timeoutMs);
+    pendingCommandResults.set(frame.id, {
+      timer,
+      resolve: (result) => resolve({ ok: true, result })
+    });
+  });
+}
+function resolveCanvasCommandResult(id, result) {
+  const pending = pendingCommandResults.get(id);
+  if (!pending) return false;
+  clearTimeout(pending.timer);
+  pendingCommandResults.delete(id);
+  pending.resolve(result);
+  return true;
+}
 function canvasPageViewerCount() {
   return listeners.size;
 }
@@ -1430,6 +1508,9 @@ function setOpenTarget(canvasId) {
 }
 function openTarget() {
   return target;
+}
+function clearOpenTarget() {
+  target = null;
 }
 function canvasPathFor(canvasId) {
   return canvasId ? `/canvas/${canvasId}` : "/";
@@ -2761,7 +2842,7 @@ async function handle10(_name, args, _deps) {
       status: "failed",
       ok: false,
       error: String(taskResult.content?.[0]?.text ?? "").slice(0, 300),
-      note: "This node failed to start; other nodes can still run."
+      note: "This node failed to start; other nodes can still run. Do NOT fabricate images/videos with code, SVG or placeholder art — report the missing model or error to the user."
     });
   }
   let task;
@@ -2990,33 +3071,154 @@ async function handle18(_name, args, _deps) {
 
 // server/src/protocol/tools/preview/click-canvas.ts
 async function handle19(_name, args, _deps) {
+  const hasRef = typeof args.ref === "string" && args.ref.trim().length > 0;
   const hasSelector = typeof args.selector === "string" && args.selector.trim().length > 0;
   const hasText = typeof args.text === "string" && args.text.trim().length > 0;
   const hasPoint = Number.isFinite(args.x) && Number.isFinite(args.y);
-  if (!hasSelector && !hasText && !hasPoint) {
-    return errorResult("Give one of: selector, text, or x+y.");
+  if (!hasRef && !hasSelector && !hasText && !hasPoint) {
+    return errorResult("Give one of: ref (from canvas_page_snapshot), selector, text, or x+y.");
   }
   const viewers = canvasPageViewerCount();
-  if (viewers > 0) {
-    publishCanvasCommand({
+  if (viewers === 0) {
+    return jsonResult({
+      issued: false,
+      viewers: 0,
+      target: hasRef ? args.ref : hasSelector ? args.selector : hasText ? args.text : `${args.x},${args.y}`,
+      note: "No canvas page is open, so the click was dropped. Open the canvas tab (or /__canvas/open) and call again."
+    });
+  }
+  const response = await publishCanvasCommandAndWait(
+    {
       type: "click",
+      ...hasRef ? { ref: String(args.ref).trim() } : {},
       ...hasSelector ? { selector: String(args.selector).trim() } : {},
       ...hasText ? { text: String(args.text).trim() } : {},
       ...hasPoint ? { x: Number(args.x), y: Number(args.y) } : {},
       ...args.label ? { label: String(args.label) } : {},
       ...typeof args.canvas_id === "string" ? { canvasId: args.canvas_id } : {}
+    },
+    4e3
+  );
+  const target2 = hasRef ? args.ref : hasSelector ? args.selector : hasText ? args.text : `${args.x},${args.y}`;
+  if (!response.ok) {
+    return jsonResult({
+      issued: true,
+      viewers,
+      target: target2,
+      clicked: false,
+      reason: response.error === "timeout" ? "page did not acknowledge the click" : response.error,
+      note: "The click may not have reached the canvas page; take a snapshot before retrying."
     });
   }
+  const result = response.result || {};
   return jsonResult({
-    issued: viewers > 0,
+    issued: true,
     viewers,
-    target: hasSelector ? args.selector : hasText ? args.text : `${args.x},${args.y}`,
-    note: viewers > 0 ? "The click was delivered to the open canvas page. Whether the app acted on it depends on what is at that spot — check the page." : "No canvas page is open, so the click was dropped. Open the canvas tab (or /__canvas/open) and call again."
+    target: target2,
+    clicked: result.ok !== false,
+    point: result.point ?? null,
+    clickedLabel: result.target ?? "",
+    note: "The click was executed in the canvas page; snapshot again before the next action."
   });
 }
 
+// server/src/protocol/tools/preview/page-snapshot.ts
+async function handle20(_name, _args, _deps) {
+  if (canvasPageViewerCount() === 0) {
+    return errorResult("No canvas page is open. Open the canvas tab or /__canvas/open, then call again.");
+  }
+  const response = await publishCanvasCommandAndWait({ type: "snapshot" }, 5e3);
+  if (!response.ok) {
+    return errorResult(
+      response.error === "timeout" ? "Canvas page did not answer the snapshot in time (is it still loading?)" : `Snapshot failed: ${response.error}`
+    );
+  }
+  const result = response.result || {};
+  return jsonResult({
+    canvasId: result.canvasId ?? null,
+    title: result.title ?? "",
+    elements: Array.isArray(result.elements) ? result.elements : [],
+    note: "Use click_canvas {ref} with a ref from this list. Call canvas_page_snapshot again after the page changes."
+  });
+}
+
+// server/src/protocol/tools/preview/wait-for-ui.ts
+var STATES = ["visible", "hidden", "enabled", "disabled"];
+async function handle21(_name, args, _deps) {
+  const state = typeof args.state === "string" ? args.state : "visible";
+  if (!STATES.includes(state)) {
+    return errorResult(`state must be one of: ${STATES.join(", ")}`);
+  }
+  const target2 = {};
+  if (typeof args.ref === "string" && args.ref.trim()) target2.ref = args.ref.trim();
+  else if (typeof args.selector === "string" && args.selector.trim()) target2.selector = args.selector.trim();
+  else if (typeof args.text === "string" && args.text.trim()) target2.text = args.text.trim();
+  else return errorResult("Give one of: ref, selector, or text.");
+  if (canvasPageViewerCount() === 0) {
+    return errorResult("No canvas page is open to wait on.");
+  }
+  const timeoutMs = Math.max(200, Math.min(3e4, Number(args.timeout_ms) || 3e3));
+  const response = await publishCanvasCommandAndWait(
+    { type: "wait", ...target2, state, timeoutMs },
+    timeoutMs + 1500
+  );
+  if (!response.ok) {
+    return jsonResult({ satisfied: false, reason: response.error, timeoutMs });
+  }
+  const result = response.result || {};
+  return jsonResult({
+    satisfied: result.satisfied !== false,
+    matched: Boolean(result.matched),
+    timeout: Boolean(result.timeout),
+    timeoutMs,
+    target: target2.ref || target2.selector || target2.text,
+    state
+  });
+}
+
+// server/src/protocol/tools/preview/scroll-canvas.ts
+async function handle22(_name, args, _deps) {
+  const command = { type: "scroll" };
+  if (typeof args.ref === "string" && args.ref.trim()) command.toRef = args.ref.trim();
+  else if (typeof args.node_id === "string" && args.node_id.trim()) command.toNodeId = args.node_id.trim();
+  else {
+    const dx = Number(args.dx);
+    const dy = Number(args.dy);
+    if (!Number.isFinite(dx) && !Number.isFinite(dy)) {
+      return errorResult("Give one of: ref, node_id, or dx/dy.");
+    }
+    if (Number.isFinite(dx)) command.dx = dx;
+    if (Number.isFinite(dy)) command.dy = dy;
+  }
+  if (canvasPageViewerCount() === 0) {
+    return errorResult("No canvas page is open to scroll.");
+  }
+  const response = await publishCanvasCommandAndWait(command, 4e3);
+  if (!response.ok) return jsonResult({ ok: false, reason: response.error });
+  return jsonResult({ ok: response.result?.ok !== false, ...response.result || {} });
+}
+
+// server/src/protocol/tools/preview/canvas-keyboard.ts
+async function handle23(_name, args, _deps) {
+  const mode = args.mode === "type" ? "type" : "press";
+  if (mode === "type") {
+    if (typeof args.text !== "string") return errorResult("text is required when mode=type.");
+  } else if (typeof args.key !== "string" || !args.key.trim()) {
+    return errorResult("key is required when mode=press (e.g. Enter, Escape, Delete).");
+  }
+  if (canvasPageViewerCount() === 0) return errorResult("No canvas page is open.");
+  const command = { type: "keyboard", mode };
+  if (mode === "type") command.text = String(args.text);
+  else command.key = String(args.key).trim();
+  const targetKey = ["ref", "selector"].find((key) => typeof args[key] === "string" && args[key].trim());
+  if (targetKey) command[targetKey] = String(args[targetKey]).trim();
+  const response = await publishCanvasCommandAndWait(command, 4e3);
+  if (!response.ok) return jsonResult({ ok: false, reason: response.error });
+  return jsonResult({ ok: response.result?.ok !== false, mode, ...response.result || {} });
+}
+
 // server/src/protocol/tools/preview/focus-node.ts
-async function handle20(_name, args, _deps) {
+async function handle24(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3045,7 +3247,7 @@ async function handle20(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-canvas-state.ts
-async function handle21(_name, args, _deps) {
+async function handle25(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3057,7 +3259,7 @@ async function handle21(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-snapshot.ts
-async function handle22(_name, args, _deps) {
+async function handle26(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3082,7 +3284,7 @@ async function handle22(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/create-project.ts
-async function handle23(_name, args, _deps) {
+async function handle27(_name, args, _deps) {
   const canvasId = args.canvas_id || default2.randomUUID();
   const title = args.title || "Untitled";
   const created = await applyCanvasOperations(canvasId, [
@@ -3092,17 +3294,17 @@ async function handle23(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/delete-project.ts
-async function handle24(_name, args, _deps) {
+async function handle28(_name, args, _deps) {
   return callCanvasApi("DELETE", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/get-project.ts
-async function handle25(_name, args, _deps) {
+async function handle29(_name, args, _deps) {
   return callCanvasApi("GET", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/list-projects.ts
-async function handle26(_name, args, _deps) {
+async function handle30(_name, args, _deps) {
   const params = new URLSearchParams();
   if (args.page) params.set("page", String(args.page));
   if (args.page_size) params.set("pageSize", String(args.page_size));
@@ -3110,47 +3312,47 @@ async function handle26(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/skills/get-skill.ts
-async function handle27(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-added-skills.ts
-async function handle28(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-skill-files.ts
-async function handle29(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-skill-presets.ts
-async function handle30(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-skills.ts
 async function handle31(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/read-skill-file.ts
+// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle32(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/search-skill-files.ts
+// server/src/protocol/tools/skills/list-skill-files.ts
 async function handle33(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/set-skill-added.ts
+// server/src/protocol/tools/skills/list-skill-presets.ts
 async function handle34(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
+// server/src/protocol/tools/skills/list-skills.ts
+async function handle35(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
+// server/src/protocol/tools/skills/read-skill-file.ts
+async function handle36(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
+// server/src/protocol/tools/skills/search-skill-files.ts
+async function handle37(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
+// server/src/protocol/tools/skills/set-skill-added.ts
+async function handle38(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
 // server/src/protocol/tools/workspace/list-workspace-projects.ts
-async function handle35(_name, args, _deps) {
+async function handle39(_name, args, _deps) {
   const query = new URLSearchParams();
   query.set("page", String(args.page ?? 1));
   query.set("pageSize", String(args.page_size ?? 50));
@@ -3158,7 +3360,7 @@ async function handle35(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/workspace/list-workspace-units.ts
-async function handle36(_name, args, _deps) {
+async function handle40(_name, args, _deps) {
   if (typeof args.project_id !== "string" || !args.project_id) {
     return { isError: true, content: [{ type: "text", text: "project_id is required (from list_workspace_projects)." }] };
   }
@@ -3166,7 +3368,7 @@ async function handle36(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/list-canvas-models.ts
-async function handle37(_name, args, _deps) {
+async function handle41(_name, args, _deps) {
   const kind = typeof args.kind === "string" ? args.kind : "";
   const result = await callCanvasApi("GET", "/api/model-catalog");
   if (result.isError) return result;
@@ -3206,14 +3408,14 @@ async function handle37(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/get-account-quota.ts
-async function handle38(_name, _args, _deps) {
+async function handle42(_name, _args, _deps) {
   const result = await callCanvasApi("GET", "/api/library/info");
   if (result.isError) return result;
   return result;
 }
 
 // server/src/protocol/tools/projects/share-canvas.ts
-async function handle39(_name, args, _deps) {
+async function handle43(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3226,7 +3428,7 @@ async function handle39(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/get-sync-status.ts
-async function handle40(_name, args, _deps) {
+async function handle44(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3236,12 +3438,12 @@ async function handle40(_name, args, _deps) {
 // server/src/protocol/tools/registry.ts
 var TOOL_HANDLERS = {
   // 项目
-  list_canvas_projects: handle26,
-  share_canvas: handle39,
-  get_sync_status: handle40,
-  get_canvas_project: handle25,
-  create_canvas_project: handle23,
-  delete_canvas_project: handle24,
+  list_canvas_projects: handle30,
+  share_canvas: handle43,
+  get_sync_status: handle44,
+  get_canvas_project: handle29,
+  create_canvas_project: handle27,
+  delete_canvas_project: handle28,
   // 节点
   add_node: handle13,
   update_node: handle18,
@@ -3261,28 +3463,32 @@ var TOOL_HANDLERS = {
   list_assets: handle8,
   cancel_task: handle9,
   // 实时预览
-  focus_canvas_node: handle20,
+  focus_canvas_node: handle24,
   click_canvas: handle19,
-  get_canvas_snapshot: handle22,
-  get_canvas_state: handle21,
-  list_canvas_models: handle37,
-  get_account_quota: handle38,
+  canvas_page_snapshot: handle20,
+  wait_for_ui: handle21,
+  scroll_canvas: handle22,
+  canvas_keyboard: handle23,
+  get_canvas_snapshot: handle26,
+  get_canvas_state: handle25,
+  list_canvas_models: handle41,
+  get_account_quota: handle42,
   // 编排
   apply_workflow: handle2,
   export_workflow: handle3,
   apply_operations: handle,
   // 技能库
-  list_skills: handle31,
-  get_skill: handle27,
-  list_skill_files: handle29,
-  read_skill_file: handle32,
-  search_skill_files: handle33,
-  list_added_skills: handle28,
-  set_skill_added: handle34,
-  list_skill_presets: handle30,
+  list_skills: handle35,
+  get_skill: handle31,
+  list_skill_files: handle33,
+  read_skill_file: handle36,
+  search_skill_files: handle37,
+  list_added_skills: handle32,
+  set_skill_added: handle38,
+  list_skill_presets: handle34,
   // 工作区
-  list_workspace_projects: handle35,
-  list_workspace_units: handle36
+  list_workspace_projects: handle39,
+  list_workspace_units: handle40
 };
 var TOOL_NAMES = Object.keys(TOOL_HANDLERS);
 
@@ -4579,6 +4785,101 @@ function bridgeCollectJobs(res) {
   for (const job of jobs2) job.assigned = true;
   bridgeJson(res, 200, { jobs: jobs2.map(bridgeJobEnvelope) });
 }
+async function bridgeServeCanvasText(req, res) {
+  try {
+    const body = await readJsonBody(req);
+    const model = typeof body?.model === "string" ? body.model.trim() : "";
+    const messages = Array.isArray(body?.messages) ? body.messages : [];
+    const prompt = messages.map((message) => {
+      const role = typeof message?.role === "string" ? message.role : "user";
+      const content = typeof message?.content === "string" ? message.content : Array.isArray(message?.content) ? message.content.map((part) => typeof part?.text === "string" ? part.text : "").join("") : "";
+      return content ? `${role}:
+${content}` : "";
+    }).filter(Boolean).join("\n\n");
+    if (!model || !prompt) {
+      bridgeJson(res, 400, { error: { message: "model and messages are required", code: "bridge-bad-request" } });
+      return;
+    }
+    const created = await createCanvasTask({
+      logicalModelId: model,
+      kind: "text",
+      operation: "text",
+      prompt,
+      options: {}
+    });
+    const createdId = created?.body?.data?.id ?? created?.body?.id ?? created?.body?.data?.taskId;
+    if (created.status >= 400 || !createdId) {
+      bridgeJson(res, created.status >= 400 ? created.status : 502, {
+        error: { message: created?.body?.message || created?.body?.error?.message || "canvas text task failed", code: "canvas-task-rejected" }
+      });
+      return;
+    }
+    const deadline = Date.now() + 12e4;
+    let text2 = "";
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const status = await rawCanvasApi("GET", `/api/tasks/${encodeURIComponent(String(createdId))}`);
+      if (status.status !== 200) continue;
+      const task = status.body?.data ?? status.body ?? {};
+      const state = String(task.status ?? "").toLowerCase();
+      if (["failed", "error", "cancelled", "canceled"].includes(state)) {
+        bridgeJson(res, 502, { error: { message: task.error || "canvas text task failed", code: "canvas-task-failed" } });
+        return;
+      }
+      if (["succeeded", "completed", "success"].includes(state)) {
+        text2 = extractCanvasText(task);
+        break;
+      }
+    }
+    if (!text2) {
+      bridgeJson(res, 504, { error: { message: "canvas text task timed out", code: "canvas-task-timeout" } });
+      return;
+    }
+    if (body?.stream === true) {
+      res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" });
+      res.write(
+        `data: ${JSON.stringify({ id: "chatcmpl-canvas", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1e3), model, choices: [{ index: 0, delta: { content: text2 }, finish_reason: null }] })}
+
+`
+      );
+      res.write(
+        `data: ${JSON.stringify({ id: "chatcmpl-canvas", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1e3), model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}
+
+`
+      );
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+    bridgeJson(res, 200, {
+      id: "chatcmpl-canvas",
+      object: "chat.completion",
+      created: Math.floor(Date.now() / 1e3),
+      model,
+      choices: [{ index: 0, message: { role: "assistant", content: text2 }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+    });
+  } catch (error) {
+    bridgeJson(res, 502, { error: { message: error?.message ?? String(error), code: "canvas-unreachable" } });
+  }
+}
+function extractCanvasText(task) {
+  const candidates = [task?.text, task?.content, task?.output, task?.previewText];
+  for (const value of candidates) if (typeof value === "string" && value.trim()) return value;
+  const raw = task?.resultJson ?? task?.result_json;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      for (const key of ["text", "content", "output", "message"]) {
+        if (typeof parsed?.[key] === "string" && parsed[key].trim()) return parsed[key];
+      }
+      if (Array.isArray(parsed?.choices?.[0]?.message?.content)) return parsed.choices[0].message.content.join("");
+      if (typeof parsed?.choices?.[0]?.message?.content === "string") return parsed.choices[0].message.content;
+    } catch {
+    }
+  }
+  return "";
+}
 function bridgeServeModels(res) {
   res.writeHead(200, {
     "Content-Type": "application/json",
@@ -4767,6 +5068,21 @@ function serveBridge(req, res, pathname, pinOrigin) {
   }
   if (req.method === "POST" && pathname === "/bridge/v1/chat/completions") {
     bridgeServeChat(req, res);
+    return true;
+  }
+  if (req.method === "GET" && pathname === "/bridge/canvas/v1/models") {
+    void readCanvasCatalog().then((result) => {
+      if (result.status !== 200) {
+        bridgeJson(res, 502, { error: { message: "canvas unreachable", code: "canvas-unreachable" } });
+        return;
+      }
+      const data = (result.body?.models ?? []).filter((model) => model.kind === "text" && model.available !== false).map((model) => ({ id: model.id, object: "model", owned_by: "canvas" }));
+      bridgeJson(res, 200, { object: "list", data });
+    });
+    return true;
+  }
+  if (req.method === "POST" && pathname === "/bridge/canvas/v1/chat/completions") {
+    void bridgeServeCanvasText(req, res);
     return true;
   }
   if (req.method === "POST" && /^\/bridge\/v1\/(images|videos)\/generations$/.test(pathname)) {
@@ -4976,6 +5292,169 @@ var SCRIPT = `(function () {
   var dockFollow = true;
   var dockCollapsed = false;
   var lastClickAt = 0;
+  var stepCount = 0;
+  // 活动栏内嵌：画布在 /__canvas/open 外壳页里，外壳页又在宿主的活动栏 iframe 里（三层）；
+  // 外部浏览器打开同一个外壳页时只有两层。用 parent !== top 区分，而不是只看 !== top。
+  var embedded = false;
+  try { embedded = w.self !== w.top && w.parent !== w.top; } catch (e) { embedded = true; }
+  var controlPolicy = { controlTab: true, controlExternal: true };
+  var viewerCounts = { tab: 0, external: 0 };
+  var surfaceEl = null;
+  var surfaceBadge = null;
+  var surfaceTimer = 0;
+  var snapshotNodes = {};
+  var snapshotSeq = 0;
+  var shieldEl = null;
+  var agentActive = false;
+
+  function postResult(commandId, result) {
+    if (!commandId) return;
+    try {
+      fetch("/__canvas/agent/command-result", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: commandId, result: result }),
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function elementLabelOf(node) {
+    var text = (node.innerText || "").trim();
+    if (text) return text.replace(/s+/g, " ").slice(0, 80);
+    var attr = node.getAttribute("aria-label") || node.getAttribute("title") || node.getAttribute("alt") || node.getAttribute("placeholder") || "";
+    return String(attr).trim().slice(0, 80);
+  }
+
+  function isVisibleRect(rect) {
+    return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.right >= 0 && rect.top <= w.innerHeight && rect.left <= w.innerWidth;
+  }
+
+  /**
+   * 页面快照：把可见的可交互元素整理成带稳定 ref 的列表（参考 ego 的 snapshot + @ref）。
+   * Agent 用 ref 点击，不再依赖文本猜测；下一次快照会重建映射，旧的 ref 明确失效。
+   */
+  function collectInteractive() {
+    snapshotSeq += 1;
+    snapshotNodes = {};
+    var next = 0;
+    var elements = [];
+    var nodes = document.querySelectorAll(
+      'button, a, input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [contenteditable="true"]'
+    );
+    for (var i = 0; i < nodes.length && elements.length < 160; i += 1) {
+      var node = nodes[i];
+      var rect = node.getBoundingClientRect();
+      if (!isVisibleRect(rect)) continue;
+      var style = w.getComputedStyle(node);
+      if (style.visibility === "hidden" || style.display === "none" || style.pointerEvents === "none") continue;
+      next += 1;
+      var ref = "e" + next;
+      snapshotNodes[ref] = node;
+      elements.push({
+        ref: ref,
+        tag: node.tagName.toLowerCase(),
+        role: node.getAttribute("role") || node.tagName.toLowerCase(),
+        name: elementLabelOf(node),
+        rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+        inViewport: true,
+        disabled: Boolean(node.disabled) || node.getAttribute("aria-disabled") === "true",
+      });
+    }
+    return {
+      canvasId: shownCanvasId(),
+      path: w.location.pathname,
+      title: document.title,
+      snapshotId: snapshotSeq,
+      elements: elements,
+    };
+  }
+
+  function waitCondition(command) {
+    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
+    var found = null;
+    if (command.ref) {
+      found = snapshotNodes[command.ref] || null;
+    } else if (command.selector) {
+      try { found = document.querySelector(String(command.selector)); } catch (e) { found = null; }
+    } else if (command.text) {
+      found = findByText(command.text);
+    }
+    if (!found) return { matched: false, satisfied: command.state === "hidden" };
+    var rect = found.getBoundingClientRect();
+    var visible = isVisibleRect(rect);
+    var state = command.state || "visible";
+    if (state === "hidden") return { matched: true, satisfied: !visible, node: found };
+    if (state === "enabled") return { matched: true, satisfied: visible && !found.disabled && found.getAttribute("aria-disabled") !== "true", node: found };
+    if (state === "disabled") return { matched: true, satisfied: Boolean(found.disabled) || found.getAttribute("aria-disabled") === "true", node: found };
+    return { matched: true, satisfied: visible, node: found };
+  }
+
+  function doScroll(command) {
+    function centerNode(node) {
+      if (!node) return false;
+      try { node.scrollIntoView({ block: "center", inline: "center" }); } catch (e) {}
+      var rect = node.getBoundingClientRect();
+      return isVisibleRect(rect);
+    }
+    if (command.toRef) {
+      var node = snapshotNodes[command.toRef];
+      centerNode(node);
+      var r = node ? node.getBoundingClientRect() : null;
+      return { ok: Boolean(node), rect: r ? { x: Math.round(r.left), y: Math.round(r.top) } : null };
+    }
+    if (command.toNodeId) {
+      var n = document.querySelector('[data-node-id="' + String(command.toNodeId).replace(/"/g, "") + '"]');
+      if (n && !isVisibleRect(n.getBoundingClientRect())) runFit();
+      centerNode(n);
+      return { ok: Boolean(n) };
+    }
+    var dx = Number(command.dx || 0);
+    var dy = Number(command.dy || 0);
+    try {
+      var el = document.elementFromPoint(Math.round(w.innerWidth / 2), Math.round(w.innerHeight / 2)) || w;
+      el.dispatchEvent(new w.WheelEvent("wheel", { deltaX: dx, deltaY: dy, bubbles: true, cancelable: true, clientX: w.innerWidth / 2, clientY: w.innerHeight / 2 }));
+      w.scrollBy(dx, dy);
+    } catch (e) {}
+    return { ok: true, scrollY: w.scrollY, scrollX: w.scrollX };
+  }
+
+  function doKeyboard(command) {
+    var target = null;
+    if (command.ref) target = snapshotNodes[command.ref] || null;
+    if (!target && command.selector) {
+      try { target = document.querySelector(String(command.selector)); } catch (e) { target = null; }
+    }
+    if (!target) target = document.activeElement || document.body;
+    try { if (target && typeof target.focus === "function") target.focus(); } catch (e) {}
+    if (command.mode === "type") {
+      var text = String(command.text || "");
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        var proto = target.tagName === "TEXTAREA" ? w.HTMLTextAreaElement.prototype : w.HTMLInputElement.prototype;
+        var setter = Object.getOwnPropertyDescriptor(proto, "value");
+        if (setter && setter.set) setter.set.call(target, text);
+        else target.value = text;
+        target.dispatchEvent(new w.Event("input", { bubbles: true }));
+        return { ok: true, typed: text.length };
+      }
+      if (target && target.isContentEditable) {
+        target.textContent = text;
+        target.dispatchEvent(new w.InputEvent("input", { bubbles: true }));
+        return { ok: true, typed: text.length };
+      }
+      return { ok: false, error: "target-not-editable" };
+    }
+    var key = String(command.key || "");
+    if (!key) return { ok: false, error: "key-required" };
+    var keyTarget = (command.selector || command.ref) ? target : (document.activeElement || w);
+    var eventTarget = command.selector || command.ref ? target : w;
+    var init = { key: key, bubbles: true, cancelable: true };
+    try {
+      eventTarget.dispatchEvent(new w.KeyboardEvent("keydown", init));
+      eventTarget.dispatchEvent(new w.KeyboardEvent("keyup", init));
+    } catch (e) {}
+    return { ok: true, key: key };
+  }
+
 
   var TOOL_LABELS = {
     add_node: "新增节点", update_node: "修改节点", delete_node: "删除节点", duplicate_node: "复制节点",
@@ -4998,6 +5477,21 @@ var SCRIPT = `(function () {
     return TOOL_LABELS[tool] || "画布操作";
   }
 
+  function hitTest(x, y) {
+    // 操控锁定时页面盖着交互盾；命中测试要把盾临时让开，否则 elementFromPoint 会命中盾本身。
+    if (!shieldEl) return document.elementFromPoint(x, y);
+    var prev = shieldEl.style.pointerEvents;
+    shieldEl.style.pointerEvents = "none";
+    var el = document.elementFromPoint(x, y);
+    shieldEl.style.pointerEvents = prev;
+    return el;
+  }
+
+  function setInteractionLock(locked) {
+    if (!shieldEl) return;
+    shieldEl.style.display = locked ? "block" : "none";
+  }
+
   function box(style, html) {
     var el = document.createElement("div");
     el.style.cssText = style;
@@ -5010,6 +5504,42 @@ var SCRIPT = `(function () {
     host = box("position:fixed;inset:0;z-index:2147483000;pointer-events:none;");
     host.setAttribute("aria-hidden", "true");
     shadow = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+
+    var styleEl = document.createElement("style");
+    styleEl.textContent =
+      "@keyframes oac-surface-breathe{0%,100%{opacity:.55}50%{opacity:.95}}" +
+      "@keyframes oac-dot-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.45}}";
+    shadow.appendChild(styleEl);
+
+    // 智能体接管表面：整页青色描边 + 呼吸光晕 + 顶部徽标，表示「这一页正被智能体操作」。
+    surfaceEl = box(
+      "position:absolute;inset:0;pointer-events:none;border:2px solid rgba(34,211,238,.55);" +
+        "box-shadow:inset 0 0 0 1px rgba(34,211,238,.18),inset 0 0 38px rgba(34,211,238,.10);" +
+        "opacity:0;transition:opacity .35s ease;"
+    );
+    surfaceBadge = box(
+      "position:absolute;top:12px;left:50%;transform:translate(-50%,-8px);pointer-events:none;" +
+        "display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;" +
+        "background:rgba(9,14,24,.86);color:#e0f2fe;border:1px solid rgba(34,211,238,.45);" +
+        "box-shadow:0 8px 22px rgba(0,0,0,.35);font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
+        "opacity:0;transition:opacity .25s ease,transform .25s ease;white-space:nowrap;",
+      '<span style="width:7px;height:7px;border-radius:99px;background:#22d3ee;box-shadow:0 0 8px #22d3ee;animation:oac-dot-pulse 1.4s ease-in-out infinite;"></span>' +
+        '<span>影策智能体正在操作</span>'
+    );
+    surfaceEl.appendChild(surfaceBadge);
+
+    // 交互盾：智能体操控期间挡住人类对页面的点击/滚轮；取消跟随（暂停）后才允许操作。
+    shieldEl = box("position:absolute;inset:0;display:none;pointer-events:auto;cursor:not-allowed;background:transparent;");
+    var blockUser = function (event) {
+      if (dockFollow) {
+        event.preventDefault();
+        event.stopPropagation();
+        hud("影策智能体正在操作；点底部「暂停」后可手动操作");
+      }
+    };
+    ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "wheel", "touchstart"].forEach(function (name) {
+      shieldEl.addEventListener(name, blockUser, { passive: false, capture: true });
+    });
 
     rippleLayer = box("position:absolute;inset:0;");
     cursorEl = box(
@@ -5052,6 +5582,7 @@ var SCRIPT = `(function () {
     if (followBtn) followBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       dockFollow = !dockFollow;
+      setInteractionLock(dockFollow && agentActive);
       followBtn.textContent = dockFollow ? "跟随中" : "已暂停";
       followBtn.style.borderColor = dockFollow ? "rgba(34,211,238,.5)" : "rgba(255,255,255,.25)";
       followBtn.style.background = dockFollow ? "rgba(34,211,238,.16)" : "rgba(255,255,255,.08)";
@@ -5064,12 +5595,59 @@ var SCRIPT = `(function () {
       if (dockSteps) dockSteps.style.display = dockCollapsed ? "none" : "";
       minBtn.textContent = dockCollapsed ? "展开" : "收起";
     });
+    shadow.appendChild(surfaceEl);
     shadow.appendChild(rippleLayer);
+    shadow.appendChild(shieldEl);
     shadow.appendChild(dockEl);
     shadow.appendChild(cursorEl);
     shadow.appendChild(hudEl);
     document.documentElement.appendChild(host);
     watchUserInput();
+  }
+
+  function markAgentActive() {
+    mount();
+    agentActive = true;
+    setInteractionLock(dockFollow);
+    if (!surfaceEl) return;
+    surfaceEl.style.opacity = "1";
+    if (surfaceBadge) {
+      surfaceBadge.style.opacity = "1";
+      surfaceBadge.style.transform = "translate(-50%,0)";
+    }
+    surfaceEl.style.animation = "oac-surface-breathe 2.6s ease-in-out infinite";
+    if (surfaceTimer) clearTimeout(surfaceTimer);
+    surfaceTimer = w.setTimeout(function () {
+      if (!surfaceEl) return;
+      surfaceEl.style.opacity = "0";
+      surfaceEl.style.animation = "";
+      if (surfaceBadge) {
+        surfaceBadge.style.opacity = "0";
+        surfaceBadge.style.transform = "translate(-50%,-8px)";
+      }
+    }, 9000);
+  }
+
+  function canControl() {
+    // 两个面各自独立开关：活动栏内嵌页 / 外部浏览器分别决定是否执行点击与定位。
+    return embedded ? controlPolicy.controlTab !== false : controlPolicy.controlExternal !== false;
+  }
+
+  function refreshPolicy() {
+    try {
+      fetch("/__canvas/agent/policy", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          if (typeof data.controlTab === "boolean") controlPolicy.controlTab = data.controlTab;
+          if (typeof data.controlExternal === "boolean") controlPolicy.controlExternal = data.controlExternal;
+          if (data.viewers) {
+            viewerCounts.tab = Number(data.viewers.tab || 0);
+            viewerCounts.external = Number(data.viewers.external || 0);
+          }
+        })
+        .catch(function () {});
+    } catch (e) {}
   }
 
   function paint() {
@@ -5140,6 +5718,8 @@ var SCRIPT = `(function () {
   function watchUserInput() {
     var hide = function (event) {
       if (event && event.isTrusted === false) return; // 自己合成的事件不算用户
+      // 操控锁定（跟随中）时人类的移动不算「抢回控制」：光标继续保持可见并显示锁提示。
+      if (dockFollow && agentActive) return;
       userActiveUntil = Date.now() + 1600;
       if (cursorEl) cursorEl.style.opacity = "0";
       if (idleTimer) clearTimeout(idleTimer);
@@ -5205,12 +5785,13 @@ var SCRIPT = `(function () {
 
   function hud(text) {
     if (!hudEl) return;
-    if (dockText && dockFollow) dockText.textContent = text;
+    if (dockText) dockText.textContent = text;
+    if (dockSteps) dockSteps.textContent = stepCount > 0 ? "第 " + stepCount + " 步" : "";
     if (dockEl && dockEl.style.display === "none") {
       dockEl.style.display = "flex";
       w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
     }
-    hudEl.textContent = text;
+    if (dockFollow) hudEl.textContent = text;
     hudEl.style.opacity = "1";
     clearTimeout(hudTimer);
     hudTimer = w.setTimeout(function () {
@@ -5301,11 +5882,17 @@ var SCRIPT = `(function () {
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
     mount();
+    markAgentActive();
     var text = label(event);
-
     if (event.phase === "start") {
+      stepCount += 1;
+      if (!dockFollow) { hud(text); return; }
       var early = pointFor(event.nodeId);
-      if (early) moveTo(early.x, early.y);
+      if (early) {
+        if (!insideViewport(early)) runFit();
+        moveTo(early.x, early.y);
+        flash(event.nodeId);
+      }
       hud(text);
       return;
     }
@@ -5317,20 +5904,33 @@ var SCRIPT = `(function () {
       return;
     }
 
+    if (!dockFollow) { hud(text); return; }
     var point = pointFor(event.nodeId);
     if (!point) {
-      hud(text);
+      // 刚落地的节点可能不在当前视口：自动适应画布，让画面跟着操作记录变化。
+      runFit();
+      var deadline = Date.now() + 5000;
+      var waitPoint = function () {
+        var later = pointFor(event.nodeId);
+        if (later) { moveTo(later.x, later.y); hud(text); return; }
+        if (Date.now() < deadline) w.setTimeout(waitPoint, 220);
+        else hud(text);
+      };
+      w.setTimeout(waitPoint, 320);
       return;
     }
+    if (!insideViewport(point)) runFit();
     moveTo(point.x, point.y);
     hud(text);
-    if (reduced) {
-      ripple(point.x, point.y, event.ok);
-    } else {
-      w.setTimeout(function () {
-        ripple(point.x, point.y, event.ok);
-      }, 150);
-    }
+    w.setTimeout(function () {
+      var fresh = pointFor(event.nodeId) || point;
+      moveTo(fresh.x, fresh.y);
+      // 业务写入没有鼠标点击：到达节点时做一次按下回弹 + 涟漪 + 节点高亮，
+      // 让用户看到「智能体在这里动了一下」，而不是只有底部文字在变。
+      pressCursor();
+      flash(event.nodeId);
+      ripple(fresh.x, fresh.y, event.ok);
+    }, 380);
   }
 
   // 按可见文字找一个可点元素：优先精确匹配、最内层、可见且可接收指针的元素。
@@ -5389,7 +5989,11 @@ var SCRIPT = `(function () {
    */
   function resolveClickPoint(spec) {
     var node = null;
-    if (spec.selector) {
+    if (spec.ref) {
+      node = snapshotNodes[String(spec.ref)] || null;
+      if (node && !document.body.contains(node)) node = null;
+    }
+    if (!node && spec.selector) {
       try {
         var matches = document.querySelectorAll(String(spec.selector));
         for (var m = 0; m < matches.length; m += 1) {
@@ -5413,7 +6017,7 @@ var SCRIPT = `(function () {
     }
 
     function hitsTarget(x, y, target) {
-      var el = document.elementFromPoint(x, y);
+      var el = hitTest(x, y);
       if (!el) return null;
       if (!target) return el;
       if (el === target || target.contains(el) || el.contains(target)) return el;
@@ -5436,11 +6040,11 @@ var SCRIPT = `(function () {
       // 全被遮挡：退回中心点与元素本身（可能被别的组件覆盖，但坐标仍指对位置）。
       return { x: point.x, y: point.y, node: node, anchor: node };
     }
-    return { x: point.x, y: point.y, node: document.elementFromPoint(point.x, point.y) };
+    return { x: point.x, y: point.y, node: hitTest(point.x, point.y) };
   }
 
   function dispatchClick(point, node) {
-    var hit = document.elementFromPoint(point.x, point.y);
+    var hit = hitTest(point.x, point.y);
     var target = hit || node;
     if (!target) return;
     var base = { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0 };
@@ -5508,9 +6112,42 @@ var SCRIPT = `(function () {
     return point.x > 40 && point.y > 40 && point.x < w.innerWidth - 40 && point.y < w.innerHeight - 40;
   }
 
-  function runCommand(command) {
+  function runFit() {
+    // 画布自带「适应画布」快捷键 Ctrl/Cmd+2：写完一批节点后如果视口还停在原处，
+    // 用户会以为画布是空的/打不开。合成键盘事件触发，兜底点界面上的「适应画布」按钮。
+    var sendKey = function (target, type, mod) {
+      try {
+        target.dispatchEvent(
+          new w.KeyboardEvent(type, {
+            key: "2",
+            code: "Digit2",
+            keyCode: 50,
+            which: 50,
+            ctrlKey: mod === "ctrl",
+            metaKey: mod === "meta",
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      } catch (e) {}
+    };
+    var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
+    var targets = [w, document];
+    for (var ti = 0; ti < targets.length; ti += 1) {
+      for (var mi = 0; mi < mods.length; mi += 1) {
+        sendKey(targets[ti], "keydown", mods[mi]);
+        sendKey(targets[ti], "keyup", mods[mi]);
+      }
+    }
+    var fitButton = findByText("适应画布") || findByText("适应");
+    if (fitButton && typeof fitButton.click === "function") fitButton.click();
+  }
+
+  function runCommand(command, commandId) {
     if (!command || typeof command.type !== "string") return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
+    if ((command.type === "click" || command.type === "focus") && !canControl()) return;
+    markAgentActive();
     if (command.type === "toast") {
       mount();
       hud(String(command.text || ""));
@@ -5518,39 +6155,53 @@ var SCRIPT = `(function () {
     }
 
     if (command.type === "fit") {
-      // 画布自带「适应画布」快捷键 Ctrl/Cmd+2。用合成的键盘事件触发它：
-      // 写完一批节点后如果视口还停在原处，用户会以为画布是空的/打不开。
-      var sendKey = function (target, type, mod) {
-        try {
-          target.dispatchEvent(
-            new w.KeyboardEvent(type, {
-              key: "2",
-              code: "Digit2",
-              keyCode: 50,
-              which: 50,
-              ctrlKey: mod === "ctrl",
-              metaKey: mod === "meta",
-              bubbles: true,
-              cancelable: true,
-            })
-          );
-        } catch (e) {}
-      };
-      var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
-      var targets = [w, document];
-      for (var ti = 0; ti < targets.length; ti += 1) {
-        for (var mi = 0; mi < mods.length; mi += 1) {
-          sendKey(targets[ti], "keydown", mods[mi]);
-          sendKey(targets[ti], "keyup", mods[mi]);
+      if (!canControl()) return;
+      runFit();
+      postResult(commandId, { ok: true });
+      return;
+    }
+
+    if (command.type === "snapshot") {
+      var snap = collectInteractive();
+      postResult(commandId, { ok: true, ...snap });
+      return;
+    }
+
+    if (command.type === "wait") {
+      var timeoutMs = Math.max(200, Math.min(30000, Number(command.timeoutMs) || 3000));
+      var deadline = Date.now() + timeoutMs;
+      var pollWait = function () {
+        var check = waitCondition(command);
+        if (check.satisfied) {
+          postResult(commandId, { ok: true, matched: check.matched });
+          return;
         }
-      }
-      // 兜底：找不到快捷键就点缩放栏里的「适应画布」按钮。
-      var fitButton = findByText("适应画布") || findByText("适应");
-      if (fitButton && typeof fitButton.click === "function") fitButton.click();
+        if (Date.now() >= deadline) {
+          postResult(commandId, { ok: true, matched: check.matched, satisfied: false, timeout: true });
+          return;
+        }
+        w.setTimeout(pollWait, 150);
+      };
+      pollWait();
+      return;
+    }
+
+    if (command.type === "scroll") {
+      if (!canControl()) return;
+      markAgentActive();
+      postResult(commandId, doScroll(command));
+      return;
+    }
+
+    if (command.type === "keyboard") {
+      if (!canControl()) return;
+      markAgentActive();
+      postResult(commandId, doKeyboard(command));
       return;
     }
 
     if (command.type === "click") {
+      stepCount += 1;
       pressCursor();
       mount();
       // 用户自己正握着鼠标时不抢：等他停手那一刻再点，否则两个指针互相打架。
@@ -5581,7 +6232,12 @@ var SCRIPT = `(function () {
           pressCursor();
           dispatchClick(resolved, resolved.node);
           ripple(resolved.x, resolved.y, true);
-          hud(command.label || ("点击 " + (command.text || command.selector || "坐标")));
+          hud(command.label || ("点击 " + (command.text || command.selector || command.ref || "坐标")));
+          postResult(commandId, {
+            ok: true,
+            point: { x: resolved.x, y: resolved.y },
+            target: resolved.anchor ? elementLabelOf(resolved.anchor) : "",
+          });
         }, delay);
       };
       var wait = Math.max(0, userActiveUntil - Date.now());
@@ -5608,7 +6264,7 @@ var SCRIPT = `(function () {
         // 画布是 transform 视口，这一步通常无效，但代价为零，有滚动容器时能省一次手动平移。
         try { node.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); } catch (e) {}
       }
-      if (!insideViewport(point)) edgeIndicator(point);
+      if (!insideViewport(point)) { runFit(); }
       moveTo(point.x, point.y);
       flash(command.nodeId);
       w.setTimeout(function () { ripple(point.x, point.y, true); }, reduced ? 30 : moveDuration + 40);
@@ -5664,7 +6320,9 @@ var SCRIPT = `(function () {
       hud("这个页面由画布自己打开，光标不可用");
       return;
     }
-    var source = new w.EventSource("/__canvas/agent/events");
+    refreshPolicy();
+    setInterval(refreshPolicy, 2000);
+    var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
       failures = 0;
@@ -5683,9 +6341,10 @@ var SCRIPT = `(function () {
         return;
       }
       if (payload && payload.type === "command") {
-        runCommand(payload.command);
+        runCommand(payload.command, payload.id);
         return;
       }
+      if (payload && payload.type === "activity" && payload.replay === true) return;
       apply(payload);
     };
     // 断线由 EventSource 自己重连，这里不留定时器，也不在重连时清掉已有光标。
@@ -6089,7 +6748,59 @@ function servePreparation(req, res) {
   }
   if (req.method === "GET" && req.url === "/__canvas/open-target") {
     const canvasId = openTarget();
-    sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    if (!canvasId) {
+      sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    const cached = openTargetCheck;
+    const now = Date.now();
+    if (cached.id === canvasId && now - cached.at < 2e3) {
+      if (cached.ok) sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+      else sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    void rawCanvasApi("GET", `/api/canvas-projects/${encodeURIComponent(canvasId)}`).then((check) => {
+      const ok2 = check.status < 400 && check.body && check.body.code !== 404 && check.body?.data !== null;
+      openTargetCheck = { id: canvasId, ok: ok2, at: Date.now() };
+      if (!ok2) {
+        clearOpenTarget();
+        sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null, dropped: canvasId });
+        return;
+      }
+      sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    });
+    return;
+  }
+  if (req.method === "POST" && req.url === "/__canvas/agent/command-result") {
+    void readJsonBody2(req).then((body) => {
+      const id = Number(body?.id);
+      if (!Number.isFinite(id)) {
+        sendJson(res, { ok: false, code: "invalid-id" }, 400);
+        return;
+      }
+      const accepted = resolveCanvasCommandResult(id, body?.result ?? null);
+      sendJson(res, { ok: true, accepted });
+    }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+    return;
+  }
+  if (req.url === "/__canvas/agent/policy") {
+    if (req.method === "GET") {
+      sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
+      return;
+    }
+    if (req.method === "POST") {
+      void readJsonBody2(req).then((body) => {
+        const next = {};
+        if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
+        if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
+        const saved = saveAgentPolicy(next);
+        sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
+      }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+      return;
+    }
+  }
+  if (req.method === "GET" && req.url === "/__canvas/agent/viewers") {
+    sendJson(res, { ok: true, ...surfaceCounts });
     return;
   }
   if (req.method === "GET" && req.url === "/__canvas/agent/events") {
@@ -6176,7 +6887,37 @@ function servePreparation(req, res) {
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
   res.end(progressPage());
 }
+var AGENT_POLICY_FILE = path13.join(DATA_DIR, "agent-policy.json");
+var agentPolicy = { controlTab: true, controlExternal: true };
+try {
+  const raw = fs11.readFileSync(AGENT_POLICY_FILE, "utf8");
+  const parsed = JSON.parse(raw);
+  if (typeof parsed?.controlTab === "boolean") agentPolicy.controlTab = parsed.controlTab;
+  if (typeof parsed?.controlExternal === "boolean") agentPolicy.controlExternal = parsed.controlExternal;
+  if (typeof parsed?.controlBoth === "boolean" && parsed.controlTab === void 0 && parsed.controlExternal === void 0) {
+    agentPolicy.controlTab = parsed.controlBoth;
+    agentPolicy.controlExternal = parsed.controlBoth;
+  }
+} catch {
+}
+var surfaceCounts = { tab: 0, external: 0 };
+var openTargetCheck = { id: null, ok: false, at: 0 };
+function saveAgentPolicy(next) {
+  agentPolicy = { ...agentPolicy, ...next };
+  try {
+    fs11.mkdirSync(DATA_DIR, { recursive: true });
+    fs11.writeFileSync(AGENT_POLICY_FILE, JSON.stringify(agentPolicy), "utf8");
+  } catch {
+  }
+  return agentPolicy;
+}
 function serveAgentEvents(req, res) {
+  const surfaceParam = new URL(req.url || "/", "http://127.0.0.1").searchParams.get("surface");
+  const surface = surfaceParam === "external" ? "external" : "tab";
+  surfaceCounts[surface] += 1;
+  res.on("close", () => {
+    surfaceCounts[surface] = Math.max(0, surfaceCounts[surface] - 1);
+  });
   res.writeHead(200, {
     "Content-Type": "text/event-stream; charset=utf-8",
     "Cache-Control": "no-cache, no-transform",

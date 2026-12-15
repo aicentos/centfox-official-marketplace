@@ -43,7 +43,11 @@ Two facts decide almost every mistake made with this plugin:
 | Share | `share_canvas` — external action; confirm with the user, `revoke: true` to undo |
 | Workspace | `list_workspace_projects` → `list_workspace_units` (episodes/chapters) |
 | Show | `focus_canvas_node` — cursor + outline on one node |
-| Click in the page | `click_canvas` — by selector, visible text, or x/y |
+| Snapshot page | `canvas_page_snapshot` — visible interactive elements with stable refs; call after any page change |
+| Click in the page | `click_canvas` — by ref (preferred), selector, visible text, or x/y; returns acknowledge |
+| Wait for UI | `wait_for_ui` — wait until ref/text/selector becomes visible/hidden/enabled |
+| Scroll | `scroll_canvas` — scroll by dx/dy or bring a ref/node into view |
+| Keyboard | `canvas_keyboard` — type into an input or press one key (Enter/Escape) |
 | Escape hatch | `apply_operations` for operation types no dedicated tool covers |
 | Skills | `list_skills`, `get_skill`, `list_skill_files`, `read_skill_file`, `search_skill_files`, `list_added_skills`, `set_skill_added`, `list_skill_presets` |
 | Assets | `list_assets` |
@@ -127,6 +131,30 @@ node you changed; when the user should see a click (toolbar, sidebar item, node)
 which really clicks and draws a human-like cursor path with a press ripple. One visible step at a
 time beats ten silent writes followed by a summary.
 
+## Before any UI action: is the canvas page actually loaded?
+
+- `canvas_page_snapshot` answers with the visible elements. If it times out, returns an error, or
+  returns an empty `elements` list while you know controls exist, the page is still loading or the
+  target canvas id does not exist. Do **not** retry clicks blindly — the dock/events may update from
+  tool calls while the page itself is on a loading/error screen.
+- Confirm the canvas: `list_canvas_projects` / `get_canvas_project` with the exact id you created or
+  found; never open or target a stale id from memory. If it is missing, create it and use the new id.
+- After the page is loaded (a snapshot returns elements), proceed with ref-based clicks and wait.
+
+## Observe → act → verify (like a browser agent)
+
+1. Before clicking, look: `get_canvas_snapshot` tells you what nodes exist and where; for the
+   canvas UI itself call `canvas_page_snapshot` and pick a `ref` from its element list.
+2. Act once: `click_canvas {ref}` (or `canvas_keyboard` / `scroll_canvas`) or one write per step.
+   The call waits for the page's acknowledgement; then call `wait_for_ui` or re-snapshot to verify
+   before the next step. Never retry the same click blindly — if the page did not change, the
+   target was wrong, not slow.
+3. After any write or workflow, the canvas page fits the content and outlines the node you touched;
+   call `focus_canvas_node` for the node the user should look at next.
+4. The activity tab shows a bottom dock with the current step and a follow/pause switch; the whole
+   page is outlined in cyan while an agent is operating it. The same page opened in an external
+   browser shows the same dock and cursor — they share one task state through the local bridge.
+
 ## Reference files
 
 Read the one that matches the step you are on — the tool schemas stay terse on purpose, the detail
@@ -171,6 +199,10 @@ when asked (`set_skill_added`).
 
 - Read-only library management: no create/edit/delete/favourite of skills, no package-level search.
 - No prompt-free generation, no model installation, no quota purchase.
+- When no image/video model is configured or quota is insufficient: build the workflow structure
+  (nodes, connections, prompts) and stop before generation. **Never** write code, SVG, HTML, Canvas
+  or placeholder art to fake image/video output, and never put fake assets into image/video nodes.
+  Tell the user which model is missing and where to configure it; generation waits for that.
 - Model bridging is asymmetric: host text models project into the canvas; canvas image/video
   models register as host providers. Reference images are not bridged.
 - Node drag/zoom on the canvas is the user's. Off-screen targets get an edge arrow; the viewport is not moved for you.

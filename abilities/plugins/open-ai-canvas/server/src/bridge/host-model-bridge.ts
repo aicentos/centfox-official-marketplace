@@ -7,7 +7,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR } from "../core/service-config.ts";
-import { bridgeAdminChannelModels, bridgeAdminChannels, readCanvasModelCatalog } from "../protocol/mcp-protocol-server.ts";
+import { bridgeAdminChannelModels, bridgeAdminChannels, rawCanvasApi, readCanvasModelCatalog } from "../protocol/mcp-protocol-server.ts";
 import {
   createCanvasTask,
   readCanvasCatalog,
@@ -228,6 +228,109 @@ export function bridgeCollectJobs(res) {
   const jobs = [...BRIDGE.jobs.values()].filter((job) => !job.assigned).slice(0, 4);
   for (const job of jobs) job.assigned = true;
   bridgeJson(res, 200, { jobs: jobs.map(bridgeJobEnvelope) });
+}
+
+/**
+ * 画布文本模型代理：把 OpenAI chat 请求转成画布 canvas_text 任务并轮询结果。
+ * 只支持非流式请求的 SSE 简单回放（一次性输出一个 delta 再 [DONE]）。
+ */
+async function bridgeServeCanvasText(req, res) {
+  try {
+    const body = await readJsonBody(req);
+    const model = typeof body?.model === "string" ? body.model.trim() : "";
+    const messages = Array.isArray(body?.messages) ? body.messages : [];
+    const prompt = messages
+      .map((message) => {
+        const role = typeof message?.role === "string" ? message.role : "user";
+        const content =
+          typeof message?.content === "string"
+            ? message.content
+            : Array.isArray(message?.content)
+              ? message.content.map((part) => (typeof part?.text === "string" ? part.text : "")).join("")
+              : "";
+        return content ? `${role}:\n${content}` : "";
+      })
+      .filter(Boolean)
+      .join("\n\n");
+    if (!model || !prompt) {
+      bridgeJson(res, 400, { error: { message: "model and messages are required", code: "bridge-bad-request" } });
+      return;
+    }
+    const created = await createCanvasTask({
+      logicalModelId: model,
+      kind: "text",
+      operation: "text",
+      prompt,
+      options: {},
+    } as any);
+    const createdId = created?.body?.data?.id ?? created?.body?.id ?? created?.body?.data?.taskId;
+    if (created.status >= 400 || !createdId) {
+      bridgeJson(res, created.status >= 400 ? created.status : 502, {
+        error: { message: created?.body?.message || created?.body?.error?.message || "canvas text task failed", code: "canvas-task-rejected" },
+      });
+      return;
+    }
+    const deadline = Date.now() + 120_000;
+    let text = "";
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const status = await rawCanvasApi("GET", `/api/tasks/${encodeURIComponent(String(createdId))}`);
+      if (status.status !== 200) continue;
+      const task = status.body?.data ?? status.body ?? {};
+      const state = String(task.status ?? "").toLowerCase();
+      if (["failed", "error", "cancelled", "canceled"].includes(state)) {
+        bridgeJson(res, 502, { error: { message: task.error || "canvas text task failed", code: "canvas-task-failed" } });
+        return;
+      }
+      if (["succeeded", "completed", "success"].includes(state)) {
+        text = extractCanvasText(task);
+        break;
+      }
+    }
+    if (!text) {
+      bridgeJson(res, 504, { error: { message: "canvas text task timed out", code: "canvas-task-timeout" } });
+      return;
+    }
+    if (body?.stream === true) {
+      res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" });
+      res.write(
+        `data: ${JSON.stringify({ id: "chatcmpl-canvas", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model, choices: [{ index: 0, delta: { content: text }, finish_reason: null }] })}\n\n`,
+      );
+      res.write(
+        `data: ${JSON.stringify({ id: "chatcmpl-canvas", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1000), model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`,
+      );
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+    bridgeJson(res, 200, {
+      id: "chatcmpl-canvas",
+      object: "chat.completion",
+      created: Math.floor(Date.now() / 1000),
+      model,
+      choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
+    });
+  } catch (error) {
+    bridgeJson(res, 502, { error: { message: error?.message ?? String(error), code: "canvas-unreachable" } });
+  }
+}
+
+function extractCanvasText(task) {
+  const candidates = [task?.text, task?.content, task?.output, task?.previewText];
+  for (const value of candidates) if (typeof value === "string" && value.trim()) return value;
+  const raw = task?.resultJson ?? task?.result_json;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      for (const key of ["text", "content", "output", "message"]) {
+        if (typeof parsed?.[key] === "string" && parsed[key].trim()) return parsed[key];
+      }
+      if (Array.isArray(parsed?.choices?.[0]?.message?.content)) return parsed.choices[0].message.content.join("");
+      if (typeof parsed?.choices?.[0]?.message?.content === "string") return parsed.choices[0].message.content;
+    } catch {}
+  }
+  return "";
 }
 
 export function bridgeServeModels(res) {
@@ -479,6 +582,26 @@ export function serveBridge(req, res, pathname, pinOrigin) {
 
   if (req.method === "POST" && pathname === "/bridge/v1/chat/completions") {
     bridgeServeChat(req, res);
+    return true;
+  }
+
+  // 画布文本模型 → 宿主（OpenAI 兼容形状）。宿主通过 ctx.models 注册的 Provider 指向这里，
+  // 插件把请求落到画布已有的 text 任务上并等待结果；密钥只在本机回环的 bridge token。
+  if (req.method === "GET" && pathname === "/bridge/canvas/v1/models") {
+    void readCanvasCatalog().then((result) => {
+      if (result.status !== 200) {
+        bridgeJson(res, 502, { error: { message: "canvas unreachable", code: "canvas-unreachable" } });
+        return;
+      }
+      const data = (result.body?.models ?? [])
+        .filter((model: any) => model.kind === "text" && model.available !== false)
+        .map((model: any) => ({ id: model.id, object: "model", owned_by: "canvas" }));
+      bridgeJson(res, 200, { object: "list", data });
+    });
+    return true;
+  }
+  if (req.method === "POST" && pathname === "/bridge/canvas/v1/chat/completions") {
+    void bridgeServeCanvasText(req, res);
     return true;
   }
   if (req.method === "POST" && /^\/bridge\/v1\/(images|videos)\/generations$/.test(pathname)) {

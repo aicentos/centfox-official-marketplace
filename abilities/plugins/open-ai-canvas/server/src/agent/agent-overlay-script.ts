@@ -60,6 +60,169 @@ const SCRIPT = `(function () {
   var dockFollow = true;
   var dockCollapsed = false;
   var lastClickAt = 0;
+  var stepCount = 0;
+  // 活动栏内嵌：画布在 /__canvas/open 外壳页里，外壳页又在宿主的活动栏 iframe 里（三层）；
+  // 外部浏览器打开同一个外壳页时只有两层。用 parent !== top 区分，而不是只看 !== top。
+  var embedded = false;
+  try { embedded = w.self !== w.top && w.parent !== w.top; } catch (e) { embedded = true; }
+  var controlPolicy = { controlTab: true, controlExternal: true };
+  var viewerCounts = { tab: 0, external: 0 };
+  var surfaceEl = null;
+  var surfaceBadge = null;
+  var surfaceTimer = 0;
+  var snapshotNodes = {};
+  var snapshotSeq = 0;
+  var shieldEl = null;
+  var agentActive = false;
+
+  function postResult(commandId, result) {
+    if (!commandId) return;
+    try {
+      fetch("/__canvas/agent/command-result", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: commandId, result: result }),
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function elementLabelOf(node) {
+    var text = (node.innerText || "").trim();
+    if (text) return text.replace(/\s+/g, " ").slice(0, 80);
+    var attr = node.getAttribute("aria-label") || node.getAttribute("title") || node.getAttribute("alt") || node.getAttribute("placeholder") || "";
+    return String(attr).trim().slice(0, 80);
+  }
+
+  function isVisibleRect(rect) {
+    return rect.width > 0 && rect.height > 0 && rect.bottom >= 0 && rect.right >= 0 && rect.top <= w.innerHeight && rect.left <= w.innerWidth;
+  }
+
+  /**
+   * 页面快照：把可见的可交互元素整理成带稳定 ref 的列表（参考 ego 的 snapshot + @ref）。
+   * Agent 用 ref 点击，不再依赖文本猜测；下一次快照会重建映射，旧的 ref 明确失效。
+   */
+  function collectInteractive() {
+    snapshotSeq += 1;
+    snapshotNodes = {};
+    var next = 0;
+    var elements = [];
+    var nodes = document.querySelectorAll(
+      'button, a, input, textarea, select, [role="button"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [contenteditable="true"]'
+    );
+    for (var i = 0; i < nodes.length && elements.length < 160; i += 1) {
+      var node = nodes[i];
+      var rect = node.getBoundingClientRect();
+      if (!isVisibleRect(rect)) continue;
+      var style = w.getComputedStyle(node);
+      if (style.visibility === "hidden" || style.display === "none" || style.pointerEvents === "none") continue;
+      next += 1;
+      var ref = "e" + next;
+      snapshotNodes[ref] = node;
+      elements.push({
+        ref: ref,
+        tag: node.tagName.toLowerCase(),
+        role: node.getAttribute("role") || node.tagName.toLowerCase(),
+        name: elementLabelOf(node),
+        rect: { x: Math.round(rect.left), y: Math.round(rect.top), w: Math.round(rect.width), h: Math.round(rect.height) },
+        inViewport: true,
+        disabled: Boolean(node.disabled) || node.getAttribute("aria-disabled") === "true",
+      });
+    }
+    return {
+      canvasId: shownCanvasId(),
+      path: w.location.pathname,
+      title: document.title,
+      snapshotId: snapshotSeq,
+      elements: elements,
+    };
+  }
+
+  function waitCondition(command) {
+    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
+    var found = null;
+    if (command.ref) {
+      found = snapshotNodes[command.ref] || null;
+    } else if (command.selector) {
+      try { found = document.querySelector(String(command.selector)); } catch (e) { found = null; }
+    } else if (command.text) {
+      found = findByText(command.text);
+    }
+    if (!found) return { matched: false, satisfied: command.state === "hidden" };
+    var rect = found.getBoundingClientRect();
+    var visible = isVisibleRect(rect);
+    var state = command.state || "visible";
+    if (state === "hidden") return { matched: true, satisfied: !visible, node: found };
+    if (state === "enabled") return { matched: true, satisfied: visible && !found.disabled && found.getAttribute("aria-disabled") !== "true", node: found };
+    if (state === "disabled") return { matched: true, satisfied: Boolean(found.disabled) || found.getAttribute("aria-disabled") === "true", node: found };
+    return { matched: true, satisfied: visible, node: found };
+  }
+
+  function doScroll(command) {
+    function centerNode(node) {
+      if (!node) return false;
+      try { node.scrollIntoView({ block: "center", inline: "center" }); } catch (e) {}
+      var rect = node.getBoundingClientRect();
+      return isVisibleRect(rect);
+    }
+    if (command.toRef) {
+      var node = snapshotNodes[command.toRef];
+      centerNode(node);
+      var r = node ? node.getBoundingClientRect() : null;
+      return { ok: Boolean(node), rect: r ? { x: Math.round(r.left), y: Math.round(r.top) } : null };
+    }
+    if (command.toNodeId) {
+      var n = document.querySelector('[data-node-id="' + String(command.toNodeId).replace(/"/g, "") + '"]');
+      if (n && !isVisibleRect(n.getBoundingClientRect())) runFit();
+      centerNode(n);
+      return { ok: Boolean(n) };
+    }
+    var dx = Number(command.dx || 0);
+    var dy = Number(command.dy || 0);
+    try {
+      var el = document.elementFromPoint(Math.round(w.innerWidth / 2), Math.round(w.innerHeight / 2)) || w;
+      el.dispatchEvent(new w.WheelEvent("wheel", { deltaX: dx, deltaY: dy, bubbles: true, cancelable: true, clientX: w.innerWidth / 2, clientY: w.innerHeight / 2 }));
+      w.scrollBy(dx, dy);
+    } catch (e) {}
+    return { ok: true, scrollY: w.scrollY, scrollX: w.scrollX };
+  }
+
+  function doKeyboard(command) {
+    var target = null;
+    if (command.ref) target = snapshotNodes[command.ref] || null;
+    if (!target && command.selector) {
+      try { target = document.querySelector(String(command.selector)); } catch (e) { target = null; }
+    }
+    if (!target) target = document.activeElement || document.body;
+    try { if (target && typeof target.focus === "function") target.focus(); } catch (e) {}
+    if (command.mode === "type") {
+      var text = String(command.text || "");
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        var proto = target.tagName === "TEXTAREA" ? w.HTMLTextAreaElement.prototype : w.HTMLInputElement.prototype;
+        var setter = Object.getOwnPropertyDescriptor(proto, "value");
+        if (setter && setter.set) setter.set.call(target, text);
+        else target.value = text;
+        target.dispatchEvent(new w.Event("input", { bubbles: true }));
+        return { ok: true, typed: text.length };
+      }
+      if (target && target.isContentEditable) {
+        target.textContent = text;
+        target.dispatchEvent(new w.InputEvent("input", { bubbles: true }));
+        return { ok: true, typed: text.length };
+      }
+      return { ok: false, error: "target-not-editable" };
+    }
+    var key = String(command.key || "");
+    if (!key) return { ok: false, error: "key-required" };
+    var keyTarget = (command.selector || command.ref) ? target : (document.activeElement || w);
+    var eventTarget = command.selector || command.ref ? target : w;
+    var init = { key: key, bubbles: true, cancelable: true };
+    try {
+      eventTarget.dispatchEvent(new w.KeyboardEvent("keydown", init));
+      eventTarget.dispatchEvent(new w.KeyboardEvent("keyup", init));
+    } catch (e) {}
+    return { ok: true, key: key };
+  }
+
 
   var TOOL_LABELS = {
     add_node: "新增节点", update_node: "修改节点", delete_node: "删除节点", duplicate_node: "复制节点",
@@ -82,6 +245,21 @@ const SCRIPT = `(function () {
     return TOOL_LABELS[tool] || "画布操作";
   }
 
+  function hitTest(x, y) {
+    // 操控锁定时页面盖着交互盾；命中测试要把盾临时让开，否则 elementFromPoint 会命中盾本身。
+    if (!shieldEl) return document.elementFromPoint(x, y);
+    var prev = shieldEl.style.pointerEvents;
+    shieldEl.style.pointerEvents = "none";
+    var el = document.elementFromPoint(x, y);
+    shieldEl.style.pointerEvents = prev;
+    return el;
+  }
+
+  function setInteractionLock(locked) {
+    if (!shieldEl) return;
+    shieldEl.style.display = locked ? "block" : "none";
+  }
+
   function box(style, html) {
     var el = document.createElement("div");
     el.style.cssText = style;
@@ -94,6 +272,42 @@ const SCRIPT = `(function () {
     host = box("position:fixed;inset:0;z-index:2147483000;pointer-events:none;");
     host.setAttribute("aria-hidden", "true");
     shadow = host.attachShadow ? host.attachShadow({ mode: "open" }) : host;
+
+    var styleEl = document.createElement("style");
+    styleEl.textContent =
+      "@keyframes oac-surface-breathe{0%,100%{opacity:.55}50%{opacity:.95}}" +
+      "@keyframes oac-dot-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.72);opacity:.45}}";
+    shadow.appendChild(styleEl);
+
+    // 智能体接管表面：整页青色描边 + 呼吸光晕 + 顶部徽标，表示「这一页正被智能体操作」。
+    surfaceEl = box(
+      "position:absolute;inset:0;pointer-events:none;border:2px solid rgba(34,211,238,.55);" +
+        "box-shadow:inset 0 0 0 1px rgba(34,211,238,.18),inset 0 0 38px rgba(34,211,238,.10);" +
+        "opacity:0;transition:opacity .35s ease;"
+    );
+    surfaceBadge = box(
+      "position:absolute;top:12px;left:50%;transform:translate(-50%,-8px);pointer-events:none;" +
+        "display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;" +
+        "background:rgba(9,14,24,.86);color:#e0f2fe;border:1px solid rgba(34,211,238,.45);" +
+        "box-shadow:0 8px 22px rgba(0,0,0,.35);font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
+        "opacity:0;transition:opacity .25s ease,transform .25s ease;white-space:nowrap;",
+      '<span style="width:7px;height:7px;border-radius:99px;background:#22d3ee;box-shadow:0 0 8px #22d3ee;animation:oac-dot-pulse 1.4s ease-in-out infinite;"></span>' +
+        '<span>影策智能体正在操作</span>'
+    );
+    surfaceEl.appendChild(surfaceBadge);
+
+    // 交互盾：智能体操控期间挡住人类对页面的点击/滚轮；取消跟随（暂停）后才允许操作。
+    shieldEl = box("position:absolute;inset:0;display:none;pointer-events:auto;cursor:not-allowed;background:transparent;");
+    var blockUser = function (event) {
+      if (dockFollow) {
+        event.preventDefault();
+        event.stopPropagation();
+        hud("影策智能体正在操作；点底部「暂停」后可手动操作");
+      }
+    };
+    ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "wheel", "touchstart"].forEach(function (name) {
+      shieldEl.addEventListener(name, blockUser, { passive: false, capture: true });
+    });
 
     rippleLayer = box("position:absolute;inset:0;");
     cursorEl = box(
@@ -136,6 +350,7 @@ const SCRIPT = `(function () {
     if (followBtn) followBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       dockFollow = !dockFollow;
+      setInteractionLock(dockFollow && agentActive);
       followBtn.textContent = dockFollow ? "跟随中" : "已暂停";
       followBtn.style.borderColor = dockFollow ? "rgba(34,211,238,.5)" : "rgba(255,255,255,.25)";
       followBtn.style.background = dockFollow ? "rgba(34,211,238,.16)" : "rgba(255,255,255,.08)";
@@ -148,12 +363,59 @@ const SCRIPT = `(function () {
       if (dockSteps) dockSteps.style.display = dockCollapsed ? "none" : "";
       minBtn.textContent = dockCollapsed ? "展开" : "收起";
     });
+    shadow.appendChild(surfaceEl);
     shadow.appendChild(rippleLayer);
+    shadow.appendChild(shieldEl);
     shadow.appendChild(dockEl);
     shadow.appendChild(cursorEl);
     shadow.appendChild(hudEl);
     document.documentElement.appendChild(host);
     watchUserInput();
+  }
+
+  function markAgentActive() {
+    mount();
+    agentActive = true;
+    setInteractionLock(dockFollow);
+    if (!surfaceEl) return;
+    surfaceEl.style.opacity = "1";
+    if (surfaceBadge) {
+      surfaceBadge.style.opacity = "1";
+      surfaceBadge.style.transform = "translate(-50%,0)";
+    }
+    surfaceEl.style.animation = "oac-surface-breathe 2.6s ease-in-out infinite";
+    if (surfaceTimer) clearTimeout(surfaceTimer);
+    surfaceTimer = w.setTimeout(function () {
+      if (!surfaceEl) return;
+      surfaceEl.style.opacity = "0";
+      surfaceEl.style.animation = "";
+      if (surfaceBadge) {
+        surfaceBadge.style.opacity = "0";
+        surfaceBadge.style.transform = "translate(-50%,-8px)";
+      }
+    }, 9000);
+  }
+
+  function canControl() {
+    // 两个面各自独立开关：活动栏内嵌页 / 外部浏览器分别决定是否执行点击与定位。
+    return embedded ? controlPolicy.controlTab !== false : controlPolicy.controlExternal !== false;
+  }
+
+  function refreshPolicy() {
+    try {
+      fetch("/__canvas/agent/policy", { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          if (typeof data.controlTab === "boolean") controlPolicy.controlTab = data.controlTab;
+          if (typeof data.controlExternal === "boolean") controlPolicy.controlExternal = data.controlExternal;
+          if (data.viewers) {
+            viewerCounts.tab = Number(data.viewers.tab || 0);
+            viewerCounts.external = Number(data.viewers.external || 0);
+          }
+        })
+        .catch(function () {});
+    } catch (e) {}
   }
 
   function paint() {
@@ -224,6 +486,8 @@ const SCRIPT = `(function () {
   function watchUserInput() {
     var hide = function (event) {
       if (event && event.isTrusted === false) return; // 自己合成的事件不算用户
+      // 操控锁定（跟随中）时人类的移动不算「抢回控制」：光标继续保持可见并显示锁提示。
+      if (dockFollow && agentActive) return;
       userActiveUntil = Date.now() + 1600;
       if (cursorEl) cursorEl.style.opacity = "0";
       if (idleTimer) clearTimeout(idleTimer);
@@ -289,12 +553,13 @@ const SCRIPT = `(function () {
 
   function hud(text) {
     if (!hudEl) return;
-    if (dockText && dockFollow) dockText.textContent = text;
+    if (dockText) dockText.textContent = text;
+    if (dockSteps) dockSteps.textContent = stepCount > 0 ? "第 " + stepCount + " 步" : "";
     if (dockEl && dockEl.style.display === "none") {
       dockEl.style.display = "flex";
       w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
     }
-    hudEl.textContent = text;
+    if (dockFollow) hudEl.textContent = text;
     hudEl.style.opacity = "1";
     clearTimeout(hudTimer);
     hudTimer = w.setTimeout(function () {
@@ -385,11 +650,17 @@ const SCRIPT = `(function () {
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
     mount();
+    markAgentActive();
     var text = label(event);
-
     if (event.phase === "start") {
+      stepCount += 1;
+      if (!dockFollow) { hud(text); return; }
       var early = pointFor(event.nodeId);
-      if (early) moveTo(early.x, early.y);
+      if (early) {
+        if (!insideViewport(early)) runFit();
+        moveTo(early.x, early.y);
+        flash(event.nodeId);
+      }
       hud(text);
       return;
     }
@@ -401,20 +672,33 @@ const SCRIPT = `(function () {
       return;
     }
 
+    if (!dockFollow) { hud(text); return; }
     var point = pointFor(event.nodeId);
     if (!point) {
-      hud(text);
+      // 刚落地的节点可能不在当前视口：自动适应画布，让画面跟着操作记录变化。
+      runFit();
+      var deadline = Date.now() + 5000;
+      var waitPoint = function () {
+        var later = pointFor(event.nodeId);
+        if (later) { moveTo(later.x, later.y); hud(text); return; }
+        if (Date.now() < deadline) w.setTimeout(waitPoint, 220);
+        else hud(text);
+      };
+      w.setTimeout(waitPoint, 320);
       return;
     }
+    if (!insideViewport(point)) runFit();
     moveTo(point.x, point.y);
     hud(text);
-    if (reduced) {
-      ripple(point.x, point.y, event.ok);
-    } else {
-      w.setTimeout(function () {
-        ripple(point.x, point.y, event.ok);
-      }, 150);
-    }
+    w.setTimeout(function () {
+      var fresh = pointFor(event.nodeId) || point;
+      moveTo(fresh.x, fresh.y);
+      // 业务写入没有鼠标点击：到达节点时做一次按下回弹 + 涟漪 + 节点高亮，
+      // 让用户看到「智能体在这里动了一下」，而不是只有底部文字在变。
+      pressCursor();
+      flash(event.nodeId);
+      ripple(fresh.x, fresh.y, event.ok);
+    }, 380);
   }
 
   // 按可见文字找一个可点元素：优先精确匹配、最内层、可见且可接收指针的元素。
@@ -473,7 +757,11 @@ const SCRIPT = `(function () {
    */
   function resolveClickPoint(spec) {
     var node = null;
-    if (spec.selector) {
+    if (spec.ref) {
+      node = snapshotNodes[String(spec.ref)] || null;
+      if (node && !document.body.contains(node)) node = null;
+    }
+    if (!node && spec.selector) {
       try {
         var matches = document.querySelectorAll(String(spec.selector));
         for (var m = 0; m < matches.length; m += 1) {
@@ -497,7 +785,7 @@ const SCRIPT = `(function () {
     }
 
     function hitsTarget(x, y, target) {
-      var el = document.elementFromPoint(x, y);
+      var el = hitTest(x, y);
       if (!el) return null;
       if (!target) return el;
       if (el === target || target.contains(el) || el.contains(target)) return el;
@@ -520,11 +808,11 @@ const SCRIPT = `(function () {
       // 全被遮挡：退回中心点与元素本身（可能被别的组件覆盖，但坐标仍指对位置）。
       return { x: point.x, y: point.y, node: node, anchor: node };
     }
-    return { x: point.x, y: point.y, node: document.elementFromPoint(point.x, point.y) };
+    return { x: point.x, y: point.y, node: hitTest(point.x, point.y) };
   }
 
   function dispatchClick(point, node) {
-    var hit = document.elementFromPoint(point.x, point.y);
+    var hit = hitTest(point.x, point.y);
     var target = hit || node;
     if (!target) return;
     var base = { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, button: 0 };
@@ -592,9 +880,42 @@ const SCRIPT = `(function () {
     return point.x > 40 && point.y > 40 && point.x < w.innerWidth - 40 && point.y < w.innerHeight - 40;
   }
 
-  function runCommand(command) {
+  function runFit() {
+    // 画布自带「适应画布」快捷键 Ctrl/Cmd+2：写完一批节点后如果视口还停在原处，
+    // 用户会以为画布是空的/打不开。合成键盘事件触发，兜底点界面上的「适应画布」按钮。
+    var sendKey = function (target, type, mod) {
+      try {
+        target.dispatchEvent(
+          new w.KeyboardEvent(type, {
+            key: "2",
+            code: "Digit2",
+            keyCode: 50,
+            which: 50,
+            ctrlKey: mod === "ctrl",
+            metaKey: mod === "meta",
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      } catch (e) {}
+    };
+    var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
+    var targets = [w, document];
+    for (var ti = 0; ti < targets.length; ti += 1) {
+      for (var mi = 0; mi < mods.length; mi += 1) {
+        sendKey(targets[ti], "keydown", mods[mi]);
+        sendKey(targets[ti], "keyup", mods[mi]);
+      }
+    }
+    var fitButton = findByText("适应画布") || findByText("适应");
+    if (fitButton && typeof fitButton.click === "function") fitButton.click();
+  }
+
+  function runCommand(command, commandId) {
     if (!command || typeof command.type !== "string") return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
+    if ((command.type === "click" || command.type === "focus") && !canControl()) return;
+    markAgentActive();
     if (command.type === "toast") {
       mount();
       hud(String(command.text || ""));
@@ -602,39 +923,53 @@ const SCRIPT = `(function () {
     }
 
     if (command.type === "fit") {
-      // 画布自带「适应画布」快捷键 Ctrl/Cmd+2。用合成的键盘事件触发它：
-      // 写完一批节点后如果视口还停在原处，用户会以为画布是空的/打不开。
-      var sendKey = function (target, type, mod) {
-        try {
-          target.dispatchEvent(
-            new w.KeyboardEvent(type, {
-              key: "2",
-              code: "Digit2",
-              keyCode: 50,
-              which: 50,
-              ctrlKey: mod === "ctrl",
-              metaKey: mod === "meta",
-              bubbles: true,
-              cancelable: true,
-            })
-          );
-        } catch (e) {}
-      };
-      var mods = w.navigator && /Mac/i.test(w.navigator.platform || "") ? ["meta", "ctrl"] : ["ctrl", "meta"];
-      var targets = [w, document];
-      for (var ti = 0; ti < targets.length; ti += 1) {
-        for (var mi = 0; mi < mods.length; mi += 1) {
-          sendKey(targets[ti], "keydown", mods[mi]);
-          sendKey(targets[ti], "keyup", mods[mi]);
+      if (!canControl()) return;
+      runFit();
+      postResult(commandId, { ok: true });
+      return;
+    }
+
+    if (command.type === "snapshot") {
+      var snap = collectInteractive();
+      postResult(commandId, { ok: true, ...snap });
+      return;
+    }
+
+    if (command.type === "wait") {
+      var timeoutMs = Math.max(200, Math.min(30000, Number(command.timeoutMs) || 3000));
+      var deadline = Date.now() + timeoutMs;
+      var pollWait = function () {
+        var check = waitCondition(command);
+        if (check.satisfied) {
+          postResult(commandId, { ok: true, matched: check.matched });
+          return;
         }
-      }
-      // 兜底：找不到快捷键就点缩放栏里的「适应画布」按钮。
-      var fitButton = findByText("适应画布") || findByText("适应");
-      if (fitButton && typeof fitButton.click === "function") fitButton.click();
+        if (Date.now() >= deadline) {
+          postResult(commandId, { ok: true, matched: check.matched, satisfied: false, timeout: true });
+          return;
+        }
+        w.setTimeout(pollWait, 150);
+      };
+      pollWait();
+      return;
+    }
+
+    if (command.type === "scroll") {
+      if (!canControl()) return;
+      markAgentActive();
+      postResult(commandId, doScroll(command));
+      return;
+    }
+
+    if (command.type === "keyboard") {
+      if (!canControl()) return;
+      markAgentActive();
+      postResult(commandId, doKeyboard(command));
       return;
     }
 
     if (command.type === "click") {
+      stepCount += 1;
       pressCursor();
       mount();
       // 用户自己正握着鼠标时不抢：等他停手那一刻再点，否则两个指针互相打架。
@@ -665,7 +1000,12 @@ const SCRIPT = `(function () {
           pressCursor();
           dispatchClick(resolved, resolved.node);
           ripple(resolved.x, resolved.y, true);
-          hud(command.label || ("点击 " + (command.text || command.selector || "坐标")));
+          hud(command.label || ("点击 " + (command.text || command.selector || command.ref || "坐标")));
+          postResult(commandId, {
+            ok: true,
+            point: { x: resolved.x, y: resolved.y },
+            target: resolved.anchor ? elementLabelOf(resolved.anchor) : "",
+          });
         }, delay);
       };
       var wait = Math.max(0, userActiveUntil - Date.now());
@@ -692,7 +1032,7 @@ const SCRIPT = `(function () {
         // 画布是 transform 视口，这一步通常无效，但代价为零，有滚动容器时能省一次手动平移。
         try { node.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" }); } catch (e) {}
       }
-      if (!insideViewport(point)) edgeIndicator(point);
+      if (!insideViewport(point)) { runFit(); }
       moveTo(point.x, point.y);
       flash(command.nodeId);
       w.setTimeout(function () { ripple(point.x, point.y, true); }, reduced ? 30 : moveDuration + 40);
@@ -748,7 +1088,9 @@ const SCRIPT = `(function () {
       hud("这个页面由画布自己打开，光标不可用");
       return;
     }
-    var source = new w.EventSource("/__canvas/agent/events");
+    refreshPolicy();
+    setInterval(refreshPolicy, 2000);
+    var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
       failures = 0;
@@ -767,9 +1109,10 @@ const SCRIPT = `(function () {
         return;
       }
       if (payload && payload.type === "command") {
-        runCommand(payload.command);
+        runCommand(payload.command, payload.id);
         return;
       }
+      if (payload && payload.type === "activity" && payload.replay === true) return;
       apply(payload);
     };
     // 断线由 EventSource 自己重连，这里不留定时器，也不在重连时清掉已有光标。

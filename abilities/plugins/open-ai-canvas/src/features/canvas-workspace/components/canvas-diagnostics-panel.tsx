@@ -43,7 +43,7 @@ export function CanvasDiagnosticsPanel({
 	const reason = state.messageKey ? t(state.messageKey) : undefined;
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-5">
 			{failed || state.featuresError === "loginRequired" ? (
 				<section>
 					<SectionHeading title={t("diag.actionsTitle")} status={t(`status.${state.phase}`)} />
@@ -91,7 +91,7 @@ export function CanvasDiagnosticsPanel({
 					<SettingRow title={t("diag.tools")}>
 						<MetricPill value={state.tools ? state.tools.length : "—"} tone="muted" />
 					</SettingRow>
-					<SettingRow title={t("action.copyDiagnostics")} description={state.detail ?? undefined}>
+					<SettingRow title={t("diag.copyTitle")} description={state.detail ?? undefined}>
 						<CopyButton
 							text={() => diagnosticsText(state)}
 							label={t("action.copyDiagnostics")}
@@ -106,17 +106,17 @@ export function CanvasDiagnosticsPanel({
 			<section>
 				<SectionHeading title={t("diag.actionsTitle")} hint={t("diag.actionsDescription")} />
 				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
-					<SettingRow title={t("action.reloadAll")} description={t("diag.actionsDescription")}>
+					<SettingRow title={t("action.reloadAll")}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.reloadAll()}>
 							{t("action.reloadAll")}
 						</Button>
 					</SettingRow>
-					<SettingRow title={t("action.restart")} description={t("diag.actionsDescription")}>
+					<SettingRow title={t("action.restart")}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.restart()}>
 							{t("action.restart")}
 						</Button>
 					</SettingRow>
-					<SettingRow title={t("action.stop")} description={t("action.clearResidueHint")}>
+					<SettingRow title={t("action.stop")}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.stop()}>
 							{t("action.stop")}
 						</Button>

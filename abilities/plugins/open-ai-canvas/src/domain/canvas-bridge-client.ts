@@ -83,8 +83,14 @@ function codeOf(body: unknown): string {
  */
 export function bridgeFailure(status: number, body: unknown): BridgeError {
   const code = codeOf(body);
+  // 401/403 一律按「画布会话失效，需要重新登录」处理，不把裸状态码丢给用户。
+  if (status === 401 || status === 403 || code === "canvas-login-required") {
+    return new BridgeError(
+      "canvas-login-required",
+      messageOf(body) || "canvas session expired — open the canvas and sign in again",
+    );
+  }
   const message = messageOf(body) || `bridge returned ${status}`;
-  if (code === "canvas-login-required") return new BridgeError("canvas-login-required", message);
   if (code === "canvas-unreachable") return new BridgeError("canvas-unreachable", message);
   if (code === "canvas-task-rejected") return new BridgeError("canvas-task-rejected", message);
   if (code === "canvas-channel-write-failed") return new BridgeError("canvas-channel-write-failed", message);

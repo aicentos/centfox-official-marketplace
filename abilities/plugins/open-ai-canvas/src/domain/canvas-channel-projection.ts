@@ -180,7 +180,7 @@ export function classifyProjection(
   raw: unknown,
   channelId: string,
   wanted: string[],
-  capability: "text" | "image" = "text",
+  capability: "text" | "image" | "video" = "text",
 ): ProjectionReport {
   const channel = channelsOf(raw).find((item) => text(item.id) === channelId);
   if (!channel) return { channelFound: false, usable: [], blocked: [], missing: [...wanted] };
@@ -287,22 +287,32 @@ export function splitMediaModelKey(value: string): { providerId: string; modelId
  * 用 provider 自己做 modelId——宿主的 submit 接受这种写法。视频暂不投影（见 ）：
  * 时长/分辨率/操作集合的校验面比图片大，没验证过就不写进画布造成"点了必然失败"的条目。
  */
-export function selectHostImageModels(
+export function selectHostMediaModels(
   providers: ReadonlyArray<{
     id: string;
     displayName?: string;
     capabilities?: ReadonlyArray<{
       operation?: string;
       kind?: string;
-      models?: ReadonlyArray<{ id?: string; displayName?: string; modes?: readonly string[]; aspectRatios?: readonly string[] }>;
+      aspectRatios?: readonly string[];
+      resolutions?: readonly string[];
+      durationsSeconds?: readonly number[];
+      models?: ReadonlyArray<{
+        id?: string;
+        displayName?: string;
+        modes?: readonly string[];
+        aspectRatios?: readonly string[];
+        resolutions?: readonly string[];
+      }>;
     }>;
   }>,
+  kind: "image" | "video" = "image",
 ): HostImageModel[] {
   const selected: HostImageModel[] = [];
   const seen = new Set<string>();
   for (const provider of providers) {
     for (const capability of provider.capabilities ?? []) {
-      if (capability.operation !== "generate" || capability.kind !== "image") continue;
+      if (capability.operation !== "generate" || capability.kind !== kind) continue;
       const models = Array.isArray(capability.models) && capability.models.length > 0 ? capability.models : [null];
       for (const model of models) {
         const modelId = model?.id ?? provider.id;
@@ -314,12 +324,20 @@ export function selectHostImageModels(
           providerId: provider.id,
           modelId,
           displayName: model?.displayName ?? provider.displayName ?? modelId,
-          aspectRatios: Array.isArray(model?.aspectRatios) ? model.aspectRatios : [],
+          aspectRatios: Array.isArray(model?.aspectRatios)
+            ? model.aspectRatios
+            : Array.isArray(capability.aspectRatios)
+              ? capability.aspectRatios
+              : [],
         });
       }
     }
   }
   return selected;
+}
+
+export function selectHostImageModels(providers: Parameters<typeof selectHostMediaModels>[0]): HostImageModel[] {
+  return selectHostMediaModels(providers, "image");
 }
 
 /**
@@ -359,5 +377,94 @@ export function bridgeImageChannelModelPayload(model: HostImageModel): BridgeIma
     unitPriceMicrocredits: 0,
     priceConfigured: true,
     capabilityConfig: imageCapabilityConfig(model),
+  };
+}
+
+
+// --- 宿主视频模型写入画布视频渠道 ---
+
+export const BRIDGE_VIDEO_CHANNEL_NAME = `${BRIDGE_CHANNEL_PREFIX}host-video`;
+export const BRIDGE_VIDEO_PROTOCOL = "newapi";
+
+export interface BridgeVideoChannelModelPayload {
+  modelKey: string;
+  providerModelKey: string;
+  displayName: string;
+  channelLabel: string;
+  capability: "video";
+  protocol: string;
+  enabled: boolean;
+  billingMode: "fixed_request";
+  unitPriceMicrocredits: number;
+  priceConfigured: boolean;
+  capabilityConfig: {
+    version: number;
+    video: {
+      references: {
+        promptMaxChars: number;
+        minImages: number;
+        maxImages: number;
+        maxImageBytes: number;
+        maxVideos: number;
+        maxVideoBytes: number;
+        maxAudios: number;
+        maxAudioBytes: number;
+      };
+      durationSupported: boolean;
+      ratios: string[];
+      defaultRatio: string;
+      resolutions: string[];
+      defaultResolution: string;
+      generateAudio: { supported: boolean; default: boolean };
+      watermark: { supported: boolean; default: boolean };
+      operations: string[];
+      defaultOperation: string;
+    };
+  };
+}
+
+/** 视频能力配置的最小合规形状：默认比例必须属于可选值、至少一个生成模式。 */
+export function videoCapabilityConfig(model: Pick<HostImageModel, "aspectRatios">) {
+  const ratios = model.aspectRatios.filter((ratio) => /^\d+:\d+$/.test(ratio));
+  const defaultRatio = ratios.includes("16:9") ? "16:9" : (ratios[0] ?? "16:9");
+  return {
+    version: 1,
+    video: {
+      references: {
+        promptMaxChars: 32_000,
+        minImages: 0,
+        maxImages: 0,
+        maxImageBytes: 0,
+        maxVideos: 0,
+        maxVideoBytes: 0,
+        maxAudios: 0,
+        maxAudioBytes: 0,
+      },
+      durationSupported: false,
+      ratios: ratios.length > 0 ? ratios : ["16:9"],
+      defaultRatio,
+      resolutions: [] as string[],
+      defaultResolution: "",
+      generateAudio: { supported: false, default: false },
+      watermark: { supported: false, default: false },
+      operations: ["text_to_video"],
+      defaultOperation: "text_to_video",
+    },
+  };
+}
+
+export function bridgeVideoChannelModelPayload(model: HostImageModel): BridgeVideoChannelModelPayload {
+  return {
+    modelKey: model.modelKey,
+    providerModelKey: model.modelKey,
+    displayName: model.displayName,
+    channelLabel: BRIDGE_CHANNEL_LABEL,
+    capability: "video",
+    protocol: BRIDGE_VIDEO_PROTOCOL,
+    enabled: true,
+    billingMode: "fixed_request",
+    unitPriceMicrocredits: 0,
+    priceConfigured: true,
+    capabilityConfig: videoCapabilityConfig(model),
   };
 }

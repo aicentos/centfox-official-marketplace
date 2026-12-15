@@ -21,9 +21,11 @@ interface CanvasSettings {
 	panelWidth?: number;
 	/** 用户是否已经用过画布 tab：用过就保持上栏，不再每次激活都撤下。 */
 	tabPinned?: boolean;
+	/** 是否允许智能体同时操控活动栏内嵌页与外部浏览器页面（默认开）。 */
+	controlBoth?: boolean;
 }
 
-let settings: CanvasSettings = { externalBrowser: false };
+let settings: CanvasSettings = { externalBrowser: false, controlBoth: true };
 let storage: Pick<PluginContext["storage"], "readFile" | "writeFile"> | null = null;
 
 /** 激活时接线一次：读回上次的选择。失败不抛——开关回落默认值即可用。 */
@@ -39,6 +41,7 @@ export async function loadCanvasSettings(ctx: PluginContext): Promise<void> {
 				? { panelWidth: parsed.panelWidth }
 				: {}),
 			...(parsed.tabPinned === true ? { tabPinned: true } : {}),
+			controlBoth: parsed.controlBoth !== false,
 		};
 	} catch {
 		// 存储不可用或文件损坏：保持默认，不阻断激活。
@@ -47,6 +50,13 @@ export async function loadCanvasSettings(ctx: PluginContext): Promise<void> {
 
 export function getCanvasSettings(): CanvasSettings {
 	return settings;
+}
+
+/** 记住「智能体是否同时操控内嵌页与外部浏览器」并落盘；返回新值。 */
+export function rememberAgentControlBoth(value: boolean): boolean {
+	settings = { ...settings, controlBoth: value };
+	void storage?.writeFile(FILE, JSON.stringify(settings), "utf8").catch(() => undefined);
+	return value;
 }
 
 // 设置只有一个读者：打开面板时同步读一次（getCanvasSettings）。没有订阅者，
