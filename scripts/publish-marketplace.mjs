@@ -68,8 +68,8 @@ export async function publishMarketplace({ root, directory, gh = (...args) => ex
   readRemote ??= branch => git('ls-remote', 'origin', `refs/heads/${branch}`).split(/\s/)[0] || null;
   push ??= commit => git('push', 'origin', `${commit}:refs/heads/${settings.distributionBranch}`);
   const publication = readJson(join(directory, 'publication.json'));
-  const source = readJson(join(root, '.astravia/marketplace.source.json'));
-  const catalogPath = join(directory, 'site/.astravia/marketplace.json');
+  const source = readJson(join(root, '.centfox/marketplace.source.json'));
+  const catalogPath = join(directory, 'site/.centfox/marketplace.json');
   const catalog = readJson(catalogPath);
   if (source.repository !== catalog.repository || git('rev-parse', 'HEAD') !== publication.sourceSha || publication.sourceBranch !== settings.sourceBranch || publication.distributionBranch !== settings.distributionBranch) throw new Error('Candidate source identity differs');
   const repository = new URL(source.repository).pathname.slice(1);
@@ -140,7 +140,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const { verifyMarketplacePublication } = await import(pathToFileURL(join(tooling, 'scripts/release/check-plugin-marketplace-publication.mjs')).href);
   const settings = publicationSettings(root);
   publishMarketplace({ root, directory, verify: (dir, remote) => remote
-    ? verifyMarketplacePublication(readJson(join(dir, 'site/.astravia/marketplace.json')), {
+    ? verifyMarketplacePublication(readJson(join(dir, 'site/.centfox/marketplace.json')), {
       token: process.env.GITHUB_TOKEN,
       candidateAppCommits: settings.candidateAppCommits,
       // The promotion gate makes a dozen api.github.com calls in a row; one reset must not
