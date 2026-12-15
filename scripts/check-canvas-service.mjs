@@ -65,7 +65,7 @@ if (live.length > 0) {
 } else {
 	console.log("结论：四个稳定端口都没有健康应答 —— 服务确实没起来。");
 	console.log("下一步：看主进程日志里 open-ai-canvas 的第一条错误，以及");
-	console.log("  ~/.astravia/plugin-services/open-ai-canvas/open-ai-canvas/data/runtime/<版本>/");
+	console.log("  ~/.centfox/plugin-services/open-ai-canvas/open-ai-canvas/data/runtime/<版本>/");
 	console.log("是否已经解压出 yingce-backend.exe（缺它说明 payload 没下载完）。");
 }
 process.exit(live.length > 0 ? 0 : 1);
