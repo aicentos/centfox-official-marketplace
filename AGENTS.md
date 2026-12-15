@@ -6,7 +6,7 @@
 
 ## 静态市场发布规则
 
-本仓库采用 Helm 静态包仓库模式。`main` 是源码分支，事实源是 `.astravia/marketplace.source.json`；CI 在 `gh-pages` 生成 `.astravia/marketplace.json`。源码不保存制品索引，也不手工维护 marketplaceVersion。
+本仓库采用 Helm 静态包仓库模式。`main` 是源码分支，事实源是 `.centfox/marketplace.source.json`；CI 在 `gh-pages` 生成 `.centfox/marketplace.json`。源码不保存制品索引，也不手工维护 marketplaceVersion。
 
 - 修改前运行 git status，保留已有改动。没有用户授权不得提交或推送。
 - 通过以 `main` 为基准分支的普通源码 PR 审核代码及能力版本。合入后 CI 发布新版本，不能自动合并源码 PR。
@@ -27,7 +27,7 @@
 2. 建包目录：`abilities/skills/<slug>/`、`abilities/mcp/<slug>/`、`abilities/plugins/<slug>/`、`abilities/bundles/<slug>/`（注意 mcp 目录没有复数 s）
 3. 写包内文件（见「各类型包规范」）
 4. 写展示层 `ability.json`（可选 `detail.json`、`assets/`）
-5. 需要独立展示时在 `.astravia/marketplace.source.json` 的 `abilities[]` 注册；仅 bundle 成员则在 bundle 中写包路径引用
+5. 需要独立展示时在 `.centfox/marketplace.source.json` 的 `abilities[]` 注册；仅 bundle 成员则在 bundle 中写包路径引用
 6. 准备发布运行内容时提升能力版本，普通源码 PR 审核通过后由 CI 自动发布
 7. 执行源码与发布工具测试；用户要求提交时再核对暂存内容
 
@@ -51,7 +51,7 @@ SDK 手册随 `@astravia-org/plugin-sdk` 装进各插件自己的 `node_modules`
 > 现状：全仓插件统一钉 `@astravia-org/plugin-sdk@^0.3.13`、`plugin-cli@^0.1.7`、
 > `plugin-vite@^0.2.4`；用到宿主设计系统的插件另钉 `@astravia-org/ui@^0.1.0` 与
 > `@astravia-org/theme-ui@^0.1.1`。三个包都从仓库内的 `.tooling/open-astravia` 以 junction
-> 链接（锁文件里记作 `link: true` 的相对路径），CI 按 `.astravia/publish.json` 的
+> 链接（锁文件里记作 `link: true` 的相对路径），CI 按 `.centfox/publish.json` 的
 > `toolingCommit` 检出同一份源码。手册随包发布，`astravia-plugin-cli docs` 可直接用。
 >
 > 本地首次装依赖：仓库根没有 `node_modules`，PATH 上的 `npm` 可能属于 Astravia 自带运行时
@@ -73,7 +73,7 @@ npx @astravia-org/plugin-cli init --id <slug> --name "<Display Name>" abilities/
 ## 目录结构
 
 ```text
-.astravia/marketplace.source.json
+.centfox/marketplace.source.json
 abilities/skills/<slug>/SKILL.md
 abilities/mcp/<slug>/mcp.json
 abilities/plugins/<slug>/plugin.json
@@ -94,7 +94,7 @@ abilities/<type>/<slug>/assets/
 
 ## 源码配置
 
-.astravia/marketplace.source.json 包含 schemaVersion: 3、name、displayName、repository、minAppVersion 与 abilities。
+.centfox/marketplace.source.json 包含 schemaVersion: 3、name、displayName、repository、minAppVersion 与 abilities。
 每个插件条目额外声明 minAppVersion，不填写 releases。普通条目字段和各类型身份合同如下。
 源码版本可领先于 gh-pages 中已发布版本；每个能力版本独立发布。configVersion 只标识配置结构。
 
@@ -347,7 +347,7 @@ bundle 只是一个可勾选安装的集合，自己没有可执行内容：
     "format": "blocks",
     "path": "detail.json",
     "fallback": "README.md",
-    "meta": [{ "key": "repository", "value": "https://github.com/maomaochong-ai/astravia-official-marketplace" }],
+    "meta": [{ "key": "repository", "value": "https://github.com/aicentos/centfox-official-marketplace" }],
     "i18n": { "zh": { "path": "detail.zh.json" } }
   }
 }
@@ -385,7 +385,7 @@ bundle 只是一个可勾选安装的集合，自己没有可执行内容：
 
 卡片、分组和正文都要写：
 
-1. **目录卡片**（名称 / 简介 / 标签）—— 独立条目在 `.astravia/marketplace.source.json` 中，仅 bundle 成员在包内 `ability.json` 中：
+1. **目录卡片**（名称 / 简介 / 标签）—— 独立条目在 `.centfox/marketplace.source.json` 中，仅 bundle 成员在包内 `ability.json` 中：
 
    ```json
    {
@@ -431,7 +431,7 @@ bundle 只是一个可勾选安装的集合，自己没有可执行内容：
 | 仓库归档下载 | ≤ 25 MB |
 | 解压后总大小 | ≤ 100 MB |
 | 归档条目数 | ≤ 10000 |
-| `.astravia/marketplace.source.json` | ≤ 2 MB |
+| `.centfox/marketplace.source.json` | ≤ 2 MB |
 | 单个 `ability.json` | ≤ 64 KB |
 | 单个 detail 文件 | ≤ 512 KB |
 | 单个图片资源 | ≤ 8 MB |
