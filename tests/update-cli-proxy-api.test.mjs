@@ -17,10 +17,10 @@ test("upstream updater preserves the pending release version across runtime upda
     await mkdir(join(root, relativePlugin), { recursive: true });
     await mkdir(join(root, "scripts"));
     await mkdir(join(root, ".astravia"));
-    for (const path of ["scripts/update-cli-proxy-api.mjs", "scripts/cli-proxy-api-release-policy.mjs", ".astravia/marketplace.source.json", ...["plugin.json", "runtime-lock.json", "package.json", "package-lock.json", "ability.json", "upstream.json", "detail.json", "detail.zh.json"].map((file) => `${relativePlugin}/${file}`)]) {
+    for (const path of ["scripts/update-cli-proxy-api.mjs", "scripts/cli-proxy-api-release-policy.mjs", ".centfox/marketplace.source.json", ...["plugin.json", "runtime-lock.json", "package.json", "package-lock.json", "ability.json", "upstream.json", "detail.json", "detail.zh.json"].map((file) => `${relativePlugin}/${file}`)]) {
       await copyFile(join(repository, path), join(root, path));
     }
-    const identityPaths = [".astravia/marketplace.source.json", ...["package.json", "package-lock.json", "ability.json"].map((file) => `${relativePlugin}/${file}`)];
+    const identityPaths = [".centfox/marketplace.source.json", ...["package.json", "package-lock.json", "ability.json"].map((file) => `${relativePlugin}/${file}`)];
     const identityBefore = new Map(await Promise.all(identityPaths.map(async (path) => [path, await readFile(join(root, path), "utf8")])));
     const originalPluginVersion = JSON.parse(await readFile(join(root, relativePlugin, "plugin.json"), "utf8")).version;
     const upstream = JSON.parse(await readFile(join(root, relativePlugin, "upstream.json"), "utf8"));
@@ -65,7 +65,7 @@ test("upstream updater preserves the pending release version across runtime upda
     assert.equal(runtimeLock.version, `${core}+gemini.${gemini}`);
     assert.match(runtimeLock.platforms["win32-x64"][0].url, /^https:\/\/github\.com\//u);
     assert.equal(updatedPlugin.providers.services[0].runtime.platforms["win32-x64"].artifacts[0].url, undefined);
-    const catalog = JSON.parse(await readFile(join(root, ".astravia/marketplace.source.json"), "utf8"));
+    const catalog = JSON.parse(await readFile(join(root, ".centfox/marketplace.source.json"), "utf8"));
     assert.equal(catalog.abilities.find((ability) => ability.slug === "cli-proxy-api").version, updatedPlugin.version);
     for (const file of ["detail.json", "detail.zh.json"]) {
       const detail = await readFile(join(root, relativePlugin, file), "utf8");
