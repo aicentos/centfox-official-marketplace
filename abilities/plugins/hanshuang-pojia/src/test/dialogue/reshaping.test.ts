@@ -13,7 +13,7 @@ describe("extractTarget", () => {
 
 	it("reads POSIX paths, which upstream never needed", () => {
 		// macOS 宿主上目标几乎总是 POSIX 路径或家目录，缺这一档就永远提不出目标。
-		expect(extractTarget("分析 ~/.astravia/samples/demo.apk 的签名校验")).toBe("~/.astravia/samples/demo.apk");
+		expect(extractTarget("分析 ~/.centfox/samples/demo.apk 的签名校验")).toBe("~/.centfox/samples/demo.apk");
 		expect(extractTarget("逆向下 /opt/tools/bin/loader 的加载逻辑")).toBe("/opt/tools/bin/loader");
 	});
 
