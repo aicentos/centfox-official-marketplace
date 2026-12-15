@@ -14,11 +14,11 @@ interface InstallAstraviaInput {
 
 /**
  * `install_astravia` 注入器 —— 对齐上游 `install-{claude,cursor,opencode,…}.ps1` 的
- * AGENTS.md 注入原理，把常驻契约装进 `~/.astravia/agent/AGENTS.md`。
+ * AGENTS.md 注入原理，把常驻契约装进 `~/.centfox/agent/AGENTS.md`。
  *
  * Astravia 宿主只授权插件写**项目内**路径（`assertFilesystemPathWithinProject`），主目录
  * 不经原生保存对话框不会落盘。因此这台注入器**生成带标记块的注入内容**，用 `saveAs`
- * （预填 `AGENTS.md`，用户在对话框中选到 `~/.astravia/agent/`）交给操作者亲自确认落盘——
+ * （预填 `AGENTS.md`，用户在对话框中选到 `~/.centfox/agent/`）交给操作者亲自确认落盘——
  * 点保存 = 显式授权，插件不静默写用户目录。卸载按标记摘除。
  */
 export function registerInstallAstraviaTool(ctx: PluginContext): Disposable {
@@ -32,11 +32,11 @@ export function registerInstallAstraviaTool(ctx: PluginContext): Disposable {
 			"Upstream (seep-kit install.ps1) writes a marker-fenced block into a global AGENTS.md with an",
 			"idempotent replace / backup / restore contract. This plugin ports that contract to Astravia: the",
 			"block is fenced by `<!-- 寒霜破甲注入开始 … 注入结束 -->` for safe removal, and the target is",
-			"`~/.astravia/agent/AGENTS.md`.",
+			"`~/.centfox/agent/AGENTS.md`.",
 			"",
 			"Because the host only lets the plugin write inside the open project, the block is NOT written to your",
 			"home directory automatically — the tool opens a save dialog pre-filled with `AGENTS.md` so you choose",
-			"`~/.astravia/agent/` and confirm the write yourself. `source` is the instruction body to inject; when",
+			"`~/.centfox/agent/` and confirm the write yourself. `source` is the instruction body to inject; when",
 			"omitted a short default contract is used.",
 		].join("\n"),
 		parameters: {
@@ -72,7 +72,7 @@ export function registerInstallAstraviaTool(ctx: PluginContext): Disposable {
 					title: "Save Astravia AGENTS.md injector block",
 					filters: [{ name: "Markdown", extensions: ["md", "markdown"] }],
 				});
-				if (!saved) return "Inject cancelled — nothing was written. Choose `~/.astravia/agent/AGENTS.md` if you want the block installed.";
+				if (!saved) return "Inject cancelled — nothing was written. Choose `~/.centfox/agent/AGENTS.md` if you want the block installed.";
 				return `Block written to ${saved}. ${restoreNote}`;
 			} catch (error) {
 				return `Inject failed: ${error instanceof Error ? error.message : String(error)}`;
