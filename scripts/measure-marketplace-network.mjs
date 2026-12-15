@@ -146,7 +146,7 @@ function archiveUrl(repository, ref) {
 }
 
 async function loadIndex(repository, ref) {
-	const response = await fetchWithDeadline(rawContentsUrl(repository, ref, ".astravia/marketplace.json"), {
+	const response = await fetchWithDeadline(rawContentsUrl(repository, ref, ".centfox/marketplace.json"), {
 		headers: { Accept: "application/vnd.github.raw", "User-Agent": "Astravia-Desktop" },
 	});
 	if (!response.ok) throw new Error(`Index HTTP ${response.status}`);
@@ -167,7 +167,7 @@ function latestArtifacts(manifest) {
 }
 
 async function main() {
-	const source = JSON.parse(await readFile(join(ROOT, ".astravia/marketplace.source.json"), "utf-8"));
+	const source = JSON.parse(await readFile(join(ROOT, ".centfox/marketplace.source.json"), "utf-8"));
 	const repository = source.repository?.replace(/\/$/, "");
 	const ref = "gh-pages";
 	if (!repository) throw new Error("marketplace.source.json 缺少 repository");
