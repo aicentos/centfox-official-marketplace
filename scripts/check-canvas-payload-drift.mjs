@@ -19,7 +19,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const MANIFEST_URL =
-	"https://github.com/maomaochong-ai/astravia-official-marketplace/releases/download/plugin-open-ai-canvas-payloads/payload-manifest.json";
+	"https://github.com/aicentos/centfox-official-marketplace/releases/download/plugin-open-ai-canvas-payloads/payload-manifest.json";
 const SIDEBAR_FILE = "web/src/components/layout/workspace-sidebar-nav.tsx";
 
 function option(name) {
@@ -47,7 +47,7 @@ async function readManifest() {
 				"download",
 				"plugin-open-ai-canvas-payloads",
 				"--repo",
-				"maomaochong-ai/astravia-official-marketplace",
+				"aicentos/centfox-official-marketplace",
 				"--pattern",
 				"payload-manifest.json",
 				"--output",
