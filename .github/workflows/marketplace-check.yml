@@ -2,7 +2,7 @@ name: Marketplace checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [centfox]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
       # 于是任何需要重新构建的插件都会以「Cannot find module」失败。顺序与 publish 工作流一致。
       - name: Resolve publication tool revision
         id: tooling
-        run: echo "commit=$(node -p 'require("./.astravia/publish.json").toolingCommit')" >> "$GITHUB_OUTPUT"
+        run: echo "commit=$(node -p 'require("./.centfox/publish.json").toolingCommit')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
           repository: maomaochong-ai/open-astravia
