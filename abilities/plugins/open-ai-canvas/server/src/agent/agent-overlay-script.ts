@@ -65,7 +65,7 @@ const SCRIPT = `(function () {
   // 外部浏览器打开同一个外壳页时只有两层。用 parent !== top 区分，而不是只看 !== top。
   var embedded = false;
   try { embedded = w.self !== w.top && w.parent !== w.top; } catch (e) { embedded = true; }
-  var controlPolicy = { controlBoth: true };
+  var controlPolicy = { controlTab: true, controlExternal: true };
   var viewerCounts = { tab: 0, external: 0 };
   var surfaceEl = null;
   var surfaceBadge = null;
@@ -397,10 +397,8 @@ const SCRIPT = `(function () {
   }
 
   function canControl() {
-    if (controlPolicy.controlBoth) return true;
-    if (embedded) return true;
-    // 仅内嵌页操控时，如果活动栏页在线就只由它执行，避免外部浏览器重复点击；没有内嵌页时外部仍可操控。
-    return viewerCounts.tab === 0;
+    // 两个面各自独立开关：活动栏内嵌页 / 外部浏览器分别决定是否执行点击与定位。
+    return embedded ? controlPolicy.controlTab !== false : controlPolicy.controlExternal !== false;
   }
 
   function refreshPolicy() {
@@ -409,7 +407,8 @@ const SCRIPT = `(function () {
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           if (!data) return;
-          if (typeof data.controlBoth === "boolean") controlPolicy.controlBoth = data.controlBoth;
+          if (typeof data.controlTab === "boolean") controlPolicy.controlTab = data.controlTab;
+          if (typeof data.controlExternal === "boolean") controlPolicy.controlExternal = data.controlExternal;
           if (data.viewers) {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);

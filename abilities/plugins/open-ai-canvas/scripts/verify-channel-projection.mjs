@@ -194,6 +194,15 @@ check("默认比例来自模型声明且属于可选值",
 check("单次只出 1 张，其它维度声明不支持",
   imageCfg.maxOutputs === 1 && imageCfg.resolution.supported === false && imageCfg.quality.supported === false);
 
+// 视频渠道：同一套选择器换 kind，能力配置取 video 形状
+const videos = projection.selectHostMediaModels([
+  { id: "host-video", capabilities: [{ operation: "generate", kind: "video", aspectRatios: ["16:9"], models: [{ id: "veo", displayName: "Veo" }] }] },
+], "video");
+check("视频渠道只挑 generate + video 模型", videos.length === 1 && videos[0].modelKey === "host-video::veo");
+const videoPayload = projection.bridgeVideoChannelModelPayload(videos[0]);
+check("视频渠道协议为 newapi、能力为 video", videoPayload.protocol === "newapi" && videoPayload.capability === "video");
+check("视频能力配置有默认比例与生成模式", videoPayload.capabilityConfig.video.defaultRatio === "16:9" && videoPayload.capabilityConfig.video.defaultOperation === "text_to_video");
+
 if (failures.length > 0) {
   console.error(`\n[verify-channel-projection] ${failures.length} 个问题：`);
   for (const name of failures) console.error(`  - ${name}`);

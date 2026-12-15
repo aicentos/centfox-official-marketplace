@@ -339,7 +339,8 @@ export function servePreparation(req, res) {
       void readJsonBody(req)
         .then((body: any) => {
           const next: Record<string, boolean> = {};
-          if (typeof body?.controlBoth === "boolean") next.controlBoth = body.controlBoth;
+          if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
+          if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
           const saved = saveAgentPolicy(next);
           sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
         })
@@ -470,14 +471,19 @@ export function servePreparation(req, res) {
  * 而 EventSource 只在写失败时才重连，看起来就是「光标再也不动了」。
  */
 // --- 智能体操控策略与页面计数 ---
-// controlBoth=true：活动栏内嵌页与外部浏览器同时执行指令；false：仅活动栏内嵌页执行（外部浏览器只读展示）。
+// controlTab / controlExternal 分别控制活动栏内嵌页与外部浏览器是否执行智能体指令。
 // 计数按 SSE 连接的 surface 参数统计，用来避免「只允许内嵌页」时外部浏览器也去点。
 const AGENT_POLICY_FILE = path.join(DATA_DIR, "agent-policy.json");
-let agentPolicy: { controlBoth: boolean } = { controlBoth: true };
+let agentPolicy: { controlTab: boolean; controlExternal: boolean } = { controlTab: true, controlExternal: true };
 try {
   const raw = fs.readFileSync(AGENT_POLICY_FILE, "utf8");
   const parsed = JSON.parse(raw);
-  if (typeof parsed?.controlBoth === "boolean") agentPolicy.controlBoth = parsed.controlBoth;
+  if (typeof parsed?.controlTab === "boolean") agentPolicy.controlTab = parsed.controlTab;
+  if (typeof parsed?.controlExternal === "boolean") agentPolicy.controlExternal = parsed.controlExternal;
+  if (typeof parsed?.controlBoth === "boolean" && parsed.controlTab === undefined && parsed.controlExternal === undefined) {
+    agentPolicy.controlTab = parsed.controlBoth;
+    agentPolicy.controlExternal = parsed.controlBoth;
+  }
 } catch {
   // 尚未写入过策略：用默认值
 }
@@ -485,7 +491,7 @@ const surfaceCounts = { tab: 0, external: 0 };
 let openTargetCheck: { id: string | null; ok: boolean; at: number } = { id: null, ok: false, at: 0 };
 
 function saveAgentPolicy(next) {
-  agentPolicy = { ...agentPolicy, ...next } as { controlBoth: boolean };
+  agentPolicy = { ...agentPolicy, ...next } as { controlTab: boolean; controlExternal: boolean };
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(AGENT_POLICY_FILE, JSON.stringify(agentPolicy), "utf8");

@@ -20,7 +20,7 @@ export function SectionHeading({
 	return (
 		<div className="mb-2 flex min-w-0 items-start gap-2 px-0.5">
 			<div className="min-w-0 flex-1">
-				<h2 className="m-0 text-[13.5px] font-semibold text-foreground">{title}</h2>
+				<h2 className="m-0 text-[13px] font-semibold text-foreground">{title}</h2>
 				{hint ? (
 					<div className="mt-1 line-clamp-2 text-[11.5px] leading-[1.5] text-muted-foreground">{hint}</div>
 				) : null}

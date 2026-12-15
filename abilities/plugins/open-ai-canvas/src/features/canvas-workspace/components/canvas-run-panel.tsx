@@ -28,13 +28,8 @@ export function CanvasRunPanel({
 	const { t } = useTranslation();
 	const { bridge, progress, update, workflow } = state;
 	const running = state.phase === "running";
-	const features = state.features;
-	const featureItems = Object.entries(features?.items ?? {});
-	const featureOff = featureItems.filter(([, on]) => !on).length;
-	const workbenchOff = features?.items.imageWorkbenchEnabled === false || features?.items.videoWorkbenchEnabled === false;
 	const tools = state.tools ?? [];
 	const toolGroupCount = new Set(tools.map((tool) => tool.group)).size;
-	const counts = bridge.counts;
 	const projection = bridge.projection;
 	const origin = state.origin ?? state.baseUrl;
 
@@ -47,25 +42,18 @@ export function CanvasRunPanel({
 	 * 都被要求重新登录一次。会话状态照样在「浏览器会话」行里如实显示。
 	 */
 	const loginConfirmed = state.featuresError === "loginRequired";
-	const attention = (loginConfirmed ? 1 : 0) + (workbenchOff ? 1 : 0) + blocked;
+	const attention = (loginConfirmed ? 1 : 0) + blocked;
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-5">
 			{attention > 0 ? (
 				<section>
-					<SectionHeading title={t("run.title")} status={t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length })} />
+					<SectionHeading title={t("run.attentionTitle")} />
 					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 						{loginConfirmed ? (
 							<SettingRow title={t("login.title")} description={t("login.description")}>
 								<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.openInBrowser()}>
 									{t("login.action")}
-								</Button>
-							</SettingRow>
-						) : null}
-						{workbenchOff ? (
-							<SettingRow title={t("features.workbenchOff")} description={t("features.settingsHint")}>
-								<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.openInBrowser()}>
-									{t("features.openSettings")}
 								</Button>
 							</SettingRow>
 						) : null}
@@ -124,23 +112,38 @@ export function CanvasRunPanel({
 							{t("session.recheck")}
 						</Button>
 					</SettingRow>
-					<SettingRow title={t("run.agentControl.title")} description={t("run.agentControl.hint")}>
+					<SettingRow
+						title={t("run.agentControl.tabTitle")}
+						description={t("run.agentControl.tabHint")}
+					>
 						<Button
 							size="sm"
-							variant={state.agentControlBoth === false ? "outline" : "primary"}
+							variant={state.agentControlTab === false ? "outline" : "primary"}
 							disabled={!running}
-							onClick={() => void controller.setAgentControlBoth(state.agentControlBoth === false)}
+							onClick={() => void controller.setAgentControl({ tab: state.agentControlTab === false })}
 						>
-							{state.agentControlBoth === false ? t("run.agentControl.off") : t("run.agentControl.on")}
+							{state.agentControlTab === false ? t("run.agentControl.off") : t("run.agentControl.on")}
 						</Button>
 						{state.agentViewers ? (
-							<MetricPill
-								value={t("run.agentControl.viewers", {
-									tab: state.agentViewers.tab,
-									external: state.agentViewers.external,
-								})}
-								tone="muted"
-							/>
+							<MetricPill value={state.agentViewers.tab} unit={t("run.agentControl.unitPages")} tone="muted" />
+						) : null}
+					</SettingRow>
+					<SettingRow
+						title={t("run.agentControl.externalTitle")}
+						description={t("run.agentControl.externalHint")}
+					>
+						<Button
+							size="sm"
+							variant={state.agentControlExternal === false ? "outline" : "primary"}
+							disabled={!running}
+							onClick={() =>
+								void controller.setAgentControl({ external: state.agentControlExternal === false })
+							}
+						>
+							{state.agentControlExternal === false ? t("run.agentControl.off") : t("run.agentControl.on")}
+						</Button>
+						{state.agentViewers ? (
+							<MetricPill value={state.agentViewers.external} unit={t("run.agentControl.unitPages")} tone="muted" />
 						) : null}
 					</SettingRow>
 					<SettingRow title={t("run.metric.payload")}>
@@ -168,32 +171,6 @@ export function CanvasRunPanel({
 			</section>
 
 			<section>
-				<SectionHeading
-					title={t("bridge.catalogTitle")}
-					hint={counts ? t("bridge.catalogCounts", { image: counts.image, video: counts.video, text: counts.text }) : t("bridge.catalogEmpty")}
-				/>
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
-					<SettingRow title={t("bridge.channel.text")} description={t("run.metric.models", { count: bridge.models })}>
-						<MetricPill
-							value={projection ? t("run.bridgeProjected", { usable: projection.usable, requested: projection.requested }) : "—"}
-							tone={projection && projection.blocked > 0 ? "warning" : "success"}
-						/>
-					</SettingRow>
-					<SettingRow title={t("bridge.channel.media")} description={t("bridge.mediaDirection")}>
-						<MetricPill value={bridge.mediaRegistered ?? 0} tone={bridge.mediaRegistered ? "success" : "muted"} />
-					</SettingRow>
-					<SettingRow title={t("run.catalog")} description={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")}>
-						<Button size="sm" variant="outline" disabled={busy || !running} onClick={() => void controller.refreshCanvasCatalog()}>
-							{t("features.retry")}
-						</Button>
-						<Button size="sm" variant="ghost" onClick={onGoModels}>
-							{t("run.openCapabilities")}
-						</Button>
-					</SettingRow>
-				</div>
-			</section>
-
-			<section>
 				<SectionHeading title={t("update.title")} hint={update?.detail ?? t("update.neverChecked")} />
 				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
 					<SettingRow title={t("update.current")} description={update?.installedAt ? t("update.installedAt", { time: update.installedAt }) : undefined}>
@@ -207,27 +184,6 @@ export function CanvasRunPanel({
 				</div>
 			</section>
 
-			<section>
-				<SectionHeading
-					title={t("features.title")}
-					status={features ? t("features.count", { enabled: featureItems.length - featureOff, total: featureItems.length }) : t("features.loading")}
-				/>
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
-					{featureItems.length ? (
-						featureItems.slice(0, 6).map(([key, on]) => (
-							<SettingRow key={key} title={featureLabel(t, key)}>
-								<MetricPill value={on ? t("status.running") : t("features.off")} tone={on ? "success" : "muted"} />
-							</SettingRow>
-						))
-					) : (
-						<SettingRow title={t("features.unavailable")} description={t("features.loginRequired")}>
-							<Button size="sm" variant="outline" onClick={onGoTools}>
-								{t("features.retry")}
-							</Button>
-						</SettingRow>
-					)}
-				</div>
-			</section>
 		</div>
 	);
 }

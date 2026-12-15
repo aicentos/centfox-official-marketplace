@@ -39,7 +39,7 @@ export function CanvasCapabilitiesPanel({
 	const ordered = [...groups.entries()].sort((a, b) => b[1].count - a[1].count);
 
 	return (
-		<div className="flex flex-col gap-6">
+		<div className="flex flex-col gap-5">
 			<section>
 				<SectionHeading title={t("features.title")} hint={t("features.count", { enabled: featureItems.length - featureOff.length, total: featureItems.length })} />
 				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
@@ -56,7 +56,7 @@ export function CanvasCapabilitiesPanel({
 					) : (
 						<SettingRow title={failed ? t("tools.unreachable") : t("features.unavailable")} description={t("features.description")} />
 					)}
-					<SettingRow title={t("features.openSettings")} description={t("features.settingsHint")}>
+					<SettingRow title={t("features.settingsEntry")} description={t("features.settingsHint")}>
 						<Button size="sm" variant="outline" disabled={busy || state.featuresError === "pending"} onClick={() => void controller.loadFeatures(true)}>
 							{t("features.retry")}
 						</Button>

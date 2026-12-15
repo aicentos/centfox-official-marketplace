@@ -56,21 +56,28 @@ describe("bridge panel", () => {
 		expect(screen.getByText("bridge.mediaRow.unverified")).toBeTruthy();
 	});
 
-	it("shows the host-confirmed count when the host lists the provider", () => {
+	it("shows the host-confirmed state when the host lists the provider", () => {
 		mount({ bridge: { mediaRegistered: 8, hostVerified: true, hostModels: 6 } });
-		expect(screen.getByText("6")).toBeTruthy();
-		expect(screen.getByText("bridge.mediaRow.unitModels")).toBeTruthy();
+		expect(screen.getByText("bridge.mediaRow.verified")).toBeTruthy();
 	});
 
-	it("renders the last sync outcome", () => {
+	it("renders the last sync outcome in the fixed-height status strip", () => {
 		mount({ bridge: { noticeKey: "bridge.autoSynced", detail: "12/12 host→canvas · 8 canvas→host" } });
-		expect(screen.getByText("bridge.notice.title")).toBeTruthy();
+		expect(screen.getByText("bridge.status.label")).toBeTruthy();
 		expect(screen.getByText("bridge.autoSynced")).toBeTruthy();
-		expect(screen.getByText("12/12 host→canvas · 8 canvas→host")).toBeTruthy();
+		expect(screen.getByTitle("12/12 host→canvas · 8 canvas→host")).toBeTruthy();
 	});
 
-	it("hides the notice block when nothing has been synced yet", () => {
+	it("keeps the status strip present before any sync", () => {
 		mount();
-		expect(screen.queryByText("bridge.notice.title")).toBeNull();
+		expect(screen.getByText("bridge.status.label")).toBeTruthy();
+		expect(screen.getByText("bridge.status.idle")).toBeTruthy();
+	});
+
+	it("shows all three model kinds in both directions", () => {
+		mount();
+		expect(screen.getAllByText("bridge.kind.text")).toHaveLength(2);
+		expect(screen.getAllByText("bridge.kind.image")).toHaveLength(2);
+		expect(screen.getAllByText("bridge.kind.video")).toHaveLength(2);
 	});
 });

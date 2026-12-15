@@ -4785,6 +4785,101 @@ function bridgeCollectJobs(res) {
   for (const job of jobs2) job.assigned = true;
   bridgeJson(res, 200, { jobs: jobs2.map(bridgeJobEnvelope) });
 }
+async function bridgeServeCanvasText(req, res) {
+  try {
+    const body = await readJsonBody(req);
+    const model = typeof body?.model === "string" ? body.model.trim() : "";
+    const messages = Array.isArray(body?.messages) ? body.messages : [];
+    const prompt = messages.map((message) => {
+      const role = typeof message?.role === "string" ? message.role : "user";
+      const content = typeof message?.content === "string" ? message.content : Array.isArray(message?.content) ? message.content.map((part) => typeof part?.text === "string" ? part.text : "").join("") : "";
+      return content ? `${role}:
+${content}` : "";
+    }).filter(Boolean).join("\n\n");
+    if (!model || !prompt) {
+      bridgeJson(res, 400, { error: { message: "model and messages are required", code: "bridge-bad-request" } });
+      return;
+    }
+    const created = await createCanvasTask({
+      logicalModelId: model,
+      kind: "text",
+      operation: "text",
+      prompt,
+      options: {}
+    });
+    const createdId = created?.body?.data?.id ?? created?.body?.id ?? created?.body?.data?.taskId;
+    if (created.status >= 400 || !createdId) {
+      bridgeJson(res, created.status >= 400 ? created.status : 502, {
+        error: { message: created?.body?.message || created?.body?.error?.message || "canvas text task failed", code: "canvas-task-rejected" }
+      });
+      return;
+    }
+    const deadline = Date.now() + 12e4;
+    let text2 = "";
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const status = await rawCanvasApi("GET", `/api/tasks/${encodeURIComponent(String(createdId))}`);
+      if (status.status !== 200) continue;
+      const task = status.body?.data ?? status.body ?? {};
+      const state = String(task.status ?? "").toLowerCase();
+      if (["failed", "error", "cancelled", "canceled"].includes(state)) {
+        bridgeJson(res, 502, { error: { message: task.error || "canvas text task failed", code: "canvas-task-failed" } });
+        return;
+      }
+      if (["succeeded", "completed", "success"].includes(state)) {
+        text2 = extractCanvasText(task);
+        break;
+      }
+    }
+    if (!text2) {
+      bridgeJson(res, 504, { error: { message: "canvas text task timed out", code: "canvas-task-timeout" } });
+      return;
+    }
+    if (body?.stream === true) {
+      res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" });
+      res.write(
+        `data: ${JSON.stringify({ id: "chatcmpl-canvas", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1e3), model, choices: [{ index: 0, delta: { content: text2 }, finish_reason: null }] })}
+
+`
+      );
+      res.write(
+        `data: ${JSON.stringify({ id: "chatcmpl-canvas", object: "chat.completion.chunk", created: Math.floor(Date.now() / 1e3), model, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}
+
+`
+      );
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+    bridgeJson(res, 200, {
+      id: "chatcmpl-canvas",
+      object: "chat.completion",
+      created: Math.floor(Date.now() / 1e3),
+      model,
+      choices: [{ index: 0, message: { role: "assistant", content: text2 }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 }
+    });
+  } catch (error) {
+    bridgeJson(res, 502, { error: { message: error?.message ?? String(error), code: "canvas-unreachable" } });
+  }
+}
+function extractCanvasText(task) {
+  const candidates = [task?.text, task?.content, task?.output, task?.previewText];
+  for (const value of candidates) if (typeof value === "string" && value.trim()) return value;
+  const raw = task?.resultJson ?? task?.result_json;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      for (const key of ["text", "content", "output", "message"]) {
+        if (typeof parsed?.[key] === "string" && parsed[key].trim()) return parsed[key];
+      }
+      if (Array.isArray(parsed?.choices?.[0]?.message?.content)) return parsed.choices[0].message.content.join("");
+      if (typeof parsed?.choices?.[0]?.message?.content === "string") return parsed.choices[0].message.content;
+    } catch {
+    }
+  }
+  return "";
+}
 function bridgeServeModels(res) {
   res.writeHead(200, {
     "Content-Type": "application/json",
@@ -4973,6 +5068,21 @@ function serveBridge(req, res, pathname, pinOrigin) {
   }
   if (req.method === "POST" && pathname === "/bridge/v1/chat/completions") {
     bridgeServeChat(req, res);
+    return true;
+  }
+  if (req.method === "GET" && pathname === "/bridge/canvas/v1/models") {
+    void readCanvasCatalog().then((result) => {
+      if (result.status !== 200) {
+        bridgeJson(res, 502, { error: { message: "canvas unreachable", code: "canvas-unreachable" } });
+        return;
+      }
+      const data = (result.body?.models ?? []).filter((model) => model.kind === "text" && model.available !== false).map((model) => ({ id: model.id, object: "model", owned_by: "canvas" }));
+      bridgeJson(res, 200, { object: "list", data });
+    });
+    return true;
+  }
+  if (req.method === "POST" && pathname === "/bridge/canvas/v1/chat/completions") {
+    void bridgeServeCanvasText(req, res);
     return true;
   }
   if (req.method === "POST" && /^\/bridge\/v1\/(images|videos)\/generations$/.test(pathname)) {
@@ -5187,7 +5297,7 @@ var SCRIPT = `(function () {
   // 外部浏览器打开同一个外壳页时只有两层。用 parent !== top 区分，而不是只看 !== top。
   var embedded = false;
   try { embedded = w.self !== w.top && w.parent !== w.top; } catch (e) { embedded = true; }
-  var controlPolicy = { controlBoth: true };
+  var controlPolicy = { controlTab: true, controlExternal: true };
   var viewerCounts = { tab: 0, external: 0 };
   var surfaceEl = null;
   var surfaceBadge = null;
@@ -5519,10 +5629,8 @@ var SCRIPT = `(function () {
   }
 
   function canControl() {
-    if (controlPolicy.controlBoth) return true;
-    if (embedded) return true;
-    // 仅内嵌页操控时，如果活动栏页在线就只由它执行，避免外部浏览器重复点击；没有内嵌页时外部仍可操控。
-    return viewerCounts.tab === 0;
+    // 两个面各自独立开关：活动栏内嵌页 / 外部浏览器分别决定是否执行点击与定位。
+    return embedded ? controlPolicy.controlTab !== false : controlPolicy.controlExternal !== false;
   }
 
   function refreshPolicy() {
@@ -5531,7 +5639,8 @@ var SCRIPT = `(function () {
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
           if (!data) return;
-          if (typeof data.controlBoth === "boolean") controlPolicy.controlBoth = data.controlBoth;
+          if (typeof data.controlTab === "boolean") controlPolicy.controlTab = data.controlTab;
+          if (typeof data.controlExternal === "boolean") controlPolicy.controlExternal = data.controlExternal;
           if (data.viewers) {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
@@ -6682,7 +6791,8 @@ function servePreparation(req, res) {
     if (req.method === "POST") {
       void readJsonBody2(req).then((body) => {
         const next = {};
-        if (typeof body?.controlBoth === "boolean") next.controlBoth = body.controlBoth;
+        if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
+        if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
         const saved = saveAgentPolicy(next);
         sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
       }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
@@ -6778,11 +6888,16 @@ function servePreparation(req, res) {
   res.end(progressPage());
 }
 var AGENT_POLICY_FILE = path13.join(DATA_DIR, "agent-policy.json");
-var agentPolicy = { controlBoth: true };
+var agentPolicy = { controlTab: true, controlExternal: true };
 try {
   const raw = fs11.readFileSync(AGENT_POLICY_FILE, "utf8");
   const parsed = JSON.parse(raw);
-  if (typeof parsed?.controlBoth === "boolean") agentPolicy.controlBoth = parsed.controlBoth;
+  if (typeof parsed?.controlTab === "boolean") agentPolicy.controlTab = parsed.controlTab;
+  if (typeof parsed?.controlExternal === "boolean") agentPolicy.controlExternal = parsed.controlExternal;
+  if (typeof parsed?.controlBoth === "boolean" && parsed.controlTab === void 0 && parsed.controlExternal === void 0) {
+    agentPolicy.controlTab = parsed.controlBoth;
+    agentPolicy.controlExternal = parsed.controlBoth;
+  }
 } catch {
 }
 var surfaceCounts = { tab: 0, external: 0 };
