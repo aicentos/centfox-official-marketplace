@@ -139,9 +139,9 @@ test("the marketplace tooling dispatches this pin to its recipe", () => {
 });
 
 test("the market entry mirrors the plugin identity", () => {
-	const source = JSON.parse(readFileSync(join(ROOT, ".astravia/marketplace.source.json"), "utf8"));
+	const source = JSON.parse(readFileSync(join(ROOT, ".centfox/marketplace.source.json"), "utf8"));
 	const entry = (source.abilities ?? []).find((item) => item.slug === manifest.id);
-	assert.ok(entry, "excalidraw is not registered in .astravia/marketplace.source.json");
+	assert.ok(entry, "excalidraw is not registered in .centfox/marketplace.source.json");
 	assert.equal(entry.type, "plugin", "wrong ability type");
 	assert.equal(entry.version, manifest.version, "market entry and plugin.json disagree on the version");
 	assert.equal(entry.source?.path, "abilities/plugins/excalidraw", "source.path must point at this package");
