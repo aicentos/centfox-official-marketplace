@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "title": "Open AI Canvas in Astravia",
+      "eyebrow": "AI Canvas",
+      "description": "Run the open-source AI canvas locally and interact with it through the host agent. Text-to-image, image-to-video, and more — all from your workspace.",
+      "badges": [
+        "Self-hosted",
+        "MCP-integrated"
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-over-canvas",
+        "canvas": "design",
+        "user_prompt": "List my projects; create a launch-video one.",
+        "assistant_reply": "3 projects found. Created 'Launch Video' — open it to add nodes."
+      }
+    },
+    {
+      "type": "feature-grid",
+      "title": "What you get",
+      "items": [
+        {
+          "title": "Full canvas, locally hosted",
+          "description": "The complete open-ai-canvas backend and frontend run on this machine, built as native binaries for your OS. All canvas data stays in the plugin's data directory.",
+          "icon": "solar:box-linear"
+        },
+        {
+          "title": "Use Astravia's models inside the canvas",
+          "description": "Astravia lends the canvas its text models over a local bridge, so one key is enough. In the other direction the canvas's own image and video models are registered as an Astravia media provider — keys stay in the canvas, generation still runs there.",
+          "icon": "solar:routing-2-linear"
+        },
+        {
+          "title": "Host agent control via MCP",
+          "description": "Manage projects, canvases, nodes and generation tasks through the host agent. 28 MCP tools, including building a whole workflow in a single request.",
+          "icon": "solar:widget-5-linear"
+        },
+        {
+          "title": "73 built-in skills",
+          "description": "The canvas ships a skill library — story structure, storyboards, prompt engineering, product and social video playbooks. The agent can list them by category, read one, search its cards and add what you use.",
+          "icon": "solar:notebook-bookmark-linear"
+        },
+        {
+          "title": "One-click lifecycle",
+          "description": "Start and stop the canvas from the workspace view. The host manages the backend, the Node runtime and the agent process, and can pull the latest upstream build in place without reinstalling the plugin.",
+          "icon": "solar:play-circle-linear"
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "title": "Getting started",
+      "items": [
+        {
+          "title": "Install the plugin",
+          "description": "Install from the marketplace. The plugin ships a small launcher; the 300+ MB native runtime (backend, web app, agent) is downloaded for your platform on first start."
+        },
+        {
+          "title": "Start the canvas",
+          "description": "Open the workspace view and click 'Start Canvas'. A built-in progress page tracks the first-time download; the canvas opens automatically once the backend is ready."
+        },
+        {
+          "title": "Open and log in",
+          "description": "Click 'Open in Browser' to open the canvas UI. The first user can register automatically."
+        },
+        {
+          "title": "Connect models",
+          "description": "Syncing happens by itself once the canvas is ready — both directions at once, and the overview tab shows how many models went each way. Text: your Astravia models are written into the canvas's \"Astravia\" channel together with their capability parameters and one free price tier; the plugin then reads the canvas catalog back and tells you how many models are actually usable — not just that something was sent. Media: the image and video models you configured in the canvas appear in Astravia's own generate entry. You can re-sync or unregister them at any time."
+        },
+        {
+          "title": "Use the agent",
+          "description": "After logging in, the host agent can build and edit workflows on the open canvas, and reports each apply back in the plugin view."
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "Text is bridged one way (Astravia → canvas). Image and video models travel the other way: their names and capabilities are registered with Astravia, while the API keys stay inside the canvas and every generation still runs there. Reference-image modes (image-to-image, image-to-video) are not bridged yet, and a generated image cannot be pushed back into the canvas as an input."
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "content": "First launch downloads the native runtime for your platform from GitHub Releases and verifies its checksum before starting. Expect several minutes on a slow connection; later launches start immediately. The host does not hold the canvas's API keys, so revoking access means removing the registration in the workspace view."
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "Ask the assistant to change the canvas while the canvas page is open and a pointer follows each tool call to the node it touches, with a ripple where it lands. The same page shows it whether it runs in the activity tab or in your own browser. To turn the pointer off, set localStorage key openAiCanvas.agentCursor to off on the canvas origin."
+    }
+  ]
+}

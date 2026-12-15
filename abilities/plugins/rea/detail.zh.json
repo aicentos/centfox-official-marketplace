@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "title": "用证据说话，逆向已发布的软件",
+      "description": "REA 给 Agent 提供一套结构化工具，用来调查编译或打包后的应用。每条结论都附 Evidence 记录，列出背后的文件、偏移、哈希与已知边界。",
+      "badges": [
+        "原生",
+        "JavaScript / Electron",
+        "托管代码 (.NET / JVM)",
+        "固件",
+        "网站流量"
+      ]
+    },
+    {
+      "type": "feature-grid",
+      "items": [
+        {
+          "title": "原生与固件分析",
+          "description": "用 REA 自带工具与可选的 Ghidra 反汇编编译后的二进制与固件，对比版本、解释功能、定位未签名代码，全程不用离开对话。",
+          "icon": "solar:cpu-bolt-bold"
+        },
+        {
+          "title": "JavaScript 与 Electron 应用",
+          "description": "把已发布的 ASAR 归档、ESM 模块以及 Electron 应用的 IPC 接口映射回源码，读出产出这份制品的构建步骤。",
+          "icon": "solar:code-2-bold"
+        },
+        {
+          "title": "托管代码（.NET / JVM）",
+          "description": "把托管程序集和字节码反编译成可读内容，回收符号、推断调用图、在源码仓库已不可得时解释行为。",
+          "icon": "solar:layers-bold"
+        },
+        {
+          "title": "运行时观察",
+          "description": "用 REA 的运行时 provider（Fiddler、类 mitmproxy 抓包、运行中应用观察）抓取流量、日志、进程状态，回答关于「正在运行的程序」的问题。",
+          "icon": "solar:eye-bold"
+        }
+      ]
+    },
+    {
+      "type": "showcase",
+      "showcase": {
+        "template": "chat-thread",
+        "user_prompt": "闭源 Electron 应用 /tmp/sample.app：2.3 比 2.2 多了什么？",
+        "assistant_reply": "REA 映出两份 ASAR 视图并 diff IPC：新增 sync/v2 与 telemetry/v2，缓存改密封索引。"
+      }
+    },
+    {
+      "type": "steps",
+      "items": [
+        {
+          "title": "安装插件",
+          "description": "从 Astravia 市场添加官方 REA 插件。插件内置 Skill，Agent 知道何时该调 REA。"
+        },
+        {
+          "title": "安装 REA CLI",
+          "description": "首次使用时 Astravia 会探测 `npx -y rea-agents@latest --version`。CLI 会在本地缓存包，不做全局安装。"
+        },
+        {
+          "title": "按需接入引擎",
+          "description": "原生与固件分析建议本机装好 Ghidra；JavaScript 与 Electron 不需要额外引擎。doctor 命令会告诉你缺哪个 provider。"
+        },
+        {
+          "title": "向 Agent 提问",
+          "description": "把 Agent 指向一个文件、归档或运行中的应用并提问，REA 返回 Evidence 记录，由 Agent 在对话中展示。"
+        }
+      ]
+    },
+    {
+      "type": "callout",
+      "tone": "info",
+      "content": "Agent 不会自作主张往你机器上装东西。插件里的「本次需要的工具」会直接跑一次版本探测，把能如实确定的工具标成就绪；Hopper 可通过 REA 自己的安装通道装上，Homebrew 上有的工具（apktool、binwalk、rizin、adb）会先征得你点确认再装。Node.js、Ghidra、IDA、JADX 仍需你自备——它们要环境变量或授权，装完不会自动就绪。"
+    },
+    {
+      "type": "callout",
+      "tone": "warning",
+      "content": "逆向工程可能受当地法律和许可证条款约束。对某个制品运行 REA 之前，请先确认你有分析它的权利。"
+    },
+    {
+      "type": "links",
+      "items": [
+        {
+          "label": "REA 项目主页",
+          "href": "https://rea.tools/"
+        },
+        {
+          "label": "REA GitHub 仓库",
+          "href": "https://github.com/morluto/rea"
+        },
+        {
+          "label": "指南与工作流",
+          "href": "https://rea.tools/guides/"
+        }
+      ]
+    }
+  ]
+}
