@@ -11,7 +11,7 @@ const option = name => { const index = process.argv.indexOf(name); return index 
 const branchPattern = /^[A-Za-z0-9](?:[A-Za-z0-9._/-]*[A-Za-z0-9])?$/;
 
 export function publicationSettings(directory) {
-  const settings = readJson(join(directory, '.astravia/publish.json'));
+  const settings = readJson(join(directory, '.centfox/publish.json'));
   const validBranch = value => typeof value === 'string' && branchPattern.test(value) && !value.includes('..') && !value.includes('//') && !value.includes('@{');
   if (!validBranch(settings.sourceBranch)) throw new Error('Configure a valid sourceBranch for reviewed source changes');
   if (settings.distributionBranch !== 'gh-pages' || settings.sourceBranch === settings.distributionBranch) throw new Error('Use gh-pages only for generated distribution content');
@@ -47,9 +47,9 @@ function walkToolingPkgs(toolingDir) {
 
 export async function verifyCandidate(directory, tooling) {
   const settings = publicationSettings(root);
-  const manifest = readJson(join(directory, 'site/.astravia/marketplace.json'));
+  const manifest = readJson(join(directory, 'site/.centfox/marketplace.json'));
   const { syncMarketplaceIndex } = await import(pathToFileURL(join(tooling, 'packages/plugins/plugin-cli/src/sync.ts')).href);
-  const reconciliation = syncMarketplaceIndex({ hubRoot: join(directory, 'site'), manifestPath: join(directory, 'site/.astravia/marketplace.json'), apply: false });
+  const reconciliation = syncMarketplaceIndex({ hubRoot: join(directory, 'site'), manifestPath: join(directory, 'site/.centfox/marketplace.json'), apply: false });
   if (reconciliation.problems.length || reconciliation.changes.length) throw new Error(`Distribution reconciliation failed: ${JSON.stringify(reconciliation)}`);
   const publication = readJson(join(directory, 'publication.json'));
   const artifacts = new Map(publication.packages.map(item => [item.release.artifact.url, item]));
@@ -103,9 +103,9 @@ async function verifyPackagedResources(result) {
 
 /** 已发布的分发索引：优先用 `--previous`，否则直接读 `origin/gh-pages`。 */
 function publishedManifest(previous) {
-  if (previous) return readJson(join(resolve(previous), '.astravia/marketplace.json'));
+  if (previous) return readJson(join(resolve(previous), '.centfox/marketplace.json'));
   try {
-    return JSON.parse(git('show', `origin/${publicationSettings(root).distributionBranch}:.astravia/marketplace.json`));
+    return JSON.parse(git('show', `origin/${publicationSettings(root).distributionBranch}:.centfox/marketplace.json`));
   } catch {
     return undefined;
   }
@@ -171,7 +171,7 @@ async function main() {
     const only = option('--slug');
     // 拼错的 slug 不能静默变成「没事可做」：先确认它真是一个插件条目。
     if (only && !sourceCatalog(root).abilities.some(entry => entry.slug === only && entry.type === 'plugin')) {
-      throw new Error(`No plugin named ${only} in .astravia/marketplace.source.json`);
+      throw new Error(`No plugin named ${only} in .centfox/marketplace.source.json`);
     }
     // 没动过的插件不抬版本：它们在索引里已经是对的，凭空多一个版本只会逼使用者重装。
     const changed = only ? new Set([only]) : changedPluginSlugs(sourceCatalog(root));
