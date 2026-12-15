@@ -23,7 +23,7 @@ import { AGENT_DIR, PROVISION_DIR } from "../payload/payload-source-resolution.t
 import { BRIDGE, bridgeExecutorOnline } from "../bridge/host-model-bridge.ts";
 import { OVERLAY_PATH, OVERLAY_SCRIPT } from "../agent/agent-overlay-script.ts";
 import { OPEN_SHELL_PATH, openShellPage } from "./open-shell-page.ts";
-import { canvasPathFor, openTarget } from "../canvas/canvas-open-target.ts";
+import { canvasPathFor, clearOpenTarget, openTarget } from "../canvas/canvas-open-target.ts";
 import {
   activitySummary,
   agentActivityBacklog,
@@ -286,7 +286,30 @@ export function servePreparation(req, res) {
   if (req.method === "GET" && req.url === "/__canvas/open-target") {
     const canvasId = openTarget();
     // origin 一并给出：外壳页据此把自己搬到固定 origin，两处共用一套 localStorage。
-    sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    if (!canvasId) {
+      sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    // 目标画布可能已经被删除或属于别的账号：先向后端确认。不确认的话外壳页会一直
+    // 切向一个不存在的 /canvas/<id>，前端报 record not found 或被重定向回首页，然后
+    // 外壳下次轮询又切回去——表现为页面反复闪烁、画布一直停准备页。
+    const cached = openTargetCheck;
+    const now = Date.now();
+    if (cached.id === canvasId && now - cached.at < 2000) {
+      if (cached.ok) sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+      else sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    void rawCanvasApi("GET", `/api/canvas-projects/${encodeURIComponent(canvasId)}`).then((check) => {
+      const ok = check.status < 400 && check.body && check.body.code !== 404 && check.body?.data !== null;
+      openTargetCheck = { id: canvasId, ok, at: Date.now() };
+      if (!ok) {
+        clearOpenTarget();
+        sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null, dropped: canvasId });
+        return;
+      }
+      sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    });
     return;
   }
 
@@ -459,6 +482,7 @@ try {
   // 尚未写入过策略：用默认值
 }
 const surfaceCounts = { tab: 0, external: 0 };
+let openTargetCheck: { id: string | null; ok: boolean; at: number } = { id: null, ok: false, at: 0 };
 
 function saveAgentPolicy(next) {
   agentPolicy = { ...agentPolicy, ...next } as { controlBoth: boolean };

@@ -624,6 +624,7 @@ const SCRIPT = `(function () {
       if (early) {
         if (!insideViewport(early)) runFit();
         moveTo(early.x, early.y);
+        flash(event.nodeId);
       }
       hud(text);
       return;
@@ -657,9 +658,12 @@ const SCRIPT = `(function () {
     w.setTimeout(function () {
       var fresh = pointFor(event.nodeId) || point;
       moveTo(fresh.x, fresh.y);
-      if (reduced) ripple(fresh.x, fresh.y, event.ok);
-      else ripple(fresh.x, fresh.y, event.ok);
-    }, 360);
+      // 业务写入没有鼠标点击：到达节点时做一次按下回弹 + 涟漪 + 节点高亮，
+      // 让用户看到「智能体在这里动了一下」，而不是只有底部文字在变。
+      pressCursor();
+      flash(event.nodeId);
+      ripple(fresh.x, fresh.y, event.ok);
+    }, 380);
   }
 
   // 按可见文字找一个可点元素：优先精确匹配、最内层、可见且可接收指针的元素。

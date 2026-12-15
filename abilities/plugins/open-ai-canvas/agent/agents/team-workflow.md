@@ -38,6 +38,7 @@
 ## 三·五、每一步都要可验证
 
 - 写节点 / 套用工作流后，画布会自动适应视口并高亮落点；仍要用 `focus_canvas_node` 指向用户下一步该看的节点。
+- 界面操作前先确认画布真的加载完成：`canvas_page_snapshot` 若超时或返回空列表，说明页面仍在加载或目标画布 id 不存在——先核对/创建画布，不要连续盲点（工具事件更新 dock 不代表页面已就绪）。
 - 用界面操作时先 `canvas_page_snapshot` 拿 ref，再 `click_canvas {ref}`；点击返回回执后用
   `wait_for_ui` 确认页面变化，或重新快照。输入文本用 `canvas_keyboard`，滚动用 `scroll_canvas`。
   一次只点一个控件，不要连点同一控件。

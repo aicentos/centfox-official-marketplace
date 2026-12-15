@@ -131,6 +131,16 @@ node you changed; when the user should see a click (toolbar, sidebar item, node)
 which really clicks and draws a human-like cursor path with a press ripple. One visible step at a
 time beats ten silent writes followed by a summary.
 
+## Before any UI action: is the canvas page actually loaded?
+
+- `canvas_page_snapshot` answers with the visible elements. If it times out, returns an error, or
+  returns an empty `elements` list while you know controls exist, the page is still loading or the
+  target canvas id does not exist. Do **not** retry clicks blindly — the dock/events may update from
+  tool calls while the page itself is on a loading/error screen.
+- Confirm the canvas: `list_canvas_projects` / `get_canvas_project` with the exact id you created or
+  found; never open or target a stale id from memory. If it is missing, create it and use the new id.
+- After the page is loaded (a snapshot returns elements), proceed with ref-based clicks and wait.
+
 ## Observe → act → verify (like a browser agent)
 
 1. Before clicking, look: `get_canvas_snapshot` tells you what nodes exist and where; for the

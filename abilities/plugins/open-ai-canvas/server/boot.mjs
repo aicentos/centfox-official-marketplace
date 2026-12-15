@@ -1509,6 +1509,9 @@ function setOpenTarget(canvasId) {
 function openTarget() {
   return target;
 }
+function clearOpenTarget() {
+  target = null;
+}
 function canvasPathFor(canvasId) {
   return canvasId ? `/canvas/${canvasId}` : "/";
 }
@@ -5743,6 +5746,7 @@ var SCRIPT = `(function () {
       if (early) {
         if (!insideViewport(early)) runFit();
         moveTo(early.x, early.y);
+        flash(event.nodeId);
       }
       hud(text);
       return;
@@ -5776,9 +5780,12 @@ var SCRIPT = `(function () {
     w.setTimeout(function () {
       var fresh = pointFor(event.nodeId) || point;
       moveTo(fresh.x, fresh.y);
-      if (reduced) ripple(fresh.x, fresh.y, event.ok);
-      else ripple(fresh.x, fresh.y, event.ok);
-    }, 360);
+      // 业务写入没有鼠标点击：到达节点时做一次按下回弹 + 涟漪 + 节点高亮，
+      // 让用户看到「智能体在这里动了一下」，而不是只有底部文字在变。
+      pressCursor();
+      flash(event.nodeId);
+      ripple(fresh.x, fresh.y, event.ok);
+    }, 380);
   }
 
   // 按可见文字找一个可点元素：优先精确匹配、最内层、可见且可接收指针的元素。
@@ -6596,7 +6603,27 @@ function servePreparation(req, res) {
   }
   if (req.method === "GET" && req.url === "/__canvas/open-target") {
     const canvasId = openTarget();
-    sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    if (!canvasId) {
+      sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    const cached = openTargetCheck;
+    const now = Date.now();
+    if (cached.id === canvasId && now - cached.at < 2e3) {
+      if (cached.ok) sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+      else sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null });
+      return;
+    }
+    void rawCanvasApi("GET", `/api/canvas-projects/${encodeURIComponent(canvasId)}`).then((check) => {
+      const ok2 = check.status < 400 && check.body && check.body.code !== 404 && check.body?.data !== null;
+      openTargetCheck = { id: canvasId, ok: ok2, at: Date.now() };
+      if (!ok2) {
+        clearOpenTarget();
+        sendJson(res, { canvasId: null, path: canvasPathFor(null), origin: publicOrigin() || null, dropped: canvasId });
+        return;
+      }
+      sendJson(res, { canvasId, path: canvasPathFor(canvasId), origin: publicOrigin() || null });
+    });
     return;
   }
   if (req.method === "POST" && req.url === "/__canvas/agent/command-result") {
@@ -6723,6 +6750,7 @@ try {
 } catch {
 }
 var surfaceCounts = { tab: 0, external: 0 };
+var openTargetCheck = { id: null, ok: false, at: 0 };
 function saveAgentPolicy(next) {
   agentPolicy = { ...agentPolicy, ...next };
   try {
