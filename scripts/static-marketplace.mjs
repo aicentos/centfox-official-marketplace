@@ -90,7 +90,7 @@ export function missingPackagedResources(names, resources) {
 }
 
 export function sourceCatalog(root) {
-  const catalog = readJson(join(root, '.astravia/marketplace.source.json'));
+  const catalog = readJson(join(root, '.centfox/marketplace.source.json'));
   if (catalog.schemaVersion !== 3 || !slugPattern.test(catalog.name) || !versionPattern.test(catalog.minAppVersion) || !Array.isArray(catalog.abilities) || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(catalog.repository)) throw new Error('Invalid marketplace source configuration');
   if ('marketplaceVersion' in catalog) throw new Error('marketplaceVersion is generated, not authored');
   const seen = new Map();
@@ -226,7 +226,7 @@ export function runtimeSourcesChanged(paths, sourcePath) {
 function treeDigest(root, manifest) {
   const { marketplaceVersion, ...content } = manifest;
   const hash = createHash('sha256').update(JSON.stringify(content));
-  for (const path of files(root, path => path !== '.git').filter(x => !x.startsWith('.astravia/') && x !== '.nojekyll')) hash.update(path).update('\0').update(readFileSync(join(root, path)));
+  for (const path of files(root, path => path !== '.git').filter(x => !x.startsWith('.centfox/') && x !== '.nojekyll')) hash.update(path).update('\0').update(readFileSync(join(root, path)));
   return hash.digest('hex');
 }
 
@@ -269,7 +269,7 @@ export function planVersionBumps({ root, published, level = 'patch', slugs }) {
 
 /** 把新版本写进五份身份文件；不碰任何运行内容。 */
 export function applyVersionBump({ root, slug, to }) {
-  const catalogPath = join(root, '.astravia/marketplace.source.json');
+  const catalogPath = join(root, '.centfox/marketplace.source.json');
   const catalog = readJson(catalogPath);
   // 同一个插件可以既在顶层注册、又被 bundle 以成员路径引用：`entries()` 会把它返回两次。
   // 只改第一份会让另一份留着旧版本，下一次 `sourceCatalog` 直接报身份不一致。
@@ -307,7 +307,7 @@ export async function prepareMarketplace({ root, output, previous, baseline, sou
   // `previous` 是一份完整的已发布站点目录；拿不到时用 `baseline`（同一份索引的 JSON）。
   // 判断「这个版本是否已经发布过」只需要索引，不需要真把整棵树搬过来——本地因此不必为
   // 一个已发布的插件重跑 npm ci / test / build。
-  const old = previous && existsSync(join(previous, '.astravia/marketplace.json')) ? readJson(join(previous, '.astravia/marketplace.json')) : baseline;
+  const old = previous && existsSync(join(previous, '.centfox/marketplace.json')) ? readJson(join(previous, '.centfox/marketplace.json')) : baseline;
   if (old && old.repository !== catalog.repository) throw new Error('Published repository identity differs');
   const oldEntries = new Map(old ? entries(old).map(x => [x.slug, x]) : []);
   const site = join(output, 'site'), artifacts = join(output, 'artifacts');
@@ -334,7 +334,7 @@ export async function prepareMarketplace({ root, output, previous, baseline, sou
       // 不用「重打包比摘要」做判据：依赖范围是浮动的，同一份源码重装后字节会变，
       // 那种误报会把无关的发布全部卡住（已在 open-ai-canvas 上实测）。
       if (existing && !migrate && strictSlugs?.has(entry.slug)) {
-        throw new Error(`Runtime files changed under published version ${entry.slug} ${descriptor.version}: this change would never reach the marketplace, because a published version is not rebuilt. Run \`node scripts/marketplace.mjs bump --slug ${entry.slug} --apply\` — it rewrites plugin.json, ability.json, package.json, package-lock.json and .astravia/marketplace.source.json — then commit the new version.`);
+        throw new Error(`Runtime files changed under published version ${entry.slug} ${descriptor.version}: this change would never reach the marketplace, because a published version is not rebuilt. Run \`node scripts/marketplace.mjs bump --slug ${entry.slug} --apply\` — it rewrites plugin.json, ability.json, package.json, package-lock.json and .centfox/marketplace.source.json — then commit the new version.`);
       }
       if (!existing || migrate) {
         if (!existing && releases.some(x => compareVersion(x.version, descriptor.version) >= 0)) throw new Error(`New version must advance: ${entry.slug}`);
@@ -375,7 +375,7 @@ export async function prepareMarketplace({ root, output, previous, baseline, sou
   const contentHash = treeDigest(site, catalog);
   const unchanged = previous && old && contentHash === treeDigest(previous, old);
   catalog.marketplaceVersion = unchanged ? old.marketplaceVersion : nextVersion(old?.marketplaceVersion, date);
-  writeCompactJson(join(site, '.astravia/marketplace.json'), catalog);
+  writeCompactJson(join(site, '.centfox/marketplace.json'), catalog);
   writeFileSync(join(site, '.nojekyll'), '');
   const result = { site, artifacts, changed: !unchanged, sourceSha, previousVersion: old?.marketplaceVersion ?? null, packages };
   writeJson(join(output, 'publication.json'), result);
