@@ -109,7 +109,7 @@ def regular_files(directory: Path) -> list[Path]:
 def build(slug: str, output_dir: Path, min_app_version: str) -> dict:
     if not __import__("re").fullmatch(r"\d+\.\d+\.\d+", min_app_version):
         raise ValueError("--min-app-version must be a stable x.y.z version")
-    catalog = json.loads((ROOT / ".astravia/marketplace.source.json").read_text(encoding="utf-8"))
+    catalog = json.loads((ROOT / ".centfox/marketplace.source.json").read_text(encoding="utf-8"))
     entry = plugin_entry(catalog, slug)
     directory = (ROOT / entry["source"]["path"]).resolve()
     if not directory.is_relative_to(ROOT.resolve()) or not directory.is_dir():
