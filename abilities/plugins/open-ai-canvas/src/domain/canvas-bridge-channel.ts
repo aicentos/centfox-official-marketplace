@@ -298,7 +298,7 @@ export async function provisionHostImageChannel(
     }
   }
 
-  const catalog = await bridgeRequest<unknown>(ctx, { path: "/api/model-catalog", method: "GET" });
+  const catalog = await bridgeRequest<unknown>(ctx, { path: "/bridge/canvas/model-catalog", method: "GET" });
   const report = classifyProjection(catalog, channelId, requested, "image");
   result.usable = report.usable;
   result.blocked = report.blocked;
@@ -394,7 +394,7 @@ export async function provisionHostVideoChannel(
     }
   }
 
-  const catalog = await bridgeRequest<unknown>(ctx, { path: "/api/model-catalog", method: "GET" });
+  const catalog = await bridgeRequest<unknown>(ctx, { path: "/bridge/canvas/model-catalog", method: "GET" });
   const report = classifyProjection(catalog, channelId, requested, "video");
   result.usable = report.usable;
   result.blocked = report.blocked;

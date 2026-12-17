@@ -209,3 +209,21 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(`\n[verify-channel-projection] ok: ${checks.length} 项（渠道模型 payload 与目录读回分类）`);
+
+// 回归：图片/视频渠道的目录读回必须走带会话的桥端点。
+// 走 /api/model-catalog 是经由 shim 代理、无 cookie，必然 401，被映射成「画布登录失效」。
+{
+  const { readFileSync: read } = await import("node:fs");
+  const source = read("src/domain/canvas-bridge-channel.ts", "utf8");
+  const rawCatalog = (source.match(/path: "\/api\/model-catalog"/g) || []).length;
+  const bridgeCatalog = (source.match(/path: "\/bridge\/canvas\/model-catalog"/g) || []).length;
+  if (rawCatalog !== 0) {
+    console.error("FAIL  渠道读回仍直接调 /api/model-catalog（无会话 → 401）");
+    process.exit(1);
+  }
+  if (bridgeCatalog !== 3) {
+    console.error(`FAIL  期望 3 处走 /bridge/canvas/model-catalog，实际 ${bridgeCatalog}`);
+    process.exit(1);
+  }
+  console.log(`PASS  渠道读回全部走 /bridge/canvas/model-catalog（${bridgeCatalog} 处）`);
+}

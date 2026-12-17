@@ -62,16 +62,49 @@ export function CanvasBridgePanel({
 						/>
 						{bridge.textError ? <MetricPill value={bridge.textError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.kind.image")} description={t("bridge.matrix.hostImageHint")}>
+					<SettingRow
+						title={t("bridge.kind.image")}
+						description={
+							imageProjection
+								? t("bridge.matrix.breakdown", {
+										usable: imageProjection.usable,
+										requested: imageProjection.requested,
+										blocked: imageProjection.blocked,
+										missing: imageProjection.missing,
+									})
+								: t("bridge.matrix.hostImageHint")
+						}
+					>
+						{/* 没跑过同步时显示「—」：0/0 会被读成"宿主没有图片模型"，那是另一回事。 */}
 						<MetricPill
-							value={`${imageProjection?.usable ?? 0} / ${imageProjection?.requested ?? 0}`}
+							value={
+								imageProjection
+									? `${imageProjection.usable} / ${imageProjection.requested}`
+									: "—"
+							}
 							tone={imageProjection && imageProjection.usable > 0 ? "success" : "muted"}
 						/>
 						{bridge.imageError ? <MetricPill value={bridge.imageError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.kind.video")} description={t("bridge.matrix.hostVideoHint")}>
+					<SettingRow
+						title={t("bridge.kind.video")}
+						description={
+							videoProjection
+								? t("bridge.matrix.breakdown", {
+										usable: videoProjection.usable,
+										requested: videoProjection.requested,
+										blocked: videoProjection.blocked,
+										missing: videoProjection.missing,
+									})
+								: t("bridge.matrix.hostVideoHint")
+						}
+					>
 						<MetricPill
-							value={`${videoProjection?.usable ?? 0} / ${videoProjection?.requested ?? 0}`}
+							value={
+								videoProjection
+									? `${videoProjection.usable} / ${videoProjection.requested}`
+									: "—"
+							}
 							tone={videoProjection && videoProjection.usable > 0 ? "success" : "muted"}
 						/>
 						{bridge.videoError ? <MetricPill value={bridge.videoError} tone="danger" /> : null}

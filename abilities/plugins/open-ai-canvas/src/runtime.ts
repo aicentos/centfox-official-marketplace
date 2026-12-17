@@ -1668,9 +1668,27 @@ export class CanvasController {
       if (code !== "no-media-models" && code !== "bridge-token-missing") failure ??= error;
     }
 
+    // 宿主图片模型 → 画布图片渠道（与视频同一轮同步：以前只有视频自动同步，
+    // 图片得手点「重新同步」，于是面板上图片永远是 —/0，看起来像"没同步"。）
+    let providers: Awaited<ReturnType<typeof this.ctx.media.listProviders>> | undefined;
+    try {
+      providers = await this.ctx.media.listProviders();
+      const imageResult = await provisionHostImageChannel(this.ctx, pinOrigin, providers);
+      patch.imageProjection = {
+        requested: imageResult.requested.length,
+        usable: imageResult.usable.length,
+        blocked: imageResult.blocked.length,
+        missing: imageResult.missing.length,
+      };
+      patch.imageError = undefined;
+      notes.push(`image ${imageResult.usable.length}/${imageResult.requested.length}`);
+    } catch (error) {
+      patch.imageError = this.bridgeErrorText(error);
+    }
+
     // 宿主视频模型 → 画布视频渠道
     try {
-      const providers = await this.ctx.media.listProviders();
+      providers ??= await this.ctx.media.listProviders();
       const videoResult = await provisionHostVideoChannel(this.ctx, pinOrigin, providers);
       patch.videoProjection = {
         requested: videoResult.requested.length,
