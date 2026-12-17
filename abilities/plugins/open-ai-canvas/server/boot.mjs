@@ -1123,6 +1123,36 @@ var MCP_TOOLS = [
     }
   },
   {
+    name: "build_drama_workflow",
+    description: "Build a complete short-drama workflow in one call: style text, character/scene image assets, one image node and one video node per shot, all connected and auto-selected to available models. Use this instead of writing only text/script nodes for drama production.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvas_id: { type: "string", description: "Canvas project ID" },
+        style: { type: "string", description: "Visual style and global art direction text" },
+        aspect_ratio: { type: "string", description: "Default aspect ratio (default 9:16)" },
+        duration_seconds: { type: "number", description: "Default video duration per shot (default 5)" },
+        characters: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one character image node each",
+          items: { type: "object" }
+        },
+        scenes: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one scene concept image node each",
+          items: { type: "object" }
+        },
+        shots: {
+          type: "array",
+          description: "[{id?, title?, prompt, imagePrompt?, videoPrompt?, durationSeconds?, aspectRatio?}] → one image + one video node each",
+          items: { type: "object" }
+        },
+        run: { type: "boolean", description: "true also submits all media nodes for generation (costs quota)" }
+      },
+      required: ["canvas_id", "shots"]
+    }
+  },
+  {
     name: "export_workflow",
     description: "Read a canvas back as an apply_workflow payload.",
     inputSchema: {
@@ -1336,6 +1366,7 @@ var MCP_TOOL_GROUPS = {
   wait_for_task: "automation",
   apply_operations: "batch",
   apply_workflow: "batch",
+  build_drama_workflow: "batch",
   export_workflow: "batch",
   list_workspace_projects: "workspace",
   list_workspace_units: "workspace",
@@ -2817,8 +2848,126 @@ async function handle2(_name, args, deps) {
   );
 }
 
+// server/src/protocol/tools/workflow/build-drama-workflow.ts
+async function handle3(_name, args, deps) {
+  if (typeof args.canvas_id !== "string" || !args.canvas_id) {
+    return errorResult("canvas_id is required.");
+  }
+  const shots = Array.isArray(args.shots) ? args.shots.filter((item) => item && typeof item === "object") : [];
+  if (shots.length === 0) return errorResult("shots must be a non-empty array (each with id/title/prompt).");
+  const style = typeof args.style === "string" && args.style.trim() ? args.style.trim() : "";
+  const characters = Array.isArray(args.characters) ? args.characters.filter((item) => item && typeof item === "object") : [];
+  const scenes = Array.isArray(args.scenes) ? args.scenes.filter((item) => item && typeof item === "object") : [];
+  const aspectRatio = typeof args.aspect_ratio === "string" ? args.aspect_ratio : "9:16";
+  const durationSeconds = Number.isFinite(args.duration_seconds) ? Number(args.duration_seconds) : 5;
+  const nodes = [];
+  const edges = [];
+  if (style) {
+    nodes.push({
+      key: "style",
+      type: "text",
+      title: "画风与统一设定",
+      metadata: { content: style }
+    });
+  }
+  const characterKeys = [];
+  characters.forEach((character, index) => {
+    const name = String(character.name || `角色${index + 1}`).trim();
+    const key = `char-${index + 1}`;
+    characterKeys.push(key);
+    nodes.push({
+      key,
+      type: "image",
+      title: `角色定妆 · ${name}`,
+      ...style ? { depends_on: ["style"] } : {},
+      metadata: {
+        prompt: String(character.prompt || character.description || `角色设定图：${name}`),
+        aspectRatio: "1:1"
+      }
+    });
+  });
+  const sceneKeys = [];
+  scenes.forEach((scene, index) => {
+    const name = String(scene.name || `场景${index + 1}`).trim();
+    const key = `scene-${index + 1}`;
+    sceneKeys.push(key);
+    nodes.push({
+      key,
+      type: "image",
+      title: `场景概念 · ${name}`,
+      ...style ? { depends_on: ["style"] } : {},
+      metadata: {
+        prompt: String(scene.prompt || scene.description || `场景设定图：${name}`),
+        aspectRatio
+      }
+    });
+  });
+  const assetDeps = [...characterKeys.slice(0, 2), ...sceneKeys.slice(0, 1)];
+  const shotIds = [];
+  shots.forEach((shot, index) => {
+    const id = String(shot.id || `SHOT-${String(index + 1).padStart(2, "0")}`);
+    const title = String(shot.title || id);
+    const prompt = String(shot.prompt || shot.videoPrompt || shot.imagePrompt || title);
+    const imageKey = `img-${index + 1}`;
+    const videoKey = `vid-${index + 1}`;
+    shotIds.push(id);
+    nodes.push({
+      key: imageKey,
+      type: "image",
+      title: `镜头 ${id} 首帧 · ${title}`,
+      ...assetDeps.length > 0 ? { depends_on: [...assetDeps] } : {},
+      metadata: {
+        prompt: String(shot.imagePrompt || prompt),
+        aspectRatio
+      }
+    });
+    nodes.push({
+      key: videoKey,
+      type: "video",
+      title: `镜头 ${id} 视频 · ${title}`,
+      depends_on: [imageKey],
+      metadata: {
+        prompt: String(shot.videoPrompt || prompt),
+        aspectRatio,
+        durationSeconds: Number.isFinite(shot.durationSeconds) ? Number(shot.durationSeconds) : durationSeconds
+      }
+    });
+    edges.push({ from: imageKey, to: videoKey });
+  });
+  const applied2 = await deps.dispatch("apply_workflow", {
+    canvas_id: args.canvas_id,
+    workflow: {
+      nodes,
+      edges
+    },
+    ...args.run === true ? { run: true } : {}
+  });
+  if (applied2.isError) return applied2;
+  let payload = null;
+  try {
+    payload = JSON.parse(applied2.content?.[0]?.text ?? "");
+  } catch {
+    payload = null;
+  }
+  const byType = { image: 0, video: 0, text: 0 };
+  for (const node of nodes) byType[node.type] = (byType[node.type] ?? 0) + 1;
+  return jsonResult({
+    canvas_id: args.canvas_id,
+    shots: shotIds.length,
+    nodes_created: nodes.length,
+    by_type: byType,
+    image_nodes: shotIds.length + characters.length + scenes.length,
+    video_nodes: shotIds.length,
+    ...payload?.mapping ? { mapping: payload.mapping } : {},
+    ...payload?.auto_model_selection ? { auto_model_selection: payload.auto_model_selection } : {},
+    ...payload?.generations ? { generations: payload.generations } : {},
+    ...payload?.revision ? { revision: payload.revision } : {},
+    note: args.run === true ? "Workflow written and media nodes submitted for generation." : "Workflow written with image + video nodes. Call run_nodes on the video nodes (or apply_workflow with run=true) to generate."
+  });
+}
+
 // server/src/protocol/tools/workflow/export-workflow.ts
-async function handle3(_name, args, _deps) {
+async function handle4(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -2844,7 +2993,7 @@ async function handle3(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/connections/connect-nodes.ts
-async function handle4(_name, args, _deps) {
+async function handle5(_name, args, _deps) {
   const connectionId = default2.randomUUID();
   return applyCanvasOperations(args.canvas_id, [
     {
@@ -2862,14 +3011,14 @@ async function handle4(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/connections/delete-connection.ts
-async function handle5(_name, args, _deps) {
+async function handle6(_name, args, _deps) {
   return applyCanvasOperations(args.canvas_id, [
     { type: "remove_connection", id: args.connection_id }
   ], args.base_revision);
 }
 
 // server/src/protocol/tools/connections/list-connections.ts
-async function handle6(_name, args, _deps) {
+async function handle7(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: stateGraph } = canvasGraphOf(doc);
@@ -2878,7 +3027,7 @@ async function handle6(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/generation/get-task.ts
-async function handle7(_name, args, _deps) {
+async function handle8(_name, args, _deps) {
   if (!args.task_id) return errorResult("task_id is required");
   const res = await callCanvasApi("GET", `/api/tasks/${encodeURIComponent(args.task_id)}`);
   if (res.isError) return res;
@@ -2899,7 +3048,7 @@ async function handle7(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/generation/list-assets.ts
-async function handle8(_name, args, _deps) {
+async function handle9(_name, args, _deps) {
   const params = new URLSearchParams();
   if (args.type) params.set("type", args.type);
   if (args.limit) params.set("limit", String(args.limit));
@@ -2907,14 +3056,14 @@ async function handle8(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/generation/cancel-task.ts
-async function handle9(_name, args, _deps) {
+async function handle10(_name, args, _deps) {
   const taskId = typeof args.task_id === "string" ? args.task_id.trim() : "";
   if (!taskId) return { isError: true, content: [{ type: "text", text: "task_id is required." }] };
   return callCanvasApi("POST", `/api/tasks/${encodeURIComponent(taskId)}/cancel`, {});
 }
 
 // server/src/protocol/tools/generation/run-generation.ts
-async function handle10(_name, args, _deps) {
+async function handle11(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: runGraph } = canvasGraphOf(doc);
@@ -3062,7 +3211,7 @@ async function handle10(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/generation/run-nodes.ts
-async function handle11(_name, args, deps) {
+async function handle12(_name, args, deps) {
   const nodeIds = Array.isArray(args.node_ids) ? args.node_ids.filter((id) => typeof id === "string" && id.length > 0) : [];
   if (nodeIds.length === 0) return errorResult("node_ids must contain at least one node id.");
   const timeout = Math.min(600, Math.max(10, Number(args.timeout_seconds) || 120));
@@ -3111,7 +3260,7 @@ async function handle11(_name, args, deps) {
 }
 
 // server/src/protocol/tools/generation/wait-for-task.ts
-async function handle12(_name, args, _deps) {
+async function handle13(_name, args, _deps) {
   const taskId = typeof args.task_id === "string" ? args.task_id.trim() : "";
   if (!taskId) return errorResult("task_id is required.");
   const budgetMs = Math.min(600, Math.max(5, Number(args.timeout_seconds) || 120)) * 1e3;
@@ -3137,7 +3286,7 @@ async function handle12(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/add-node.ts
-async function handle13(_name, args, deps) {
+async function handle14(_name, args, deps) {
   const nodeId = default2.randomUUID();
   deps.hooks.target?.({ nodeId, title: args.title || args.type });
   const operation = {
@@ -3157,14 +3306,14 @@ async function handle13(_name, args, deps) {
 }
 
 // server/src/protocol/tools/nodes/delete-node.ts
-async function handle14(_name, args, _deps) {
+async function handle15(_name, args, _deps) {
   return applyCanvasOperations(args.canvas_id, [
     { type: "remove_node", id: args.node_id }
   ], args.base_revision);
 }
 
 // server/src/protocol/tools/nodes/duplicate-node.ts
-async function handle15(_name, args, deps) {
+async function handle16(_name, args, deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3205,7 +3354,7 @@ async function handle15(_name, args, deps) {
 }
 
 // server/src/protocol/tools/nodes/get-node-schema.ts
-async function handle16(_name, args, _deps) {
+async function handle17(_name, args, _deps) {
   const schema = NODE_SCHEMAS[args.node_type];
   if (schema) return jsonResult({ node_type: args.node_type, source: "builtin", available: true, ...schema });
   const runtime = await runtimeNodeTypes();
@@ -3220,7 +3369,7 @@ async function handle16(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/list-node-types.ts
-async function handle17(_name, _args, _deps) {
+async function handle18(_name, _args, _deps) {
   const runtime = await runtimeNodeTypes();
   const merged = [.../* @__PURE__ */ new Set([...BUILTIN_NODE_TYPES, ...runtime ?? []])];
   return jsonResult({
@@ -3234,7 +3383,7 @@ async function handle17(_name, _args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/update-node.ts
-async function handle18(_name, args, _deps) {
+async function handle19(_name, args, _deps) {
   const operation = {
     type: "patch_node",
     id: args.node_id,
@@ -3244,7 +3393,7 @@ async function handle18(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/click-canvas.ts
-async function handle19(_name, args, _deps) {
+async function handle20(_name, args, _deps) {
   const hasRef = typeof args.ref === "string" && args.ref.trim().length > 0;
   const hasSelector = typeof args.selector === "string" && args.selector.trim().length > 0;
   const hasText = typeof args.text === "string" && args.text.trim().length > 0;
@@ -3297,7 +3446,7 @@ async function handle19(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/page-snapshot.ts
-async function handle20(_name, _args, _deps) {
+async function handle21(_name, _args, _deps) {
   if (canvasPageViewerCount() === 0) {
     return errorResult("No canvas page is open. Open the canvas tab or /__canvas/open, then call again.");
   }
@@ -3318,7 +3467,7 @@ async function handle20(_name, _args, _deps) {
 
 // server/src/protocol/tools/preview/wait-for-ui.ts
 var STATES = ["visible", "hidden", "enabled", "disabled"];
-async function handle21(_name, args, _deps) {
+async function handle22(_name, args, _deps) {
   const state = typeof args.state === "string" ? args.state : "visible";
   if (!STATES.includes(state)) {
     return errorResult(`state must be one of: ${STATES.join(", ")}`);
@@ -3351,7 +3500,7 @@ async function handle21(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/scroll-canvas.ts
-async function handle22(_name, args, _deps) {
+async function handle23(_name, args, _deps) {
   const command = { type: "scroll" };
   if (typeof args.ref === "string" && args.ref.trim()) command.toRef = args.ref.trim();
   else if (typeof args.node_id === "string" && args.node_id.trim()) command.toNodeId = args.node_id.trim();
@@ -3373,7 +3522,7 @@ async function handle22(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/canvas-keyboard.ts
-async function handle23(_name, args, _deps) {
+async function handle24(_name, args, _deps) {
   const mode = args.mode === "type" ? "type" : "press";
   if (mode === "type") {
     if (typeof args.text !== "string") return errorResult("text is required when mode=type.");
@@ -3392,7 +3541,7 @@ async function handle23(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/focus-node.ts
-async function handle24(_name, args, _deps) {
+async function handle25(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3421,7 +3570,7 @@ async function handle24(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-canvas-state.ts
-async function handle25(_name, args, _deps) {
+async function handle26(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3433,7 +3582,7 @@ async function handle25(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-snapshot.ts
-async function handle26(_name, args, _deps) {
+async function handle27(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3458,7 +3607,7 @@ async function handle26(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/create-project.ts
-async function handle27(_name, args, _deps) {
+async function handle28(_name, args, _deps) {
   const canvasId = args.canvas_id || default2.randomUUID();
   const title = args.title || "Untitled";
   const created = await applyCanvasOperations(canvasId, [
@@ -3468,17 +3617,17 @@ async function handle27(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/delete-project.ts
-async function handle28(_name, args, _deps) {
+async function handle29(_name, args, _deps) {
   return callCanvasApi("DELETE", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/get-project.ts
-async function handle29(_name, args, _deps) {
+async function handle30(_name, args, _deps) {
   return callCanvasApi("GET", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/list-projects.ts
-async function handle30(_name, args, _deps) {
+async function handle31(_name, args, _deps) {
   const params = new URLSearchParams();
   if (args.page) params.set("page", String(args.page));
   if (args.page_size) params.set("pageSize", String(args.page_size));
@@ -3486,47 +3635,47 @@ async function handle30(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/skills/get-skill.ts
-async function handle31(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle32(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skill-files.ts
+// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle33(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skill-presets.ts
+// server/src/protocol/tools/skills/list-skill-files.ts
 async function handle34(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skills.ts
+// server/src/protocol/tools/skills/list-skill-presets.ts
 async function handle35(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/read-skill-file.ts
+// server/src/protocol/tools/skills/list-skills.ts
 async function handle36(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/search-skill-files.ts
+// server/src/protocol/tools/skills/read-skill-file.ts
 async function handle37(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/set-skill-added.ts
+// server/src/protocol/tools/skills/search-skill-files.ts
 async function handle38(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
+// server/src/protocol/tools/skills/set-skill-added.ts
+async function handle39(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
 // server/src/protocol/tools/workspace/list-workspace-projects.ts
-async function handle39(_name, args, _deps) {
+async function handle40(_name, args, _deps) {
   const query = new URLSearchParams();
   query.set("page", String(args.page ?? 1));
   query.set("pageSize", String(args.page_size ?? 50));
@@ -3534,7 +3683,7 @@ async function handle39(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/workspace/list-workspace-units.ts
-async function handle40(_name, args, _deps) {
+async function handle41(_name, args, _deps) {
   if (typeof args.project_id !== "string" || !args.project_id) {
     return { isError: true, content: [{ type: "text", text: "project_id is required (from list_workspace_projects)." }] };
   }
@@ -3542,7 +3691,7 @@ async function handle40(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/list-canvas-models.ts
-async function handle41(_name, args, _deps) {
+async function handle42(_name, args, _deps) {
   const kind = typeof args.kind === "string" ? args.kind : "";
   const result = await callCanvasApi("GET", "/api/model-catalog");
   if (result.isError) return result;
@@ -3582,14 +3731,14 @@ async function handle41(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/get-account-quota.ts
-async function handle42(_name, _args, _deps) {
+async function handle43(_name, _args, _deps) {
   const result = await callCanvasApi("GET", "/api/library/info");
   if (result.isError) return result;
   return result;
 }
 
 // server/src/protocol/tools/projects/share-canvas.ts
-async function handle43(_name, args, _deps) {
+async function handle44(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3602,7 +3751,7 @@ async function handle43(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/get-sync-status.ts
-async function handle44(_name, args, _deps) {
+async function handle45(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3612,57 +3761,58 @@ async function handle44(_name, args, _deps) {
 // server/src/protocol/tools/registry.ts
 var TOOL_HANDLERS = {
   // 项目
-  list_canvas_projects: handle30,
-  share_canvas: handle43,
-  get_sync_status: handle44,
-  get_canvas_project: handle29,
-  create_canvas_project: handle27,
-  delete_canvas_project: handle28,
+  list_canvas_projects: handle31,
+  share_canvas: handle44,
+  get_sync_status: handle45,
+  get_canvas_project: handle30,
+  create_canvas_project: handle28,
+  delete_canvas_project: handle29,
   // 节点
-  add_node: handle13,
-  update_node: handle18,
-  delete_node: handle14,
-  duplicate_node: handle15,
-  list_node_types: handle17,
-  get_node_schema: handle16,
+  add_node: handle14,
+  update_node: handle19,
+  delete_node: handle15,
+  duplicate_node: handle16,
+  list_node_types: handle18,
+  get_node_schema: handle17,
   // 连线
-  connect_nodes: handle4,
-  delete_connection: handle5,
-  list_connections: handle6,
+  connect_nodes: handle5,
+  delete_connection: handle6,
+  list_connections: handle7,
   // 生成
-  run_generation: handle10,
-  run_nodes: handle11,
-  wait_for_task: handle12,
-  get_task: handle7,
-  list_assets: handle8,
-  cancel_task: handle9,
+  run_generation: handle11,
+  run_nodes: handle12,
+  wait_for_task: handle13,
+  get_task: handle8,
+  list_assets: handle9,
+  cancel_task: handle10,
   // 实时预览
-  focus_canvas_node: handle24,
-  click_canvas: handle19,
-  canvas_page_snapshot: handle20,
-  wait_for_ui: handle21,
-  scroll_canvas: handle22,
-  canvas_keyboard: handle23,
-  get_canvas_snapshot: handle26,
-  get_canvas_state: handle25,
-  list_canvas_models: handle41,
-  get_account_quota: handle42,
+  focus_canvas_node: handle25,
+  click_canvas: handle20,
+  canvas_page_snapshot: handle21,
+  wait_for_ui: handle22,
+  scroll_canvas: handle23,
+  canvas_keyboard: handle24,
+  get_canvas_snapshot: handle27,
+  get_canvas_state: handle26,
+  list_canvas_models: handle42,
+  get_account_quota: handle43,
   // 编排
   apply_workflow: handle2,
-  export_workflow: handle3,
+  build_drama_workflow: handle3,
+  export_workflow: handle4,
   apply_operations: handle,
   // 技能库
-  list_skills: handle35,
-  get_skill: handle31,
-  list_skill_files: handle33,
-  read_skill_file: handle36,
-  search_skill_files: handle37,
-  list_added_skills: handle32,
-  set_skill_added: handle38,
-  list_skill_presets: handle34,
+  list_skills: handle36,
+  get_skill: handle32,
+  list_skill_files: handle34,
+  read_skill_file: handle37,
+  search_skill_files: handle38,
+  list_added_skills: handle33,
+  set_skill_added: handle39,
+  list_skill_presets: handle35,
   // 工作区
-  list_workspace_projects: handle39,
-  list_workspace_units: handle40
+  list_workspace_projects: handle40,
+  list_workspace_units: handle41
 };
 var TOOL_NAMES = Object.keys(TOOL_HANDLERS);
 

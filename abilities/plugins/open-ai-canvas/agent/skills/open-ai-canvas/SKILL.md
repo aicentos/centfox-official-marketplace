@@ -33,7 +33,7 @@ Two facts decide almost every mistake made with this plugin:
 | Orient cheaply | `get_canvas_snapshot` (counts + ids + positions) — prefer over `get_canvas_state` |
 | Create / edit | `create_canvas_project`, `add_node`, `update_node`, `delete_node`, `duplicate_node` |
 | Wire | `connect_nodes`, `delete_connection`, `list_connections` |
-| Build a pipeline | `apply_workflow` (one request, idempotent by key), `export_workflow` (reuse a layout) |
+| Build a pipeline | `apply_workflow` (one request, idempotent by key), `build_drama_workflow` (short drama: text + image + video nodes in one call), `export_workflow` (reuse a layout) |
 | Node vocabulary | `list_node_types`, `get_node_schema` — call before guessing metadata |
 | Generate | `run_generation` (one node), `run_nodes` (ordered, stops at first failure) |
 | Wait | `wait_for_task` — after a timeout, instead of polling `get_task` |
@@ -94,6 +94,44 @@ All links use one stable address, `<origin>/__canvas/open`. That page keeps the 
 iframe, so opening it again reuses the same browser tab and switching canvases never spawns new
 ones. Never hand out `/canvas/<id>` URLs: they differ per canvas (one tab each) and they 502 while
 the backend is still preparing.
+
+## Efficiency rules (team and normal sessions)
+
+Long tool chains are the main cause of slow sessions. Follow these:
+
+- **Batch, don't dribble.** One `apply_workflow` or `build_drama_workflow` builds the whole graph.
+  Do not call `add_node` / `connect_nodes` per node. `update_node` only for genuine fixes.
+- **Do not snapshot/focus every step.** One `get_canvas_snapshot` per phase at most; `focus_canvas_node`
+  2–4 times per task (script → assets → shot media → final result). Never follow every tool call with
+  a `get_canvas_snapshot` round-trip.
+- **Do not use `click_canvas` to create nodes.** Node creation belongs to `add_node` /
+  `apply_workflow`; UI clicking is only for demonstrating the canvas toolbar or when the user asks.
+- **Short drama must include media nodes.** A drama answer that only creates `text` / `script` nodes is
+  incomplete. Use `build_drama_workflow` (see `references/short-drama-workflow.md`): style text,
+  character/scene image assets, one image node + one video node per shot, auto-selected models.
+- **Generate in one ordered call.** `run_nodes` once for the media nodes; don't start one node per turn.
+- **Team sessions** follow the same rules: one member writes text, the leader builds the graph in one
+  call. Don't let each member touch the canvas.
+
+## Short drama: text + image + video in one call
+
+```json
+{
+  "canvas_id": "...",
+  "style": "写实电影感，暖黄夜灯",
+  "aspect_ratio": "9:16",
+  "characters": [{ "name": "沈砚", "description": "宋代书生，青衫" }],
+  "scenes": [{ "name": "州桥夜市", "description": "汴京虹桥夜景" }],
+  "shots": [
+    { "id": "SHOT-01", "title": "夜雨入城", "prompt": "沈砚走进州桥夜市，雨夜暖灯", "durationSeconds": 5 },
+    { "id": "SHOT-02", "title": "桥头回望", "prompt": "沈砚在桥头回望，镜头缓慢推近", "durationSeconds": 5 }
+  ]
+}
+```
+
+`build_drama_workflow` creates: one `text` style node (optional) + one `image` per character/scene +
+one `image` (首帧) and one `video` per shot, with edges and auto-selected models. Then call `run_nodes`
+(or pass `run: true` after telling the user it spends quota). Details: `references/short-drama-workflow.md`.
 
 ## Automation rules
 
@@ -166,6 +204,7 @@ lives here.
 | `references/workflow-recipes.md` | building a multi-node graph, or a workflow "failed" and you need the failure taxonomy |
 | `references/live-preview-and-cursor.md` | the user should *see* something happen, or the cursor did not appear |
 | `references/reach-and-cost.md` | "is this always in my context / on by default / what can it touch" |
+| `references/short-drama-workflow.md` | short-drama production: build text + image + video nodes fast with `build_drama_workflow` |
 | `references/ecommerce-playbook.md` | an e-commerce request: which of the 12 shop skills, in what order |
 | `references/skill-library-index.md` | picking a bundled skill (30 of them) |
 | `references/runtime-skill-library.md` | the canvas backend's 73 runtime skills, when you need an id before calling `get_skill` |

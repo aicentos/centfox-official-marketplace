@@ -11,6 +11,7 @@ import type { ToolDeps } from "./shared/deps.ts";
 
 import { handle as applyOperations } from "./workflow/apply-operations.ts";
 import { handle as applyWorkflow } from "./workflow/apply-workflow.ts";
+import { handle as buildDramaWorkflow } from "./workflow/build-drama-workflow.ts";
 import { handle as exportWorkflow } from "./workflow/export-workflow.ts";
 import { handle as connectNodes } from "./connections/connect-nodes.ts";
 import { handle as deleteConnection } from "./connections/delete-connection.ts";
@@ -95,6 +96,7 @@ export const TOOL_HANDLERS: Record<string, ToolHandler> = {
   get_account_quota: getAccountQuota,
   // 编排
   apply_workflow: applyWorkflow,
+  build_drama_workflow: buildDramaWorkflow,
   export_workflow: exportWorkflow,
   apply_operations: applyOperations,
   // 技能库

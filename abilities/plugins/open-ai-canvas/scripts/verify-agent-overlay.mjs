@@ -436,6 +436,24 @@ async function main() {
     }
 
     {
+      const drama = await callTool(shim.base, "build_drama_workflow", {
+        canvas_id: "canvas-verify",
+        style: "写实电影感",
+        aspect_ratio: "9:16",
+        characters: [{ name: "沈砚", description: "宋代书生" }],
+        scenes: [{ name: "州桥夜市", description: "汴京夜景" }],
+        shots: [
+          { id: "SHOT-01", title: "夜雨入城", prompt: "沈砚走进州桥夜市" },
+          { id: "SHOT-02", title: "桥头回望", prompt: "沈砚在桥头回望" },
+        ],
+      });
+      const parsed = JSON.parse(textOf(drama));
+      check("build_drama_workflow 一次建出图像与视频节点", parsed.image_nodes === 4 && parsed.video_nodes === 2, JSON.stringify({ i: parsed.image_nodes, v: parsed.video_nodes }));
+      check("build_drama_workflow 返回按类型计数", parsed.by_type?.image === 4 && parsed.by_type?.video === 2, JSON.stringify(parsed.by_type));
+      check("build_drama_workflow 自动选模型", Array.isArray(parsed.auto_model_selection) && parsed.auto_model_selection.length >= 6, String(parsed.auto_model_selection?.length));
+    }
+
+    {
       const focused = await callTool(shim.base, "focus_canvas_node", {
         canvas_id: "canvas-verify",
         node_id: "node-a",

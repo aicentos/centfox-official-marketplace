@@ -13,6 +13,39 @@ metadata:
 
 # 影策短剧制作工作流
 
+## 本插件的实际工具映射（优先按这一段执行）
+
+本技能正文里的上游工具名在本插件中对应如下，按本插件的 MCP 工具执行：
+
+| 上游工具名 | 本插件实际工具 |
+| --- | --- |
+| `drama_project_create` / `canvas_get_state` | `list_canvas_projects` / `get_canvas_snapshot` |
+| `canvas_create_storyboard` / `canvas_read_storyboard` / `canvas_edit_storyboard` | `apply_workflow` / `build_drama_workflow`（镜头表直接进 `shots`） |
+| `canvas_read_text` | `get_canvas_project` / `read_skill_file` |
+| `model_list` / `skill_read_file` | `list_canvas_models` / `read_skill_file` |
+
+### 快速产出（必须包含图像与视频节点）
+
+短剧交付不能停在 text/script 节点。拿到镜头表后，**一次调用** `build_drama_workflow` 生成完整图：
+
+```json
+{
+  "canvas_id": "<id>",
+  "style": "画风与统一设定",
+  "aspect_ratio": "9:16",
+  "characters": [{ "name": "角色名", "description": "造型" }],
+  "scenes": [{ "name": "场景名", "description": "环境" }],
+  "shots": [
+    { "id": "SHOT-01", "title": "镜头标题", "prompt": "画面与动作提示词", "durationSeconds": 5 }
+  ]
+}
+```
+
+它会建出：画风 text + 角色/场景/首帧 image 节点 + 每镜 video 节点（自动连线、自动选模型）。
+之后用 `run_nodes` 批量生成媒体节点（或先告知用户额度再传 `run: true`）。
+不要在创建阶段逐节点 `add_node`/`focus_canvas_node`，也无需用 `click_canvas` 点界面来新建节点；
+整单聚焦 2–4 次即可。仅当画布没有可用模型时省略生成，但图像/视频节点结构仍要建好，并告知缺什么模型。
+
 ## 系统执行合同
 
 调用前查看本轮实际提供的工具和参数。系统指令决定权限与审批，工具回执提供节点、快照和任务状态。本技能指导剧本、资产、分镜和交付，所需方法可通过 `skill_read_file` 读取本包内的 `references/` 文件。

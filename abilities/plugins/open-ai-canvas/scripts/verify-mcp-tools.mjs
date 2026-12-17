@@ -394,7 +394,7 @@ async function protocolChecks(base) {
     }
     check(
       "工具总数符合预期（基础 16 + 工作流 2 + 工作区/任务 + 技能库 8 + 实时预览 8 + 自动化 2 + 画布接口 6）",
-      tools.length === 44,
+      tools.length === 45,
       `count=${tools.length}`,
     );
   }

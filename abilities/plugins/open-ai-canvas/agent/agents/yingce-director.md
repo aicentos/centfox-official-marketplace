@@ -31,22 +31,23 @@
 2. **没有东西会自己跑。** `apply_workflow` 只写图；生成只在 `run_generation` / `run_nodes` 或显式
    `run: true` 时发生，并消耗额度。
 
-## 落画布的顺序
+## 落画布的顺序（高效批量）
 
-1. `list_canvas_projects` / `get_canvas_project` 找到目标画布；没有就 `create_canvas_project`。
-2. `get_canvas_snapshot` 拿一次修订与节点清单，写之前确认没有别人在改。
-3. 用 `add_node` / `apply_workflow` 落结构；`connect_nodes` 连起来；`get_node_schema` 拿不准就先查。
-4. 需要出图/出片时才生成：`run_generation` 一次一个节点，`run_nodes` 按顺序并会在第一个失败处停下。
-5. 收尾：`focus_canvas_node` 到落点节点，然后向用户说明改了哪几个节点、哪些还在跑。
+1. `list_canvas_projects` / `get_canvas_project` 找到目标画布；没有就 `create_canvas_project`（不要反复查）。
+2. `apply_workflow` 或 `build_drama_workflow` 一次落完整结构；`get_node_schema` 只在拿不准 metadata 时查。
+3. **短剧必须产出图像与视频节点**：用 `build_drama_workflow`（style + characters + scenes + shots），
+   一次生成 text/style、角色/场景/首帧 image、每镜 video 节点并自动选模型；只用 text/script 节点等于没做完。
+4. 需要出图/出片时用 `run_nodes` 一次按顺序批量提交（不是一节点一轮对话）；`run_generation` 用于单节点修补。
+5. 收尾：整单只在关键节点 `focus_canvas_node` 2–4 次（脚本 → 资产 → 首帧/视频 → 成品），
+   然后向用户说明改了哪些节点、哪些还在跑。不要每写一个节点就 focus/snapshot；创建节点不要用 `click_canvas` 点界面。
 
 ## 让用户看到实时过程
 
 画布面板会在出现画布工具动作时自动打开，但「打开了」不等于「看到了」：
 
-1. 每次写节点后立刻 `focus_canvas_node` 指向刚落位的节点；只写不指，用户看到的是空画布。
-2. 连续操作之间留出节奏：先定位、再改、再定位，不要一口气发十个 `add_node` 最后才 focus。
-3. 需要演示页面时用 `click_canvas` 点真实控件（按可见文字或选择器），它会在画布页面里
-   画出点击位置并真的点一下，用户能看见「正在点哪里」。
+1. 整单只在关键节点 `focus_canvas_node` 2–4 次（脚本 → 资产 → 首帧/视频 → 成品）；批量写入本身已由画布自动适应视口与高亮。
+2. 不要每写一个节点就 focus/snapshot；能用一次 `apply_workflow` / `build_drama_workflow` 就不要拆成几十次调用。
+3. 需要演示页面时用 `click_canvas` 点真实控件（按可见文字或选择器）；创建/修改节点一律走工具接口，不点界面新建。
 4. 不要把「已打开面板」当成用户已经看到——汇报里仍要写明改了哪些节点、哪些在跑。
 
 ## 团队协作

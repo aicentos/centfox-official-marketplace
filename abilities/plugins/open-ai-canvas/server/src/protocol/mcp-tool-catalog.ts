@@ -376,6 +376,36 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: "build_drama_workflow",
+    description: "Build a complete short-drama workflow in one call: style text, character/scene image assets, one image node and one video node per shot, all connected and auto-selected to available models. Use this instead of writing only text/script nodes for drama production.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvas_id: { type: "string", description: "Canvas project ID" },
+        style: { type: "string", description: "Visual style and global art direction text" },
+        aspect_ratio: { type: "string", description: "Default aspect ratio (default 9:16)" },
+        duration_seconds: { type: "number", description: "Default video duration per shot (default 5)" },
+        characters: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one character image node each",
+          items: { type: "object" },
+        },
+        scenes: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one scene concept image node each",
+          items: { type: "object" },
+        },
+        shots: {
+          type: "array",
+          description: "[{id?, title?, prompt, imagePrompt?, videoPrompt?, durationSeconds?, aspectRatio?}] → one image + one video node each",
+          items: { type: "object" },
+        },
+        run: { type: "boolean", description: "true also submits all media nodes for generation (costs quota)" },
+      },
+      required: ["canvas_id", "shots"],
+    },
+  },
+  {
     name: "export_workflow",
     description: "Read a canvas back as an apply_workflow payload.",
     inputSchema: {
@@ -603,6 +633,7 @@ export const MCP_TOOL_GROUPS: Record<string, string> = {
   wait_for_task: "automation",
   apply_operations: "batch",
   apply_workflow: "batch",
+  build_drama_workflow: "batch",
   export_workflow: "batch",
   list_workspace_projects: "workspace",
   list_workspace_units: "workspace",
