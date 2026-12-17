@@ -159,7 +159,7 @@ export const MCP_TOOLS = [
   // --- 生成与资源 ---
   {
     name: "run_generation",
-    description: "Generate on one node. Text nodes are written instead (free); everything else costs quota.",
+    description: "Generate on one node. Auto-picks an available canvas model when the node has none (prefers host models synced to the canvas). Text nodes are written instead (free); media costs quota.",
     inputSchema: {
       type: "object",
       properties: {
@@ -355,7 +355,7 @@ export const MCP_TOOLS = [
   // --- 声明式编排---
   {
     name: "apply_workflow",
-    description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Generates only when run=true.",
+    description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Image/video/audio nodes auto-select an available canvas model; with run=true they generate right away (per-node run:false opts out).",
     inputSchema: {
       type: "object",
       properties: {

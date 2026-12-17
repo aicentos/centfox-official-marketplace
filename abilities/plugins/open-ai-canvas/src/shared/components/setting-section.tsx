@@ -111,7 +111,7 @@ export function InfoTip({ text, label }: { text: ReactNode; label?: string }): J
 					else show();
 				}}
 				className={cn(
-					"inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-border/70",
+					"canvas-glass-circle inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-border/40",
 					"text-[10px] leading-none font-semibold text-muted-foreground transition-colors",
 					"hover:border-primary/50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
 				)}

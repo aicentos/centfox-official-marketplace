@@ -6,6 +6,7 @@
 import { applyCanvasOperations, callCanvasApi, errorResult, fetchCanvasDocument, inferGenerationMode, jsonResult, canvasGraphOf, normalizeNodeMetadata } from "../shared/deps.ts";
 import type { ToolDeps } from "../shared/deps.ts";
 import type { ToolResult } from "../shared/deps.ts";
+import { resolveNodeModel } from "../shared/canvas-model-selection.ts";
 
 export async function handle(_name: string, args: any, _deps: ToolDeps): Promise<ToolResult> {
   // 1. 读取节点 config
@@ -51,17 +52,72 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
     return jsonResult({ node_id: node.id, status: "skipped", reason: "no-prompt", note: "Give a prompt or set metadata.prompt." });
   }
 
-  // 2. 提交生成任务。模型留空时交给画布的默认渠道：节点里通常不存模型，
-  //    非要它等于把"没配模型"当失败——那正是后续节点被拖死的成因。
+  // 2. 模型：画布任务要求显式给出 modelSelection（logicalModelId 或 channelId+channelModelKey），
+  //    只给一个 model 字符串会被拒（"媒体生成必须显式指定模型"）。节点 metadata 里通常没有
+  //    模型——所以这里读一次画布模型目录，优先用节点自己带的，否则自动挑一个可用的
+  //    （优先 astravia 桥渠道，也就是宿主同步过去的图片/视频模型）。
   const mode = inferGenerationMode(node.type);
+  const nodeChannelId = typeof metadata.channelId === "string" ? metadata.channelId : "";
+  const nodeChannelKey = typeof metadata.channelModelKey === "string" ? metadata.channelModelKey : "";
+  const nodeLogicalId = typeof metadata.logicalModelId === "string" ? metadata.logicalModelId : "";
+  const preferred = nodeChannelKey || model || undefined;
+
+  let selection: Record<string, unknown> = {};
+  let chosen: { channelId: string; channelModelKey: string; displayName?: string } | null = null;
+
+  if (nodeChannelId && nodeChannelKey) {
+    selection = { kind: "channel", channelId: nodeChannelId, modelKey: nodeChannelKey };
+    chosen = { channelId: nodeChannelId, channelModelKey: nodeChannelKey };
+  } else if (nodeLogicalId) {
+    selection = { kind: "logical", logicalModelId: nodeLogicalId };
+  } else {
+    const resolved = await resolveNodeModel(mode, preferred);
+    if (resolved.model) {
+      chosen = resolved.model;
+      selection = {
+        kind: "channel",
+        channelId: resolved.model.channelId,
+        modelKey: resolved.model.channelModelKey,
+      };
+    } else {
+      return jsonResult({
+        node_id: node.id,
+        status: "skipped",
+        ok: false,
+        reason: "no-model",
+        error: resolved.error,
+        note:
+          "No available " + mode + " model in the canvas catalog. Configure an image/video service in the host settings (it syncs to the canvas channel), then retry — do NOT fabricate placeholder media.",
+      });
+    }
+  }
+
   const taskBody = {
     type: `canvas_${mode}`,
     operation: mode,
     prompt,
-    ...(model && { model }),
+    ...(chosen ? { model: chosen.channelModelKey } : {}),
+    ...(selection && Object.keys(selection).length > 0 ? { modelSelection: selection } : {}),
     input: { mode, prompt, config },
   };
   const taskResult = await callCanvasApi("POST", "/api/tasks", taskBody);
+
+  // 自动挑的模型写回节点 metadata：画布节点卡片上会显示选中的模型，下次直接复用。
+  if (chosen && !nodeChannelId) {
+    void applyCanvasOperations(args.canvas_id, [
+      {
+        type: "patch_node",
+        id: node.id,
+        patch: {
+          metadata: {
+            ...metadata,
+            channelId: chosen.channelId,
+            channelModelKey: chosen.channelModelKey,
+          },
+        },
+      },
+    ]).catch(() => undefined);
+  }
   // 失败不抛：批量里一个节点没模型/超时不代表整轮作废，调用方要能继续。
   if (taskResult.isError) {
     return jsonResult({

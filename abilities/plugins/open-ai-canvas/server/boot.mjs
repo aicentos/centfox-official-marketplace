@@ -911,7 +911,7 @@ var MCP_TOOLS = [
   // --- 生成与资源 ---
   {
     name: "run_generation",
-    description: "Generate on one node. Text nodes are written instead (free); everything else costs quota.",
+    description: "Generate on one node. Auto-picks an available canvas model when the node has none (prefers host models synced to the canvas). Text nodes are written instead (free); media costs quota.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1102,7 +1102,7 @@ var MCP_TOOLS = [
   // --- 声明式编排---
   {
     name: "apply_workflow",
-    description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Generates only when run=true.",
+    description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Image/video/audio nodes auto-select an available canvas model; with run=true they generate right away (per-node run:false opts out).",
     inputSchema: {
       type: "object",
       properties: {
@@ -2651,12 +2651,71 @@ async function handle(_name, args, _deps) {
   return result;
 }
 
+// server/src/protocol/tools/shared/canvas-model-selection.ts
+function catalogChannels(body) {
+  const data = body?.data ?? body;
+  const channels = data?.channels ?? [];
+  return Array.isArray(channels) ? channels : [];
+}
+function pickModelFromCatalog(body, kind, preferredKey) {
+  const channels = catalogChannels(body);
+  const candidates = [];
+  for (const channel of channels) {
+    if (!channel?.id || !Array.isArray(channel.models)) continue;
+    for (const model of channel.models) {
+      if (!model?.modelKey) continue;
+      if (model.capability !== kind) continue;
+      if (model.available === false) continue;
+      candidates.push({ channel, model });
+    }
+  }
+  if (candidates.length === 0) return null;
+  const matchPreferred = preferredKey ? candidates.find(
+    ({ model }) => model.modelKey === preferredKey || model.displayName && model.displayName === preferredKey
+  ) : void 0;
+  const isBridge = (channel) => /astravia-bridge|host-image|host-video/i.test(`${channel.name ?? ""} ${channel.id ?? ""}`);
+  const chosen = matchPreferred ?? candidates.find(({ channel }) => isBridge(channel)) ?? candidates[0];
+  return {
+    kind,
+    channelId: String(chosen.channel.id),
+    channelModelKey: String(chosen.model.modelKey),
+    ...chosen.model.displayName ? { displayName: chosen.model.displayName } : {},
+    source: matchPreferred ? "node" : "auto"
+  };
+}
+async function resolveNodeModel(kind, preferredKey) {
+  const result = await rawCanvasApi("GET", "/api/model-catalog");
+  if (result.status !== 200) {
+    return { model: null, error: `model-catalog HTTP ${result.status}` };
+  }
+  const model = pickModelFromCatalog(result.body, kind, preferredKey);
+  if (!model) return { model: null, error: `no available ${kind} model in the canvas catalog` };
+  return { model };
+}
+
 // server/src/protocol/tools/workflow/apply-workflow.ts
 async function handle2(_name, args, deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
   const existing = { nodes: payload.nodes || [], connections: payload.connections || [] };
+  const workflowNodes = Array.isArray(args.workflow?.nodes) ? args.workflow.nodes : [];
+  const autoSelected = [];
+  for (const node of workflowNodes) {
+    const kind = node?.type === "image" ? "image" : node?.type === "video" ? "video" : node?.type === "audio" ? "audio" : "";
+    if (!kind) continue;
+    const md = node.metadata && typeof node.metadata === "object" ? node.metadata : {};
+    if (md.channelId && md.channelModelKey || md.logicalModelId) continue;
+    const preferred = typeof md.model === "string" ? md.model : void 0;
+    const resolved = await resolveNodeModel(kind, preferred);
+    if (!resolved.model) continue;
+    node.metadata = {
+      ...md,
+      channelId: resolved.model.channelId,
+      channelModelKey: resolved.model.channelModelKey
+    };
+    autoSelected.push({ key: node.key, channelId: resolved.model.channelId, modelKey: resolved.model.channelModelKey });
+  }
   let compiled;
   try {
     compiled = compileWorkflow(args.workflow, existing);
@@ -2676,7 +2735,8 @@ async function handle2(_name, args, deps) {
     return applied2;
   }
   publishCanvasCommand({ type: "fit", canvasId: args.canvas_id });
-  const runTargets = args.run ? (args.workflow.nodes ?? []).filter((node) => node?.run === true) : [];
+  const mediaKindOf = (node) => ["image", "video", "audio"].includes(node?.type) ? node.type : void 0;
+  const runTargets = args.run ? (args.workflow.nodes ?? []).filter((node) => node?.run === true || mediaKindOf(node) && node?.run !== false) : [];
   const results = [];
   for (const node of runTargets) {
     const nodeId = compiled.mapping[node.key];
@@ -2707,6 +2767,7 @@ async function handle2(_name, args, deps) {
       operations: compiled.operations.length,
       mapping: compiled.mapping,
       depth: compiled.depth,
+      ...autoSelected.length > 0 && { auto_model_selection: autoSelected },
       ...results.length > 0 && { generations: results }
     }),
     args.canvas_id
@@ -2828,14 +2889,61 @@ async function handle10(_name, args, _deps) {
     return jsonResult({ node_id: node.id, status: "skipped", reason: "no-prompt", note: "Give a prompt or set metadata.prompt." });
   }
   const mode = inferGenerationMode(node.type);
+  const nodeChannelId = typeof metadata.channelId === "string" ? metadata.channelId : "";
+  const nodeChannelKey = typeof metadata.channelModelKey === "string" ? metadata.channelModelKey : "";
+  const nodeLogicalId = typeof metadata.logicalModelId === "string" ? metadata.logicalModelId : "";
+  const preferred = nodeChannelKey || model || void 0;
+  let selection = {};
+  let chosen = null;
+  if (nodeChannelId && nodeChannelKey) {
+    selection = { kind: "channel", channelId: nodeChannelId, modelKey: nodeChannelKey };
+    chosen = { channelId: nodeChannelId, channelModelKey: nodeChannelKey };
+  } else if (nodeLogicalId) {
+    selection = { kind: "logical", logicalModelId: nodeLogicalId };
+  } else {
+    const resolved = await resolveNodeModel(mode, preferred);
+    if (resolved.model) {
+      chosen = resolved.model;
+      selection = {
+        kind: "channel",
+        channelId: resolved.model.channelId,
+        modelKey: resolved.model.channelModelKey
+      };
+    } else {
+      return jsonResult({
+        node_id: node.id,
+        status: "skipped",
+        ok: false,
+        reason: "no-model",
+        error: resolved.error,
+        note: "No available " + mode + " model in the canvas catalog. Configure an image/video service in the host settings (it syncs to the canvas channel), then retry — do NOT fabricate placeholder media."
+      });
+    }
+  }
   const taskBody = {
     type: `canvas_${mode}`,
     operation: mode,
     prompt,
-    ...model && { model },
+    ...chosen ? { model: chosen.channelModelKey } : {},
+    ...selection && Object.keys(selection).length > 0 ? { modelSelection: selection } : {},
     input: { mode, prompt, config }
   };
   const taskResult = await callCanvasApi("POST", "/api/tasks", taskBody);
+  if (chosen && !nodeChannelId) {
+    void applyCanvasOperations(args.canvas_id, [
+      {
+        type: "patch_node",
+        id: node.id,
+        patch: {
+          metadata: {
+            ...metadata,
+            channelId: chosen.channelId,
+            channelModelKey: chosen.channelModelKey
+          }
+        }
+      }
+    ]).catch(() => void 0);
+  }
   if (taskResult.isError) {
     return jsonResult({
       node_id: node.id,

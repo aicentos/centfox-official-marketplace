@@ -88,7 +88,7 @@ export function CanvasView({
 	useEffect(() => () => setHeader(null), [setHeader]);
 
 	return (
-		<div className="flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
+		<div className="canvas-glass-scope flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
 			<div className="mx-auto w-full max-w-[42rem] shrink-0 px-6 pt-6 pb-3">
 				<div className="flex items-start justify-between gap-4">
 					<div className="min-w-0">

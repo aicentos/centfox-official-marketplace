@@ -84,6 +84,15 @@ const server = http.createServer((req, res) => {
   };
   const url = req.url.split("?")[0];
 
+  // 画布模型目录：run_generation 从这里自动挑可用模型（media nodes 必须显式模型）
+  if (url.startsWith("/api/model-catalog")) return send({ code: 0, msg: "ok", data: { channels: [
+    { id: "CHANNEL_IMAGE", name: "astravia-bridge-host-image", models: [
+      { modelKey: "host-image::seedream", capability: "image", available: true, displayName: "Seedream" },
+    ] },
+    { id: "CHANNEL_VIDEO", name: "astravia-bridge-host-video", models: [
+      { modelKey: "host-video::seedance", capability: "video", available: true, displayName: "Seedance" },
+    ] },
+  ] } });
   if (req.method === "POST" && url === "/api/tasks") return send({ id: "task-1", status: "queued" });
   if (url.startsWith("/api/tasks/")) return send({ id: url.split("/").pop(), status: "completed", resultUrl: "https://example.com/out.png" });
   if (/^\\/api\\/canvas-projects\\/[^/]+$/.test(url) && req.method === "GET") return send(DOC);

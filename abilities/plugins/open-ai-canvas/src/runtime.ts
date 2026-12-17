@@ -705,6 +705,31 @@ export class CanvasController {
     void this.loadAgentPolicy();
   }
 
+
+  /**
+   * 读宿主媒体 Provider，遇「capability session is not active」自动重试。
+   *
+   * 宿主日志里的真实波形：插件热重载/新版本激活时，旧会话先被关掉、新会话稍后才开，
+   * 这几百毫秒里调 ctx.media.listProviders() 会抛 CapabilityError。直接把它当失败，
+   * 面板就会显示"同步失败"，看起来像是没有图片/视频模型。
+   */
+  private async listHostMediaProviders(): Promise<Awaited<ReturnType<PluginContext["media"]["listProviders"]>>> {
+    const list = this.ctx.media?.listProviders?.bind(this.ctx.media);
+    if (!list) return [];
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        return await list();
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        if (!/session is not active|session.*not active/i.test(message)) break;
+        await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error(String(lastError));
+  }
+
   /** 读取智能体操控策略与在线页面数。失败不打扰用户：默认策略即可用。 */
   async loadAgentPolicy(): Promise<void> {
     const base = this.getViewUrl();
@@ -1379,7 +1404,7 @@ export class CanvasController {
       let videoResult: Awaited<ReturnType<typeof provisionHostVideoChannel>> | undefined;
       let videoError: string | undefined;
       try {
-        const providers = await this.ctx.media.listProviders();
+        const providers = await this.listHostMediaProviders();
         try {
           imageResult = await provisionHostImageChannel(this.ctx, pinOrigin, providers);
         } catch (error) {
@@ -1522,7 +1547,7 @@ export class CanvasController {
    */
   private async verifyHostRegistration(): Promise<{ verified: boolean; models: number } | undefined> {
     const listed = await Promise.resolve()
-      .then(() => this.ctx.media.listProviders())
+      .then(() => this.listHostMediaProviders())
       .catch(() => undefined);
     if (!listed) return undefined;
     const mine = listed.find(
@@ -1672,7 +1697,7 @@ export class CanvasController {
     // 图片得手点「重新同步」，于是面板上图片永远是 —/0，看起来像"没同步"。）
     let providers: Awaited<ReturnType<typeof this.ctx.media.listProviders>> | undefined;
     try {
-      providers = await this.ctx.media.listProviders();
+      providers = await this.listHostMediaProviders();
       const imageResult = await provisionHostImageChannel(this.ctx, pinOrigin, providers);
       patch.imageProjection = {
         requested: imageResult.requested.length,
@@ -1688,7 +1713,7 @@ export class CanvasController {
 
     // 宿主视频模型 → 画布视频渠道
     try {
-      providers ??= await this.ctx.media.listProviders();
+      providers ??= await this.listHostMediaProviders();
       const videoResult = await provisionHostVideoChannel(this.ctx, pinOrigin, providers);
       patch.videoProjection = {
         requested: videoResult.requested.length,
