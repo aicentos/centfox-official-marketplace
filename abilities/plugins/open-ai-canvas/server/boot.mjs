@@ -7317,8 +7317,8 @@ function redirectToPinnedOrigin(req, res) {
   res.end();
 }
 async function verifyCapturedSession(token) {
-  if (!goPort) return;
-  await new Promise((resolve) => {
+  if (!goPort) return false;
+  return await new Promise((resolve) => {
     const req = http4.request(
       {
         hostname: "127.0.0.1",
@@ -7335,15 +7335,17 @@ async function verifyCapturedSession(token) {
             setSessionToken(null);
             saveSession(null);
             console.log("[open-ai-canvas] Captured session rejected by this canvas; dropped");
+            resolve(false);
+            return;
           }
         }
-        resolve();
+        resolve(res.statusCode === 200);
       }
     );
-    req.on("error", () => resolve());
+    req.on("error", () => resolve(false));
     req.on("timeout", () => {
       req.destroy();
-      resolve();
+      resolve(false);
     });
     req.end();
   });
@@ -7382,6 +7384,19 @@ function startProxy() {
       res.writeHead(405, { Allow: "POST", "Content-Type": "text/plain; charset=utf-8" });
       res.end("Method Not Allowed");
       return;
+    }
+    {
+      const cookieHeader = String(req.headers.cookie || "");
+      const match = cookieHeader.match(/open_ai_canvas_session=([^;]+)/);
+      const candidate = match?.[1];
+      if (candidate && candidate !== currentSessionToken()) {
+        void verifyCapturedSession(candidate).then((valid) => {
+          if (valid) {
+            setSessionToken(candidate);
+            saveSession(candidate);
+          }
+        });
+      }
     }
     if (!isApiPath(pathname) && serveWebAsset(req, res, pathname)) return;
     const proxyReq = http4.request(

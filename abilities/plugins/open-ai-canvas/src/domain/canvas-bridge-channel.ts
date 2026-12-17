@@ -467,7 +467,7 @@ export async function ensureForegroundModels(
       inputPriceMicrocredits: 0,
       outputPriceMicrocredits: 0,
       cachedPriceMicrocredits: 0,
-      capabilitySpec: { version: 1, capability, operations: [], inputs: {}, options: {} },
+      capabilitySpec: buildForegroundCapabilitySpec(capability, row.capabilityConfig),
       defaultOptions: {},
       routes: [{ channelModelId: String(row.id), enabled: true, priority: 100, weight: 100 }],
     };
@@ -479,4 +479,64 @@ export async function ensureForegroundModels(
     }
   }
   return { created, existing: existingCount, failed };
+}
+
+/**
+ * 从前台模型的「能力规格」从渠道模型的 capabilityConfig 推出来。
+ *
+ * 空规格（operations: []）会在前台的模型选择里被判成不可用——这正是「渠道同步了、
+ * 模型选择里 0 个可用」的直接成因。这里按画布自己的 capabilityConfig 形状映射：
+ * 图片给尺寸/质量/数量选项，视频给时长/比例/分辨率与 operation 列表。
+ */
+export function buildForegroundCapabilitySpec(capability: string, config: any) {
+  const cfg = config && typeof config === "object" ? config : {};
+  if (capability === "image") {
+    const image = cfg.image && typeof cfg.image === "object" ? cfg.image : {};
+    const references = image.references && typeof image.references === "object" ? image.references : {};
+    const size = image.size && typeof image.size === "object" ? image.size : {};
+    const quality = image.quality && typeof image.quality === "object" ? image.quality : {};
+    return {
+      version: 1,
+      capability,
+      operations: ["text_to_image"],
+      inputs: {
+        image: { min: 0, max: Number(references.maxImages) || 0 },
+        mask: { min: 0, max: references.maskSupported ? 1 : 0 },
+      },
+      options: {
+        ...(Array.isArray(size.values) && size.values.length > 0
+          ? { size: { values: size.values, default: size.default } }
+          : {}),
+        ...(quality.supported && Array.isArray(quality.values)
+          ? { quality: { values: quality.values, default: quality.default } }
+          : {}),
+        count: { min: 1, max: Number(image.maxOutputs) || 1, step: 1 },
+      },
+    };
+  }
+  if (capability === "video") {
+    const video = cfg.video && typeof cfg.video === "object" ? cfg.video : {};
+    const references = video.references && typeof video.references === "object" ? video.references : {};
+    const duration = video.duration && typeof video.duration === "object" ? video.duration : {};
+    return {
+      version: 1,
+      capability,
+      operations: Array.isArray(video.operations) && video.operations.length > 0 ? video.operations : ["text_to_video"],
+      inputs: {
+        image: { min: Number(references.minImages) || 0, max: Number(references.maxImages) || 0 },
+        video: { min: 0, max: Number(references.maxVideos) || 0 },
+        audio: { min: 0, max: Number(references.maxAudios) || 0 },
+      },
+      options: {
+        ...(duration.selection === "enum" ? { duration: duration } : {}),
+        ...(Array.isArray(video.ratios) && video.ratios.length > 0
+          ? { ratio: { values: video.ratios, default: video.defaultRatio } }
+          : {}),
+        ...(Array.isArray(video.resolutions) && video.resolutions.length > 0
+          ? { resolution: { values: video.resolutions, default: video.defaultResolution } }
+          : {}),
+      },
+    };
+  }
+  return { version: 1, capability, operations: [], inputs: {}, options: {} };
 }

@@ -63,3 +63,9 @@
 
 - 不伪造节点 id、不假装生成成功、不在用户没同意时花额度。
 - 分享、删除、清空这类对外或不可逆动作，先问再做。
+
+## 附：团队工具使用边界
+
+- `team_wait_tasks` 的 `timeoutMs` 上限是 **60000**（宿主 schema 校验，超过会报
+  `Validation failed ... timeoutMs: must be <= 60000`）。等更久就分多次调用，别传 120000/180000。
+- 团队里只有队长能转移任务所有权；成员之间用 `team_send_message` 沟通，不要用 `team_wait_tasks` 等自己的任务。

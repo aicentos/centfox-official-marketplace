@@ -208,3 +208,10 @@ when asked (`set_skill_added`).
 - Node drag/zoom on the canvas is the user's. Off-screen targets get an edge arrow; the viewport is not moved for you.
 - The canvas's own collaboration channel (peer cursors over a WebSocket) exists in newer payloads.
   This build does not speak it — the cursor you produce is the plugin's own overlay.
+
+## Team sessions
+
+In a team conversation the host exposes `team_wait_tasks`. Its `timeoutMs` is capped at **60000** by
+the host tool schema — passing a larger number fails validation (`timeoutMs: must be <= 60000`).
+Wait in several short calls instead. If any team tool reports a validation error, report the exact
+message to the user rather than retrying the same arguments.
