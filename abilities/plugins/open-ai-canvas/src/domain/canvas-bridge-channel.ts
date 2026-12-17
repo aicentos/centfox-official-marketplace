@@ -192,6 +192,10 @@ export async function provisionBridgeChannel(
     );
   }
 
+  if (report.usable.length > 0) {
+    await ensureForegroundModels(ctx, channelId, report.usable).catch(() => undefined);
+  }
+
   return {
     channelId,
     created,
@@ -303,6 +307,9 @@ export async function provisionHostImageChannel(
   result.usable = report.usable;
   result.blocked = report.blocked;
   result.missing = report.missing;
+  if (report.usable.length > 0) {
+    await ensureForegroundModels(ctx, channelId, report.usable).catch(() => undefined);
+  }
   return result;
 }
 
@@ -399,5 +406,77 @@ export async function provisionHostVideoChannel(
   result.usable = report.usable;
   result.blocked = report.blocked;
   result.missing = report.missing;
+  if (report.usable.length > 0) {
+    await ensureForegroundModels(ctx, channelId, report.usable).catch(() => undefined);
+  }
   return result;
+}
+
+/**
+ * 给「可用渠道模型」补前台模型（逻辑模型）。
+ *
+ * 为什么必需：画布前台模型页与模型选择器读的是 `/api/admin/logical-models`，只写渠道模型
+ * 的话后台管理能看到、创作目录里可用，但前台模型列表依然为空（用户截图的现象）。
+ * 每条前台模型用 routes 指回它的 channelModelId；已有一条 route 指过去就跳过（幂等）。
+ */
+export async function ensureForegroundModels(
+  ctx: PluginContext,
+  channelId: string,
+  usableModelKeys: readonly string[],
+): Promise<{ created: string[]; existing: number; failed: Array<{ modelKey: string; message: string }> }> {
+  const created: string[] = [];
+  const failed: Array<{ modelKey: string; message: string }> = [];
+  if (usableModelKeys.length === 0) return { created, existing: 0, failed };
+
+  const channelModels = await bridgeRequest<any>(ctx, {
+    path: `/bridge/admin/channels/${channelId}/models`,
+    method: "GET",
+  }).catch(() => null);
+  const rows: any[] = (channelModels as any)?.data?.models ?? (channelModels as any)?.models ?? [];
+  if (rows.length === 0) return { created, existing: 0, failed };
+
+  const listed = await bridgeRequest<any>(ctx, { path: "/bridge/admin/logical-models", method: "GET" }).catch(() => null);
+  const existing: any[] = (listed as any)?.data?.models ?? (listed as any)?.models ?? [];
+  const claimedChannelModels = new Set<string>();
+  for (const logical of existing) {
+    for (const route of logical?.routes ?? []) {
+      if (route?.channelModelId) claimedChannelModels.add(String(route.channelModelId));
+    }
+  }
+
+  let existingCount = 0;
+  for (const modelKey of usableModelKeys) {
+    const row = rows.find((item) => String(item?.modelKey) === modelKey);
+    if (!row?.id) continue;
+    if (claimedChannelModels.has(String(row.id))) {
+      existingCount += 1;
+      continue;
+    }
+    const capability = String(row.capability || "image");
+    const body = {
+      code: String(row.modelKey),
+      name: String(row.displayName || row.modelKey),
+      icon: "",
+      description: "",
+      capability,
+      enabled: true,
+      sortOrder: 0,
+      pricePolicy: "channel",
+      billingMode: "fixed_request",
+      unitPriceMicrocredits: 0,
+      inputPriceMicrocredits: 0,
+      outputPriceMicrocredits: 0,
+      cachedPriceMicrocredits: 0,
+      capabilitySpec: { version: 1, capability, operations: [], inputs: {}, options: {} },
+      defaultOptions: {},
+      routes: [{ channelModelId: String(row.id), enabled: true, priority: 100, weight: 100 }],
+    };
+    try {
+      await bridgeRequest(ctx, { path: "/bridge/admin/logical-models", method: "POST", body });
+      created.push(modelKey);
+    } catch (error) {
+      failed.push({ modelKey, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { created, existing: existingCount, failed };
 }

@@ -237,6 +237,8 @@ export interface HostImageModel {
   modelId: string;
   displayName: string;
   aspectRatios: readonly string[];
+  /** 视频模型可选的时长（秒）；没有就用 []，落到固定值兜底。 */
+  durationsSeconds?: readonly number[];
 }
 
 export interface BridgeImageChannelModelPayload {
@@ -329,6 +331,7 @@ export function selectHostMediaModels(
             : Array.isArray(capability.aspectRatios)
               ? capability.aspectRatios
               : [],
+          durationsSeconds: Array.isArray((capability as any).durationsSeconds) ? (capability as any).durationsSeconds : [],
         });
       }
     }
@@ -407,10 +410,14 @@ export interface BridgeVideoChannelModelPayload {
         maxImageBytes: number;
         maxVideos: number;
         maxVideoBytes: number;
+        maxVideoDurationSeconds: number;
         maxAudios: number;
         maxAudioBytes: number;
+        maxAudioDurationSeconds: number;
       };
-      durationSupported: boolean;
+      duration:
+        | { selection: "enum"; values: number[]; default: number }
+        | { selection: "range"; min: number; max: number; step: number; default: number };
       ratios: string[];
       defaultRatio: string;
       resolutions: string[];
@@ -424,8 +431,9 @@ export interface BridgeVideoChannelModelPayload {
 }
 
 /** 视频能力配置的最小合规形状：默认比例必须属于可选值、至少一个生成模式。 */
-export function videoCapabilityConfig(model: Pick<HostImageModel, "aspectRatios">) {
+export function videoCapabilityConfig(model: Pick<HostImageModel, "aspectRatios"> & { durationsSeconds?: readonly number[] }) {
   const ratios = model.aspectRatios.filter((ratio) => /^\d+:\d+$/.test(ratio));
+  const durations = (model.durationsSeconds ?? []).filter((value) => Number.isFinite(value) && value > 0);
   const defaultRatio = ratios.includes("16:9") ? "16:9" : (ratios[0] ?? "16:9");
   return {
     version: 1,
@@ -437,14 +445,23 @@ export function videoCapabilityConfig(model: Pick<HostImageModel, "aspectRatios"
         maxImageBytes: 0,
         maxVideos: 0,
         maxVideoBytes: 0,
+        maxVideoDurationSeconds: 0,
         maxAudios: 0,
         maxAudioBytes: 0,
+        maxAudioDurationSeconds: 0,
       },
-      durationSupported: false,
+      // 画布只认 range 或 enum 两种时长选择（报错原文：视频时长选择方式仅支持范围或固定值）。
+      duration: {
+        selection: "enum" as const,
+        values: durations.length > 0 ? durations : [5],
+        default: durations.length > 0 ? durations[0] : 5,
+      },
       ratios: ratios.length > 0 ? ratios : ["16:9"],
       defaultRatio,
-      resolutions: [] as string[],
-      defaultResolution: "",
+      // 目录把「默认分辨率必须在 resolutions 里」当可用性条件；空列表会让模型从
+      // 创作目录里消失（后台看得见、前台看不到）。
+      resolutions: ["720p"] as string[],
+      defaultResolution: "720p",
       generateAudio: { supported: false, default: false },
       watermark: { supported: false, default: false },
       operations: ["text_to_video"],

@@ -5300,6 +5300,19 @@ function serveBridge(req, res, pathname, pinOrigin) {
     void readJsonBody(req).then((body) => bridgeAdminChannelModels("PATCH", channelId, modelId, body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
     return true;
   }
+  if (req.method === "GET" && pathname === "/bridge/admin/logical-models") {
+    void rawCanvasApi("GET", "/api/admin/logical-models").then((result) => bridgeWriteResult(res, result));
+    return true;
+  }
+  if (req.method === "POST" && pathname === "/bridge/admin/logical-models") {
+    void readJsonBody(req).then((body) => rawCanvasApi("POST", "/api/admin/logical-models", body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    return true;
+  }
+  const logicalModelMatch = pathname.match(/^\/bridge\/admin\/logical-models\/([^/]+)$/);
+  if (logicalModelMatch && req.method === "PATCH") {
+    void readJsonBody(req).then((body) => rawCanvasApi("PATCH", `/api/admin/logical-models/${logicalModelMatch[1]}`, body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    return true;
+  }
   if (req.method === "GET" && pathname === "/bridge/canvas/model-catalog") {
     void readCanvasModelCatalog().then((result) => {
       if (result.status !== 200) {
