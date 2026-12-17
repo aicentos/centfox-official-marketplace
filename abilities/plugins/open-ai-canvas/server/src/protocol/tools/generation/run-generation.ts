@@ -196,6 +196,6 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
     status: finalResult.status,
     result_url: resultUrl,
     resource_id: resourceId,
-    raw: finalResult,
+    ...(finalResult.error ? { error: String(finalResult.error).slice(0, 200) } : {}),
   });
 }

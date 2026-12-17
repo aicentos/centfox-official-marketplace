@@ -804,7 +804,7 @@ var MCP_TOOLS = [
   // --- 节点操作 ---
   {
     name: "add_node",
-    description: "Add a node. Call get_node_schema first to know its metadata fields.",
+    description: "Add a node. Call get_node_schema first for its metadata fields.",
     inputSchema: {
       type: "object",
       properties: {
@@ -911,7 +911,7 @@ var MCP_TOOLS = [
   // --- 生成与资源 ---
   {
     name: "run_generation",
-    description: "Generate on one node. Auto-picks an available canvas model when the node has none (prefers host models synced to the canvas). Text nodes are written instead (free); media costs quota.",
+    description: "Generate one node. Auto-selects a canvas model when the node has none. Text nodes are written free; media spends quota.",
     inputSchema: {
       type: "object",
       properties: {
@@ -936,7 +936,7 @@ var MCP_TOOLS = [
   },
   {
     name: "get_canvas_state",
-    description: "Get the full canvas state: revision, nodes, and connections. Use before write operations for conflict detection.",
+    description: "Full canvas state: revision, nodes, connections.",
     inputSchema: {
       type: "object",
       properties: {
@@ -948,7 +948,7 @@ var MCP_TOOLS = [
   // --- 实时预览与自动化 ---
   {
     name: "focus_canvas_node",
-    description: "Move the on-screen cursor to a node and outline it. Returns viewers (0 = no page open).",
+    description: "Move the cursor to a node and outline it. Returns viewers (0 = no page open).",
     inputSchema: {
       type: "object",
       properties: {
@@ -962,7 +962,7 @@ var MCP_TOOLS = [
   },
   {
     name: "click_canvas",
-    description: "Click inside the open canvas page (selector / visible text / x,y) and show an accurate cursor. Prefer one click per UI step: after clicking wait for the page to react before the next click, and never repeat the same click rapidly. Pass a short Chinese label (e.g. 点击 时间线) so the on-screen dock reads naturally. Canvas page only.",
+    description: "Click inside the open canvas page (selector, visible text, or x,y) with cursor feedback.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1055,7 +1055,7 @@ var MCP_TOOLS = [
   },
   {
     name: "run_nodes",
-    description: "Run several nodes in order. Failures don't stop the rest unless stop_on_error.",
+    description: "Run several nodes in order; failures do not stop the rest unless stop_on_error.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1070,7 +1070,7 @@ var MCP_TOOLS = [
   },
   {
     name: "wait_for_task",
-    description: "Block until a task finishes (after a generation timeout).",
+    description: "Block until a task finishes; use after a generation timeout.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1084,7 +1084,7 @@ var MCP_TOOLS = [
   // --- 批量操作 ---
   {
     name: "apply_operations",
-    description: "Raw batch of canvas operations — escape hatch.",
+    description: "Raw batch of canvas operations.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1102,7 +1102,7 @@ var MCP_TOOLS = [
   // --- 声明式编排---
   {
     name: "apply_workflow",
-    description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Image/video/audio nodes auto-select an available canvas model; with run=true they generate right away (per-node run:false opts out).",
+    description: "Apply nodes+edges in one request (auto layout, idempotent by key). Media nodes auto-pick a model; run=true generates them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1124,7 +1124,7 @@ var MCP_TOOLS = [
   },
   {
     name: "export_workflow",
-    description: "Read a canvas back as an apply_workflow payload (reuse as template).",
+    description: "Read a canvas back as an apply_workflow payload.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1136,7 +1136,7 @@ var MCP_TOOLS = [
   // --- 媒体与额度（画布自己的目录与账户读数）---
   {
     name: "list_canvas_models",
-    description: "Models the canvas itself can run (kind/operations/available). A model missing here cannot be used by run_generation.",
+    description: "Models the canvas itself can run (kind/operations/available).",
     inputSchema: {
       type: "object",
       properties: { kind: { type: "string", description: "Filter: image / video / text / audio" } }
@@ -1144,12 +1144,12 @@ var MCP_TOOLS = [
   },
   {
     name: "get_account_quota",
-    description: "Canvas account quota and plan readout. Read-only; call it before spending on generation.",
+    description: "Canvas account quota/plan readout. Read-only.",
     inputSchema: { type: "object", properties: {} }
   },
   {
     name: "cancel_task",
-    description: "Cancel a running canvas task. Cheaper than waiting when the result is no longer wanted.",
+    description: "Cancel a running canvas task.",
     inputSchema: {
       type: "object",
       properties: { task_id: { type: "string", description: "Task id from run_generation" } },
@@ -1158,7 +1158,7 @@ var MCP_TOOLS = [
   },
   {
     name: "get_sync_status",
-    description: "Canvas sync status for one canvas: is what you read the same revision the backend holds.",
+    description: "Canvas sync status for one canvas.",
     inputSchema: {
       type: "object",
       properties: { canvas_id: { type: "string", description: "Canvas project ID" } },
@@ -1167,7 +1167,7 @@ var MCP_TOOLS = [
   },
   {
     name: "share_canvas",
-    description: "Create a share link for a canvas, or revoke it with revoke=true. Sharing is an external action — confirm with the user first.",
+    description: "Create or revoke a canvas share link. External action — confirm with the user first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1180,7 +1180,7 @@ var MCP_TOOLS = [
   },
   {
     name: "list_workspace_units",
-    description: "Units (episodes/chapters) inside one workspace project — the level below list_workspace_projects.",
+    description: "Units inside one workspace project.",
     inputSchema: {
       type: "object",
       properties: { project_id: { type: "string", description: "Workspace project id" } },
@@ -1212,7 +1212,7 @@ var MCP_TOOLS = [
   // --- 技能库---
   {
     name: "list_skills",
-    description: "Browse the canvas skill library (tag/search/paging).",
+    description: "Browse the canvas skill library.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2880,7 +2880,22 @@ async function handle6(_name, args, _deps) {
 // server/src/protocol/tools/generation/get-task.ts
 async function handle7(_name, args, _deps) {
   if (!args.task_id) return errorResult("task_id is required");
-  return callCanvasApi("GET", `/api/tasks/${encodeURIComponent(args.task_id)}`);
+  const res = await callCanvasApi("GET", `/api/tasks/${encodeURIComponent(args.task_id)}`);
+  if (res.isError) return res;
+  try {
+    const t = JSON.parse(res.content[0].text);
+    const data = t?.data ?? t;
+    return jsonResult({
+      task_id: data?.id ?? args.task_id,
+      status: data?.status ?? null,
+      progress: data?.progress ?? null,
+      result_url: data?.outputUrl ?? data?.resultUrl ?? data?.url ?? data?.previewUrl ?? null,
+      resource_id: data?.resourceId ?? data?.outputResourceId ?? null,
+      ...data?.error ? { error: String(data.error).slice(0, 200) } : {}
+    });
+  } catch {
+    return res;
+  }
 }
 
 // server/src/protocol/tools/generation/list-assets.ts
@@ -3042,7 +3057,7 @@ async function handle10(_name, args, _deps) {
     status: finalResult.status,
     result_url: resultUrl,
     resource_id: resourceId,
-    raw: finalResult
+    ...finalResult.error ? { error: String(finalResult.error).slice(0, 200) } : {}
   });
 }
 
@@ -3114,11 +3129,11 @@ async function handle12(_name, args, _deps) {
     const status = String(last?.status ?? "").toLowerCase();
     if (["succeeded", "completed", "success", "failed", "cancelled", "canceled"].includes(status)) break;
     if (Date.now() >= deadline) {
-      return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: true, task: last });
+      return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: true, result_url: last?.outputUrl ?? last?.resultUrl ?? last?.url ?? last?.previewUrl ?? null });
     }
     await new Promise((resolve) => setTimeout(resolve, interval));
   }
-  return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: false, task: last });
+  return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: false, result_url: last?.outputUrl ?? last?.resultUrl ?? last?.url ?? last?.previewUrl ?? null, resource_id: last?.resourceId ?? last?.outputResourceId ?? null });
 }
 
 // server/src/protocol/tools/nodes/add-node.ts
@@ -5835,7 +5850,7 @@ var SCRIPT = `(function () {
       stoppedByUser = false;
       dockFollow = true;
       setInteractionLock(agentActive);
-      if (dockTitle) dockTitle.textContent = "正在控制";
+      if (dockTitle) dockTitle.textContent = agentActive ? "正在控制" : "已接管画布";
       var takeBtn2 = dockEl && dockEl.querySelector("[data-takeover]");
       if (takeBtn2) {
         takeBtn2.textContent = "接管";
@@ -5844,6 +5859,27 @@ var SCRIPT = `(function () {
       }
       return;
     }
+  }
+
+  /** 策略变化后的界面反应：开启即显示 dock/待命光标，关闭则收起。 */
+  function applyPolicyUi() {
+    mount();
+    if (!canControl()) {
+      if (dockEl) { dockEl.style.display = "none"; dockEl.style.opacity = "0"; }
+      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (cursorEl) cursorEl.style.opacity = "0";
+      return;
+    }
+    if (stoppedByUser) return;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
+    if (dockText && (!dockText.textContent || dockText.textContent === "等待智能体操作…")) {
+      dockText.textContent = agentActive ? dockText.textContent : "等待智能体操作…";
+    }
+    if (dockEl && dockEl.style.display !== "flex") {
+      dockEl.style.display = "flex";
+      w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+    }
+    if (!agentActive) parkCursor();
   }
 
   function markAgentActive() {
@@ -5888,6 +5924,7 @@ var SCRIPT = `(function () {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
           }
+          applyPolicyUi();
         })
         .catch(function () {});
     } catch (e) {}
@@ -6393,6 +6430,12 @@ var SCRIPT = `(function () {
       applyControl(command.mode);
       return;
     }
+    if (command.type === "policy") {
+      if (typeof command.controlTab === "boolean") controlPolicy.controlTab = command.controlTab;
+      if (typeof command.controlExternal === "boolean") controlPolicy.controlExternal = command.controlExternal;
+      applyPolicyUi();
+      return;
+    }
     if (stoppedByUser) return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
     if ((command.type === "click" || command.type === "focus") && !canControl()) return;
@@ -6571,7 +6614,7 @@ var SCRIPT = `(function () {
       return;
     }
     refreshPolicy();
-    setInterval(refreshPolicy, 2000);
+    setInterval(refreshPolicy, 15000);
     var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
@@ -7057,6 +7100,7 @@ function servePreparation(req, res) {
         if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
         if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
         const saved = saveAgentPolicy(next);
+        publishCanvasCommand({ type: "policy", controlTab: saved.controlTab, controlExternal: saved.controlExternal });
         sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
       }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
       return;

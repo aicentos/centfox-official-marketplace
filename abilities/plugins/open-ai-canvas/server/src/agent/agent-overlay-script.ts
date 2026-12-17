@@ -420,7 +420,7 @@ const SCRIPT = `(function () {
       stoppedByUser = false;
       dockFollow = true;
       setInteractionLock(agentActive);
-      if (dockTitle) dockTitle.textContent = "正在控制";
+      if (dockTitle) dockTitle.textContent = agentActive ? "正在控制" : "已接管画布";
       var takeBtn2 = dockEl && dockEl.querySelector("[data-takeover]");
       if (takeBtn2) {
         takeBtn2.textContent = "接管";
@@ -429,6 +429,27 @@ const SCRIPT = `(function () {
       }
       return;
     }
+  }
+
+  /** 策略变化后的界面反应：开启即显示 dock/待命光标，关闭则收起。 */
+  function applyPolicyUi() {
+    mount();
+    if (!canControl()) {
+      if (dockEl) { dockEl.style.display = "none"; dockEl.style.opacity = "0"; }
+      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (cursorEl) cursorEl.style.opacity = "0";
+      return;
+    }
+    if (stoppedByUser) return;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
+    if (dockText && (!dockText.textContent || dockText.textContent === "等待智能体操作…")) {
+      dockText.textContent = agentActive ? dockText.textContent : "等待智能体操作…";
+    }
+    if (dockEl && dockEl.style.display !== "flex") {
+      dockEl.style.display = "flex";
+      w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+    }
+    if (!agentActive) parkCursor();
   }
 
   function markAgentActive() {
@@ -473,6 +494,7 @@ const SCRIPT = `(function () {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
           }
+          applyPolicyUi();
         })
         .catch(function () {});
     } catch (e) {}
@@ -978,6 +1000,12 @@ const SCRIPT = `(function () {
       applyControl(command.mode);
       return;
     }
+    if (command.type === "policy") {
+      if (typeof command.controlTab === "boolean") controlPolicy.controlTab = command.controlTab;
+      if (typeof command.controlExternal === "boolean") controlPolicy.controlExternal = command.controlExternal;
+      applyPolicyUi();
+      return;
+    }
     if (stoppedByUser) return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
     if ((command.type === "click" || command.type === "focus") && !canControl()) return;
@@ -1156,7 +1184,7 @@ const SCRIPT = `(function () {
       return;
     }
     refreshPolicy();
-    setInterval(refreshPolicy, 2000);
+    setInterval(refreshPolicy, 15000);
     var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {

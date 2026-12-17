@@ -526,6 +526,19 @@ async function main() {
       const target = await (await fetch(`${shim.base}/__canvas/open-target`)).json();
       check("open-target 回传固定 origin 字段", "origin" in target, JSON.stringify(target).slice(0, 80));
 
+      const policyRes = await fetch(`${shim.base}/__canvas/agent/policy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ controlTab: true, controlExternal: true }),
+      });
+      check("策略 POST 广播给页面（即时生效）", policyRes.status === 200, `status=${policyRes.status}`);
+      const overlayJs = await (await fetch(`${shim.base}/__canvas/agent/overlay.js`)).text();
+      check(
+        "overlay 支持 policy 指令并显示待命 dock",
+        overlayJs.includes('command.type === "policy"') && overlayJs.includes("已接管画布"),
+        "policy+dock",
+      );
+
       const control = await fetch(`${shim.base}/__canvas/agent/control`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

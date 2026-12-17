@@ -360,6 +360,9 @@ export function servePreparation(req, res) {
           if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
           if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
           const saved = saveAgentPolicy(next);
+          // 策略变了立刻广播给所有已打开的页面：底部 dock 与「同时操控」开关要即时生效，
+          // 不能等页面各自轮询（旧实现 2 秒一次 fetch，还经常因为缓存看起来"没生效"）。
+          publishCanvasCommand({ type: "policy", controlTab: saved.controlTab, controlExternal: saved.controlExternal } as any);
           sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
         })
         .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));

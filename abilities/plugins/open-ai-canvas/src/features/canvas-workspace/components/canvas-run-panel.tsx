@@ -113,37 +113,27 @@ export function CanvasRunPanel({
 						</Button>
 					</SettingRow>
 					<SettingRow
-						title={t("run.agentControl.tabTitle")}
-						description={t("run.agentControl.tabHint")}
+						title={t("run.agentControl.title")}
+						description={t("run.agentControl.hint")}
 					>
 						<Button
 							size="sm"
-							variant={state.agentControlTab === false ? "outline" : "primary"}
+							variant={state.agentControlTab === false && state.agentControlExternal === false ? "outline" : "primary"}
 							disabled={!running}
-							onClick={() => void controller.setAgentControl({ tab: state.agentControlTab === false })}
+							onClick={() => {
+								const next = !(state.agentControlTab !== false || state.agentControlExternal !== false);
+								void controller.setAgentControl({ tab: next, external: next });
+							}}
 						>
-							{state.agentControlTab === false ? t("run.agentControl.off") : t("run.agentControl.on")}
+							{state.agentControlTab === false && state.agentControlExternal === false
+								? t("run.agentControl.off")
+								: t("run.agentControl.on")}
 						</Button>
 						{state.agentViewers ? (
-							<MetricPill value={state.agentViewers.tab} unit={t("run.agentControl.unitPages")} tone="muted" />
-						) : null}
-					</SettingRow>
-					<SettingRow
-						title={t("run.agentControl.externalTitle")}
-						description={t("run.agentControl.externalHint")}
-					>
-						<Button
-							size="sm"
-							variant={state.agentControlExternal === false ? "outline" : "primary"}
-							disabled={!running}
-							onClick={() =>
-								void controller.setAgentControl({ external: state.agentControlExternal === false })
-							}
-						>
-							{state.agentControlExternal === false ? t("run.agentControl.off") : t("run.agentControl.on")}
-						</Button>
-						{state.agentViewers ? (
-							<MetricPill value={state.agentViewers.external} unit={t("run.agentControl.unitPages")} tone="muted" />
+							<>
+								<MetricPill value={state.agentViewers.tab} unit={t("run.agentControl.tabShort")} tone="muted" />
+								<MetricPill value={state.agentViewers.external} unit={t("run.agentControl.externalShort")} tone="muted" />
+							</>
 						) : null}
 					</SettingRow>
 					<SettingRow title={t("run.metric.payload")}>
