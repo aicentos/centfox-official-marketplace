@@ -437,6 +437,23 @@ export async function ensureForegroundModels(
 
   const listed = await bridgeRequest<any>(ctx, { path: "/bridge/admin/logical-models", method: "GET" }).catch(() => null);
   const existing: any[] = (listed as any)?.data?.models ?? (listed as any)?.models ?? [];
+
+  // 文本渠道不建前台模型：112 个文本模型前台模型既没意义又拖慢同步（模型选择直接读渠道）。
+  // 顺手把上一版自动生成的文本前台模型停用，避免管理页多出 100 多条垃圾记录。
+  if (String(rows[0]?.capability) === "text") {
+    for (const row of rows) {
+      const autoCode = foregroundModelCode(String(row?.modelKey || ""));
+      const logical = existing.find((item: any) => String(item?.code) === autoCode && item?.enabled !== false);
+      if (logical?.id) {
+        await bridgeRequest(ctx, {
+          path: `/bridge/admin/logical-models/${logical.id}`,
+          method: "PATCH",
+          body: { enabled: false },
+        }).catch(() => undefined);
+      }
+    }
+    return { created, existing: 0, failed };
+  }
   const claimedChannelModels = new Set<string>();
   const logicalByChannelModel = new Map<string, any>();
   for (const logical of existing) {
@@ -474,7 +491,9 @@ export async function ensureForegroundModels(
       continue;
     }
     const body = {
-      code: String(row.modelKey),
+      // 画布校验：code 只能 2-80 位小写字母/数字/点/下划线/连字符——modelKey 里的
+      // `:` 与 `|` 都会让 POST 被拒（所以之前自动建前台模型一直失败）。
+      code: foregroundModelCode(String(row.modelKey)),
       name: String(row.displayName || row.modelKey),
       icon: "",
       description: "",
@@ -536,15 +555,11 @@ export function buildForegroundCapabilitySpec(capability: string, config: any) {
       operations: ["text_to_image"],
       inputs: {
         image: { min: 0, max: Number(references.maxImages) || 0 },
-        mask: { min: 0, max: references.maskSupported ? 1 : 0 },
+        ...(references.maskSupported ? { mask: { min: 0, max: 1 } } : {}),
       },
       options: {
-        ...(Array.isArray(size.values) && size.values.length > 0
-          ? { size: { values: size.values, default: size.default } }
-          : {}),
-        ...(quality.supported && Array.isArray(quality.values)
-          ? { quality: { values: quality.values, default: quality.default } }
-          : {}),
+        ...(Array.isArray(size.values) && size.values.length > 0 ? { size: { values: size.values } } : {}),
+        ...(quality.supported && Array.isArray(quality.values) ? { quality: { values: quality.values } } : {}),
         count: { min: 1, max: Number(image.maxOutputs) || 1, step: 1 },
       },
     };
@@ -553,6 +568,18 @@ export function buildForegroundCapabilitySpec(capability: string, config: any) {
     const video = cfg.video && typeof cfg.video === "object" ? cfg.video : {};
     const references = video.references && typeof video.references === "object" ? video.references : {};
     const duration = video.duration && typeof video.duration === "object" ? video.duration : {};
+    // 画布前台规格的选项键名与渠道配置不同（videoSeconds / size / vquality），
+    // 写成 duration/ratio/resolution 会被后端拒绝，导致视频前台模型永远建不出来。
+    const seconds =
+      duration.selection === "enum"
+        ? { values: Array.isArray(duration.values) ? duration.values : [5] }
+        : {
+            min: Number(duration.min) || 1,
+            max: Number(duration.max) || 15,
+            step: Number(duration.step) || 1,
+          };
+    const audio = video.generateAudio && typeof video.generateAudio === "object" ? video.generateAudio : {};
+    const watermark = video.watermark && typeof video.watermark === "object" ? video.watermark : {};
     return {
       version: 1,
       capability,
@@ -563,15 +590,25 @@ export function buildForegroundCapabilitySpec(capability: string, config: any) {
         audio: { min: 0, max: Number(references.maxAudios) || 0 },
       },
       options: {
-        ...(duration.selection === "enum" ? { duration: duration } : {}),
-        ...(Array.isArray(video.ratios) && video.ratios.length > 0
-          ? { ratio: { values: video.ratios, default: video.defaultRatio } }
-          : {}),
-        ...(Array.isArray(video.resolutions) && video.resolutions.length > 0
-          ? { resolution: { values: video.resolutions, default: video.defaultResolution } }
-          : {}),
+        videoSeconds: seconds,
+        ...(Array.isArray(video.ratios) && video.ratios.length > 0 ? { size: { values: video.ratios } } : {}),
+        ...(Array.isArray(video.resolutions) && video.resolutions.length > 0 ? { vquality: { values: video.resolutions } } : {}),
+        videoGenerateAudio: { values: audio.supported ? [false, true] : [false] },
+        videoWatermark: { values: watermark.supported ? [false, true] : [false] },
       },
     };
   }
   return { version: 1, capability, operations: [], inputs: {}, options: {} };
+}
+
+export function foregroundModelCode(modelKey: string): string {
+  const lower = modelKey.toLowerCase();
+  let slug = lower.replace(/[^a-z0-9._-]+/g, "-").replace(/^[-._]+|[-._]+$/g, "").replace(/-{2,}/g, "-");
+  if (slug.length < 2) slug = "host-model";
+  if (slug.length > 76) {
+    let hash = 0;
+    for (let i = 0; i < lower.length; i += 1) hash = (hash * 31 + lower.charCodeAt(i)) >>> 0;
+    slug = `${slug.slice(0, 64)}-${hash.toString(16)}`;
+  }
+  return slug.slice(0, 80);
 }
