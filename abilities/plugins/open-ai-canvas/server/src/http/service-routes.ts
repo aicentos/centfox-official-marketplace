@@ -330,6 +330,24 @@ export function servePreparation(req, res) {
     return;
   }
 
+  // 底部 dock 的「接管 / 交还控制 / 终止任务」：同一个页面的按钮要影响所有页面（活动栏 tab
+  // 与外部浏览器看的是同一份事件流），所以在这里广播 control 指令而不是只改本页状态。
+  if (req.url === "/__canvas/agent/control" && req.method === "POST") {
+    void readJsonBody(req)
+      .then((body: any) => {
+        const action = String(body?.action || "");
+        const mode = action === "stop" ? "stop" : action === "resume" ? "resume" : action === "takeover" ? "takeover" : "";
+        if (!mode) {
+          sendJson(res, { ok: false, code: "invalid-action" }, 400);
+          return;
+        }
+        publishCanvasCommand({ type: "control", mode } as any);
+        sendJson(res, { ok: true, mode });
+      })
+      .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+    return;
+  }
+
   if (req.url === "/__canvas/agent/policy") {
     if (req.method === "GET") {
       sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });

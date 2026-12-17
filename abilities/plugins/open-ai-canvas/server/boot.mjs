@@ -5472,8 +5472,13 @@ var SCRIPT = `(function () {
   var dockEl = null;
   var dockText = null;
   var dockSteps = null;
+  var dockTitle = null;
   var dockFollow = true;
   var dockCollapsed = false;
+  // 用户在底部 dock 上点了「接管」：暂停智能体控制、把页面交还给人；再点一次交还控制。
+  var userTakeover = false;
+  // 用户点了「终止任务」：本页停止执行并隐藏 dock，直到收到新的控制指令。
+  var stoppedByUser = false;
   var lastClickAt = 0;
   var stepCount = 0;
   // 活动栏内嵌：画布在 /__canvas/open 外壳页里，外壳页又在宿主的活动栏 iframe 里（三层）；
@@ -5717,7 +5722,7 @@ var SCRIPT = `(function () {
       if (dockFollow) {
         event.preventDefault();
         event.stopPropagation();
-        hud("影策智能体正在操作；点底部「暂停」后可手动操作");
+        hud("影策智能体正在操作；点底部「接管」后可手动操作");
       }
     };
     ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "wheel", "touchstart"].forEach(function (name) {
@@ -5743,40 +5748,39 @@ var SCRIPT = `(function () {
     );
 
     dockEl = box(
-      "position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:none;" +
-        "align-items:center;gap:10px;max-width:min(560px,92vw);padding:7px 10px 7px 12px;border-radius:999px;" +
-        "background:rgba(17,20,28,.86);color:#fff;backdrop-filter:blur(14px);" +
-        "-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);" +
-        "box-shadow:0 12px 34px rgba(0,0,0,.42),0 0 0 1px rgba(34,211,238,.12) inset;" +
-        "font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
+      "position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(6px);display:none;" +
+        "align-items:center;gap:12px;width:min(680px,calc(100vw - 32px));min-width:min(320px,calc(100vw - 32px));" +
+        "padding:10px 12px 10px 14px;border-radius:18px;" +
+        "background:#0b0d12;color:#f8fafc;" +
+        "border:1px solid rgba(255,255,255,.10);" +
+        "box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.5);" +
+        "font:12px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
         "pointer-events:auto;user-select:none;transition:opacity .2s ease,transform .2s ease;opacity:0;"
     );
     dockEl.innerHTML =
-      '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#22d3ee;box-shadow:0 0 10px #22d3ee;flex:0 0 auto;"></span>' +
-      '<span style="font-weight:600;white-space:nowrap;">影策智能体</span>' +
-      '<span data-text style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;"></span>' +
-      '<span data-steps style="color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;"></span>' +
-      '<button data-follow type="button" style="cursor:pointer;border:1px solid rgba(34,211,238,.5);background:rgba(34,211,238,.16);color:#7dd3fc;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">跟随中</button>' +
-      '<button data-min type="button" style="cursor:pointer;border:none;background:rgba(255,255,255,.1);color:#e2e8f0;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">收起</button>';
+      '<span style="width:26px;height:26px;border-radius:9px;background:rgba(59,130,246,.18);display:grid;place-items:center;flex:0 0 auto;">' +
+        '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#60a5fa;box-shadow:0 0 10px #60a5fa;display:block;"></span>' +
+      '</span>' +
+      '<span style="display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:1px;">' +
+        '<span data-title style="font-weight:650;font-size:12.5px;white-space:nowrap;">正在控制</span>' +
+        '<span data-text style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11.5px;"></span>' +
+      '</span>' +
+      '<span data-steps style="color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px;flex:0 0 auto;"></span>' +
+      '<button data-takeover type="button" style="cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:#f8fafc;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">接管</button>' +
+      '<button data-stop type="button" style="cursor:pointer;border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.16);color:#fecaca;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">终止任务</button>';
     dockText = dockEl.querySelector("[data-text]");
     dockSteps = dockEl.querySelector("[data-steps]");
-    var followBtn = dockEl.querySelector("[data-follow]");
-    var minBtn = dockEl.querySelector("[data-min]");
-    if (followBtn) followBtn.addEventListener("click", function (e) {
+    dockTitle = dockEl.querySelector("[data-title]");
+    var takeoverBtn = dockEl.querySelector("[data-takeover]");
+    var stopBtn = dockEl.querySelector("[data-stop]");
+    if (takeoverBtn) takeoverBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      dockFollow = !dockFollow;
-      setInteractionLock(dockFollow && agentActive);
-      followBtn.textContent = dockFollow ? "跟随中" : "已暂停";
-      followBtn.style.borderColor = dockFollow ? "rgba(34,211,238,.5)" : "rgba(255,255,255,.25)";
-      followBtn.style.background = dockFollow ? "rgba(34,211,238,.16)" : "rgba(255,255,255,.08)";
-      followBtn.style.color = dockFollow ? "#7dd3fc" : "#cbd5e1";
+      var nextMode = userTakeover ? "resume" : "takeover";
+      postAgentControl(nextMode);
     });
-    if (minBtn) minBtn.addEventListener("click", function (e) {
+    if (stopBtn) stopBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      dockCollapsed = !dockCollapsed;
-      if (dockText) dockText.style.display = dockCollapsed ? "none" : "";
-      if (dockSteps) dockSteps.style.display = dockCollapsed ? "none" : "";
-      minBtn.textContent = dockCollapsed ? "展开" : "收起";
+      postAgentControl("stop");
     });
     shadow.appendChild(surfaceEl);
     shadow.appendChild(rippleLayer);
@@ -5788,9 +5792,65 @@ var SCRIPT = `(function () {
     watchUserInput();
   }
 
+  function postAgentControl(action) {
+    try {
+      fetch("/__canvas/agent/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: action }),
+      }).catch(function () {});
+    } catch (e) {}
+    applyControl(action === "takeover" ? "takeover" : action);
+  }
+
+  function applyControl(mode) {
+    if (mode === "stop") {
+      stoppedByUser = true;
+      agentActive = false;
+      dockFollow = false;
+      setInteractionLock(false);
+      if (dockEl) { dockEl.style.opacity = "0"; dockEl.style.display = "none"; }
+      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (surfaceBadge) { surfaceBadge.style.opacity = "0"; }
+      if (cursorEl) cursorEl.style.opacity = "0";
+      if (hudEl) hudEl.style.opacity = "0";
+      return;
+    }
+    if (mode === "takeover") {
+      userTakeover = true;
+      stoppedByUser = false;
+      dockFollow = false;
+      setInteractionLock(false);
+      if (dockTitle) dockTitle.textContent = "你已接管";
+      var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
+      if (takeBtn) {
+        takeBtn.textContent = "交还控制";
+        takeBtn.style.background = "rgba(96,165,250,.22)";
+        takeBtn.style.borderColor = "rgba(96,165,250,.55)";
+      }
+      return;
+    }
+    if (mode === "resume") {
+      userTakeover = false;
+      stoppedByUser = false;
+      dockFollow = true;
+      setInteractionLock(agentActive);
+      if (dockTitle) dockTitle.textContent = "正在控制";
+      var takeBtn2 = dockEl && dockEl.querySelector("[data-takeover]");
+      if (takeBtn2) {
+        takeBtn2.textContent = "接管";
+        takeBtn2.style.background = "rgba(255,255,255,.10)";
+        takeBtn2.style.borderColor = "rgba(255,255,255,.22)";
+      }
+      return;
+    }
+  }
+
   function markAgentActive() {
+    if (stoppedByUser) return;
     mount();
     agentActive = true;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
     setInteractionLock(dockFollow);
     if (!surfaceEl) return;
     surfaceEl.style.opacity = "1";
@@ -5960,6 +6020,7 @@ var SCRIPT = `(function () {
 
   function dockShow(text) {
     if (!dockEl) return;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
     if (dockText) dockText.textContent = text;
     if (dockSteps) dockSteps.textContent = "";
     dockEl.style.display = "flex";
@@ -6328,8 +6389,14 @@ var SCRIPT = `(function () {
 
   function runCommand(command, commandId) {
     if (!command || typeof command.type !== "string") return;
+    if (command.type === "control") {
+      applyControl(command.mode);
+      return;
+    }
+    if (stoppedByUser) return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
     if ((command.type === "click" || command.type === "focus") && !canControl()) return;
+    if (userTakeover && (command.type === "click" || command.type === "focus" || command.type === "scroll")) return;
     markAgentActive();
     if (command.type === "toast") {
       mount();
@@ -6963,6 +7030,19 @@ function servePreparation(req, res) {
       }
       const accepted = resolveCanvasCommandResult(id, body?.result ?? null);
       sendJson(res, { ok: true, accepted });
+    }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+    return;
+  }
+  if (req.url === "/__canvas/agent/control" && req.method === "POST") {
+    void readJsonBody2(req).then((body) => {
+      const action = String(body?.action || "");
+      const mode = action === "stop" ? "stop" : action === "resume" ? "resume" : action === "takeover" ? "takeover" : "";
+      if (!mode) {
+        sendJson(res, { ok: false, code: "invalid-action" }, 400);
+        return;
+      }
+      publishCanvasCommand({ type: "control", mode });
+      sendJson(res, { ok: true, mode });
     }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
     return;
   }
