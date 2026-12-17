@@ -31,6 +31,36 @@ export {
   withCanvasUrl,
 } from "./tools/shared/canvas-api.ts";
 
+/**
+ * 精简 tools/list 的返回：去掉 inputSchema 里每个属性的 description（schema 结构、
+ * 类型、枚举、required 全部保留），描述压到第一句 ≤72 字符。
+ *
+ * 为什么：完整目录约 18k 字符，即使宿主按需延迟加载，激活时仍要传全量 schema；
+ * 属性描述在人读文档里有用，对模型来自属性名已足够（如 canvas_id/node_id）。
+ * 保留顶层描述是因为宿主的延迟索引（tool_search 索引行）从它取第一句。
+ */
+function compactSchemaNode(node: any): any {
+  if (Array.isArray(node)) return node.map(compactSchemaNode);
+  if (!node || typeof node !== "object") return node;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "description") continue;
+    out[key] = compactSchemaNode(value);
+  }
+  return out;
+}
+
+export function compactToolForList(tool: any) {
+  const description = String(tool?.description ?? "");
+  const first = description.split(/(?<=[.!?。！？])\s/)[0] ?? description;
+  const short = first.length > 72 ? `${first.slice(0, 71)}…` : first;
+  return {
+    name: tool.name,
+    description: short,
+    ...(tool.inputSchema ? { inputSchema: compactSchemaNode(tool.inputSchema) } : {}),
+  };
+}
+
 /** 工具分发：查注册表；未注册的工具保持原来的失败形状。 */
 export async function handleMcpToolCall(
   name: string,
@@ -102,7 +132,7 @@ export function handleMcpRequest(req, res) {
 
     if (method === "tools/list") {
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } }));
+      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS.map(compactToolForList) } }));
       return;
     }
 

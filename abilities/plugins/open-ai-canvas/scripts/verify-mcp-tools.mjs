@@ -374,6 +374,11 @@ async function protocolChecks(base) {
         .map((key) => `${tool.name}.${key}`),
     );
     check("required 的键都在 properties 里", dangling.length === 0, dangling.join(","));
+    check(
+      "tools/list 负载已精简（属性描述去掉，≤12k 字符）",
+      JSON.stringify(tools).length <= 12000,
+      `chars=${JSON.stringify(tools).length}`,
+    );
 
     for (const expected of [
       "list_workspace_projects",

@@ -3,6 +3,7 @@ import { Button } from "@astravia-org/ui";
 import type { JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { InfoTip, MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { HostModelPicker } from "./host-model-picker.tsx";
 
 /**
  * 模型桥：两个方向、三类模型的完整矩阵。
@@ -109,18 +110,10 @@ export function CanvasBridgePanel({
 						/>
 						{bridge.videoError ? <MetricPill value={bridge.videoError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.matrix.hostAction")} description={t("bridge.matrix.hostActionHint")}>
-						<Button
-							size="sm"
-							variant="primary"
-							disabled={!canAct}
-							onClick={() => void controller.connectHostModelsToCanvas()}
-						>
-							{t("action.bridgeModels")}
-						</Button>
-					</SettingRow>
 				</div>
 			</section>
+
+			<HostModelPicker state={state} busy={busy} controller={controller} />
 
 			<section>
 				<SectionHeading

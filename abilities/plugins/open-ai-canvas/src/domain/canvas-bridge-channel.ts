@@ -88,14 +88,16 @@ function idOf(body: { data?: { channel?: CanvasChannel }; channel?: CanvasChanne
 export async function provisionBridgeChannel(
   ctx: PluginContext,
   baseUrl: string | undefined,
-  options: { refreshAll?: boolean } = {},
+  options: { refreshAll?: boolean; selectedKeys?: readonly string[] } = {},
 ): Promise<BridgeChannelResult> {
   if (!baseUrl) {
     throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
   }
   const token = await bridgeToken(ctx);
   const listed = await ctx.ai.listModels();
-  const models = selectBridgeTextModels(listed.models);
+  const allModels = selectBridgeTextModels(listed.models);
+  const wanted = options.selectedKeys ? new Set(options.selectedKeys) : null;
+  const models = wanted ? allModels.filter((model) => wanted.has(model.modelKey)) : allModels;
   if (models.length === 0) {
     throw new BridgeError("no-text-models", "the host has no text model available");
   }
@@ -221,11 +223,14 @@ export async function provisionHostImageChannel(
   ctx: PluginContext,
   baseUrl: string | undefined,
   providers: Parameters<typeof selectHostImageModels>[0],
+  selectedKeys?: readonly string[],
 ): Promise<{ channelId: string; created: boolean; requested: string[]; usable: string[]; blocked: BridgeChannelResult["blocked"]; missing: string[]; rejected: BridgeChannelResult["rejected"]; removed: number }> {
   if (!baseUrl) {
     throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
   }
-  const models = selectHostImageModels(providers);
+  const allModels = selectHostImageModels(providers);
+  const wanted = selectedKeys ? new Set(selectedKeys) : null;
+  const models = wanted ? allModels.filter((model) => wanted.has(model.modelKey)) : allModels;
   const requested = models.map((model) => model.modelKey);
   const result = {
     channelId: "",
@@ -320,11 +325,14 @@ export async function provisionHostVideoChannel(
   ctx: PluginContext,
   baseUrl: string | undefined,
   providers: Parameters<typeof selectHostImageModels>[0],
+  selectedKeys?: readonly string[],
 ): Promise<{ channelId: string; created: boolean; requested: string[]; usable: string[]; blocked: BridgeChannelResult["blocked"]; missing: string[]; rejected: BridgeChannelResult["rejected"]; removed: number }> {
   if (!baseUrl) {
     throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
   }
-  const models = selectHostMediaModels(providers, "video");
+  const allModels = selectHostMediaModels(providers, "video");
+  const wanted = selectedKeys ? new Set(selectedKeys) : null;
+  const models = wanted ? allModels.filter((model) => wanted.has(model.modelKey)) : allModels;
   const requested = models.map((model) => model.modelKey);
   const result = {
     channelId: "",

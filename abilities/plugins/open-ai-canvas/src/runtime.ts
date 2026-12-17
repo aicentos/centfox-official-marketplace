@@ -9,6 +9,7 @@ import { SERVICE_ID } from "./runtime-contract";
 import { BridgeExecutor } from "./features/canvas-workspace/bridge-executor";
 import { MediaJobExecutor } from "./features/canvas-workspace/media-job-executor";
 import { BridgeChannelError, provisionBridgeChannel, provisionHostImageChannel, provisionHostVideoChannel } from "./domain/canvas-bridge-channel";
+import { selectBridgeTextModels, selectHostImageModels, selectHostMediaModels } from "./domain/canvas-channel-projection";
 import { registerCanvasTextProvider } from "./domain/canvas-text-host-provider";
 import {
   CANVAS_MEDIA_PROVIDER_ID,
@@ -137,7 +138,17 @@ export interface UpdateState {
   errorCode?: string;
 }
 
+export interface HostModelChoice {
+  /** kind::modelKey，仅供界面选择。 */
+  key: string;
+  kind: "text" | "image" | "video";
+  modelKey: string;
+  name: string;
+}
+
 export interface BridgeState {
+  /** 宿主可同步的模型清单（侧栏勾选用）。 */
+  hostModelChoices?: HostModelChoice[];
   /** 执行器在跑，画布发来的 chat 请求才会真正被宿住模型处理。 */
   executorOnline: boolean;
   /** 宿住推给 shim 的文本模型数。0 表示还不能接。 */
@@ -1383,7 +1394,96 @@ export class CanvasController {
     return error instanceof Error && error.message ? error.message : String(error);
   }
 
+  /** 列出宿主可同步到画布的模型（文本来自 ctx.ai，图片/视频来自 ctx.media），供界面勾选。 */
+  async loadHostModelChoices(): Promise<void> {
+    try {
+      const listed = await this.ctx.ai.listModels().catch(() => ({ models: [] }));
+      const providers = await this.listHostMediaProviders().catch(() => []);
+      this.patchBridge({ hostModelChoices: this.buildHostModelChoices(listed?.models ?? [], providers) });
+    } catch {
+      // 读不到就保留上一次的清单
+    }
+  }
+
+  private buildHostModelChoices(
+    textModels: Array<{ modelKey?: unknown; name?: unknown; input?: unknown; contextWindow?: unknown; maxTokens?: unknown }>,
+    providers: Parameters<typeof selectHostImageModels>[0],
+  ): HostModelChoice[] {
+    const choices: HostModelChoice[] = [];
+    for (const model of selectBridgeTextModels(textModels)) {
+      choices.push({ key: `text::${model.modelKey}`, kind: "text", modelKey: model.modelKey, name: model.displayName });
+    }
+    for (const model of selectHostImageModels(providers)) {
+      choices.push({ key: `image::${model.modelKey}`, kind: "image", modelKey: model.modelKey, name: model.displayName });
+    }
+    for (const model of selectHostMediaModels(providers, "video")) {
+      choices.push({ key: `video::${model.modelKey}`, kind: "video", modelKey: model.modelKey, name: model.displayName });
+    }
+    return choices;
+  }
+
+  /** 同步勾选的宿主模型到画布（UI 的「同步所选」）。keys 为空时不做事。 */
+  async syncSelectedHostModels(keys: string[]): Promise<void> {
+    const selection = {
+      text: keys.filter((key) => key.startsWith("text::")).map((key) => key.slice(6)),
+      image: keys.filter((key) => key.startsWith("image::")).map((key) => key.slice(7)),
+      video: keys.filter((key) => key.startsWith("video::")).map((key) => key.slice(7)),
+    };
+    if (selection.text.length + selection.image.length + selection.video.length === 0) return;
+    await this.runBridgeAction(async () => {
+      const baseUrl = await this.resolveBaseUrl();
+      const probe = await this.probeState();
+      const pinOrigin = typeof probe?.origin === "string" && probe.origin ? probe.origin : baseUrl;
+      const patch: Partial<BridgeState> = {};
+      const notes: string[] = [];
+      const providers = await this.listHostMediaProviders().catch(() => []);
+      if (selection.text.length > 0) {
+        const projection = await provisionBridgeChannel(this.ctx, pinOrigin, {
+          refreshAll: true,
+          selectedKeys: selection.text,
+        });
+        patch.projection = {
+          requested: projection.requested.length,
+          usable: projection.usable.length,
+          blocked: projection.blocked.length,
+          missing: projection.missing.length,
+          removed: projection.removed,
+        };
+        notes.push(`text ${projection.usable.length}/${projection.requested.length}`);
+      }
+      if (selection.image.length > 0) {
+        const result = await provisionHostImageChannel(this.ctx, pinOrigin, providers, selection.image);
+        patch.imageProjection = {
+          requested: result.requested.length,
+          usable: result.usable.length,
+          blocked: result.blocked.length,
+          missing: result.missing.length,
+        };
+        patch.imageError = undefined;
+        notes.push(`image ${result.usable.length}/${result.requested.length}`);
+      }
+      if (selection.video.length > 0) {
+        const result = await provisionHostVideoChannel(this.ctx, pinOrigin, providers, selection.video);
+        patch.videoProjection = {
+          requested: result.requested.length,
+          usable: result.usable.length,
+          blocked: result.blocked.length,
+          missing: result.missing.length,
+        };
+        patch.videoError = undefined;
+        notes.push(`video ${result.usable.length}/${result.requested.length}`);
+      }
+      const listed = await this.ctx.ai.listModels().catch(() => ({ models: [] }));
+      patch.hostModelChoices = this.buildHostModelChoices(listed?.models ?? [], providers);
+      patch.detail = notes.join(" · ");
+      patch.noticeKey = "bridge.autoSynced";
+      this.patchBridge(patch);
+      void this.refreshCanvasCatalog();
+    });
+  }
+
   async connectHostModelsToCanvas(): Promise<void> {
+    void this.loadHostModelChoices();
     await this.runBridgeAction(async () => {
       const baseUrl = await this.resolveBaseUrl();
       // 同 autoSync：渠道地址钉在稳定 origin，不用宿主随机端口。
@@ -1725,6 +1825,14 @@ export class CanvasController {
       notes.push(`video ${videoResult.usable.length}/${videoResult.requested.length}`);
     } catch (error) {
       patch.videoError = this.bridgeErrorText(error);
+    }
+
+    // 供侧栏勾选的宿主模型清单（一次列出文本/图片/视频）
+    try {
+      const listed = await this.ctx.ai.listModels().catch(() => ({ models: [] }));
+      patch.hostModelChoices = this.buildHostModelChoices(listed?.models ?? [], providers ?? []);
+    } catch {
+      // 列不出不影响同步结果
     }
 
     // 画布文本模型 → 宿主模型入口

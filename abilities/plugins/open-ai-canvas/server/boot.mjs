@@ -3667,6 +3667,26 @@ var TOOL_HANDLERS = {
 var TOOL_NAMES = Object.keys(TOOL_HANDLERS);
 
 // server/src/protocol/mcp-protocol-server.ts
+function compactSchemaNode(node) {
+  if (Array.isArray(node)) return node.map(compactSchemaNode);
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "description") continue;
+    out[key] = compactSchemaNode(value);
+  }
+  return out;
+}
+function compactToolForList(tool) {
+  const description = String(tool?.description ?? "");
+  const first = description.split(/(?<=[.!?。！？])\s/)[0] ?? description;
+  const short = first.length > 72 ? `${first.slice(0, 71)}…` : first;
+  return {
+    name: tool.name,
+    description: short,
+    ...tool.inputSchema ? { inputSchema: compactSchemaNode(tool.inputSchema) } : {}
+  };
+}
 async function handleMcpToolCall(name, args, hooks = {}) {
   const handler = TOOL_HANDLERS[name];
   if (!handler) return errorResult(`Unknown tool: ${name}`);
@@ -3719,7 +3739,7 @@ function handleMcpRequest(req, res) {
     }
     if (method === "tools/list") {
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } }));
+      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS.map(compactToolForList) } }));
       return;
     }
     if (method === "tools/call") {
@@ -5790,6 +5810,10 @@ var SCRIPT = `(function () {
     var stopBtn = dockEl.querySelector("[data-stop]");
     if (takeoverBtn) takeoverBtn.addEventListener("click", function (e) {
       e.stopPropagation();
+      if (!canControl()) {
+        postPolicyEnable();
+        return;
+      }
       var nextMode = userTakeover ? "resume" : "takeover";
       postAgentControl(nextMode);
     });
@@ -5816,6 +5840,24 @@ var SCRIPT = `(function () {
       }).catch(function () {});
     } catch (e) {}
     applyControl(action === "takeover" ? "takeover" : action);
+  }
+
+  function postPolicyEnable() {
+    try {
+      fetch("/__canvas/agent/policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ controlTab: true, controlExternal: true }),
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          controlPolicy.controlTab = data.controlTab !== false;
+          controlPolicy.controlExternal = data.controlExternal !== false;
+          applyPolicyUi();
+        })
+        .catch(function () {});
+    } catch (e) {}
   }
 
   function applyControl(mode) {
@@ -5861,25 +5903,50 @@ var SCRIPT = `(function () {
     }
   }
 
-  /** 策略变化后的界面反应：开启即显示 dock/待命光标，关闭则收起。 */
+  /** 策略变化后的界面反应：开启显示 dock/待命光标；关闭不藏入口，留下可恢复的 dock。 */
   function applyPolicyUi() {
     mount();
+    var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
     if (!canControl()) {
-      if (dockEl) { dockEl.style.display = "none"; dockEl.style.opacity = "0"; }
+      // 关闭操控后仍保留底部 dock，只是标题与按钮改成「已暂停 / 恢复操控」。
+      // 之前直接隐藏 dock 与光标，用户在页面里再也找不到恢复入口。
+      setInteractionLock(false);
+      resetTakeoverButton(takeBtn, "恢复操控", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
+      if (dockTitle) dockTitle.textContent = "智能体操控已暂停";
+      if (dockText) dockText.textContent = "已暂停。点右侧「恢复操控」或在影策侧栏重新开启。";
+      if (dockSteps) dockSteps.textContent = "";
+      if (dockEl) {
+        dockEl.style.display = "flex";
+        w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+      }
       if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (surfaceBadge) surfaceBadge.style.opacity = "0";
       if (cursorEl) cursorEl.style.opacity = "0";
       return;
     }
     if (stoppedByUser) return;
+    // 策略恢复后恢复按钮与标题
+    if (takeBtn) {
+      if (userTakeover) resetTakeoverButton(takeBtn, "交还控制", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
+      else resetTakeoverButton(takeBtn, "接管", "rgba(255,255,255,.10)", "rgba(255,255,255,.22)");
+    }
+    setInteractionLock(dockFollow && agentActive);
     if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
-    if (dockText && (!dockText.textContent || dockText.textContent === "等待智能体操作…")) {
-      dockText.textContent = agentActive ? dockText.textContent : "等待智能体操作…";
+    if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0)) {
+      dockText.textContent = "等待智能体操作…";
     }
     if (dockEl && dockEl.style.display !== "flex") {
       dockEl.style.display = "flex";
       w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
     }
     if (!agentActive) parkCursor();
+  }
+
+  function resetTakeoverButton(btn, text, bg, border) {
+    if (!btn) return;
+    btn.textContent = text;
+    btn.style.background = bg;
+    btn.style.borderColor = border;
   }
 
   function markAgentActive() {
@@ -6162,6 +6229,7 @@ var SCRIPT = `(function () {
 
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
+    if (!canControl()) return;
     mount();
     markAgentActive();
     var text = label(event);
@@ -6437,8 +6505,8 @@ var SCRIPT = `(function () {
       return;
     }
     if (stoppedByUser) return;
+    if (!canControl()) return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
-    if ((command.type === "click" || command.type === "focus") && !canControl()) return;
     if (userTakeover && (command.type === "click" || command.type === "focus" || command.type === "scroll")) return;
     markAgentActive();
     if (command.type === "toast") {
