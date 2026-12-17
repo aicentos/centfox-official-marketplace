@@ -6,7 +6,7 @@
 import { applyCanvasOperations, errorResult, fetchCanvasDocument, jsonResult, withCanvasUrl, canvasGraphOf, compileWorkflow, setLastWorkflow, publishCanvasCommand } from "../shared/deps.ts";
 import type { ToolDeps } from "../shared/deps.ts";
 import type { ToolResult } from "../shared/deps.ts";
-import { resolveNodeModel } from "../shared/canvas-model-selection.ts";
+import { attachLogicalModel, resolveNodeModel } from "../shared/canvas-model-selection.ts";
 
 export async function handle(_name: string, args: any, deps: ToolDeps): Promise<ToolResult> {
   // 先读当前图：幂等（按 __key）与连线去重都依赖它。读不到就直报错——
@@ -29,12 +29,22 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
     const preferred = typeof md.model === "string" ? md.model : undefined;
     const resolved = await resolveNodeModel(kind, preferred);
     if (!resolved.model) continue;
+    const attached = await attachLogicalModel(kind, {
+      channelId: resolved.model.channelId,
+      channelModelKey: resolved.model.channelModelKey,
+    }).catch(() => ({}) as { logicalModelId?: string });
     node.metadata = {
       ...md,
       channelId: resolved.model.channelId,
       channelModelKey: resolved.model.channelModelKey,
+      ...(attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}),
     };
-    autoSelected.push({ key: node.key, channelId: resolved.model.channelId, modelKey: resolved.model.channelModelKey });
+    autoSelected.push({
+      key: node.key,
+      channelId: resolved.model.channelId,
+      modelKey: resolved.model.channelModelKey,
+      ...(attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}),
+    });
   }
 
   let compiled;

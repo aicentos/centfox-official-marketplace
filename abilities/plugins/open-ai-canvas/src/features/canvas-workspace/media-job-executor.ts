@@ -17,7 +17,18 @@ export interface HostMediaJob {
   prompt: string;
   model: string;
   size?: string;
+  aspectRatio?: string;
+  resolution?: string;
   seconds?: number;
+}
+
+/** "1024x1024" → {width, height}；不是该形状就返回 undefined。 */
+export function dimensionsFromSize(size: string | undefined): { width: number; height: number } | undefined {
+  const match = /^(\d+)\s*[xX×]\s*(\d+)$/.exec(size ?? "");
+  if (!match) return undefined;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  return width > 0 && height > 0 ? { width, height } : undefined;
 }
 
 const POLL_INTERVAL_MS = 1500;
@@ -79,15 +90,23 @@ export class MediaJobExecutor {
       // 画布回传的 model 是 `providerId::modelId`：宿主 submit 需要两段身份。
       // 没有分隔符时按旧约定把整串当 providerId——画布自己的模型注册走的就是那条路。
       const identity = splitMediaModelKey(job.model);
+      // 宿主 ctx.media.submit 是 union（generate / compose / transcode），必须带 `operation`；
+      // 并且只认 dimensions / aspectRatio / resolution / durationSeconds —— 传 `size`
+      // 会整个 union 校验失败（"Expected union value"），这是视频桥 502 的直接原因。
+      const dimensions = dimensionsFromSize(job.size);
       const submitted = await this.ctx.media.submit({
+        operation: "generate",
+        providerId: identity.providerId,
+        ...(identity.modelId ? { modelId: identity.modelId } : {}),
         kind: job.kind === "video" ? "video" : "image",
         mode: job.kind === "video" ? "text-to-video" : "text-to-image",
         prompt: job.prompt,
-        providerId: identity.providerId,
-        ...(identity.modelId ? { modelId: identity.modelId } : {}),
-        ...(job.size ? { size: job.size } : {}),
+        ...(dimensions ? { dimensions } : {}),
+        ...(job.aspectRatio ? { aspectRatio: job.aspectRatio } : {}),
+        ...(job.resolution ? { resolution: job.resolution } : {}),
         ...(job.seconds ? { durationSeconds: job.seconds } : {}),
-      } as Parameters<PluginContext["media"]["submit"]>[0]);
+        inputs: [],
+      });
 
       // ctx.media 没有 getJob：等任务用 ctx.jobs.wait（宿主自己的任务表）。
       const done = await this.ctx.jobs.wait(submitted);

@@ -6,7 +6,7 @@
 import { applyCanvasOperations, callCanvasApi, errorResult, fetchCanvasDocument, inferGenerationMode, jsonResult, canvasGraphOf, normalizeNodeMetadata } from "../shared/deps.ts";
 import type { ToolDeps } from "../shared/deps.ts";
 import type { ToolResult } from "../shared/deps.ts";
-import { resolveNodeModel } from "../shared/canvas-model-selection.ts";
+import { attachLogicalModel, resolveNodeModel } from "../shared/canvas-model-selection.ts";
 
 export async function handle(_name: string, args: any, _deps: ToolDeps): Promise<ToolResult> {
   // 1. 读取节点 config
@@ -62,24 +62,18 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
   const nodeLogicalId = typeof metadata.logicalModelId === "string" ? metadata.logicalModelId : "";
   const preferred = nodeChannelKey || model || undefined;
 
-  let selection: Record<string, unknown> = {};
+  // 任务体顶层的模型字段：画布 1.9.0 只认两种，且互斥——
+  //   logicalModelId                    （前台模型模式，优先）
+  //   channelId + channelModelKey       （渠道模式）
+  // 之前的 `modelSelection` 顶层对象 1.9.0 的后端任务接口不认（报「必须指定 logicalModelId」）。
   let chosen: { channelId: string; channelModelKey: string; displayName?: string } | null = null;
+  let logicalModelId = nodeLogicalId;
 
   if (nodeChannelId && nodeChannelKey) {
-    selection = { kind: "channel", channelId: nodeChannelId, modelKey: nodeChannelKey };
     chosen = { channelId: nodeChannelId, channelModelKey: nodeChannelKey };
-  } else if (nodeLogicalId) {
-    selection = { kind: "logical", logicalModelId: nodeLogicalId };
-  } else {
+  } else if (!nodeLogicalId) {
     const resolved = await resolveNodeModel(mode, preferred);
-    if (resolved.model) {
-      chosen = resolved.model;
-      selection = {
-        kind: "channel",
-        channelId: resolved.model.channelId,
-        modelKey: resolved.model.channelModelKey,
-      };
-    } else {
+    if (!resolved.model) {
       return jsonResult({
         node_id: node.id,
         status: "skipped",
@@ -90,20 +84,48 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
           "No available " + mode + " model in the canvas catalog. Configure an image/video service in the host settings (it syncs to the canvas channel), then retry — do NOT fabricate placeholder media.",
       });
     }
+    chosen = resolved.model;
   }
+
+  // 有前台模型指向这条渠道时优先用它：画布运行在「前台模型模式」下只认 logicalModelId。
+  let logicalOptions: Record<string, unknown> = {};
+  if (!logicalModelId && chosen) {
+    const attached = await attachLogicalModel(mode, {
+      channelId: chosen.channelId,
+      channelModelKey: chosen.channelModelKey,
+    }).catch(() => ({}) as { logicalModelId?: string; defaultOptions?: Record<string, unknown> });
+    if (attached.logicalModelId) logicalModelId = attached.logicalModelId;
+    if (attached.defaultOptions) logicalOptions = attached.defaultOptions;
+  }
+
+  // 把节点 config 的几种写法归一成画布视频任务认的参数名（size / videoSeconds / vquality）。
+  const normalizedConfig: Record<string, unknown> = {
+    ...logicalOptions,
+    ...config,
+    ...(config.aspectRatio !== undefined && config.size === undefined ? { size: config.aspectRatio } : {}),
+    ...(config.durationSeconds !== undefined && config.videoSeconds === undefined
+      ? { videoSeconds: config.durationSeconds }
+      : {}),
+    ...(config.resolution !== undefined && config.vquality === undefined ? { vquality: config.resolution } : {}),
+  };
 
   const taskBody = {
     type: `canvas_${mode}`,
     operation: mode,
     prompt,
-    ...(chosen ? { model: chosen.channelModelKey } : {}),
-    ...(selection && Object.keys(selection).length > 0 ? { modelSelection: selection } : {}),
-    input: { mode, prompt, config },
+    ...(logicalModelId
+      ? { logicalModelId }
+      : chosen
+        ? { channelId: chosen.channelId, channelModelKey: chosen.channelModelKey }
+        : {}),
+    ...(chosen && !logicalModelId ? { model: chosen.channelModelKey } : {}),
+    input: { mode, prompt, config: normalizedConfig },
   };
   const taskResult = await callCanvasApi("POST", "/api/tasks", taskBody);
 
   // 自动挑的模型写回节点 metadata：画布节点卡片上会显示选中的模型，下次直接复用。
-  if (chosen && !nodeChannelId) {
+  const needsMetaPatch = (chosen && !nodeChannelId) || (logicalModelId && !nodeLogicalId);
+  if (needsMetaPatch) {
     void applyCanvasOperations(args.canvas_id, [
       {
         type: "patch_node",
@@ -111,8 +133,8 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
         patch: {
           metadata: {
             ...metadata,
-            channelId: chosen.channelId,
-            channelModelKey: chosen.channelModelKey,
+            ...(chosen ? { channelId: chosen.channelId, channelModelKey: chosen.channelModelKey } : {}),
+            ...(logicalModelId ? { logicalModelId } : {}),
           },
         },
       },

@@ -447,12 +447,21 @@ export function bridgeServeMedia(req, res, pathname) {
         });
         return;
       }
+      // 画布/OpenAI 风格的字段名不统一：size/aspect_ratio/aspectRatio 都可能出现。
+      const firstString = (...values: unknown[]) =>
+        values.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim();
+      const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
+      const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : undefined);
+      const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
+      const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
       return enqueueMediaJob({
         kind,
         prompt,
         model,
-        ...(typeof body?.size === "string" ? { size: body.size } : {}),
-        ...(Number.isFinite(body?.seconds) ? { seconds: Number(body.seconds) } : {}),
+        ...(requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {}),
+        ...(requestRatio ? { aspectRatio: requestRatio } : {}),
+        ...(requestResolution ? { resolution: requestResolution } : {}),
+        ...(Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}),
       })
         .then(({ url }) => {
           bridgeJson(res, 200, { created: Math.floor(Date.now() / 1000), data: [{ url }] });

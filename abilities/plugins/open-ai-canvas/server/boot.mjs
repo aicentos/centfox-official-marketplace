@@ -2683,6 +2683,39 @@ function pickModelFromCatalog(body, kind, preferredKey) {
     source: matchPreferred ? "node" : "auto"
   };
 }
+async function readLogicalModels() {
+  const result = await rawCanvasApi("GET", "/api/admin/logical-models");
+  if (result.status !== 200) return [];
+  const body = result.body;
+  const models = body?.data?.models ?? body?.models ?? [];
+  return Array.isArray(models) ? models : [];
+}
+async function attachLogicalModel(kind, choice) {
+  if (choice.logicalModelId) return { logicalModelId: choice.logicalModelId };
+  const logicals = await readLogicalModels();
+  if (logicals.length === 0) return {};
+  const enabled = logicals.filter((item) => item.enabled !== false && item.capability === kind);
+  if (enabled.length === 0) return {};
+  if (choice.channelModelKey) {
+    const catalog = await rawCanvasApi("GET", "/api/model-catalog");
+    if (catalog.status === 200) {
+      const channels = catalogChannels(catalog.body);
+      for (const channel of channels) {
+        if (choice.channelId && channel.id !== choice.channelId) continue;
+        const model = (channel.models ?? []).find((item) => item.modelKey === choice.channelModelKey);
+        const modelId = model?.id;
+        if (!modelId) continue;
+        const matched = enabled.find(
+          (logical) => (logical.routes ?? []).some((route) => route?.channelModelId === modelId && route?.enabled !== false)
+        );
+        if (matched?.id) {
+          return { logicalModelId: matched.id, ...matched.defaultOptions ? { defaultOptions: matched.defaultOptions } : {} };
+        }
+      }
+    }
+  }
+  return enabled[0]?.id ? { logicalModelId: enabled[0].id, ...enabled[0].defaultOptions ? { defaultOptions: enabled[0].defaultOptions } : {} } : {};
+}
 async function resolveNodeModel(kind, preferredKey) {
   const result = await rawCanvasApi("GET", "/api/model-catalog");
   if (result.status !== 200) {
@@ -2709,12 +2742,22 @@ async function handle2(_name, args, deps) {
     const preferred = typeof md.model === "string" ? md.model : void 0;
     const resolved = await resolveNodeModel(kind, preferred);
     if (!resolved.model) continue;
+    const attached = await attachLogicalModel(kind, {
+      channelId: resolved.model.channelId,
+      channelModelKey: resolved.model.channelModelKey
+    }).catch(() => ({}));
     node.metadata = {
       ...md,
       channelId: resolved.model.channelId,
-      channelModelKey: resolved.model.channelModelKey
+      channelModelKey: resolved.model.channelModelKey,
+      ...attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}
     };
-    autoSelected.push({ key: node.key, channelId: resolved.model.channelId, modelKey: resolved.model.channelModelKey });
+    autoSelected.push({
+      key: node.key,
+      channelId: resolved.model.channelId,
+      modelKey: resolved.model.channelModelKey,
+      ...attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}
+    });
   }
   let compiled;
   try {
@@ -2893,23 +2936,13 @@ async function handle10(_name, args, _deps) {
   const nodeChannelKey = typeof metadata.channelModelKey === "string" ? metadata.channelModelKey : "";
   const nodeLogicalId = typeof metadata.logicalModelId === "string" ? metadata.logicalModelId : "";
   const preferred = nodeChannelKey || model || void 0;
-  let selection = {};
   let chosen = null;
+  let logicalModelId = nodeLogicalId;
   if (nodeChannelId && nodeChannelKey) {
-    selection = { kind: "channel", channelId: nodeChannelId, modelKey: nodeChannelKey };
     chosen = { channelId: nodeChannelId, channelModelKey: nodeChannelKey };
-  } else if (nodeLogicalId) {
-    selection = { kind: "logical", logicalModelId: nodeLogicalId };
-  } else {
+  } else if (!nodeLogicalId) {
     const resolved = await resolveNodeModel(mode, preferred);
-    if (resolved.model) {
-      chosen = resolved.model;
-      selection = {
-        kind: "channel",
-        channelId: resolved.model.channelId,
-        modelKey: resolved.model.channelModelKey
-      };
-    } else {
+    if (!resolved.model) {
       return jsonResult({
         node_id: node.id,
         status: "skipped",
@@ -2919,17 +2952,35 @@ async function handle10(_name, args, _deps) {
         note: "No available " + mode + " model in the canvas catalog. Configure an image/video service in the host settings (it syncs to the canvas channel), then retry — do NOT fabricate placeholder media."
       });
     }
+    chosen = resolved.model;
   }
+  let logicalOptions = {};
+  if (!logicalModelId && chosen) {
+    const attached = await attachLogicalModel(mode, {
+      channelId: chosen.channelId,
+      channelModelKey: chosen.channelModelKey
+    }).catch(() => ({}));
+    if (attached.logicalModelId) logicalModelId = attached.logicalModelId;
+    if (attached.defaultOptions) logicalOptions = attached.defaultOptions;
+  }
+  const normalizedConfig = {
+    ...logicalOptions,
+    ...config,
+    ...config.aspectRatio !== void 0 && config.size === void 0 ? { size: config.aspectRatio } : {},
+    ...config.durationSeconds !== void 0 && config.videoSeconds === void 0 ? { videoSeconds: config.durationSeconds } : {},
+    ...config.resolution !== void 0 && config.vquality === void 0 ? { vquality: config.resolution } : {}
+  };
   const taskBody = {
     type: `canvas_${mode}`,
     operation: mode,
     prompt,
-    ...chosen ? { model: chosen.channelModelKey } : {},
-    ...selection && Object.keys(selection).length > 0 ? { modelSelection: selection } : {},
-    input: { mode, prompt, config }
+    ...logicalModelId ? { logicalModelId } : chosen ? { channelId: chosen.channelId, channelModelKey: chosen.channelModelKey } : {},
+    ...chosen && !logicalModelId ? { model: chosen.channelModelKey } : {},
+    input: { mode, prompt, config: normalizedConfig }
   };
   const taskResult = await callCanvasApi("POST", "/api/tasks", taskBody);
-  if (chosen && !nodeChannelId) {
+  const needsMetaPatch = chosen && !nodeChannelId || logicalModelId && !nodeLogicalId;
+  if (needsMetaPatch) {
     void applyCanvasOperations(args.canvas_id, [
       {
         type: "patch_node",
@@ -2937,8 +2988,8 @@ async function handle10(_name, args, _deps) {
         patch: {
           metadata: {
             ...metadata,
-            channelId: chosen.channelId,
-            channelModelKey: chosen.channelModelKey
+            ...chosen ? { channelId: chosen.channelId, channelModelKey: chosen.channelModelKey } : {},
+            ...logicalModelId ? { logicalModelId } : {}
           }
         }
       }
@@ -4684,6 +4735,8 @@ function enqueueMediaJob(input) {
       prompt: input.prompt,
       model: input.model,
       ...input.size ? { size: input.size } : {},
+      ...input.aspectRatio ? { aspectRatio: input.aspectRatio } : {},
+      ...input.resolution ? { resolution: input.resolution } : {},
       ...input.seconds ? { seconds: input.seconds } : {},
       createdAt: Date.now(),
       assigned: false,
@@ -4703,6 +4756,8 @@ function takeMediaJob() {
       prompt: job.prompt,
       model: job.model,
       ...job.size ? { size: job.size } : {},
+      ...job.aspectRatio ? { aspectRatio: job.aspectRatio } : {},
+      ...job.resolution ? { resolution: job.resolution } : {},
       ...job.seconds ? { seconds: job.seconds } : {},
       createdAt: job.createdAt
     };
@@ -5082,12 +5137,19 @@ function bridgeServeMedia(req, res, pathname) {
       });
       return;
     }
+    const firstString = (...values) => values.find((value) => typeof value === "string" && value.trim().length > 0)?.trim();
+    const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
+    const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : void 0);
+    const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
+    const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
     return enqueueMediaJob({
       kind,
       prompt,
       model,
-      ...typeof body?.size === "string" ? { size: body.size } : {},
-      ...Number.isFinite(body?.seconds) ? { seconds: Number(body.seconds) } : {}
+      ...requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {},
+      ...requestRatio ? { aspectRatio: requestRatio } : {},
+      ...requestResolution ? { resolution: requestResolution } : {},
+      ...Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}
     }).then(({ url }) => {
       bridgeJson(res, 200, { created: Math.floor(Date.now() / 1e3), data: [{ url }] });
     }).catch((error) => {
