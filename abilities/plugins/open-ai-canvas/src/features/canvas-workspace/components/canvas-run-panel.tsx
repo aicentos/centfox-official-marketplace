@@ -49,7 +49,7 @@ export function CanvasRunPanel({
 			{attention > 0 ? (
 				<section>
 					<SectionHeading title={t("run.attentionTitle")} />
-					<div className="overflow-hidden rounded-xl bg-card/80 backdrop-blur-sm">
+					<div className="canvas-glass-card overflow-hidden rounded-2xl">
 						{loginConfirmed ? (
 							<SettingRow title={t("login.title")} description={t("login.description")}>
 								<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.openInBrowser()}>
@@ -75,7 +75,7 @@ export function CanvasRunPanel({
 			{progress ? (
 				<section>
 					<SectionHeading title={t("tab.preparing")} status={progress.stage ?? undefined} />
-					<div className="overflow-hidden rounded-xl bg-card/80 backdrop-blur-sm">
+					<div className="canvas-glass-card overflow-hidden rounded-2xl">
 						<SettingRow title={progress.fileName ?? t("tab.preparing")} description={state.detail ?? undefined}>
 							<MetricPill value={Math.round(progress.percent)} unit="%" />
 						</SettingRow>
@@ -85,7 +85,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("run.title")} />
-				<div className="overflow-hidden rounded-xl bg-card/80 backdrop-blur-sm">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t(`status.${state.phase}`)} description={state.detail ?? undefined}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.restart()}>
 							{t("action.restart")}
@@ -172,7 +172,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("update.title")} hint={update?.detail ?? t("update.neverChecked")} />
-				<div className="overflow-hidden rounded-xl bg-card/80 backdrop-blur-sm">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t("update.current")} description={update?.installedAt ? t("update.installedAt", { time: update.installedAt }) : undefined}>
 						<MetricPill value={update?.current ?? state.payloadVersion ?? "—"} tone={update?.upgradeAvailable ? "warning" : "success"} />
 					</SettingRow>

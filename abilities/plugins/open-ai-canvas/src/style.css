@@ -42,16 +42,12 @@
   background: color-mix(in oklab, var(--card) 55%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, white 22%, transparent),
-    0 6px 18px color-mix(in oklab, black 18%, transparent);
+  box-shadow: 0 4px 14px color-mix(in oklab, black 10%, transparent);
   transition: background 160ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
 .canvas-glass-scope [data-slot="button"]:hover:not(:disabled) {
   background: color-mix(in oklab, var(--card) 72%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, white 26%, transparent),
-    0 10px 24px color-mix(in oklab, black 22%, transparent);
+  box-shadow: 0 8px 20px color-mix(in oklab, black 14%, transparent);
 }
 .canvas-glass-scope [data-slot="button"]:active:not(:disabled) {
   transform: translateY(1px);
@@ -80,17 +76,13 @@
   color: var(--foreground) !important;
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, white 22%, transparent),
-    0 6px 18px color-mix(in oklab, black 18%, transparent);
+  box-shadow: 0 4px 14px color-mix(in oklab, black 10%, transparent);
   transition: background 160ms ease, box-shadow 160ms ease, transform 120ms ease;
 }
 
 .canvas-glass-btn:hover:not(:disabled) {
   background: color-mix(in oklab, var(--card) 72%, transparent) !important;
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, white 26%, transparent),
-    0 10px 24px color-mix(in oklab, black 22%, transparent);
+  box-shadow: 0 8px 20px color-mix(in oklab, black 14%, transparent);
 }
 
 .canvas-glass-btn:active:not(:disabled) {
@@ -124,5 +116,14 @@
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   backdrop-filter: blur(14px) saturate(150%);
   background: color-mix(in oklab, var(--card) 55%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in oklab, white 22%, transparent);
+  box-shadow: 0 2px 6px color-mix(in oklab, black 10%, transparent);
+}
+
+/* 统一的无边框毛玻璃卡片：不画顶部高光（那条白线在浅色主题下很跳），只用很淡的描边与投影。 */
+.canvas-glass-card {
+  border: 1px solid color-mix(in oklab, var(--border) 30%, transparent);
+  background: color-mix(in oklab, var(--card) 74%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 6px 22px color-mix(in oklab, black 8%, transparent);
 }

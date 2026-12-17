@@ -268,7 +268,9 @@ export interface BridgeImageChannelModelPayload {
   };
 }
 
-export const MEDIA_KEY_SEPARATOR = "::";
+// 不能用 "::"：画布的模型选择器把 `::` 当成「渠道::模型」的拼接符，会先拆一遍再匹配，
+// 于是 modelKey 里自带 `::` 的系统模型在前端被过滤成 0 个可用（图片/视频消失、文本正常）。
+export const MEDIA_KEY_SEPARATOR = "|";
 
 export function mediaModelKey(providerId: string, modelId: string): string {
   return `${providerId}${MEDIA_KEY_SEPARATOR}${modelId}`;

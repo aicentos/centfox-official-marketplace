@@ -54,7 +54,7 @@ export function CanvasBridgePanel({
 
 			<section>
 				<SectionHeading title={t("bridge.matrix.hostToCanvas")} hint={t("bridge.projectionScope")} />
-				<div className="overflow-hidden rounded-xl bg-card/80 backdrop-blur-sm">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t("bridge.kind.text")} description={t("bridge.matrix.hostTextHint")}>
 						<MetricPill
 							value={`${projection?.usable ?? 0} / ${projection?.requested ?? 0}`}
@@ -127,7 +127,7 @@ export function CanvasBridgePanel({
 					title={t("bridge.matrix.canvasToHost")}
 					status={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")}
 				/>
-				<div className="overflow-hidden rounded-xl bg-card/80 backdrop-blur-sm">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow
 						title={t("bridge.kind.text")}
 						description={

@@ -438,9 +438,13 @@ export async function ensureForegroundModels(
   const listed = await bridgeRequest<any>(ctx, { path: "/bridge/admin/logical-models", method: "GET" }).catch(() => null);
   const existing: any[] = (listed as any)?.data?.models ?? (listed as any)?.models ?? [];
   const claimedChannelModels = new Set<string>();
+  const logicalByChannelModel = new Map<string, any>();
   for (const logical of existing) {
     for (const route of logical?.routes ?? []) {
-      if (route?.channelModelId) claimedChannelModels.add(String(route.channelModelId));
+      if (route?.channelModelId) {
+        claimedChannelModels.add(String(route.channelModelId));
+        logicalByChannelModel.set(String(route.channelModelId), logical);
+      }
     }
   }
 
@@ -448,11 +452,27 @@ export async function ensureForegroundModels(
   for (const modelKey of usableModelKeys) {
     const row = rows.find((item) => String(item?.modelKey) === modelKey);
     if (!row?.id) continue;
+    const capability = String(row.capability || "image");
     if (claimedChannelModels.has(String(row.id))) {
       existingCount += 1;
+      // 已存在的前台模型可能是旧版本写下的空 capabilitySpec（operations: []）——
+      // 那在「模型选择」里等同于不可用。每次同步都补齐一次（幂等 PATCH）。
+      const logical = logicalByChannelModel.get(String(row.id));
+      const currentSpec = logical?.capabilitySpec || {};
+      const nextSpec = buildForegroundCapabilitySpec(capability, row.capabilityConfig);
+      if (logical?.id && (!Array.isArray(currentSpec.operations) || currentSpec.operations.length === 0)) {
+        try {
+          await bridgeRequest(ctx, {
+            path: `/bridge/admin/logical-models/${logical.id}`,
+            method: "PATCH",
+            body: { capabilitySpec: nextSpec },
+          });
+        } catch (error) {
+          failed.push({ modelKey, message: error instanceof Error ? error.message : String(error) });
+        }
+      }
       continue;
     }
-    const capability = String(row.capability || "image");
     const body = {
       code: String(row.modelKey),
       name: String(row.displayName || row.modelKey),
@@ -474,6 +494,21 @@ export async function ensureForegroundModels(
     try {
       await bridgeRequest(ctx, { path: "/bridge/admin/logical-models", method: "POST", body });
       created.push(modelKey);
+      // 旧版用 `::` 作为 provider/model 分隔符，模型的 code 是旧 key；切到 `|` 后把旧前台
+      // 模型停用，避免管理页出现一条指向已删除渠道模型的死记录。
+      const legacyCode = String(row.modelKey || "").replace("|", "::");
+      if (legacyCode && legacyCode !== String(row.modelKey)) {
+        const legacy = existing.find(
+          (logical: any) => String(logical?.code) === legacyCode && logical?.enabled !== false,
+        );
+        if (legacy?.id) {
+          await bridgeRequest(ctx, {
+            path: `/bridge/admin/logical-models/${legacy.id}`,
+            method: "PATCH",
+            body: { enabled: false },
+          }).catch(() => undefined);
+        }
+      }
     } catch (error) {
       failed.push({ modelKey, message: error instanceof Error ? error.message : String(error) });
     }

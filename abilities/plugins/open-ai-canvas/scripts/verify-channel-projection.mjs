@@ -171,9 +171,9 @@ const hostProviders = [
   { id: "compose-only", capabilities: [{ operation: "compose" }] },
 ];
 const images = projection.selectHostImageModels(hostProviders);
-check("只挑 generate + image 能力的模型", images.length === 1 && images[0].modelKey === "host-image::gpt-image", JSON.stringify(images));
+check("只挑 generate + image 能力的模型", images.length === 1 && images[0].modelKey === "host-image|gpt-image", JSON.stringify(images));
 check(
-  "模型身份是 provider::model，执行侧才还原得回去",
+  "模型身份是 provider|model，执行侧才还原得回去",
   projection.splitMediaModelKey(images[0].modelKey).providerId === "host-image" &&
     projection.splitMediaModelKey(images[0].modelKey).modelId === "gpt-image",
 );
@@ -198,7 +198,7 @@ check("单次只出 1 张，其它维度声明不支持",
 const videos = projection.selectHostMediaModels([
   { id: "host-video", capabilities: [{ operation: "generate", kind: "video", aspectRatios: ["16:9"], models: [{ id: "veo", displayName: "Veo" }] }] },
 ], "video");
-check("视频渠道只挑 generate + video 模型", videos.length === 1 && videos[0].modelKey === "host-video::veo");
+check("视频渠道只挑 generate + video 模型", videos.length === 1 && videos[0].modelKey === "host-video|veo");
 const videoPayload = projection.bridgeVideoChannelModelPayload(videos[0]);
 check("视频渠道协议为 newapi、能力为 video", videoPayload.protocol === "newapi" && videoPayload.capability === "video");
 check("视频能力配置有默认比例与生成模式", videoPayload.capabilityConfig.video.defaultRatio === "16:9" && videoPayload.capabilityConfig.video.defaultOperation === "text_to_video");
