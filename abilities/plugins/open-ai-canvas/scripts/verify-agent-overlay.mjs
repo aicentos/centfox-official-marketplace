@@ -331,7 +331,10 @@ async function main() {
         String(res.headers.get("content-type") ?? "").includes("javascript"),
         res.headers.get("content-type"),
       );
-      check("overlay 用上游的 data-node-id 定位节点", js.includes("[data-node-id]"));
+      check("overlay 用上游的 data-node-id 定位节点", js.includes("data-node-id=\"") && js.includes("pointFor"));
+      check("overlay 按文本查找不触发全页 innerText 布局", js.includes("textContent") && !js.includes("node.innerText"));
+      check("overlay waitCondition 不再先全页 querySelectorAll", !js.includes("var nodes = document.querySelectorAll('button, [role=\"button\"], a, [role=\"tab\"], [role=\"menuitem\"], li, span, div');"));
+      check("overlay fit 有节流（连续事件不反复重排画布）", js.includes("Date.now() - lastFitAt < 1200"));
       check("overlay 订阅活动流", js.includes("/__canvas/agent/events"));
       check("overlay 自带关闭开关", js.includes("openAiCanvas.agentCursor"));
       // 窄宽防换行：只在真的折行时接管，且放宽后撤回。

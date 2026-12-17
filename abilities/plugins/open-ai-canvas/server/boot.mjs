@@ -5542,7 +5542,7 @@ var SCRIPT = `(function () {
   }
 
   function elementLabelOf(node) {
-    var text = (node.innerText || "").trim();
+    var text = (node.textContent || "").trim();
     if (text) return text.replace(/s+/g, " ").slice(0, 80);
     var attr = node.getAttribute("aria-label") || node.getAttribute("title") || node.getAttribute("alt") || node.getAttribute("placeholder") || "";
     return String(attr).trim().slice(0, 80);
@@ -5593,10 +5593,13 @@ var SCRIPT = `(function () {
   }
 
   function waitCondition(command) {
-    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
+    // 之前这里每次轮询（150ms）都先做一次全页 querySelectorAll(div, span, ...)，
+    // 哪怕调用方给的是 ref/selector；大画布上一次就要几十毫秒，轮询一开宿主就卡住。
+    // 现在只在真的需要按文本猜时才查，并且 findByText 本身已换成不触发布局的文本读取。
     var found = null;
     if (command.ref) {
       found = snapshotNodes[command.ref] || null;
+      if (found && !document.body.contains(found)) found = null;
     } else if (command.selector) {
       try { found = document.querySelector(String(command.selector)); } catch (e) { found = null; }
     } else if (command.text) {
@@ -6068,11 +6071,16 @@ var SCRIPT = `(function () {
       // 操控锁定（跟随中）时人类的移动不算「抢回控制」：光标继续保持可见并显示锁提示。
       if (dockFollow && agentActive) return;
       userActiveUntil = Date.now() + 1600;
-      if (cursorEl) cursorEl.style.opacity = "0";
-      if (idleTimer) clearTimeout(idleTimer);
+      if (cursorEl && cursorEl.style.opacity !== "0") cursorEl.style.opacity = "0";
+      if (idleTimer) return; // 已经在计时：指针已隐藏，不用每个 pointermove 重置定时器
       idleTimer = w.setTimeout(function () {
+        idleTimer = 0;
         if (!placed || !cursorEl) return;
-        if (Date.now() < userActiveUntil) return;
+        if (Date.now() < userActiveUntil) {
+          // 期间仍有移动，稍后再检查
+          idleTimer = w.setTimeout(function () { idleTimer = 0; if (placed && cursorEl && Date.now() >= userActiveUntil) cursorEl.style.opacity = "1"; }, Math.max(50, userActiveUntil - Date.now()));
+          return;
+        }
         cursorEl.style.opacity = "1";
       }, 1700);
     };
@@ -6167,12 +6175,18 @@ var SCRIPT = `(function () {
   }
 
   // 圈出被操作的那个节点：涟漪只说“在这里点了一下”，矩形只能说“我改的是这一块”。
+  function escapedAttr(value) {
+    try {
+      if (w.CSS && typeof w.CSS.escape === "function") return w.CSS.escape(String(value));
+    } catch (e) {}
+    return String(value).replace(/"/g, "");
+  }
+
   function flash(nodeId) {
     if (!rippleLayer || !nodeId) return;
-    var nodes = document.querySelectorAll("[data-node-id]");
-    for (var i = 0; i < nodes.length; i += 1) {
-      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
-      var rect = nodes[i].getBoundingClientRect();
+    var match = document.querySelectorAll('[data-node-id="' + escapedAttr(nodeId) + '"]');
+    for (var i = 0; i < match.length; i += 1) {
+      var rect = match[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       var ring = box(
         "position:absolute;left:0;top:0;border-radius:10px;opacity:.95;" +
@@ -6197,9 +6211,8 @@ var SCRIPT = `(function () {
   // 找不到就是没渲染（别的画布、或者还没挂载），交给调用方降级，绝不编一个位置。
   function pointFor(nodeId) {
     if (!nodeId) return null;
-    var nodes = document.querySelectorAll("[data-node-id]");
+    var nodes = document.querySelectorAll('[data-node-id="' + escapedAttr(nodeId) + '"]');
     for (var i = 0; i < nodes.length; i += 1) {
-      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
       var rect = nodes[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       return {
@@ -6292,8 +6305,11 @@ var SCRIPT = `(function () {
     var best = null;
     for (var i = 0; i < nodes.length; i += 1) {
       var node = nodes[i];
+      // textContent 不触发 layout；innerText 会对每个候选元素强制回流，这是最贵的一步。
+      var rawText = node.textContent || "";
+      if (rawText.length > 160) rawText = "";
       var labels = [
-        (node.innerText || "").trim(),
+        rawText.trim(),
         (node.getAttribute && (node.getAttribute("aria-label") || "")).trim(),
         (node.getAttribute && (node.getAttribute("title") || "")).trim()
       ];
@@ -6461,7 +6477,12 @@ var SCRIPT = `(function () {
     return point.x > 40 && point.y > 40 && point.x < w.innerWidth - 40 && point.y < w.innerHeight - 40;
   }
 
-  function runFit() {
+  var lastFitAt = 0;
+  function runFit(force) {
+    // 智能体连续操作时每个事件都可能触发 fit，画布每次 fit 都会重排整张图——
+    // 1.2 秒内重复触发直接跳过，保证不把宿主 renderer 拖死。
+    if (!force && Date.now() - lastFitAt < 1200) return;
+    lastFitAt = Date.now();
     // 画布自带「适应画布」快捷键 Ctrl/Cmd+2：写完一批节点后如果视口还停在原处，
     // 用户会以为画布是空的/打不开。合成键盘事件触发，兜底点界面上的「适应画布」按钮。
     var sendKey = function (target, type, mod) {
@@ -6517,7 +6538,7 @@ var SCRIPT = `(function () {
 
     if (command.type === "fit") {
       if (!canControl()) return;
-      runFit();
+      runFit(true);
       postResult(commandId, { ok: true });
       return;
     }
@@ -6541,7 +6562,7 @@ var SCRIPT = `(function () {
           postResult(commandId, { ok: true, matched: check.matched, satisfied: false, timeout: true });
           return;
         }
-        w.setTimeout(pollWait, 150);
+        w.setTimeout(pollWait, 250);
       };
       pollWait();
       return;
@@ -6794,12 +6815,24 @@ var SCRIPT = `(function () {
     compactMarks = keep;
   }
 
+  var compactRunning = false;
+  var compactPending = false;
   function scheduleCompact() {
-    if (compactTimer) clearTimeout(compactTimer);
+    if (!w.innerWidth || w.innerWidth >= 1000) {
+      if (compactMarks.length) relaxCompact();
+      return;
+    }
+    compactPending = true;
+    // 连续 DOM 变更时不要每次 clearTimeout/setTimeout：只保留一个定时器，
+    // 跑完如果期间又有变更再排下一次。旧写法在流式输出期间每秒上百次 timer 重排。
+    if (compactTimer || compactRunning) return;
     compactTimer = w.setTimeout(function () {
       compactTimer = 0;
-      compactHeader();
-    }, 180);
+      compactPending = false;
+      compactRunning = true;
+      try { compactHeader(); } finally { compactRunning = false; }
+      if (compactPending) scheduleCompact();
+    }, 250);
   }
 
   function boot() {
