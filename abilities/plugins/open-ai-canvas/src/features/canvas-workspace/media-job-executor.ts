@@ -125,14 +125,33 @@ export class MediaJobExecutor {
         await this.report(base, auth, job.id, { error: "host-media-not-url: 产物落在工作区，画布拿不到 URL" });
         return;
       }
-      await this.report(base, auth, job.id, { url: persisted.url });
+      // astravia-media:// 自定义协议画布 Go 后端下载不了（报「作品已生成，但保存未完成：下载结果失败」），
+      // 所以把 blob 内容一并回报，由桥暴露成本地短时 HTTP 地址。
+      try {
+        const blob = await this.ctx.storage.readBlob(persisted.blobId);
+        if (blob) {
+          await this.report(base, auth, job.id, {
+            url: persisted.url,
+            blob: { mimeType: blob.mimeType, data: blob.data },
+          });
+        } else {
+          await this.report(base, auth, job.id, { url: persisted.url });
+        }
+      } catch {
+        await this.report(base, auth, job.id, { url: persisted.url });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       await this.report(base, auth, job.id, { error: message.slice(0, 300) });
     }
   }
 
-  private async report(base: string, auth: Record<string, string>, jobId: string, outcome: { url?: string; error?: string }): Promise<void> {
+  private async report(
+    base: string,
+    auth: Record<string, string>,
+    jobId: string,
+    outcome: { url?: string; error?: string; blob?: { mimeType: string; data: string } },
+  ): Promise<void> {
     try {
       await fetch(`${base}/bridge/media/jobs/${jobId}/result`, {
         method: "POST",

@@ -17,7 +17,14 @@ import {
 } from "../canvas/canvas-catalog.ts";
 import { sendJson } from "../http/service-routes.ts";
 import { pinChannelOrigin } from "./bridge-channel-pin.ts";
-import { completeMediaJob, enqueueMediaJob, takeMediaJob } from "./media-bridge-queue.ts";
+import {
+  completeMediaJob,
+  deleteMediaBlob,
+  enqueueMediaJob,
+  readMediaBlob,
+  storeMediaBlob,
+  takeMediaJob,
+} from "./media-bridge-queue.ts";
 
 export const BRIDGE_FILE = path.join(DATA_DIR, "bridge.json");
 export const BRIDGE_JOB_TTL_MS = 5 * 60_000;
@@ -103,7 +110,7 @@ export function readJsonBody(req: any): Promise<any> {
     let body = "";
     req.on("data", (chunk) => {
       body += chunk;
-      if (body.length > 4 * 1024 * 1024) reject(new Error("request body too large"));
+      if (body.length > 128 * 1024 * 1024) reject(new Error("request body too large"));
     });
     req.on("end", () => {
       if (!body) return resolve({});
@@ -422,47 +429,162 @@ export function bridgeServeChat(req, res) {
  * 画布按 OpenAI 语义 POST 一个生成请求，这里挂起作业等插件真正生成完再回 URL。
  * 失败原样回报（4xx/5xx + code），不要把"没有可用模型"写成成功。
  */
-export function bridgeServeMedia(req, res, pathname) {
-  const kind: "image" | "video" = pathname.includes("/videos/") ? "video" : "image";
+type ParsedMediaRequest =
+  | { error: { status: number; message: string; code: string } }
+  | {
+      kind: "image" | "video";
+      prompt: string;
+      model: string;
+      size?: string;
+      aspectRatio?: string;
+      resolution?: string;
+      seconds?: number;
+    };
+
+function parseMediaRequest(body: any, kind: "image" | "video"): ParsedMediaRequest {
+  const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+  const model = typeof body?.model === "string" ? body.model.trim() : "";
+  if (!prompt) return { error: { status: 400, message: "prompt is required", code: "media-prompt-required" } };
+  if (!model) {
+    return {
+      error: {
+        status: 400,
+        message: "model is required (pick a model the canvas registered from the host)",
+        code: "media-model-required",
+      },
+    };
+  }
+  if (!bridgeExecutorOnline()) {
+    return {
+      error: {
+        status: 503,
+        message: "The Astravia plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
+        code: "host-executor-offline",
+      },
+    };
+  }
+  // 画布/OpenAI 风格的字段名不统一：size/aspect_ratio/aspectRatio 都可能出现。
+  const firstString = (...values: unknown[]) =>
+    values.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim();
+  const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
+  const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : undefined);
+  const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
+  const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
+  return {
+    kind,
+    prompt,
+    model,
+    ...(requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {}),
+    ...(requestRatio ? { aspectRatio: requestRatio } : {}),
+    ...(requestResolution ? { resolution: requestResolution } : {}),
+    ...(Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}),
+  };
+}
+
+const BRIDGE_VIDEO_TASKS = new Map<
+  string,
+  { id: string; status: "queued" | "in_progress" | "completed" | "failed"; url?: string; error?: string; createdAt: number; model: string }
+>();
+
+function sweepVideoTasks() {
+  const now = Date.now();
+  for (const [id, task] of BRIDGE_VIDEO_TASKS) {
+    if (now - task.createdAt > 30 * 60_000) BRIDGE_VIDEO_TASKS.delete(id);
+  }
+}
+
+/**
+ * POST /bridge/v1/videos —— 画布视频渠道是 newapi 的异步协议：先返回任务 id，再轮询
+ * GET /bridge/v1/videos/:id。以前这里只认 /videos/generations，画布直接拿到 404
+ * (Unknown bridge route)，表现就是「模型或模型接口不存在」。
+ */
+export function bridgeServeVideoTaskCreate(req, res) {
   void readJsonBody(req)
     .then((body) => {
-      const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
-      const model = typeof body?.model === "string" ? body.model.trim() : "";
-      if (!prompt) {
-        bridgeJson(res, 400, { error: { message: "prompt is required", code: "media-prompt-required" } });
+      const parsed = parseMediaRequest(body, "video");
+      if ("error" in parsed) {
+        bridgeJson(res, parsed.error.status, { error: { message: parsed.error.message, code: parsed.error.code } });
         return;
       }
-      if (!model) {
-        bridgeJson(res, 400, {
-          error: { message: "model is required (pick a model the canvas registered from the host)", code: "media-model-required" },
+      const id = `video-${crypto.randomUUID()}`;
+      sweepVideoTasks();
+      BRIDGE_VIDEO_TASKS.set(id, { id, status: "queued", createdAt: Date.now(), model: parsed.model });
+      bridgeJson(res, 200, {
+        id,
+        task_id: id,
+        object: "video",
+        status: "queued",
+        model: parsed.model,
+        created_at: Math.floor(Date.now() / 1000),
+        created: Math.floor(Date.now() / 1000),
+      });
+      const { kind, ...input } = parsed;
+      void enqueueMediaJob({ kind, ...input })
+        .then(({ url }) => {
+          const task = BRIDGE_VIDEO_TASKS.get(id);
+          if (task) Object.assign(task, { status: "completed", url });
+        })
+        .catch((error) => {
+          const task = BRIDGE_VIDEO_TASKS.get(id);
+          if (task) Object.assign(task, { status: "failed", error: error?.message ?? String(error) });
         });
+    })
+    .catch((error) => bridgeJson(res, 400, { error: { message: error?.message ?? "bad request" } }));
+}
+
+export function bridgeServeVideoTaskGet(res, id) {
+  const task = BRIDGE_VIDEO_TASKS.get(id);
+  if (!task) {
+    bridgeJson(res, 404, { error: { message: "Unknown video task", code: "video-task-missing" } });
+    return;
+  }
+  if (task.status === "queued" || task.status === "in_progress") {
+    bridgeJson(res, 200, {
+      id: task.id,
+      task_id: task.id,
+      object: "video",
+      status: task.status === "queued" ? "queued" : "in_progress",
+      progress: task.status === "queued" ? 0 : 50,
+    });
+    return;
+  }
+  if (task.status === "failed") {
+    bridgeJson(res, 200, {
+      id: task.id,
+      task_id: task.id,
+      object: "video",
+      status: "failed",
+      error: { message: task.error ?? "video generation failed" },
+    });
+    return;
+  }
+  const url = task.url ?? "";
+  bridgeJson(res, 200, {
+    id: task.id,
+    task_id: task.id,
+    object: "video",
+    status: "completed",
+    state: "succeeded",
+    progress: 100,
+    url,
+    video_url: url,
+    output: url,
+    data: [{ url }],
+    result: { url, video_url: url },
+  });
+}
+
+export function bridgeServeMedia(req, res, pathname) {
+  const kind: "image" | "video" = /\/videos?(\/|$)/.test(pathname) ? "video" : "image";
+  void readJsonBody(req)
+    .then((body) => {
+      const parsed = parseMediaRequest(body, kind);
+      if ("error" in parsed) {
+        bridgeJson(res, parsed.error.status, { error: { message: parsed.error.message, code: parsed.error.code } });
         return;
       }
-      if (!bridgeExecutorOnline()) {
-        bridgeJson(res, 503, {
-          error: {
-            message: "The Astravia plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
-            code: "host-executor-offline",
-          },
-        });
-        return;
-      }
-      // 画布/OpenAI 风格的字段名不统一：size/aspect_ratio/aspectRatio 都可能出现。
-      const firstString = (...values: unknown[]) =>
-        values.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim();
-      const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
-      const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : undefined);
-      const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
-      const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
-      return enqueueMediaJob({
-        kind,
-        prompt,
-        model,
-        ...(requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {}),
-        ...(requestRatio ? { aspectRatio: requestRatio } : {}),
-        ...(requestResolution ? { resolution: requestResolution } : {}),
-        ...(Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}),
-      })
+      const { kind: requestKind, ...input } = parsed;
+      return enqueueMediaJob({ kind: requestKind, ...input })
         .then(({ url }) => {
           bridgeJson(res, 200, { created: Math.floor(Date.now() / 1000), data: [{ url }] });
         })
@@ -475,6 +597,21 @@ export function bridgeServeMedia(req, res, pathname) {
     .catch((error) => bridgeJson(res, 400, { error: { message: error?.message ?? "bad request" } }));
 }
 
+/** 画布下载生成产物：GET /bridge/media/blob/:id?token=...（免 Cookie，凭桥 token）。 */
+export function bridgeServeMediaBlob(res, id) {
+  const blob = readMediaBlob(id);
+  if (!blob) {
+    bridgeJson(res, 404, { error: { message: "Media blob expired or missing", code: "media-blob-missing" } });
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": blob.mimeType,
+    "Content-Length": String(blob.data.length),
+    "Cache-Control": "no-store",
+  });
+  res.end(blob.data);
+}
+
 /** 插件执行器取作业（长轮询语义由调用方决定，这里只回一条或 null）。 */
 export function bridgeServeMediaJobs(res) {
   const job = takeMediaJob();
@@ -484,8 +621,16 @@ export function bridgeServeMediaJobs(res) {
 export function bridgeServeMediaResult(req, res, jobId) {
   void readJsonBody(req)
     .then((body) => {
+      let url = typeof body?.url === "string" && body.url ? body.url : undefined;
+      if (!url && body?.blob && typeof body.blob.data === "string") {
+        const blobId = storeMediaBlob(typeof body.blob.mimeType === "string" ? body.blob.mimeType : "application/octet-stream", body.blob.data);
+        if (blobId) {
+          const host = typeof req.headers?.host === "string" && req.headers.host ? req.headers.host : "127.0.0.1";
+          url = `http://${host}/bridge/media/blob/${encodeURIComponent(blobId)}?token=${encodeURIComponent(bridgeToken())}`;
+        }
+      }
       const ok = completeMediaJob(jobId, {
-        ...(typeof body?.url === "string" && body.url ? { url: body.url } : {}),
+        ...(url ? { url } : {}),
         ...(typeof body?.error === "string" && body.error ? { error: body.error } : {}),
       });
       bridgeJson(res, ok ? 200 : 404, ok ? { ok: true } : { error: { message: "Unknown job", code: "bridge-job-missing" } });
@@ -584,6 +729,18 @@ export function serveBridge(req, res, pathname, pinOrigin) {
     return true;
   }
 
+  // 画布 Go 后端下载生成产物：没有 Cookie，也不带 Authorization，凭 URL 里的短时 bridge token 取件。
+  const mediaBlobMatch = pathname.match(/^\/bridge\/media\/blob\/([^/]+)$/);
+  if (req.method === "GET" && mediaBlobMatch) {
+    const query = new URLSearchParams(String(req.url ?? "").split("?")[1] ?? "");
+    if (query.get("token") !== bridgeToken()) {
+      bridgeUnauthorized(res);
+      return true;
+    }
+    bridgeServeMediaBlob(res, decodeURIComponent(mediaBlobMatch[1]));
+    return true;
+  }
+
   if (!bridgeAuthorized(req)) {
     bridgeUnauthorized(res);
     return true;
@@ -615,6 +772,15 @@ export function serveBridge(req, res, pathname, pinOrigin) {
   }
   if (req.method === "POST" && /^\/bridge\/v1\/(images|videos)\/generations$/.test(pathname)) {
     bridgeServeMedia(req, res, pathname);
+    return true;
+  }
+  if (req.method === "POST" && (pathname === "/bridge/v1/videos" || pathname === "/bridge/v1/video/generations")) {
+    bridgeServeVideoTaskCreate(req, res);
+    return true;
+  }
+  const videoTaskMatch = pathname.match(/^\/bridge\/v1\/(?:videos|video\/generations)\/([^/]+)$/);
+  if (req.method === "GET" && videoTaskMatch && videoTaskMatch[1] !== "generations") {
+    bridgeServeVideoTaskGet(res, decodeURIComponent(videoTaskMatch[1]));
     return true;
   }
 

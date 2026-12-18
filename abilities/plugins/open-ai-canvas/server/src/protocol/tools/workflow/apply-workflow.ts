@@ -54,6 +54,27 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
     return errorResult(`${err.code || "workflow-invalid"}: ${err.message}`);
   }
 
+  // 修复历史上写坏的节点坐标（position 为 {} / 非数值）：它们在节点列表里存在，
+  // 但画布视口里看不见。只补缺失/非法坐标，不改已有合法位置。
+  const existingNodes = Array.isArray((existing as any).nodes) ? (existing as any).nodes : [];
+  let healed = 0;
+  const patchedIds = new Set(
+    compiled.operations.filter((op: any) => op?.type === "patch_node").map((op: any) => op.id),
+  );
+  existingNodes.forEach((node: any, index: number) => {
+    const pos = node?.position;
+    const valid = pos && typeof pos === "object" && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y));
+    if (valid || patchedIds.has(node?.id)) return;
+    const column = index % 4;
+    const row = Math.floor(index / 4);
+    compiled.operations.push({
+      type: "patch_node",
+      id: node.id,
+      patch: { position: { x: column * 520, y: row * 360 } },
+    });
+    healed += 1;
+  });
+
   if (compiled.operations.length === 0) {
     return jsonResult({ applied: false, reason: "nothing-to-do", mapping: compiled.mapping, depth: compiled.depth });
   }
@@ -113,6 +134,7 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
       operations: compiled.operations.length,
       mapping: compiled.mapping,
       depth: compiled.depth,
+      ...(healed > 0 ? { healed_positions: healed } : {}),
       ...(autoSelected.length > 0 && { auto_model_selection: autoSelected }),
       ...(results.length > 0 && { generations: results }),
     }),

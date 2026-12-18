@@ -104,10 +104,14 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
     ...config,
     ...(config.aspectRatio !== undefined && config.size === undefined ? { size: config.aspectRatio } : {}),
     ...(config.durationSeconds !== undefined && config.videoSeconds === undefined
-      ? { videoSeconds: config.durationSeconds }
+      ? { videoSeconds: String(config.durationSeconds) }
       : {}),
     ...(config.resolution !== undefined && config.vquality === undefined ? { vquality: config.resolution } : {}),
   };
+  // 画布 Go 结构体 videoSeconds 是 string（实测报错：cannot unmarshal number into ... string）。
+  if (typeof normalizedConfig.videoSeconds === "number") {
+    normalizedConfig.videoSeconds = String(normalizedConfig.videoSeconds);
+  }
 
   const taskBody = {
     type: `canvas_${mode}`,

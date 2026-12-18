@@ -88,7 +88,13 @@ export function compileWorkflow(workflow: any, existing: any) {
     const column = depthOf(node.key);
     const row = rows.get(column) ?? 0;
     rows.set(column, row + 1);
-    const position = node.position ?? { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
+    // 只接受带数值 x/y 的 position；空对象 `{}` 或字符串在画布里会被当成 NaN/0 坐标，
+    // 节点就「存在但不在画布上」（实测过 21 个 image 节点 position 为 {}）。
+    const explicit = node.position && typeof node.position === "object" ? node.position : null;
+    const position =
+      explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y))
+        ? { x: Number(explicit.x), y: Number(explicit.y) }
+        : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
     const metadata = { ...normalizeNodeMetadata(node.type, node.metadata), __key: node.key };
     const prior = priorByKey.get(node.key);
 

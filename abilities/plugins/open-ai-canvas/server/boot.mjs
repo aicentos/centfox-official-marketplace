@@ -2369,7 +2369,8 @@ function compileWorkflow(workflow, existing) {
     const column = depthOf(node.key);
     const row = rows.get(column) ?? 0;
     rows.set(column, row + 1);
-    const position = node.position ?? { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
+    const explicit = node.position && typeof node.position === "object" ? node.position : null;
+    const position = explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y)) ? { x: Number(explicit.x), y: Number(explicit.y) } : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
     const metadata = { ...normalizeNodeMetadata(node.type, node.metadata), __key: node.key };
     const prior = priorByKey.get(node.key);
     if (prior) {
@@ -2804,6 +2805,24 @@ async function handle2(_name, args, deps) {
   } catch (err) {
     return errorResult(`${err.code || "workflow-invalid"}: ${err.message}`);
   }
+  const existingNodes = Array.isArray(existing.nodes) ? existing.nodes : [];
+  let healed = 0;
+  const patchedIds = new Set(
+    compiled.operations.filter((op) => op?.type === "patch_node").map((op) => op.id)
+  );
+  existingNodes.forEach((node, index) => {
+    const pos = node?.position;
+    const valid = pos && typeof pos === "object" && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y));
+    if (valid || patchedIds.has(node?.id)) return;
+    const column = index % 4;
+    const row = Math.floor(index / 4);
+    compiled.operations.push({
+      type: "patch_node",
+      id: node.id,
+      patch: { position: { x: column * 520, y: row * 360 } }
+    });
+    healed += 1;
+  });
   if (compiled.operations.length === 0) {
     return jsonResult({ applied: false, reason: "nothing-to-do", mapping: compiled.mapping, depth: compiled.depth });
   }
@@ -2849,6 +2868,7 @@ async function handle2(_name, args, deps) {
       operations: compiled.operations.length,
       mapping: compiled.mapping,
       depth: compiled.depth,
+      ...healed > 0 ? { healed_positions: healed } : {},
       ...autoSelected.length > 0 && { auto_model_selection: autoSelected },
       ...results.length > 0 && { generations: results }
     }),
@@ -3139,9 +3159,12 @@ async function handle11(_name, args, _deps) {
     ...logicalOptions,
     ...config,
     ...config.aspectRatio !== void 0 && config.size === void 0 ? { size: config.aspectRatio } : {},
-    ...config.durationSeconds !== void 0 && config.videoSeconds === void 0 ? { videoSeconds: config.durationSeconds } : {},
+    ...config.durationSeconds !== void 0 && config.videoSeconds === void 0 ? { videoSeconds: String(config.durationSeconds) } : {},
     ...config.resolution !== void 0 && config.vquality === void 0 ? { vquality: config.resolution } : {}
   };
+  if (typeof normalizedConfig.videoSeconds === "number") {
+    normalizedConfig.videoSeconds = String(normalizedConfig.videoSeconds);
+  }
   const taskBody = {
     type: `canvas_${mode}`,
     operation: mode,
@@ -4913,14 +4936,32 @@ function streamCanvasResource(resourceId, res) {
 // server/src/bridge/media-bridge-queue.ts
 import crypto5 from "node:crypto";
 var jobs = /* @__PURE__ */ new Map();
-var MEDIA_WAIT_MS = 18e4;
+var IMAGE_WAIT_MS = 18e4;
+var VIDEO_WAIT_MS = 6e5;
+var blobs = /* @__PURE__ */ new Map();
+function storeMediaBlob(mimeType, base64) {
+  const data = Buffer.from(base64, "base64");
+  if (data.length === 0) return null;
+  const id = `blob-${crypto5.randomUUID()}`;
+  blobs.set(id, { mimeType: mimeType || "application/octet-stream", data, at: Date.now() });
+  while (blobs.size > 24) {
+    const oldest = [...blobs.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (!oldest) break;
+    blobs.delete(oldest[0]);
+  }
+  return id;
+}
+function readMediaBlob(id) {
+  const blob = blobs.get(id);
+  return blob ? { mimeType: blob.mimeType, data: blob.data } : null;
+}
 function enqueueMediaJob(input) {
   const id = `media-${crypto5.randomUUID()}`;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       jobs.delete(id);
       reject(new Error("host-media-timeout: 宿主没有在限定时间内完成这次生成"));
-    }, MEDIA_WAIT_MS);
+    }, input.kind === "video" ? VIDEO_WAIT_MS : IMAGE_WAIT_MS);
     timer.unref?.();
     jobs.set(id, {
       id,
@@ -5018,7 +5059,7 @@ function readJsonBody(req) {
     let body = "";
     req.on("data", (chunk) => {
       body += chunk;
-      if (body.length > 4 * 1024 * 1024) reject(new Error("request body too large"));
+      if (body.length > 128 * 1024 * 1024) reject(new Error("request body too large"));
     });
     req.on("end", () => {
       if (!body) return resolve({});
@@ -5306,44 +5347,130 @@ function bridgeServeChat(req, res) {
     bridgeWakeWaiter();
   }).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
 }
-function bridgeServeMedia(req, res, pathname) {
-  const kind = pathname.includes("/videos/") ? "video" : "image";
+function parseMediaRequest(body, kind) {
+  const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+  const model = typeof body?.model === "string" ? body.model.trim() : "";
+  if (!prompt) return { error: { status: 400, message: "prompt is required", code: "media-prompt-required" } };
+  if (!model) {
+    return {
+      error: {
+        status: 400,
+        message: "model is required (pick a model the canvas registered from the host)",
+        code: "media-model-required"
+      }
+    };
+  }
+  if (!bridgeExecutorOnline()) {
+    return {
+      error: {
+        status: 503,
+        message: "The Astravia plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
+        code: "host-executor-offline"
+      }
+    };
+  }
+  const firstString = (...values) => values.find((value) => typeof value === "string" && value.trim().length > 0)?.trim();
+  const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
+  const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : void 0);
+  const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
+  const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
+  return {
+    kind,
+    prompt,
+    model,
+    ...requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {},
+    ...requestRatio ? { aspectRatio: requestRatio } : {},
+    ...requestResolution ? { resolution: requestResolution } : {},
+    ...Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}
+  };
+}
+var BRIDGE_VIDEO_TASKS = /* @__PURE__ */ new Map();
+function sweepVideoTasks() {
+  const now = Date.now();
+  for (const [id, task] of BRIDGE_VIDEO_TASKS) {
+    if (now - task.createdAt > 30 * 6e4) BRIDGE_VIDEO_TASKS.delete(id);
+  }
+}
+function bridgeServeVideoTaskCreate(req, res) {
   void readJsonBody(req).then((body) => {
-    const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
-    const model = typeof body?.model === "string" ? body.model.trim() : "";
-    if (!prompt) {
-      bridgeJson(res, 400, { error: { message: "prompt is required", code: "media-prompt-required" } });
+    const parsed = parseMediaRequest(body, "video");
+    if ("error" in parsed) {
+      bridgeJson(res, parsed.error.status, { error: { message: parsed.error.message, code: parsed.error.code } });
       return;
     }
-    if (!model) {
-      bridgeJson(res, 400, {
-        error: { message: "model is required (pick a model the canvas registered from the host)", code: "media-model-required" }
-      });
+    const id = `video-${crypto6.randomUUID()}`;
+    sweepVideoTasks();
+    BRIDGE_VIDEO_TASKS.set(id, { id, status: "queued", createdAt: Date.now(), model: parsed.model });
+    bridgeJson(res, 200, {
+      id,
+      task_id: id,
+      object: "video",
+      status: "queued",
+      model: parsed.model,
+      created_at: Math.floor(Date.now() / 1e3),
+      created: Math.floor(Date.now() / 1e3)
+    });
+    const { kind, ...input } = parsed;
+    void enqueueMediaJob({ kind, ...input }).then(({ url }) => {
+      const task = BRIDGE_VIDEO_TASKS.get(id);
+      if (task) Object.assign(task, { status: "completed", url });
+    }).catch((error) => {
+      const task = BRIDGE_VIDEO_TASKS.get(id);
+      if (task) Object.assign(task, { status: "failed", error: error?.message ?? String(error) });
+    });
+  }).catch((error) => bridgeJson(res, 400, { error: { message: error?.message ?? "bad request" } }));
+}
+function bridgeServeVideoTaskGet(res, id) {
+  const task = BRIDGE_VIDEO_TASKS.get(id);
+  if (!task) {
+    bridgeJson(res, 404, { error: { message: "Unknown video task", code: "video-task-missing" } });
+    return;
+  }
+  if (task.status === "queued" || task.status === "in_progress") {
+    bridgeJson(res, 200, {
+      id: task.id,
+      task_id: task.id,
+      object: "video",
+      status: task.status === "queued" ? "queued" : "in_progress",
+      progress: task.status === "queued" ? 0 : 50
+    });
+    return;
+  }
+  if (task.status === "failed") {
+    bridgeJson(res, 200, {
+      id: task.id,
+      task_id: task.id,
+      object: "video",
+      status: "failed",
+      error: { message: task.error ?? "video generation failed" }
+    });
+    return;
+  }
+  const url = task.url ?? "";
+  bridgeJson(res, 200, {
+    id: task.id,
+    task_id: task.id,
+    object: "video",
+    status: "completed",
+    state: "succeeded",
+    progress: 100,
+    url,
+    video_url: url,
+    output: url,
+    data: [{ url }],
+    result: { url, video_url: url }
+  });
+}
+function bridgeServeMedia(req, res, pathname) {
+  const kind = /\/videos?(\/|$)/.test(pathname) ? "video" : "image";
+  void readJsonBody(req).then((body) => {
+    const parsed = parseMediaRequest(body, kind);
+    if ("error" in parsed) {
+      bridgeJson(res, parsed.error.status, { error: { message: parsed.error.message, code: parsed.error.code } });
       return;
     }
-    if (!bridgeExecutorOnline()) {
-      bridgeJson(res, 503, {
-        error: {
-          message: "The Astravia plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
-          code: "host-executor-offline"
-        }
-      });
-      return;
-    }
-    const firstString = (...values) => values.find((value) => typeof value === "string" && value.trim().length > 0)?.trim();
-    const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
-    const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : void 0);
-    const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
-    const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
-    return enqueueMediaJob({
-      kind,
-      prompt,
-      model,
-      ...requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {},
-      ...requestRatio ? { aspectRatio: requestRatio } : {},
-      ...requestResolution ? { resolution: requestResolution } : {},
-      ...Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}
-    }).then(({ url }) => {
+    const { kind: requestKind, ...input } = parsed;
+    return enqueueMediaJob({ kind: requestKind, ...input }).then(({ url }) => {
       bridgeJson(res, 200, { created: Math.floor(Date.now() / 1e3), data: [{ url }] });
     }).catch((error) => {
       bridgeJson(res, 502, {
@@ -5352,14 +5479,35 @@ function bridgeServeMedia(req, res, pathname) {
     });
   }).catch((error) => bridgeJson(res, 400, { error: { message: error?.message ?? "bad request" } }));
 }
+function bridgeServeMediaBlob(res, id) {
+  const blob = readMediaBlob(id);
+  if (!blob) {
+    bridgeJson(res, 404, { error: { message: "Media blob expired or missing", code: "media-blob-missing" } });
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": blob.mimeType,
+    "Content-Length": String(blob.data.length),
+    "Cache-Control": "no-store"
+  });
+  res.end(blob.data);
+}
 function bridgeServeMediaJobs(res) {
   const job = takeMediaJob();
   bridgeJson(res, 200, { job });
 }
 function bridgeServeMediaResult(req, res, jobId) {
   void readJsonBody(req).then((body) => {
+    let url = typeof body?.url === "string" && body.url ? body.url : void 0;
+    if (!url && body?.blob && typeof body.blob.data === "string") {
+      const blobId = storeMediaBlob(typeof body.blob.mimeType === "string" ? body.blob.mimeType : "application/octet-stream", body.blob.data);
+      if (blobId) {
+        const host = typeof req.headers?.host === "string" && req.headers.host ? req.headers.host : "127.0.0.1";
+        url = `http://${host}/bridge/media/blob/${encodeURIComponent(blobId)}?token=${encodeURIComponent(bridgeToken())}`;
+      }
+    }
     const ok2 = completeMediaJob(jobId, {
-      ...typeof body?.url === "string" && body.url ? { url: body.url } : {},
+      ...url ? { url } : {},
       ...typeof body?.error === "string" && body.error ? { error: body.error } : {}
     });
     bridgeJson(res, ok2 ? 200 : 404, ok2 ? { ok: true } : { error: { message: "Unknown job", code: "bridge-job-missing" } });
@@ -5425,6 +5573,16 @@ function serveBridge(req, res, pathname, pinOrigin) {
     bridgeServeModels(res);
     return true;
   }
+  const mediaBlobMatch = pathname.match(/^\/bridge\/media\/blob\/([^/]+)$/);
+  if (req.method === "GET" && mediaBlobMatch) {
+    const query = new URLSearchParams(String(req.url ?? "").split("?")[1] ?? "");
+    if (query.get("token") !== bridgeToken()) {
+      bridgeUnauthorized(res);
+      return true;
+    }
+    bridgeServeMediaBlob(res, decodeURIComponent(mediaBlobMatch[1]));
+    return true;
+  }
   if (!bridgeAuthorized(req)) {
     bridgeUnauthorized(res);
     return true;
@@ -5450,6 +5608,15 @@ function serveBridge(req, res, pathname, pinOrigin) {
   }
   if (req.method === "POST" && /^\/bridge\/v1\/(images|videos)\/generations$/.test(pathname)) {
     bridgeServeMedia(req, res, pathname);
+    return true;
+  }
+  if (req.method === "POST" && (pathname === "/bridge/v1/videos" || pathname === "/bridge/v1/video/generations")) {
+    bridgeServeVideoTaskCreate(req, res);
+    return true;
+  }
+  const videoTaskMatch = pathname.match(/^\/bridge\/v1\/(?:videos|video\/generations)\/([^/]+)$/);
+  if (req.method === "GET" && videoTaskMatch && videoTaskMatch[1] !== "generations") {
+    bridgeServeVideoTaskGet(res, decodeURIComponent(videoTaskMatch[1]));
     return true;
   }
   if (req.method === "GET" && pathname === "/bridge/jobs") {
