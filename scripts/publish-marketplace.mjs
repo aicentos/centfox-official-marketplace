@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { digest, files, inside, readJson, reviewedSourceCommitMessage, writeCompactJson } from './static-marketplace.mjs';
+import { digest, files, inside, latestReleasesOnly, readJson, reviewedSourceCommitMessage, writeCompactJson } from './static-marketplace.mjs';
 import { publicationSettings } from './marketplace.mjs';
 
 /**
@@ -140,7 +140,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const { verifyMarketplacePublication } = await import(pathToFileURL(join(tooling, 'scripts/release/check-plugin-marketplace-publication.mjs')).href);
   const settings = publicationSettings(root);
   publishMarketplace({ root, directory, verify: (dir, remote) => remote
-    ? verifyMarketplacePublication(readJson(join(dir, 'site/.centfox/marketplace.json')), {
+    ? verifyMarketplacePublication(latestReleasesOnly(readJson(join(dir, 'site/.centfox/marketplace.json'))), {
       token: process.env.GITHUB_TOKEN,
       candidateAppCommits: settings.candidateAppCommits,
       appRepository: 'aicentos/centfox',

@@ -66,6 +66,22 @@ export function prunePluginReleases(catalog) {
 // Desktop only admits four meta keys; anything else has to travel as a `label`. One stray key
 // fails the whole marketplace parse and turns the source into `sync-failed`, so the mistake is
 // cheaper to catch here than in a release that quietly stops syncing.
+/**
+ * 发布校验只看每个插件最新一版。
+ *
+ * 历史 release 的 `minAppVersion` 是上游口径（如 0.5.59），在 Centfox 仓库没有对应
+ * Release，逐条校验会 404 卡死发布；且这些旧签名对 Centfox 宿主不可达（客户端按
+ * minAppVersion 过滤后永远选不到），校验它们没有意义。最新一版已映射 Centfox 口径。
+ */
+export function latestReleasesOnly(manifest) {
+  const copy = structuredClone(manifest);
+  for (const entry of entries(copy)) {
+    if (entry.type !== 'plugin' || !Array.isArray(entry.releases) || entry.releases.length < 2) continue;
+    entry.releases = [entry.releases.reduce((a, b) => compareVersion(a.version, b.version) >= 0 ? a : b)];
+  }
+  return copy;
+}
+
 const detailMetaKeys = new Set(['homepage', 'repository', 'docs', 'license']);
 
 export function assertDetailMeta(slug, detail) {

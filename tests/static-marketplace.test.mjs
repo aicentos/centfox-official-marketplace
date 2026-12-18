@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { applyVersionBump, assertDetailMeta, missingPackagedResources, planVersionBumps, prepareMarketplace, prunePluginReleases, reviewedSourceCommitMessage, reviewedSourceSha, runtimeSourcesChanged, sourceCatalog } from '../scripts/static-marketplace.mjs';
+import { applyVersionBump, assertDetailMeta, latestReleasesOnly, missingPackagedResources, planVersionBumps, prepareMarketplace, prunePluginReleases, reviewedSourceCommitMessage, reviewedSourceSha, runtimeSourcesChanged, sourceCatalog } from '../scripts/static-marketplace.mjs';
 import { publishMarketplace } from '../scripts/publish-marketplace.mjs';
 import { publicationSettings } from '../scripts/marketplace.mjs';
 
@@ -85,6 +85,18 @@ test('pruning never changes the release a host would pick', () => {
   }
 });
 
+
+// 发布校验只看最新一版：历史 release 的 minAppVersion 是上游口径，Centfox 无对应 Release。
+test('latestReleasesOnly keeps only the newest release per plugin', () => {
+  const manifest = { abilities: [
+    { type: 'plugin', slug: 'demo', releases: [{ version: '1.0.0', minAppVersion: '0.5.59' }, { version: '2.0.0', minAppVersion: '0.1.0' }] },
+    { type: 'bundle', slug: 'pack', config: { members: [{ type: 'plugin', slug: 'inner', source: { path: 'x' }, releases: [{ version: '0.9.0', minAppVersion: '0.5.60' }, { version: '1.0.0', minAppVersion: '0.1.0' }] }] } },
+  ] };
+  const copy = latestReleasesOnly(manifest);
+  assert.deepEqual(copy.abilities[0].releases.map(x => x.minAppVersion), ['0.1.0']);
+  assert.deepEqual(copy.abilities[1].config.members[0].releases.map(x => x.minAppVersion), ['0.1.0']);
+  assert.equal(manifest.abilities[0].releases.length, 2);
+});
 
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), 'vetta-static-'));

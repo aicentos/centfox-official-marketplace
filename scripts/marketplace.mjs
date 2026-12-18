@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, unlinkS
 import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { prepareMarketplace, readJson, sourceCatalog, writeJson, digest, inside, entries, missingPackagedResources, planVersionBumps, applyVersionBump, runtimeSourcesChanged, reviewedSourceSha } from './static-marketplace.mjs';
+import { prepareMarketplace, readJson, sourceCatalog, writeJson, digest, inside, entries, missingPackagedResources, planVersionBumps, applyVersionBump, runtimeSourcesChanged, reviewedSourceSha, latestReleasesOnly } from './static-marketplace.mjs';
 
 const root = process.cwd();
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -54,7 +54,7 @@ export async function verifyCandidate(directory, tooling) {
   const publication = readJson(join(directory, 'publication.json'));
   const artifacts = new Map(publication.packages.map(item => [item.release.artifact.url, item]));
   const { verifyMarketplacePublication } = await import(pathToFileURL(join(tooling, 'scripts/release/check-plugin-marketplace-publication.mjs')).href);
-  await verifyMarketplacePublication(manifest, {
+  await verifyMarketplacePublication(latestReleasesOnly(manifest), {
     token: process.env.GITHUB_TOKEN,
     candidateAppCommits: settings.candidateAppCommits,
     appRepository: 'aicentos/centfox',
