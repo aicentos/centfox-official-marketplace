@@ -878,7 +878,7 @@ test("Open Canvas ships all 30 bundled skills with an index that matches disk", 
 
   // 技能正文必须指得到每一份参考文件：只写 SKILL.md 的话，agent 不知道该在什么时候读细节。
   const handbook = readFileSync(join(skillsRoot, "open-ai-canvas/SKILL.md"), "utf8");
-  for (const name of ["node-and-metadata.md", "workflow-recipes.md", "live-preview-and-cursor.md", "reach-and-cost.md", "skill-library-index.md", "runtime-skill-library.md"]) {
+  for (const name of ["node-and-metadata.md", "workflow-recipes.md", "live-preview-and-cursor.md", "reach-and-cost.md", "short-drama-workflow.md", "ecommerce-playbook.md", "skill-library-index.md", "runtime-skill-library.md"]) {
     assert.ok(
       existsSync(join(skillsRoot, "open-ai-canvas/references", name)),
       `Missing reference: ${name}`,

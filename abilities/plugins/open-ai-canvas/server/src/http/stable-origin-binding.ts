@@ -148,9 +148,9 @@ export function redirectToPinnedOrigin(req, res) {
  * 只做一件事：拿这个 cookie 调本机的账号接口。401/网络失败都当作「这不是我们的会话」，
  * 把 token 清掉——比让用户看到别人的模型列表要安全得多。
  */
-async function verifyCapturedSession(token: string): Promise<void> {
-  if (!goPort) return;
-  await new Promise<void>((resolve) => {
+async function verifyCapturedSession(token: string): Promise<boolean> {
+  if (!goPort) return false;
+  return await new Promise<boolean>((resolve) => {
     const req = http.request(
       {
         hostname: "127.0.0.1",
@@ -167,15 +167,17 @@ async function verifyCapturedSession(token: string): Promise<void> {
             setSessionToken(null);
             saveSession(null);
             console.log("[open-ai-canvas] Captured session rejected by this canvas; dropped");
+            resolve(false);
+            return;
           }
         }
-        resolve();
+        resolve(res.statusCode === 200);
       },
     );
-    req.on("error", () => resolve());
+    req.on("error", () => resolve(false));
     req.on("timeout", () => {
       req.destroy();
-      resolve();
+      resolve(false);
     });
     req.end();
   });
@@ -237,6 +239,24 @@ export function startProxy() {
       res.writeHead(405, { Allow: "POST", "Content-Type": "text/plain; charset=utf-8" });
       res.end("Method Not Allowed");
       return;
+    }
+
+    // 浏览器带着 Cookie 请求 /api/* 时，把会话同步过来。
+    // 为什么不能只等 Set-Cookie：会话只在登录那一次出现；画布后端重启或 token 轮换后，
+    // 我们存的那份过期了，但用户浏览器里的 Cookie 还是新的——插件却一直用旧 token 报
+    // 「登录失效」。每次带 Cookie 的请求都验一次，valid 就采纳。
+    {
+      const cookieHeader = String(req.headers.cookie || "");
+      const match = cookieHeader.match(/open_ai_canvas_session=([^;]+)/);
+      const candidate = match?.[1];
+      if (candidate && candidate !== currentSessionToken()) {
+        void verifyCapturedSession(candidate).then((valid) => {
+          if (valid) {
+            setSessionToken(candidate);
+            saveSession(candidate);
+          }
+        });
+      }
     }
 
     // 前端产物。/api 是后端自己的路由空间，一律透传——shim 不猜路由。

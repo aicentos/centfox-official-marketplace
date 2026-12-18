@@ -3,6 +3,7 @@ import { Button } from "@astravia-org/ui";
 import type { JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { InfoTip, MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
+import { HostModelPicker } from "./host-model-picker.tsx";
 
 /**
  * 模型桥：两个方向、三类模型的完整矩阵。
@@ -54,7 +55,7 @@ export function CanvasBridgePanel({
 
 			<section>
 				<SectionHeading title={t("bridge.matrix.hostToCanvas")} hint={t("bridge.projectionScope")} />
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t("bridge.kind.text")} description={t("bridge.matrix.hostTextHint")}>
 						<MetricPill
 							value={`${projection?.usable ?? 0} / ${projection?.requested ?? 0}`}
@@ -62,39 +63,64 @@ export function CanvasBridgePanel({
 						/>
 						{bridge.textError ? <MetricPill value={bridge.textError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.kind.image")} description={t("bridge.matrix.hostImageHint")}>
+					<SettingRow
+						title={t("bridge.kind.image")}
+						description={
+							imageProjection
+								? t("bridge.matrix.breakdown", {
+										usable: imageProjection.usable,
+										requested: imageProjection.requested,
+										blocked: imageProjection.blocked,
+										missing: imageProjection.missing,
+									})
+								: t("bridge.matrix.hostImageHint")
+						}
+					>
+						{/* 没跑过同步时显示「—」：0/0 会被读成"宿主没有图片模型"，那是另一回事。 */}
 						<MetricPill
-							value={`${imageProjection?.usable ?? 0} / ${imageProjection?.requested ?? 0}`}
+							value={
+								imageProjection
+									? `${imageProjection.usable} / ${imageProjection.requested}`
+									: "—"
+							}
 							tone={imageProjection && imageProjection.usable > 0 ? "success" : "muted"}
 						/>
 						{bridge.imageError ? <MetricPill value={bridge.imageError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.kind.video")} description={t("bridge.matrix.hostVideoHint")}>
+					<SettingRow
+						title={t("bridge.kind.video")}
+						description={
+							videoProjection
+								? t("bridge.matrix.breakdown", {
+										usable: videoProjection.usable,
+										requested: videoProjection.requested,
+										blocked: videoProjection.blocked,
+										missing: videoProjection.missing,
+									})
+								: t("bridge.matrix.hostVideoHint")
+						}
+					>
 						<MetricPill
-							value={`${videoProjection?.usable ?? 0} / ${videoProjection?.requested ?? 0}`}
+							value={
+								videoProjection
+									? `${videoProjection.usable} / ${videoProjection.requested}`
+									: "—"
+							}
 							tone={videoProjection && videoProjection.usable > 0 ? "success" : "muted"}
 						/>
 						{bridge.videoError ? <MetricPill value={bridge.videoError} tone="danger" /> : null}
 					</SettingRow>
-					<SettingRow title={t("bridge.matrix.hostAction")} description={t("bridge.matrix.hostActionHint")}>
-						<Button
-							size="sm"
-							variant="primary"
-							disabled={!canAct}
-							onClick={() => void controller.connectHostModelsToCanvas()}
-						>
-							{t("action.bridgeModels")}
-						</Button>
-					</SettingRow>
 				</div>
 			</section>
+
+			<HostModelPicker state={state} busy={busy} controller={controller} />
 
 			<section>
 				<SectionHeading
 					title={t("bridge.matrix.canvasToHost")}
 					status={bridge.executorOnline ? t("bridge.online") : t("bridge.offline")}
 				/>
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow
 						title={t("bridge.kind.text")}
 						description={

@@ -57,8 +57,13 @@ const SCRIPT = `(function () {
   var dockEl = null;
   var dockText = null;
   var dockSteps = null;
+  var dockTitle = null;
   var dockFollow = true;
   var dockCollapsed = false;
+  // 用户在底部 dock 上点了「接管」：暂停智能体控制、把页面交还给人；再点一次交还控制。
+  var userTakeover = false;
+  // 用户点了「终止任务」：本页停止执行并隐藏 dock，直到收到新的控制指令。
+  var stoppedByUser = false;
   var lastClickAt = 0;
   var stepCount = 0;
   // 活动栏内嵌：画布在 /__canvas/open 外壳页里，外壳页又在宿主的活动栏 iframe 里（三层）；
@@ -87,7 +92,7 @@ const SCRIPT = `(function () {
   }
 
   function elementLabelOf(node) {
-    var text = (node.innerText || "").trim();
+    var text = (node.textContent || "").trim();
     if (text) return text.replace(/\s+/g, " ").slice(0, 80);
     var attr = node.getAttribute("aria-label") || node.getAttribute("title") || node.getAttribute("alt") || node.getAttribute("placeholder") || "";
     return String(attr).trim().slice(0, 80);
@@ -138,10 +143,13 @@ const SCRIPT = `(function () {
   }
 
   function waitCondition(command) {
-    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
+    // 之前这里每次轮询（150ms）都先做一次全页 querySelectorAll(div, span, ...)，
+    // 哪怕调用方给的是 ref/selector；大画布上一次就要几十毫秒，轮询一开宿主就卡住。
+    // 现在只在真的需要按文本猜时才查，并且 findByText 本身已换成不触发布局的文本读取。
     var found = null;
     if (command.ref) {
       found = snapshotNodes[command.ref] || null;
+      if (found && !document.body.contains(found)) found = null;
     } else if (command.selector) {
       try { found = document.querySelector(String(command.selector)); } catch (e) { found = null; }
     } else if (command.text) {
@@ -302,7 +310,7 @@ const SCRIPT = `(function () {
       if (dockFollow) {
         event.preventDefault();
         event.stopPropagation();
-        hud("影策智能体正在操作；点底部「暂停」后可手动操作");
+        hud("影策智能体正在操作；点底部「接管」后可手动操作");
       }
     };
     ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "wheel", "touchstart"].forEach(function (name) {
@@ -328,40 +336,43 @@ const SCRIPT = `(function () {
     );
 
     dockEl = box(
-      "position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:none;" +
-        "align-items:center;gap:10px;max-width:min(560px,92vw);padding:7px 10px 7px 12px;border-radius:999px;" +
-        "background:rgba(17,20,28,.86);color:#fff;backdrop-filter:blur(14px);" +
-        "-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);" +
-        "box-shadow:0 12px 34px rgba(0,0,0,.42),0 0 0 1px rgba(34,211,238,.12) inset;" +
-        "font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
+      "position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(6px);display:none;" +
+        "align-items:center;gap:12px;width:min(680px,calc(100vw - 32px));min-width:min(320px,calc(100vw - 32px));" +
+        "padding:10px 12px 10px 14px;border-radius:18px;" +
+        "background:#0b0d12;color:#f8fafc;" +
+        "border:1px solid rgba(255,255,255,.10);" +
+        "box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.5);" +
+        "font:12px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
         "pointer-events:auto;user-select:none;transition:opacity .2s ease,transform .2s ease;opacity:0;"
     );
     dockEl.innerHTML =
-      '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#22d3ee;box-shadow:0 0 10px #22d3ee;flex:0 0 auto;"></span>' +
-      '<span style="font-weight:600;white-space:nowrap;">影策智能体</span>' +
-      '<span data-text style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;"></span>' +
-      '<span data-steps style="color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;"></span>' +
-      '<button data-follow type="button" style="cursor:pointer;border:1px solid rgba(34,211,238,.5);background:rgba(34,211,238,.16);color:#7dd3fc;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">跟随中</button>' +
-      '<button data-min type="button" style="cursor:pointer;border:none;background:rgba(255,255,255,.1);color:#e2e8f0;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">收起</button>';
+      '<span style="width:26px;height:26px;border-radius:9px;background:rgba(59,130,246,.18);display:grid;place-items:center;flex:0 0 auto;">' +
+        '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#60a5fa;box-shadow:0 0 10px #60a5fa;display:block;"></span>' +
+      '</span>' +
+      '<span style="display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:1px;">' +
+        '<span data-title style="font-weight:650;font-size:12.5px;white-space:nowrap;">正在控制</span>' +
+        '<span data-text style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11.5px;"></span>' +
+      '</span>' +
+      '<span data-steps style="color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px;flex:0 0 auto;"></span>' +
+      '<button data-takeover type="button" style="cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:#f8fafc;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">接管</button>' +
+      '<button data-stop type="button" style="cursor:pointer;border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.16);color:#fecaca;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">终止任务</button>';
     dockText = dockEl.querySelector("[data-text]");
     dockSteps = dockEl.querySelector("[data-steps]");
-    var followBtn = dockEl.querySelector("[data-follow]");
-    var minBtn = dockEl.querySelector("[data-min]");
-    if (followBtn) followBtn.addEventListener("click", function (e) {
+    dockTitle = dockEl.querySelector("[data-title]");
+    var takeoverBtn = dockEl.querySelector("[data-takeover]");
+    var stopBtn = dockEl.querySelector("[data-stop]");
+    if (takeoverBtn) takeoverBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      dockFollow = !dockFollow;
-      setInteractionLock(dockFollow && agentActive);
-      followBtn.textContent = dockFollow ? "跟随中" : "已暂停";
-      followBtn.style.borderColor = dockFollow ? "rgba(34,211,238,.5)" : "rgba(255,255,255,.25)";
-      followBtn.style.background = dockFollow ? "rgba(34,211,238,.16)" : "rgba(255,255,255,.08)";
-      followBtn.style.color = dockFollow ? "#7dd3fc" : "#cbd5e1";
+      if (!canControl()) {
+        postPolicyEnable();
+        return;
+      }
+      var nextMode = userTakeover ? "resume" : "takeover";
+      postAgentControl(nextMode);
     });
-    if (minBtn) minBtn.addEventListener("click", function (e) {
+    if (stopBtn) stopBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      dockCollapsed = !dockCollapsed;
-      if (dockText) dockText.style.display = dockCollapsed ? "none" : "";
-      if (dockSteps) dockSteps.style.display = dockCollapsed ? "none" : "";
-      minBtn.textContent = dockCollapsed ? "展开" : "收起";
+      postAgentControl("stop");
     });
     shadow.appendChild(surfaceEl);
     shadow.appendChild(rippleLayer);
@@ -373,9 +384,129 @@ const SCRIPT = `(function () {
     watchUserInput();
   }
 
+  function postAgentControl(action) {
+    try {
+      fetch("/__canvas/agent/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: action }),
+      }).catch(function () {});
+    } catch (e) {}
+    applyControl(action === "takeover" ? "takeover" : action);
+  }
+
+  function postPolicyEnable() {
+    try {
+      fetch("/__canvas/agent/policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ controlTab: true, controlExternal: true }),
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          controlPolicy.controlTab = data.controlTab !== false;
+          controlPolicy.controlExternal = data.controlExternal !== false;
+          applyPolicyUi();
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
+  function applyControl(mode) {
+    if (mode === "stop") {
+      stoppedByUser = true;
+      agentActive = false;
+      dockFollow = false;
+      setInteractionLock(false);
+      if (dockEl) { dockEl.style.opacity = "0"; dockEl.style.display = "none"; }
+      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (surfaceBadge) { surfaceBadge.style.opacity = "0"; }
+      if (cursorEl) cursorEl.style.opacity = "0";
+      if (hudEl) hudEl.style.opacity = "0";
+      return;
+    }
+    if (mode === "takeover") {
+      userTakeover = true;
+      stoppedByUser = false;
+      dockFollow = false;
+      setInteractionLock(false);
+      if (dockTitle) dockTitle.textContent = "你已接管";
+      var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
+      if (takeBtn) {
+        takeBtn.textContent = "交还控制";
+        takeBtn.style.background = "rgba(96,165,250,.22)";
+        takeBtn.style.borderColor = "rgba(96,165,250,.55)";
+      }
+      return;
+    }
+    if (mode === "resume") {
+      userTakeover = false;
+      stoppedByUser = false;
+      dockFollow = true;
+      setInteractionLock(agentActive);
+      if (dockTitle) dockTitle.textContent = agentActive ? "正在控制" : "已接管画布";
+      var takeBtn2 = dockEl && dockEl.querySelector("[data-takeover]");
+      if (takeBtn2) {
+        takeBtn2.textContent = "接管";
+        takeBtn2.style.background = "rgba(255,255,255,.10)";
+        takeBtn2.style.borderColor = "rgba(255,255,255,.22)";
+      }
+      return;
+    }
+  }
+
+  /** 策略变化后的界面反应：开启显示 dock/待命光标；关闭不藏入口，留下可恢复的 dock。 */
+  function applyPolicyUi() {
+    mount();
+    var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
+    if (!canControl()) {
+      // 关闭操控后仍保留底部 dock，只是标题与按钮改成「已暂停 / 恢复操控」。
+      // 之前直接隐藏 dock 与光标，用户在页面里再也找不到恢复入口。
+      setInteractionLock(false);
+      resetTakeoverButton(takeBtn, "恢复操控", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
+      if (dockTitle) dockTitle.textContent = "智能体操控已暂停";
+      if (dockText) dockText.textContent = "已暂停。点右侧「恢复操控」或在影策侧栏重新开启。";
+      if (dockSteps) dockSteps.textContent = "";
+      if (dockEl) {
+        dockEl.style.display = "flex";
+        w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+      }
+      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (surfaceBadge) surfaceBadge.style.opacity = "0";
+      if (cursorEl) cursorEl.style.opacity = "0";
+      return;
+    }
+    if (stoppedByUser) return;
+    // 策略恢复后恢复按钮与标题
+    if (takeBtn) {
+      if (userTakeover) resetTakeoverButton(takeBtn, "交还控制", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
+      else resetTakeoverButton(takeBtn, "接管", "rgba(255,255,255,.10)", "rgba(255,255,255,.22)");
+    }
+    setInteractionLock(dockFollow && agentActive);
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
+    if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0)) {
+      dockText.textContent = "等待智能体操作…";
+    }
+    if (dockEl && dockEl.style.display !== "flex") {
+      dockEl.style.display = "flex";
+      w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+    }
+    if (!agentActive) parkCursor();
+  }
+
+  function resetTakeoverButton(btn, text, bg, border) {
+    if (!btn) return;
+    btn.textContent = text;
+    btn.style.background = bg;
+    btn.style.borderColor = border;
+  }
+
   function markAgentActive() {
+    if (stoppedByUser) return;
     mount();
     agentActive = true;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
     setInteractionLock(dockFollow);
     if (!surfaceEl) return;
     surfaceEl.style.opacity = "1";
@@ -413,6 +544,7 @@ const SCRIPT = `(function () {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
           }
+          applyPolicyUi();
         })
         .catch(function () {});
     } catch (e) {}
@@ -489,11 +621,16 @@ const SCRIPT = `(function () {
       // 操控锁定（跟随中）时人类的移动不算「抢回控制」：光标继续保持可见并显示锁提示。
       if (dockFollow && agentActive) return;
       userActiveUntil = Date.now() + 1600;
-      if (cursorEl) cursorEl.style.opacity = "0";
-      if (idleTimer) clearTimeout(idleTimer);
+      if (cursorEl && cursorEl.style.opacity !== "0") cursorEl.style.opacity = "0";
+      if (idleTimer) return; // 已经在计时：指针已隐藏，不用每个 pointermove 重置定时器
       idleTimer = w.setTimeout(function () {
+        idleTimer = 0;
         if (!placed || !cursorEl) return;
-        if (Date.now() < userActiveUntil) return;
+        if (Date.now() < userActiveUntil) {
+          // 期间仍有移动，稍后再检查
+          idleTimer = w.setTimeout(function () { idleTimer = 0; if (placed && cursorEl && Date.now() >= userActiveUntil) cursorEl.style.opacity = "1"; }, Math.max(50, userActiveUntil - Date.now()));
+          return;
+        }
         cursorEl.style.opacity = "1";
       }, 1700);
     };
@@ -545,6 +682,7 @@ const SCRIPT = `(function () {
 
   function dockShow(text) {
     if (!dockEl) return;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
     if (dockText) dockText.textContent = text;
     if (dockSteps) dockSteps.textContent = "";
     dockEl.style.display = "flex";
@@ -587,12 +725,18 @@ const SCRIPT = `(function () {
   }
 
   // 圈出被操作的那个节点：涟漪只说“在这里点了一下”，矩形只能说“我改的是这一块”。
+  function escapedAttr(value) {
+    try {
+      if (w.CSS && typeof w.CSS.escape === "function") return w.CSS.escape(String(value));
+    } catch (e) {}
+    return String(value).replace(/"/g, "");
+  }
+
   function flash(nodeId) {
     if (!rippleLayer || !nodeId) return;
-    var nodes = document.querySelectorAll("[data-node-id]");
-    for (var i = 0; i < nodes.length; i += 1) {
-      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
-      var rect = nodes[i].getBoundingClientRect();
+    var match = document.querySelectorAll('[data-node-id="' + escapedAttr(nodeId) + '"]');
+    for (var i = 0; i < match.length; i += 1) {
+      var rect = match[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       var ring = box(
         "position:absolute;left:0;top:0;border-radius:10px;opacity:.95;" +
@@ -617,9 +761,8 @@ const SCRIPT = `(function () {
   // 找不到就是没渲染（别的画布、或者还没挂载），交给调用方降级，绝不编一个位置。
   function pointFor(nodeId) {
     if (!nodeId) return null;
-    var nodes = document.querySelectorAll("[data-node-id]");
+    var nodes = document.querySelectorAll('[data-node-id="' + escapedAttr(nodeId) + '"]');
     for (var i = 0; i < nodes.length; i += 1) {
-      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
       var rect = nodes[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       return {
@@ -649,6 +792,7 @@ const SCRIPT = `(function () {
 
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
+    if (!canControl()) return;
     mount();
     markAgentActive();
     var text = label(event);
@@ -711,8 +855,11 @@ const SCRIPT = `(function () {
     var best = null;
     for (var i = 0; i < nodes.length; i += 1) {
       var node = nodes[i];
+      // textContent 不触发 layout；innerText 会对每个候选元素强制回流，这是最贵的一步。
+      var rawText = node.textContent || "";
+      if (rawText.length > 160) rawText = "";
       var labels = [
-        (node.innerText || "").trim(),
+        rawText.trim(),
         (node.getAttribute && (node.getAttribute("aria-label") || "")).trim(),
         (node.getAttribute && (node.getAttribute("title") || "")).trim()
       ];
@@ -880,7 +1027,12 @@ const SCRIPT = `(function () {
     return point.x > 40 && point.y > 40 && point.x < w.innerWidth - 40 && point.y < w.innerHeight - 40;
   }
 
-  function runFit() {
+  var lastFitAt = 0;
+  function runFit(force) {
+    // 智能体连续操作时每个事件都可能触发 fit，画布每次 fit 都会重排整张图——
+    // 1.2 秒内重复触发直接跳过，保证不把宿主 renderer 拖死。
+    if (!force && Date.now() - lastFitAt < 1200) return;
+    lastFitAt = Date.now();
     // 画布自带「适应画布」快捷键 Ctrl/Cmd+2：写完一批节点后如果视口还停在原处，
     // 用户会以为画布是空的/打不开。合成键盘事件触发，兜底点界面上的「适应画布」按钮。
     var sendKey = function (target, type, mod) {
@@ -913,8 +1065,20 @@ const SCRIPT = `(function () {
 
   function runCommand(command, commandId) {
     if (!command || typeof command.type !== "string") return;
+    if (command.type === "control") {
+      applyControl(command.mode);
+      return;
+    }
+    if (command.type === "policy") {
+      if (typeof command.controlTab === "boolean") controlPolicy.controlTab = command.controlTab;
+      if (typeof command.controlExternal === "boolean") controlPolicy.controlExternal = command.controlExternal;
+      applyPolicyUi();
+      return;
+    }
+    if (stoppedByUser) return;
+    if (!canControl()) return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
-    if ((command.type === "click" || command.type === "focus") && !canControl()) return;
+    if (userTakeover && (command.type === "click" || command.type === "focus" || command.type === "scroll")) return;
     markAgentActive();
     if (command.type === "toast") {
       mount();
@@ -924,7 +1088,7 @@ const SCRIPT = `(function () {
 
     if (command.type === "fit") {
       if (!canControl()) return;
-      runFit();
+      runFit(true);
       postResult(commandId, { ok: true });
       return;
     }
@@ -948,7 +1112,7 @@ const SCRIPT = `(function () {
           postResult(commandId, { ok: true, matched: check.matched, satisfied: false, timeout: true });
           return;
         }
-        w.setTimeout(pollWait, 150);
+        w.setTimeout(pollWait, 250);
       };
       pollWait();
       return;
@@ -1089,7 +1253,7 @@ const SCRIPT = `(function () {
       return;
     }
     refreshPolicy();
-    setInterval(refreshPolicy, 2000);
+    setInterval(refreshPolicy, 15000);
     var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
@@ -1201,12 +1365,24 @@ const SCRIPT = `(function () {
     compactMarks = keep;
   }
 
+  var compactRunning = false;
+  var compactPending = false;
   function scheduleCompact() {
-    if (compactTimer) clearTimeout(compactTimer);
+    if (!w.innerWidth || w.innerWidth >= 1000) {
+      if (compactMarks.length) relaxCompact();
+      return;
+    }
+    compactPending = true;
+    // 连续 DOM 变更时不要每次 clearTimeout/setTimeout：只保留一个定时器，
+    // 跑完如果期间又有变更再排下一次。旧写法在流式输出期间每秒上百次 timer 重排。
+    if (compactTimer || compactRunning) return;
     compactTimer = w.setTimeout(function () {
       compactTimer = 0;
-      compactHeader();
-    }, 180);
+      compactPending = false;
+      compactRunning = true;
+      try { compactHeader(); } finally { compactRunning = false; }
+      if (compactPending) scheduleCompact();
+    }, 250);
   }
 
   function boot() {

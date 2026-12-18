@@ -49,7 +49,7 @@ export function CanvasRunPanel({
 			{attention > 0 ? (
 				<section>
 					<SectionHeading title={t("run.attentionTitle")} />
-					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+					<div className="canvas-glass-card overflow-hidden rounded-2xl">
 						{loginConfirmed ? (
 							<SettingRow title={t("login.title")} description={t("login.description")}>
 								<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.openInBrowser()}>
@@ -75,7 +75,7 @@ export function CanvasRunPanel({
 			{progress ? (
 				<section>
 					<SectionHeading title={t("tab.preparing")} status={progress.stage ?? undefined} />
-					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+					<div className="canvas-glass-card overflow-hidden rounded-2xl">
 						<SettingRow title={progress.fileName ?? t("tab.preparing")} description={state.detail ?? undefined}>
 							<MetricPill value={Math.round(progress.percent)} unit="%" />
 						</SettingRow>
@@ -85,7 +85,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("run.title")} />
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t(`status.${state.phase}`)} description={state.detail ?? undefined}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.restart()}>
 							{t("action.restart")}
@@ -113,37 +113,27 @@ export function CanvasRunPanel({
 						</Button>
 					</SettingRow>
 					<SettingRow
-						title={t("run.agentControl.tabTitle")}
-						description={t("run.agentControl.tabHint")}
+						title={t("run.agentControl.title")}
+						description={t("run.agentControl.hint")}
 					>
 						<Button
 							size="sm"
-							variant={state.agentControlTab === false ? "outline" : "primary"}
+							variant={state.agentControlTab === false && state.agentControlExternal === false ? "outline" : "primary"}
 							disabled={!running}
-							onClick={() => void controller.setAgentControl({ tab: state.agentControlTab === false })}
+							onClick={() => {
+								const next = !(state.agentControlTab !== false || state.agentControlExternal !== false);
+								void controller.setAgentControl({ tab: next, external: next });
+							}}
 						>
-							{state.agentControlTab === false ? t("run.agentControl.off") : t("run.agentControl.on")}
+							{state.agentControlTab === false && state.agentControlExternal === false
+								? t("run.agentControl.off")
+								: t("run.agentControl.on")}
 						</Button>
 						{state.agentViewers ? (
-							<MetricPill value={state.agentViewers.tab} unit={t("run.agentControl.unitPages")} tone="muted" />
-						) : null}
-					</SettingRow>
-					<SettingRow
-						title={t("run.agentControl.externalTitle")}
-						description={t("run.agentControl.externalHint")}
-					>
-						<Button
-							size="sm"
-							variant={state.agentControlExternal === false ? "outline" : "primary"}
-							disabled={!running}
-							onClick={() =>
-								void controller.setAgentControl({ external: state.agentControlExternal === false })
-							}
-						>
-							{state.agentControlExternal === false ? t("run.agentControl.off") : t("run.agentControl.on")}
-						</Button>
-						{state.agentViewers ? (
-							<MetricPill value={state.agentViewers.external} unit={t("run.agentControl.unitPages")} tone="muted" />
+							<>
+								<MetricPill value={state.agentViewers.tab} unit={t("run.agentControl.tabShort")} tone="muted" />
+								<MetricPill value={state.agentViewers.external} unit={t("run.agentControl.externalShort")} tone="muted" />
+							</>
 						) : null}
 					</SettingRow>
 					<SettingRow title={t("run.metric.payload")}>
@@ -172,7 +162,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("update.title")} hint={update?.detail ?? t("update.neverChecked")} />
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t("update.current")} description={update?.installedAt ? t("update.installedAt", { time: update.installedAt }) : undefined}>
 						<MetricPill value={update?.current ?? state.payloadVersion ?? "—"} tone={update?.upgradeAvailable ? "warning" : "success"} />
 					</SettingRow>

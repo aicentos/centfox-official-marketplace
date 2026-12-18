@@ -47,7 +47,7 @@ export function CanvasDiagnosticsPanel({
 			{failed || state.featuresError === "loginRequired" ? (
 				<section>
 					<SectionHeading title={t("diag.actionsTitle")} status={t(`status.${state.phase}`)} />
-					<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+					<div className="canvas-glass-card overflow-hidden rounded-2xl">
 						<SettingRow title={reason ?? t("login.title")} description={state.detail ?? t("login.description")}>
 							<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.restart()}>
 								{t("action.restart")}
@@ -59,7 +59,7 @@ export function CanvasDiagnosticsPanel({
 
 			<section>
 				<SectionHeading title={t("diag.title")} hint={t("diag.description")} />
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t("diag.address")}>
 						<span className="max-w-[15rem] truncate font-mono text-[11.5px] text-muted-foreground">{state.origin ?? state.baseUrl ?? "—"}</span>
 						<CopyButton
@@ -105,7 +105,7 @@ export function CanvasDiagnosticsPanel({
 
 			<section>
 				<SectionHeading title={t("diag.actionsTitle")} hint={t("diag.actionsDescription")} />
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					<SettingRow title={t("action.reloadAll")}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.reloadAll()}>
 							{t("action.reloadAll")}

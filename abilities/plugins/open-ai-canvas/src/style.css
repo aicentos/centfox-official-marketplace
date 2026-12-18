@@ -28,3 +28,102 @@
 @media (prefers-reduced-motion: reduce) {
   .canvas-step-pulse { animation: none; }
 }
+
+/* ---------------------------------------------------------------------------
+ * 毛玻璃按钮（侧栏工作区视图统一风格）
+ *
+ * 胶囊形（999px）+ 半透明底 + 背景模糊；主操作沿用品牌色但同样半透明，
+ * 让按钮看起来"浮"在卡片上而不是贴上去的一块实心色。宿主主题变量只做 base，
+ * 所有 color-mix 都在暗色下自动跟着降亮度。
+ * ------------------------------------------------------------------------- */
+.canvas-glass-scope [data-slot="button"] {
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
+  background: color-mix(in oklab, var(--card) 55%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 4px 14px color-mix(in oklab, black 10%, transparent);
+  transition: background 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+.canvas-glass-scope [data-slot="button"]:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--card) 72%, transparent);
+  box-shadow: 0 8px 20px color-mix(in oklab, black 14%, transparent);
+}
+.canvas-glass-scope [data-slot="button"]:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.canvas-glass-scope [data-slot="button"][data-variant="primary"] {
+  background: color-mix(in oklab, var(--primary) 82%, transparent);
+  color: var(--primary-foreground);
+}
+.canvas-glass-scope [data-slot="button"][data-variant="primary"]:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary) 92%, transparent);
+}
+.canvas-glass-scope [data-slot="button"][data-variant="destructive"] {
+  background: color-mix(in oklab, #ef4444 14%, transparent);
+  color: color-mix(in oklab, #ef4444 82%, var(--foreground));
+}
+.canvas-glass-scope [data-slot="button"][data-variant="ghost"] {
+  background: color-mix(in oklab, var(--card) 30%, transparent);
+}
+.canvas-glass-scope [data-slot="button"][data-variant="outline"] {
+  background: color-mix(in oklab, var(--card) 40%, transparent);
+}
+.canvas-glass-btn {
+  border-radius: 999px !important;
+  border: 1px solid color-mix(in oklab, var(--border) 55%, transparent) !important;
+  background: color-mix(in oklab, var(--card) 55%, transparent) !important;
+  color: var(--foreground) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 4px 14px color-mix(in oklab, black 10%, transparent);
+  transition: background 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+}
+
+.canvas-glass-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--card) 72%, transparent) !important;
+  box-shadow: 0 8px 20px color-mix(in oklab, black 14%, transparent);
+}
+
+.canvas-glass-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.canvas-glass-btn[data-variant="primary"] {
+  background: color-mix(in oklab, var(--primary) 82%, transparent) !important;
+  color: var(--primary-foreground) !important;
+}
+
+.canvas-glass-btn[data-variant="primary"]:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary) 92%, transparent) !important;
+}
+
+.canvas-glass-btn[data-variant="destructive"] {
+  background: color-mix(in oklab, #ef4444 14%, transparent) !important;
+  color: color-mix(in oklab, #ef4444 82%, var(--foreground)) !important;
+}
+
+.canvas-glass-btn[data-variant="ghost"] {
+  background: color-mix(in oklab, var(--card) 30%, transparent) !important;
+}
+
+.canvas-glass-btn:disabled {
+  opacity: 0.5;
+}
+
+/* 圆圈详情按钮：同一种毛玻璃语言，只是更小 */
+.canvas-glass-circle {
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  background: color-mix(in oklab, var(--card) 55%, transparent);
+  box-shadow: 0 2px 6px color-mix(in oklab, black 10%, transparent);
+}
+
+/* 统一的无边框毛玻璃卡片：不画顶部高光（那条白线在浅色主题下很跳），只用很淡的描边与投影。 */
+.canvas-glass-card {
+  border: 1px solid color-mix(in oklab, var(--border) 30%, transparent);
+  background: color-mix(in oklab, var(--card) 74%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 6px 22px color-mix(in oklab, black 8%, transparent);
+}

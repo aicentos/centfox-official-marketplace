@@ -258,8 +258,9 @@ const secondType = TYPES[1] ?? TYPES[0];
   const applySource = readFileSync(join(SRC_DIR, "protocol", "tools", "workflow", "apply-workflow.ts"), "utf8");
   const runIndex = applySource.indexOf("node?.run === true");
   check(
-    "执行侧只认 node.run === true，不认其它写法",
-    runIndex > 0 && !/run\s*!==\s*false/.test(applySource),
+    "执行侧：显式 run===true 必跑；媒体节点在 workflow.run 下默认跑（可用 run:false 排除）",
+    runIndex > 0 &&
+      /mediaKindOf\(node\)\s*&&\s*node\?\.run\s*!==\s*false/.test(applySource),
     runIndex > 0 ? "found" : "not found",
   );
   // 精确计数交给 verify-mcp-tools.mjs（它跟真实 tools/list 对账）；这里只问“ 那两个在不在”。

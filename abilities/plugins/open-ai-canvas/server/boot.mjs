@@ -804,7 +804,7 @@ var MCP_TOOLS = [
   // --- 节点操作 ---
   {
     name: "add_node",
-    description: "Add a node. Call get_node_schema first to know its metadata fields.",
+    description: "Add a node. Call get_node_schema first for its metadata fields.",
     inputSchema: {
       type: "object",
       properties: {
@@ -911,7 +911,7 @@ var MCP_TOOLS = [
   // --- 生成与资源 ---
   {
     name: "run_generation",
-    description: "Generate on one node. Text nodes are written instead (free); everything else costs quota.",
+    description: "Generate one node. Auto-selects a canvas model when the node has none. Text nodes are written free; media spends quota.",
     inputSchema: {
       type: "object",
       properties: {
@@ -936,7 +936,7 @@ var MCP_TOOLS = [
   },
   {
     name: "get_canvas_state",
-    description: "Get the full canvas state: revision, nodes, and connections. Use before write operations for conflict detection.",
+    description: "Full canvas state: revision, nodes, connections.",
     inputSchema: {
       type: "object",
       properties: {
@@ -948,7 +948,7 @@ var MCP_TOOLS = [
   // --- 实时预览与自动化 ---
   {
     name: "focus_canvas_node",
-    description: "Move the on-screen cursor to a node and outline it. Returns viewers (0 = no page open).",
+    description: "Move the cursor to a node and outline it. Returns viewers (0 = no page open).",
     inputSchema: {
       type: "object",
       properties: {
@@ -962,7 +962,7 @@ var MCP_TOOLS = [
   },
   {
     name: "click_canvas",
-    description: "Click inside the open canvas page (selector / visible text / x,y) and show an accurate cursor. Prefer one click per UI step: after clicking wait for the page to react before the next click, and never repeat the same click rapidly. Pass a short Chinese label (e.g. 点击 时间线) so the on-screen dock reads naturally. Canvas page only.",
+    description: "Click inside the open canvas page (selector, visible text, or x,y) with cursor feedback.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1055,7 +1055,7 @@ var MCP_TOOLS = [
   },
   {
     name: "run_nodes",
-    description: "Run several nodes in order. Failures don't stop the rest unless stop_on_error.",
+    description: "Run several nodes in order; failures do not stop the rest unless stop_on_error.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1070,7 +1070,7 @@ var MCP_TOOLS = [
   },
   {
     name: "wait_for_task",
-    description: "Block until a task finishes (after a generation timeout).",
+    description: "Block until a task finishes; use after a generation timeout.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1084,7 +1084,7 @@ var MCP_TOOLS = [
   // --- 批量操作 ---
   {
     name: "apply_operations",
-    description: "Raw batch of canvas operations — escape hatch.",
+    description: "Raw batch of canvas operations.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1102,7 +1102,7 @@ var MCP_TOOLS = [
   // --- 声明式编排---
   {
     name: "apply_workflow",
-    description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Generates only when run=true.",
+    description: "Apply nodes+edges in one request (auto layout, idempotent by key). Media nodes auto-pick a model; run=true generates them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1123,8 +1123,38 @@ var MCP_TOOLS = [
     }
   },
   {
+    name: "build_drama_workflow",
+    description: "Build a complete short-drama workflow in one call: style text, character/scene image assets, one image node and one video node per shot, all connected and auto-selected to available models. Use this instead of writing only text/script nodes for drama production.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvas_id: { type: "string", description: "Canvas project ID" },
+        style: { type: "string", description: "Visual style and global art direction text" },
+        aspect_ratio: { type: "string", description: "Default aspect ratio (default 9:16)" },
+        duration_seconds: { type: "number", description: "Default video duration per shot (default 5)" },
+        characters: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one character image node each",
+          items: { type: "object" }
+        },
+        scenes: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one scene concept image node each",
+          items: { type: "object" }
+        },
+        shots: {
+          type: "array",
+          description: "[{id?, title?, prompt, imagePrompt?, videoPrompt?, durationSeconds?, aspectRatio?}] → one image + one video node each",
+          items: { type: "object" }
+        },
+        run: { type: "boolean", description: "true also submits all media nodes for generation (costs quota)" }
+      },
+      required: ["canvas_id", "shots"]
+    }
+  },
+  {
     name: "export_workflow",
-    description: "Read a canvas back as an apply_workflow payload (reuse as template).",
+    description: "Read a canvas back as an apply_workflow payload.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1136,7 +1166,7 @@ var MCP_TOOLS = [
   // --- 媒体与额度（画布自己的目录与账户读数）---
   {
     name: "list_canvas_models",
-    description: "Models the canvas itself can run (kind/operations/available). A model missing here cannot be used by run_generation.",
+    description: "Models the canvas itself can run (kind/operations/available).",
     inputSchema: {
       type: "object",
       properties: { kind: { type: "string", description: "Filter: image / video / text / audio" } }
@@ -1144,12 +1174,12 @@ var MCP_TOOLS = [
   },
   {
     name: "get_account_quota",
-    description: "Canvas account quota and plan readout. Read-only; call it before spending on generation.",
+    description: "Canvas account quota/plan readout. Read-only.",
     inputSchema: { type: "object", properties: {} }
   },
   {
     name: "cancel_task",
-    description: "Cancel a running canvas task. Cheaper than waiting when the result is no longer wanted.",
+    description: "Cancel a running canvas task.",
     inputSchema: {
       type: "object",
       properties: { task_id: { type: "string", description: "Task id from run_generation" } },
@@ -1158,7 +1188,7 @@ var MCP_TOOLS = [
   },
   {
     name: "get_sync_status",
-    description: "Canvas sync status for one canvas: is what you read the same revision the backend holds.",
+    description: "Canvas sync status for one canvas.",
     inputSchema: {
       type: "object",
       properties: { canvas_id: { type: "string", description: "Canvas project ID" } },
@@ -1167,7 +1197,7 @@ var MCP_TOOLS = [
   },
   {
     name: "share_canvas",
-    description: "Create a share link for a canvas, or revoke it with revoke=true. Sharing is an external action — confirm with the user first.",
+    description: "Create or revoke a canvas share link. External action — confirm with the user first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1180,7 +1210,7 @@ var MCP_TOOLS = [
   },
   {
     name: "list_workspace_units",
-    description: "Units (episodes/chapters) inside one workspace project — the level below list_workspace_projects.",
+    description: "Units inside one workspace project.",
     inputSchema: {
       type: "object",
       properties: { project_id: { type: "string", description: "Workspace project id" } },
@@ -1212,7 +1242,7 @@ var MCP_TOOLS = [
   // --- 技能库---
   {
     name: "list_skills",
-    description: "Browse the canvas skill library (tag/search/paging).",
+    description: "Browse the canvas skill library.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1336,6 +1366,7 @@ var MCP_TOOL_GROUPS = {
   wait_for_task: "automation",
   apply_operations: "batch",
   apply_workflow: "batch",
+  build_drama_workflow: "batch",
   export_workflow: "batch",
   list_workspace_projects: "workspace",
   list_workspace_units: "workspace",
@@ -2651,12 +2682,114 @@ async function handle(_name, args, _deps) {
   return result;
 }
 
+// server/src/protocol/tools/shared/canvas-model-selection.ts
+function catalogChannels(body) {
+  const data = body?.data ?? body;
+  const channels = data?.channels ?? [];
+  return Array.isArray(channels) ? channels : [];
+}
+function pickModelFromCatalog(body, kind, preferredKey) {
+  const channels = catalogChannels(body);
+  const candidates = [];
+  for (const channel of channels) {
+    if (!channel?.id || !Array.isArray(channel.models)) continue;
+    for (const model of channel.models) {
+      if (!model?.modelKey) continue;
+      if (model.capability !== kind) continue;
+      if (model.available === false) continue;
+      candidates.push({ channel, model });
+    }
+  }
+  if (candidates.length === 0) return null;
+  const matchPreferred = preferredKey ? candidates.find(
+    ({ model }) => model.modelKey === preferredKey || model.displayName && model.displayName === preferredKey
+  ) : void 0;
+  const isBridge = (channel) => /astravia-bridge|host-image|host-video/i.test(`${channel.name ?? ""} ${channel.id ?? ""}`);
+  const chosen = matchPreferred ?? candidates.find(({ channel }) => isBridge(channel)) ?? candidates[0];
+  return {
+    kind,
+    channelId: String(chosen.channel.id),
+    channelModelKey: String(chosen.model.modelKey),
+    ...chosen.model.displayName ? { displayName: chosen.model.displayName } : {},
+    source: matchPreferred ? "node" : "auto"
+  };
+}
+async function readLogicalModels() {
+  const result = await rawCanvasApi("GET", "/api/admin/logical-models");
+  if (result.status !== 200) return [];
+  const body = result.body;
+  const models = body?.data?.models ?? body?.models ?? [];
+  return Array.isArray(models) ? models : [];
+}
+async function attachLogicalModel(kind, choice) {
+  if (choice.logicalModelId) return { logicalModelId: choice.logicalModelId };
+  const logicals = await readLogicalModels();
+  if (logicals.length === 0) return {};
+  const enabled = logicals.filter((item) => item.enabled !== false && item.capability === kind);
+  if (enabled.length === 0) return {};
+  if (choice.channelModelKey) {
+    const catalog = await rawCanvasApi("GET", "/api/model-catalog");
+    if (catalog.status === 200) {
+      const channels = catalogChannels(catalog.body);
+      for (const channel of channels) {
+        if (choice.channelId && channel.id !== choice.channelId) continue;
+        const model = (channel.models ?? []).find((item) => item.modelKey === choice.channelModelKey);
+        const modelId = model?.id;
+        if (!modelId) continue;
+        const matched = enabled.find(
+          (logical) => (logical.routes ?? []).some((route) => route?.channelModelId === modelId && route?.enabled !== false)
+        );
+        if (matched?.id) {
+          return { logicalModelId: matched.id, ...matched.defaultOptions ? { defaultOptions: matched.defaultOptions } : {} };
+        }
+      }
+    }
+  }
+  return enabled[0]?.id ? { logicalModelId: enabled[0].id, ...enabled[0].defaultOptions ? { defaultOptions: enabled[0].defaultOptions } : {} } : {};
+}
+async function resolveNodeModel(kind, preferredKey) {
+  const result = await rawCanvasApi("GET", "/api/model-catalog");
+  if (result.status !== 200) {
+    return { model: null, error: `model-catalog HTTP ${result.status}` };
+  }
+  const model = pickModelFromCatalog(result.body, kind, preferredKey);
+  if (!model) return { model: null, error: `no available ${kind} model in the canvas catalog` };
+  return { model };
+}
+
 // server/src/protocol/tools/workflow/apply-workflow.ts
 async function handle2(_name, args, deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
   const existing = { nodes: payload.nodes || [], connections: payload.connections || [] };
+  const workflowNodes = Array.isArray(args.workflow?.nodes) ? args.workflow.nodes : [];
+  const autoSelected = [];
+  for (const node of workflowNodes) {
+    const kind = node?.type === "image" ? "image" : node?.type === "video" ? "video" : node?.type === "audio" ? "audio" : "";
+    if (!kind) continue;
+    const md = node.metadata && typeof node.metadata === "object" ? node.metadata : {};
+    if (md.channelId && md.channelModelKey || md.logicalModelId) continue;
+    const preferred = typeof md.model === "string" ? md.model : void 0;
+    const resolved = await resolveNodeModel(kind, preferred);
+    if (!resolved.model) continue;
+    const attached = await attachLogicalModel(kind, {
+      channelId: resolved.model.channelId,
+      channelModelKey: resolved.model.channelModelKey
+    }).catch(() => ({}));
+    node.metadata = {
+      ...md,
+      channelId: resolved.model.channelId,
+      channelModelKey: resolved.model.channelModelKey,
+      ...attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}
+    };
+    autoSelected.push({
+      key: node.key,
+      channelId: resolved.model.channelId,
+      modelKey: resolved.model.channelModelKey,
+      ...attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}
+    });
+  }
   let compiled;
   try {
     compiled = compileWorkflow(args.workflow, existing);
@@ -2676,7 +2809,8 @@ async function handle2(_name, args, deps) {
     return applied2;
   }
   publishCanvasCommand({ type: "fit", canvasId: args.canvas_id });
-  const runTargets = args.run ? (args.workflow.nodes ?? []).filter((node) => node?.run === true) : [];
+  const mediaKindOf = (node) => ["image", "video", "audio"].includes(node?.type) ? node.type : void 0;
+  const runTargets = args.run ? (args.workflow.nodes ?? []).filter((node) => node?.run === true || mediaKindOf(node) && node?.run !== false) : [];
   const results = [];
   for (const node of runTargets) {
     const nodeId = compiled.mapping[node.key];
@@ -2707,14 +2841,133 @@ async function handle2(_name, args, deps) {
       operations: compiled.operations.length,
       mapping: compiled.mapping,
       depth: compiled.depth,
+      ...autoSelected.length > 0 && { auto_model_selection: autoSelected },
       ...results.length > 0 && { generations: results }
     }),
     args.canvas_id
   );
 }
 
+// server/src/protocol/tools/workflow/build-drama-workflow.ts
+async function handle3(_name, args, deps) {
+  if (typeof args.canvas_id !== "string" || !args.canvas_id) {
+    return errorResult("canvas_id is required.");
+  }
+  const shots = Array.isArray(args.shots) ? args.shots.filter((item) => item && typeof item === "object") : [];
+  if (shots.length === 0) return errorResult("shots must be a non-empty array (each with id/title/prompt).");
+  const style = typeof args.style === "string" && args.style.trim() ? args.style.trim() : "";
+  const characters = Array.isArray(args.characters) ? args.characters.filter((item) => item && typeof item === "object") : [];
+  const scenes = Array.isArray(args.scenes) ? args.scenes.filter((item) => item && typeof item === "object") : [];
+  const aspectRatio = typeof args.aspect_ratio === "string" ? args.aspect_ratio : "9:16";
+  const durationSeconds = Number.isFinite(args.duration_seconds) ? Number(args.duration_seconds) : 5;
+  const nodes = [];
+  const edges = [];
+  if (style) {
+    nodes.push({
+      key: "style",
+      type: "text",
+      title: "画风与统一设定",
+      metadata: { content: style }
+    });
+  }
+  const characterKeys = [];
+  characters.forEach((character, index) => {
+    const name = String(character.name || `角色${index + 1}`).trim();
+    const key = `char-${index + 1}`;
+    characterKeys.push(key);
+    nodes.push({
+      key,
+      type: "image",
+      title: `角色定妆 · ${name}`,
+      ...style ? { depends_on: ["style"] } : {},
+      metadata: {
+        prompt: String(character.prompt || character.description || `角色设定图：${name}`),
+        aspectRatio: "1:1"
+      }
+    });
+  });
+  const sceneKeys = [];
+  scenes.forEach((scene, index) => {
+    const name = String(scene.name || `场景${index + 1}`).trim();
+    const key = `scene-${index + 1}`;
+    sceneKeys.push(key);
+    nodes.push({
+      key,
+      type: "image",
+      title: `场景概念 · ${name}`,
+      ...style ? { depends_on: ["style"] } : {},
+      metadata: {
+        prompt: String(scene.prompt || scene.description || `场景设定图：${name}`),
+        aspectRatio
+      }
+    });
+  });
+  const assetDeps = [...characterKeys.slice(0, 2), ...sceneKeys.slice(0, 1)];
+  const shotIds = [];
+  shots.forEach((shot, index) => {
+    const id = String(shot.id || `SHOT-${String(index + 1).padStart(2, "0")}`);
+    const title = String(shot.title || id);
+    const prompt = String(shot.prompt || shot.videoPrompt || shot.imagePrompt || title);
+    const imageKey = `img-${index + 1}`;
+    const videoKey = `vid-${index + 1}`;
+    shotIds.push(id);
+    nodes.push({
+      key: imageKey,
+      type: "image",
+      title: `镜头 ${id} 首帧 · ${title}`,
+      ...assetDeps.length > 0 ? { depends_on: [...assetDeps] } : {},
+      metadata: {
+        prompt: String(shot.imagePrompt || prompt),
+        aspectRatio
+      }
+    });
+    nodes.push({
+      key: videoKey,
+      type: "video",
+      title: `镜头 ${id} 视频 · ${title}`,
+      depends_on: [imageKey],
+      metadata: {
+        prompt: String(shot.videoPrompt || prompt),
+        aspectRatio,
+        durationSeconds: Number.isFinite(shot.durationSeconds) ? Number(shot.durationSeconds) : durationSeconds
+      }
+    });
+    edges.push({ from: imageKey, to: videoKey });
+  });
+  const applied2 = await deps.dispatch("apply_workflow", {
+    canvas_id: args.canvas_id,
+    workflow: {
+      nodes,
+      edges
+    },
+    ...args.run === true ? { run: true } : {}
+  });
+  if (applied2.isError) return applied2;
+  let payload = null;
+  try {
+    payload = JSON.parse(applied2.content?.[0]?.text ?? "");
+  } catch {
+    payload = null;
+  }
+  const byType = { image: 0, video: 0, text: 0 };
+  for (const node of nodes) byType[node.type] = (byType[node.type] ?? 0) + 1;
+  return jsonResult({
+    canvas_id: args.canvas_id,
+    shots: shotIds.length,
+    nodes_created: nodes.length,
+    by_type: byType,
+    image_nodes: shotIds.length + characters.length + scenes.length,
+    video_nodes: shotIds.length,
+    ...payload?.mapping ? { mapping: payload.mapping } : {},
+    ...payload?.auto_model_selection ? { auto_model_selection: payload.auto_model_selection } : {},
+    ...payload?.generations ? { generations: payload.generations } : {},
+    ...payload?.revision ? { revision: payload.revision } : {},
+    note: args.run === true ? "Workflow written and media nodes submitted for generation." : "Workflow written with image + video nodes. Call run_nodes on the video nodes (or apply_workflow with run=true) to generate."
+  });
+}
+
 // server/src/protocol/tools/workflow/export-workflow.ts
-async function handle3(_name, args, _deps) {
+async function handle4(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -2740,7 +2993,7 @@ async function handle3(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/connections/connect-nodes.ts
-async function handle4(_name, args, _deps) {
+async function handle5(_name, args, _deps) {
   const connectionId = default2.randomUUID();
   return applyCanvasOperations(args.canvas_id, [
     {
@@ -2758,14 +3011,14 @@ async function handle4(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/connections/delete-connection.ts
-async function handle5(_name, args, _deps) {
+async function handle6(_name, args, _deps) {
   return applyCanvasOperations(args.canvas_id, [
     { type: "remove_connection", id: args.connection_id }
   ], args.base_revision);
 }
 
 // server/src/protocol/tools/connections/list-connections.ts
-async function handle6(_name, args, _deps) {
+async function handle7(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: stateGraph } = canvasGraphOf(doc);
@@ -2774,13 +3027,28 @@ async function handle6(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/generation/get-task.ts
-async function handle7(_name, args, _deps) {
+async function handle8(_name, args, _deps) {
   if (!args.task_id) return errorResult("task_id is required");
-  return callCanvasApi("GET", `/api/tasks/${encodeURIComponent(args.task_id)}`);
+  const res = await callCanvasApi("GET", `/api/tasks/${encodeURIComponent(args.task_id)}`);
+  if (res.isError) return res;
+  try {
+    const t = JSON.parse(res.content[0].text);
+    const data = t?.data ?? t;
+    return jsonResult({
+      task_id: data?.id ?? args.task_id,
+      status: data?.status ?? null,
+      progress: data?.progress ?? null,
+      result_url: data?.outputUrl ?? data?.resultUrl ?? data?.url ?? data?.previewUrl ?? null,
+      resource_id: data?.resourceId ?? data?.outputResourceId ?? null,
+      ...data?.error ? { error: String(data.error).slice(0, 200) } : {}
+    });
+  } catch {
+    return res;
+  }
 }
 
 // server/src/protocol/tools/generation/list-assets.ts
-async function handle8(_name, args, _deps) {
+async function handle9(_name, args, _deps) {
   const params = new URLSearchParams();
   if (args.type) params.set("type", args.type);
   if (args.limit) params.set("limit", String(args.limit));
@@ -2788,14 +3056,14 @@ async function handle8(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/generation/cancel-task.ts
-async function handle9(_name, args, _deps) {
+async function handle10(_name, args, _deps) {
   const taskId = typeof args.task_id === "string" ? args.task_id.trim() : "";
   if (!taskId) return { isError: true, content: [{ type: "text", text: "task_id is required." }] };
   return callCanvasApi("POST", `/api/tasks/${encodeURIComponent(taskId)}/cancel`, {});
 }
 
 // server/src/protocol/tools/generation/run-generation.ts
-async function handle10(_name, args, _deps) {
+async function handle11(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: runGraph } = canvasGraphOf(doc);
@@ -2828,14 +3096,69 @@ async function handle10(_name, args, _deps) {
     return jsonResult({ node_id: node.id, status: "skipped", reason: "no-prompt", note: "Give a prompt or set metadata.prompt." });
   }
   const mode = inferGenerationMode(node.type);
+  const nodeChannelId = typeof metadata.channelId === "string" ? metadata.channelId : "";
+  const nodeChannelKey = typeof metadata.channelModelKey === "string" ? metadata.channelModelKey : "";
+  const nodeLogicalId = typeof metadata.logicalModelId === "string" ? metadata.logicalModelId : "";
+  const preferred = nodeChannelKey || model || void 0;
+  let chosen = null;
+  let logicalModelId = nodeLogicalId;
+  if (nodeChannelId && nodeChannelKey) {
+    chosen = { channelId: nodeChannelId, channelModelKey: nodeChannelKey };
+  } else if (!nodeLogicalId) {
+    const resolved = await resolveNodeModel(mode, preferred);
+    if (!resolved.model) {
+      return jsonResult({
+        node_id: node.id,
+        status: "skipped",
+        ok: false,
+        reason: "no-model",
+        error: resolved.error,
+        note: "No available " + mode + " model in the canvas catalog. Configure an image/video service in the host settings (it syncs to the canvas channel), then retry — do NOT fabricate placeholder media."
+      });
+    }
+    chosen = resolved.model;
+  }
+  let logicalOptions = {};
+  if (!logicalModelId && chosen) {
+    const attached = await attachLogicalModel(mode, {
+      channelId: chosen.channelId,
+      channelModelKey: chosen.channelModelKey
+    }).catch(() => ({}));
+    if (attached.logicalModelId) logicalModelId = attached.logicalModelId;
+    if (attached.defaultOptions) logicalOptions = attached.defaultOptions;
+  }
+  const normalizedConfig = {
+    ...logicalOptions,
+    ...config,
+    ...config.aspectRatio !== void 0 && config.size === void 0 ? { size: config.aspectRatio } : {},
+    ...config.durationSeconds !== void 0 && config.videoSeconds === void 0 ? { videoSeconds: config.durationSeconds } : {},
+    ...config.resolution !== void 0 && config.vquality === void 0 ? { vquality: config.resolution } : {}
+  };
   const taskBody = {
     type: `canvas_${mode}`,
     operation: mode,
     prompt,
-    ...model && { model },
-    input: { mode, prompt, config }
+    ...logicalModelId ? { logicalModelId } : chosen ? { channelId: chosen.channelId, channelModelKey: chosen.channelModelKey } : {},
+    ...chosen && !logicalModelId ? { model: chosen.channelModelKey } : {},
+    input: { mode, prompt, config: normalizedConfig }
   };
   const taskResult = await callCanvasApi("POST", "/api/tasks", taskBody);
+  const needsMetaPatch = chosen && !nodeChannelId || logicalModelId && !nodeLogicalId;
+  if (needsMetaPatch) {
+    void applyCanvasOperations(args.canvas_id, [
+      {
+        type: "patch_node",
+        id: node.id,
+        patch: {
+          metadata: {
+            ...metadata,
+            ...chosen ? { channelId: chosen.channelId, channelModelKey: chosen.channelModelKey } : {},
+            ...logicalModelId ? { logicalModelId } : {}
+          }
+        }
+      }
+    ]).catch(() => void 0);
+  }
   if (taskResult.isError) {
     return jsonResult({
       node_id: node.id,
@@ -2883,12 +3206,12 @@ async function handle10(_name, args, _deps) {
     status: finalResult.status,
     result_url: resultUrl,
     resource_id: resourceId,
-    raw: finalResult
+    ...finalResult.error ? { error: String(finalResult.error).slice(0, 200) } : {}
   });
 }
 
 // server/src/protocol/tools/generation/run-nodes.ts
-async function handle11(_name, args, deps) {
+async function handle12(_name, args, deps) {
   const nodeIds = Array.isArray(args.node_ids) ? args.node_ids.filter((id) => typeof id === "string" && id.length > 0) : [];
   if (nodeIds.length === 0) return errorResult("node_ids must contain at least one node id.");
   const timeout = Math.min(600, Math.max(10, Number(args.timeout_seconds) || 120));
@@ -2937,7 +3260,7 @@ async function handle11(_name, args, deps) {
 }
 
 // server/src/protocol/tools/generation/wait-for-task.ts
-async function handle12(_name, args, _deps) {
+async function handle13(_name, args, _deps) {
   const taskId = typeof args.task_id === "string" ? args.task_id.trim() : "";
   if (!taskId) return errorResult("task_id is required.");
   const budgetMs = Math.min(600, Math.max(5, Number(args.timeout_seconds) || 120)) * 1e3;
@@ -2955,15 +3278,15 @@ async function handle12(_name, args, _deps) {
     const status = String(last?.status ?? "").toLowerCase();
     if (["succeeded", "completed", "success", "failed", "cancelled", "canceled"].includes(status)) break;
     if (Date.now() >= deadline) {
-      return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: true, task: last });
+      return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: true, result_url: last?.outputUrl ?? last?.resultUrl ?? last?.url ?? last?.previewUrl ?? null });
     }
     await new Promise((resolve) => setTimeout(resolve, interval));
   }
-  return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: false, task: last });
+  return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: false, result_url: last?.outputUrl ?? last?.resultUrl ?? last?.url ?? last?.previewUrl ?? null, resource_id: last?.resourceId ?? last?.outputResourceId ?? null });
 }
 
 // server/src/protocol/tools/nodes/add-node.ts
-async function handle13(_name, args, deps) {
+async function handle14(_name, args, deps) {
   const nodeId = default2.randomUUID();
   deps.hooks.target?.({ nodeId, title: args.title || args.type });
   const operation = {
@@ -2983,14 +3306,14 @@ async function handle13(_name, args, deps) {
 }
 
 // server/src/protocol/tools/nodes/delete-node.ts
-async function handle14(_name, args, _deps) {
+async function handle15(_name, args, _deps) {
   return applyCanvasOperations(args.canvas_id, [
     { type: "remove_node", id: args.node_id }
   ], args.base_revision);
 }
 
 // server/src/protocol/tools/nodes/duplicate-node.ts
-async function handle15(_name, args, deps) {
+async function handle16(_name, args, deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3031,7 +3354,7 @@ async function handle15(_name, args, deps) {
 }
 
 // server/src/protocol/tools/nodes/get-node-schema.ts
-async function handle16(_name, args, _deps) {
+async function handle17(_name, args, _deps) {
   const schema = NODE_SCHEMAS[args.node_type];
   if (schema) return jsonResult({ node_type: args.node_type, source: "builtin", available: true, ...schema });
   const runtime = await runtimeNodeTypes();
@@ -3046,7 +3369,7 @@ async function handle16(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/list-node-types.ts
-async function handle17(_name, _args, _deps) {
+async function handle18(_name, _args, _deps) {
   const runtime = await runtimeNodeTypes();
   const merged = [.../* @__PURE__ */ new Set([...BUILTIN_NODE_TYPES, ...runtime ?? []])];
   return jsonResult({
@@ -3060,7 +3383,7 @@ async function handle17(_name, _args, _deps) {
 }
 
 // server/src/protocol/tools/nodes/update-node.ts
-async function handle18(_name, args, _deps) {
+async function handle19(_name, args, _deps) {
   const operation = {
     type: "patch_node",
     id: args.node_id,
@@ -3070,7 +3393,7 @@ async function handle18(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/click-canvas.ts
-async function handle19(_name, args, _deps) {
+async function handle20(_name, args, _deps) {
   const hasRef = typeof args.ref === "string" && args.ref.trim().length > 0;
   const hasSelector = typeof args.selector === "string" && args.selector.trim().length > 0;
   const hasText = typeof args.text === "string" && args.text.trim().length > 0;
@@ -3123,7 +3446,7 @@ async function handle19(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/page-snapshot.ts
-async function handle20(_name, _args, _deps) {
+async function handle21(_name, _args, _deps) {
   if (canvasPageViewerCount() === 0) {
     return errorResult("No canvas page is open. Open the canvas tab or /__canvas/open, then call again.");
   }
@@ -3144,7 +3467,7 @@ async function handle20(_name, _args, _deps) {
 
 // server/src/protocol/tools/preview/wait-for-ui.ts
 var STATES = ["visible", "hidden", "enabled", "disabled"];
-async function handle21(_name, args, _deps) {
+async function handle22(_name, args, _deps) {
   const state = typeof args.state === "string" ? args.state : "visible";
   if (!STATES.includes(state)) {
     return errorResult(`state must be one of: ${STATES.join(", ")}`);
@@ -3177,7 +3500,7 @@ async function handle21(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/scroll-canvas.ts
-async function handle22(_name, args, _deps) {
+async function handle23(_name, args, _deps) {
   const command = { type: "scroll" };
   if (typeof args.ref === "string" && args.ref.trim()) command.toRef = args.ref.trim();
   else if (typeof args.node_id === "string" && args.node_id.trim()) command.toNodeId = args.node_id.trim();
@@ -3199,7 +3522,7 @@ async function handle22(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/canvas-keyboard.ts
-async function handle23(_name, args, _deps) {
+async function handle24(_name, args, _deps) {
   const mode = args.mode === "type" ? "type" : "press";
   if (mode === "type") {
     if (typeof args.text !== "string") return errorResult("text is required when mode=type.");
@@ -3218,7 +3541,7 @@ async function handle23(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/focus-node.ts
-async function handle24(_name, args, _deps) {
+async function handle25(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3247,7 +3570,7 @@ async function handle24(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-canvas-state.ts
-async function handle25(_name, args, _deps) {
+async function handle26(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3259,7 +3582,7 @@ async function handle25(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/preview/get-snapshot.ts
-async function handle26(_name, args, _deps) {
+async function handle27(_name, args, _deps) {
   const doc = await fetchCanvasDocument(args.canvas_id);
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
@@ -3284,7 +3607,7 @@ async function handle26(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/create-project.ts
-async function handle27(_name, args, _deps) {
+async function handle28(_name, args, _deps) {
   const canvasId = args.canvas_id || default2.randomUUID();
   const title = args.title || "Untitled";
   const created = await applyCanvasOperations(canvasId, [
@@ -3294,17 +3617,17 @@ async function handle27(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/delete-project.ts
-async function handle28(_name, args, _deps) {
+async function handle29(_name, args, _deps) {
   return callCanvasApi("DELETE", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/get-project.ts
-async function handle29(_name, args, _deps) {
+async function handle30(_name, args, _deps) {
   return callCanvasApi("GET", `/api/canvas-projects/${args.canvas_id}`);
 }
 
 // server/src/protocol/tools/projects/list-projects.ts
-async function handle30(_name, args, _deps) {
+async function handle31(_name, args, _deps) {
   const params = new URLSearchParams();
   if (args.page) params.set("page", String(args.page));
   if (args.page_size) params.set("pageSize", String(args.page_size));
@@ -3312,47 +3635,47 @@ async function handle30(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/skills/get-skill.ts
-async function handle31(name, args, _deps) {
-  return callSkillTool(name, args, SKILL_API_PORT);
-}
-
-// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle32(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skill-files.ts
+// server/src/protocol/tools/skills/list-added-skills.ts
 async function handle33(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skill-presets.ts
+// server/src/protocol/tools/skills/list-skill-files.ts
 async function handle34(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/list-skills.ts
+// server/src/protocol/tools/skills/list-skill-presets.ts
 async function handle35(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/read-skill-file.ts
+// server/src/protocol/tools/skills/list-skills.ts
 async function handle36(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/search-skill-files.ts
+// server/src/protocol/tools/skills/read-skill-file.ts
 async function handle37(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
-// server/src/protocol/tools/skills/set-skill-added.ts
+// server/src/protocol/tools/skills/search-skill-files.ts
 async function handle38(name, args, _deps) {
   return callSkillTool(name, args, SKILL_API_PORT);
 }
 
+// server/src/protocol/tools/skills/set-skill-added.ts
+async function handle39(name, args, _deps) {
+  return callSkillTool(name, args, SKILL_API_PORT);
+}
+
 // server/src/protocol/tools/workspace/list-workspace-projects.ts
-async function handle39(_name, args, _deps) {
+async function handle40(_name, args, _deps) {
   const query = new URLSearchParams();
   query.set("page", String(args.page ?? 1));
   query.set("pageSize", String(args.page_size ?? 50));
@@ -3360,7 +3683,7 @@ async function handle39(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/workspace/list-workspace-units.ts
-async function handle40(_name, args, _deps) {
+async function handle41(_name, args, _deps) {
   if (typeof args.project_id !== "string" || !args.project_id) {
     return { isError: true, content: [{ type: "text", text: "project_id is required (from list_workspace_projects)." }] };
   }
@@ -3368,7 +3691,7 @@ async function handle40(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/list-canvas-models.ts
-async function handle41(_name, args, _deps) {
+async function handle42(_name, args, _deps) {
   const kind = typeof args.kind === "string" ? args.kind : "";
   const result = await callCanvasApi("GET", "/api/model-catalog");
   if (result.isError) return result;
@@ -3408,14 +3731,14 @@ async function handle41(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/media/get-account-quota.ts
-async function handle42(_name, _args, _deps) {
+async function handle43(_name, _args, _deps) {
   const result = await callCanvasApi("GET", "/api/library/info");
   if (result.isError) return result;
   return result;
 }
 
 // server/src/protocol/tools/projects/share-canvas.ts
-async function handle43(_name, args, _deps) {
+async function handle44(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3428,7 +3751,7 @@ async function handle43(_name, args, _deps) {
 }
 
 // server/src/protocol/tools/projects/get-sync-status.ts
-async function handle44(_name, args, _deps) {
+async function handle45(_name, args, _deps) {
   if (typeof args.canvas_id !== "string" || !args.canvas_id) {
     return { isError: true, content: [{ type: "text", text: "canvas_id is required." }] };
   }
@@ -3438,61 +3761,82 @@ async function handle44(_name, args, _deps) {
 // server/src/protocol/tools/registry.ts
 var TOOL_HANDLERS = {
   // 项目
-  list_canvas_projects: handle30,
-  share_canvas: handle43,
-  get_sync_status: handle44,
-  get_canvas_project: handle29,
-  create_canvas_project: handle27,
-  delete_canvas_project: handle28,
+  list_canvas_projects: handle31,
+  share_canvas: handle44,
+  get_sync_status: handle45,
+  get_canvas_project: handle30,
+  create_canvas_project: handle28,
+  delete_canvas_project: handle29,
   // 节点
-  add_node: handle13,
-  update_node: handle18,
-  delete_node: handle14,
-  duplicate_node: handle15,
-  list_node_types: handle17,
-  get_node_schema: handle16,
+  add_node: handle14,
+  update_node: handle19,
+  delete_node: handle15,
+  duplicate_node: handle16,
+  list_node_types: handle18,
+  get_node_schema: handle17,
   // 连线
-  connect_nodes: handle4,
-  delete_connection: handle5,
-  list_connections: handle6,
+  connect_nodes: handle5,
+  delete_connection: handle6,
+  list_connections: handle7,
   // 生成
-  run_generation: handle10,
-  run_nodes: handle11,
-  wait_for_task: handle12,
-  get_task: handle7,
-  list_assets: handle8,
-  cancel_task: handle9,
+  run_generation: handle11,
+  run_nodes: handle12,
+  wait_for_task: handle13,
+  get_task: handle8,
+  list_assets: handle9,
+  cancel_task: handle10,
   // 实时预览
-  focus_canvas_node: handle24,
-  click_canvas: handle19,
-  canvas_page_snapshot: handle20,
-  wait_for_ui: handle21,
-  scroll_canvas: handle22,
-  canvas_keyboard: handle23,
-  get_canvas_snapshot: handle26,
-  get_canvas_state: handle25,
-  list_canvas_models: handle41,
-  get_account_quota: handle42,
+  focus_canvas_node: handle25,
+  click_canvas: handle20,
+  canvas_page_snapshot: handle21,
+  wait_for_ui: handle22,
+  scroll_canvas: handle23,
+  canvas_keyboard: handle24,
+  get_canvas_snapshot: handle27,
+  get_canvas_state: handle26,
+  list_canvas_models: handle42,
+  get_account_quota: handle43,
   // 编排
   apply_workflow: handle2,
-  export_workflow: handle3,
+  build_drama_workflow: handle3,
+  export_workflow: handle4,
   apply_operations: handle,
   // 技能库
-  list_skills: handle35,
-  get_skill: handle31,
-  list_skill_files: handle33,
-  read_skill_file: handle36,
-  search_skill_files: handle37,
-  list_added_skills: handle32,
-  set_skill_added: handle38,
-  list_skill_presets: handle34,
+  list_skills: handle36,
+  get_skill: handle32,
+  list_skill_files: handle34,
+  read_skill_file: handle37,
+  search_skill_files: handle38,
+  list_added_skills: handle33,
+  set_skill_added: handle39,
+  list_skill_presets: handle35,
   // 工作区
-  list_workspace_projects: handle39,
-  list_workspace_units: handle40
+  list_workspace_projects: handle40,
+  list_workspace_units: handle41
 };
 var TOOL_NAMES = Object.keys(TOOL_HANDLERS);
 
 // server/src/protocol/mcp-protocol-server.ts
+function compactSchemaNode(node) {
+  if (Array.isArray(node)) return node.map(compactSchemaNode);
+  if (!node || typeof node !== "object") return node;
+  const out = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === "description") continue;
+    out[key] = compactSchemaNode(value);
+  }
+  return out;
+}
+function compactToolForList(tool) {
+  const description = String(tool?.description ?? "");
+  const first = description.split(/(?<=[.!?。！？])\s/)[0] ?? description;
+  const short = first.length > 72 ? `${first.slice(0, 71)}…` : first;
+  return {
+    name: tool.name,
+    description: short,
+    ...tool.inputSchema ? { inputSchema: compactSchemaNode(tool.inputSchema) } : {}
+  };
+}
 async function handleMcpToolCall(name, args, hooks = {}) {
   const handler = TOOL_HANDLERS[name];
   if (!handler) return errorResult(`Unknown tool: ${name}`);
@@ -3545,7 +3889,7 @@ function handleMcpRequest(req, res) {
     }
     if (method === "tools/list") {
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } }));
+      res.end(JSON.stringify({ jsonrpc: "2.0", id, result: { tools: MCP_TOOLS.map(compactToolForList) } }));
       return;
     }
     if (method === "tools/call") {
@@ -4576,6 +4920,8 @@ function enqueueMediaJob(input) {
       prompt: input.prompt,
       model: input.model,
       ...input.size ? { size: input.size } : {},
+      ...input.aspectRatio ? { aspectRatio: input.aspectRatio } : {},
+      ...input.resolution ? { resolution: input.resolution } : {},
       ...input.seconds ? { seconds: input.seconds } : {},
       createdAt: Date.now(),
       assigned: false,
@@ -4595,6 +4941,8 @@ function takeMediaJob() {
       prompt: job.prompt,
       model: job.model,
       ...job.size ? { size: job.size } : {},
+      ...job.aspectRatio ? { aspectRatio: job.aspectRatio } : {},
+      ...job.resolution ? { resolution: job.resolution } : {},
       ...job.seconds ? { seconds: job.seconds } : {},
       createdAt: job.createdAt
     };
@@ -4974,12 +5322,19 @@ function bridgeServeMedia(req, res, pathname) {
       });
       return;
     }
+    const firstString = (...values) => values.find((value) => typeof value === "string" && value.trim().length > 0)?.trim();
+    const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
+    const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : void 0);
+    const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
+    const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
     return enqueueMediaJob({
       kind,
       prompt,
       model,
-      ...typeof body?.size === "string" ? { size: body.size } : {},
-      ...Number.isFinite(body?.seconds) ? { seconds: Number(body.seconds) } : {}
+      ...requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {},
+      ...requestRatio ? { aspectRatio: requestRatio } : {},
+      ...requestResolution ? { resolution: requestResolution } : {},
+      ...Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}
     }).then(({ url }) => {
       bridgeJson(res, 200, { created: Math.floor(Date.now() / 1e3), data: [{ url }] });
     }).catch((error) => {
@@ -5192,6 +5547,19 @@ function serveBridge(req, res, pathname, pinOrigin) {
     void readJsonBody(req).then((body) => bridgeAdminChannelModels("PATCH", channelId, modelId, body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
     return true;
   }
+  if (req.method === "GET" && pathname === "/bridge/admin/logical-models") {
+    void rawCanvasApi("GET", "/api/admin/logical-models").then((result) => bridgeWriteResult(res, result));
+    return true;
+  }
+  if (req.method === "POST" && pathname === "/bridge/admin/logical-models") {
+    void readJsonBody(req).then((body) => rawCanvasApi("POST", "/api/admin/logical-models", body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    return true;
+  }
+  const logicalModelMatch = pathname.match(/^\/bridge\/admin\/logical-models\/([^/]+)$/);
+  if (logicalModelMatch && req.method === "PATCH") {
+    void readJsonBody(req).then((body) => rawCanvasApi("PATCH", `/api/admin/logical-models/${logicalModelMatch[1]}`, body)).then((result) => bridgeWriteResult(res, result)).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    return true;
+  }
   if (req.method === "GET" && pathname === "/bridge/canvas/model-catalog") {
     void readCanvasModelCatalog().then((result) => {
       if (result.status !== 200) {
@@ -5289,8 +5657,13 @@ var SCRIPT = `(function () {
   var dockEl = null;
   var dockText = null;
   var dockSteps = null;
+  var dockTitle = null;
   var dockFollow = true;
   var dockCollapsed = false;
+  // 用户在底部 dock 上点了「接管」：暂停智能体控制、把页面交还给人；再点一次交还控制。
+  var userTakeover = false;
+  // 用户点了「终止任务」：本页停止执行并隐藏 dock，直到收到新的控制指令。
+  var stoppedByUser = false;
   var lastClickAt = 0;
   var stepCount = 0;
   // 活动栏内嵌：画布在 /__canvas/open 外壳页里，外壳页又在宿主的活动栏 iframe 里（三层）；
@@ -5319,7 +5692,7 @@ var SCRIPT = `(function () {
   }
 
   function elementLabelOf(node) {
-    var text = (node.innerText || "").trim();
+    var text = (node.textContent || "").trim();
     if (text) return text.replace(/s+/g, " ").slice(0, 80);
     var attr = node.getAttribute("aria-label") || node.getAttribute("title") || node.getAttribute("alt") || node.getAttribute("placeholder") || "";
     return String(attr).trim().slice(0, 80);
@@ -5370,10 +5743,13 @@ var SCRIPT = `(function () {
   }
 
   function waitCondition(command) {
-    var nodes = document.querySelectorAll('button, [role="button"], a, [role="tab"], [role="menuitem"], li, span, div');
+    // 之前这里每次轮询（150ms）都先做一次全页 querySelectorAll(div, span, ...)，
+    // 哪怕调用方给的是 ref/selector；大画布上一次就要几十毫秒，轮询一开宿主就卡住。
+    // 现在只在真的需要按文本猜时才查，并且 findByText 本身已换成不触发布局的文本读取。
     var found = null;
     if (command.ref) {
       found = snapshotNodes[command.ref] || null;
+      if (found && !document.body.contains(found)) found = null;
     } else if (command.selector) {
       try { found = document.querySelector(String(command.selector)); } catch (e) { found = null; }
     } else if (command.text) {
@@ -5534,7 +5910,7 @@ var SCRIPT = `(function () {
       if (dockFollow) {
         event.preventDefault();
         event.stopPropagation();
-        hud("影策智能体正在操作；点底部「暂停」后可手动操作");
+        hud("影策智能体正在操作；点底部「接管」后可手动操作");
       }
     };
     ["pointerdown", "mousedown", "click", "dblclick", "contextmenu", "wheel", "touchstart"].forEach(function (name) {
@@ -5560,40 +5936,43 @@ var SCRIPT = `(function () {
     );
 
     dockEl = box(
-      "position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:none;" +
-        "align-items:center;gap:10px;max-width:min(560px,92vw);padding:7px 10px 7px 12px;border-radius:999px;" +
-        "background:rgba(17,20,28,.86);color:#fff;backdrop-filter:blur(14px);" +
-        "-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);" +
-        "box-shadow:0 12px 34px rgba(0,0,0,.42),0 0 0 1px rgba(34,211,238,.12) inset;" +
-        "font:12px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
+      "position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(6px);display:none;" +
+        "align-items:center;gap:12px;width:min(680px,calc(100vw - 32px));min-width:min(320px,calc(100vw - 32px));" +
+        "padding:10px 12px 10px 14px;border-radius:18px;" +
+        "background:#0b0d12;color:#f8fafc;" +
+        "border:1px solid rgba(255,255,255,.10);" +
+        "box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.5);" +
+        "font:12px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;" +
         "pointer-events:auto;user-select:none;transition:opacity .2s ease,transform .2s ease;opacity:0;"
     );
     dockEl.innerHTML =
-      '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#22d3ee;box-shadow:0 0 10px #22d3ee;flex:0 0 auto;"></span>' +
-      '<span style="font-weight:600;white-space:nowrap;">影策智能体</span>' +
-      '<span data-text style="color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;"></span>' +
-      '<span data-steps style="color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;"></span>' +
-      '<button data-follow type="button" style="cursor:pointer;border:1px solid rgba(34,211,238,.5);background:rgba(34,211,238,.16);color:#7dd3fc;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">跟随中</button>' +
-      '<button data-min type="button" style="cursor:pointer;border:none;background:rgba(255,255,255,.1);color:#e2e8f0;border-radius:999px;padding:2px 9px;font:11px/1.6 inherit;white-space:nowrap;">收起</button>';
+      '<span style="width:26px;height:26px;border-radius:9px;background:rgba(59,130,246,.18);display:grid;place-items:center;flex:0 0 auto;">' +
+        '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#60a5fa;box-shadow:0 0 10px #60a5fa;display:block;"></span>' +
+      '</span>' +
+      '<span style="display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:1px;">' +
+        '<span data-title style="font-weight:650;font-size:12.5px;white-space:nowrap;">正在控制</span>' +
+        '<span data-text style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11.5px;"></span>' +
+      '</span>' +
+      '<span data-steps style="color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px;flex:0 0 auto;"></span>' +
+      '<button data-takeover type="button" style="cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:#f8fafc;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">接管</button>' +
+      '<button data-stop type="button" style="cursor:pointer;border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.16);color:#fecaca;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">终止任务</button>';
     dockText = dockEl.querySelector("[data-text]");
     dockSteps = dockEl.querySelector("[data-steps]");
-    var followBtn = dockEl.querySelector("[data-follow]");
-    var minBtn = dockEl.querySelector("[data-min]");
-    if (followBtn) followBtn.addEventListener("click", function (e) {
+    dockTitle = dockEl.querySelector("[data-title]");
+    var takeoverBtn = dockEl.querySelector("[data-takeover]");
+    var stopBtn = dockEl.querySelector("[data-stop]");
+    if (takeoverBtn) takeoverBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      dockFollow = !dockFollow;
-      setInteractionLock(dockFollow && agentActive);
-      followBtn.textContent = dockFollow ? "跟随中" : "已暂停";
-      followBtn.style.borderColor = dockFollow ? "rgba(34,211,238,.5)" : "rgba(255,255,255,.25)";
-      followBtn.style.background = dockFollow ? "rgba(34,211,238,.16)" : "rgba(255,255,255,.08)";
-      followBtn.style.color = dockFollow ? "#7dd3fc" : "#cbd5e1";
+      if (!canControl()) {
+        postPolicyEnable();
+        return;
+      }
+      var nextMode = userTakeover ? "resume" : "takeover";
+      postAgentControl(nextMode);
     });
-    if (minBtn) minBtn.addEventListener("click", function (e) {
+    if (stopBtn) stopBtn.addEventListener("click", function (e) {
       e.stopPropagation();
-      dockCollapsed = !dockCollapsed;
-      if (dockText) dockText.style.display = dockCollapsed ? "none" : "";
-      if (dockSteps) dockSteps.style.display = dockCollapsed ? "none" : "";
-      minBtn.textContent = dockCollapsed ? "展开" : "收起";
+      postAgentControl("stop");
     });
     shadow.appendChild(surfaceEl);
     shadow.appendChild(rippleLayer);
@@ -5605,9 +5984,129 @@ var SCRIPT = `(function () {
     watchUserInput();
   }
 
+  function postAgentControl(action) {
+    try {
+      fetch("/__canvas/agent/control", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: action }),
+      }).catch(function () {});
+    } catch (e) {}
+    applyControl(action === "takeover" ? "takeover" : action);
+  }
+
+  function postPolicyEnable() {
+    try {
+      fetch("/__canvas/agent/policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ controlTab: true, controlExternal: true }),
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          controlPolicy.controlTab = data.controlTab !== false;
+          controlPolicy.controlExternal = data.controlExternal !== false;
+          applyPolicyUi();
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
+  function applyControl(mode) {
+    if (mode === "stop") {
+      stoppedByUser = true;
+      agentActive = false;
+      dockFollow = false;
+      setInteractionLock(false);
+      if (dockEl) { dockEl.style.opacity = "0"; dockEl.style.display = "none"; }
+      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (surfaceBadge) { surfaceBadge.style.opacity = "0"; }
+      if (cursorEl) cursorEl.style.opacity = "0";
+      if (hudEl) hudEl.style.opacity = "0";
+      return;
+    }
+    if (mode === "takeover") {
+      userTakeover = true;
+      stoppedByUser = false;
+      dockFollow = false;
+      setInteractionLock(false);
+      if (dockTitle) dockTitle.textContent = "你已接管";
+      var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
+      if (takeBtn) {
+        takeBtn.textContent = "交还控制";
+        takeBtn.style.background = "rgba(96,165,250,.22)";
+        takeBtn.style.borderColor = "rgba(96,165,250,.55)";
+      }
+      return;
+    }
+    if (mode === "resume") {
+      userTakeover = false;
+      stoppedByUser = false;
+      dockFollow = true;
+      setInteractionLock(agentActive);
+      if (dockTitle) dockTitle.textContent = agentActive ? "正在控制" : "已接管画布";
+      var takeBtn2 = dockEl && dockEl.querySelector("[data-takeover]");
+      if (takeBtn2) {
+        takeBtn2.textContent = "接管";
+        takeBtn2.style.background = "rgba(255,255,255,.10)";
+        takeBtn2.style.borderColor = "rgba(255,255,255,.22)";
+      }
+      return;
+    }
+  }
+
+  /** 策略变化后的界面反应：开启显示 dock/待命光标；关闭不藏入口，留下可恢复的 dock。 */
+  function applyPolicyUi() {
+    mount();
+    var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
+    if (!canControl()) {
+      // 关闭操控后仍保留底部 dock，只是标题与按钮改成「已暂停 / 恢复操控」。
+      // 之前直接隐藏 dock 与光标，用户在页面里再也找不到恢复入口。
+      setInteractionLock(false);
+      resetTakeoverButton(takeBtn, "恢复操控", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
+      if (dockTitle) dockTitle.textContent = "智能体操控已暂停";
+      if (dockText) dockText.textContent = "已暂停。点右侧「恢复操控」或在影策侧栏重新开启。";
+      if (dockSteps) dockSteps.textContent = "";
+      if (dockEl) {
+        dockEl.style.display = "flex";
+        w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+      }
+      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+      if (surfaceBadge) surfaceBadge.style.opacity = "0";
+      if (cursorEl) cursorEl.style.opacity = "0";
+      return;
+    }
+    if (stoppedByUser) return;
+    // 策略恢复后恢复按钮与标题
+    if (takeBtn) {
+      if (userTakeover) resetTakeoverButton(takeBtn, "交还控制", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
+      else resetTakeoverButton(takeBtn, "接管", "rgba(255,255,255,.10)", "rgba(255,255,255,.22)");
+    }
+    setInteractionLock(dockFollow && agentActive);
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
+    if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0)) {
+      dockText.textContent = "等待智能体操作…";
+    }
+    if (dockEl && dockEl.style.display !== "flex") {
+      dockEl.style.display = "flex";
+      w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+    }
+    if (!agentActive) parkCursor();
+  }
+
+  function resetTakeoverButton(btn, text, bg, border) {
+    if (!btn) return;
+    btn.textContent = text;
+    btn.style.background = bg;
+    btn.style.borderColor = border;
+  }
+
   function markAgentActive() {
+    if (stoppedByUser) return;
     mount();
     agentActive = true;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
     setInteractionLock(dockFollow);
     if (!surfaceEl) return;
     surfaceEl.style.opacity = "1";
@@ -5645,6 +6144,7 @@ var SCRIPT = `(function () {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
           }
+          applyPolicyUi();
         })
         .catch(function () {});
     } catch (e) {}
@@ -5721,11 +6221,16 @@ var SCRIPT = `(function () {
       // 操控锁定（跟随中）时人类的移动不算「抢回控制」：光标继续保持可见并显示锁提示。
       if (dockFollow && agentActive) return;
       userActiveUntil = Date.now() + 1600;
-      if (cursorEl) cursorEl.style.opacity = "0";
-      if (idleTimer) clearTimeout(idleTimer);
+      if (cursorEl && cursorEl.style.opacity !== "0") cursorEl.style.opacity = "0";
+      if (idleTimer) return; // 已经在计时：指针已隐藏，不用每个 pointermove 重置定时器
       idleTimer = w.setTimeout(function () {
+        idleTimer = 0;
         if (!placed || !cursorEl) return;
-        if (Date.now() < userActiveUntil) return;
+        if (Date.now() < userActiveUntil) {
+          // 期间仍有移动，稍后再检查
+          idleTimer = w.setTimeout(function () { idleTimer = 0; if (placed && cursorEl && Date.now() >= userActiveUntil) cursorEl.style.opacity = "1"; }, Math.max(50, userActiveUntil - Date.now()));
+          return;
+        }
         cursorEl.style.opacity = "1";
       }, 1700);
     };
@@ -5777,6 +6282,7 @@ var SCRIPT = `(function () {
 
   function dockShow(text) {
     if (!dockEl) return;
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
     if (dockText) dockText.textContent = text;
     if (dockSteps) dockSteps.textContent = "";
     dockEl.style.display = "flex";
@@ -5819,12 +6325,18 @@ var SCRIPT = `(function () {
   }
 
   // 圈出被操作的那个节点：涟漪只说“在这里点了一下”，矩形只能说“我改的是这一块”。
+  function escapedAttr(value) {
+    try {
+      if (w.CSS && typeof w.CSS.escape === "function") return w.CSS.escape(String(value));
+    } catch (e) {}
+    return String(value).replace(/"/g, "");
+  }
+
   function flash(nodeId) {
     if (!rippleLayer || !nodeId) return;
-    var nodes = document.querySelectorAll("[data-node-id]");
-    for (var i = 0; i < nodes.length; i += 1) {
-      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
-      var rect = nodes[i].getBoundingClientRect();
+    var match = document.querySelectorAll('[data-node-id="' + escapedAttr(nodeId) + '"]');
+    for (var i = 0; i < match.length; i += 1) {
+      var rect = match[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       var ring = box(
         "position:absolute;left:0;top:0;border-radius:10px;opacity:.95;" +
@@ -5849,9 +6361,8 @@ var SCRIPT = `(function () {
   // 找不到就是没渲染（别的画布、或者还没挂载），交给调用方降级，绝不编一个位置。
   function pointFor(nodeId) {
     if (!nodeId) return null;
-    var nodes = document.querySelectorAll("[data-node-id]");
+    var nodes = document.querySelectorAll('[data-node-id="' + escapedAttr(nodeId) + '"]');
     for (var i = 0; i < nodes.length; i += 1) {
-      if (nodes[i].getAttribute("data-node-id") !== nodeId) continue;
       var rect = nodes[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       return {
@@ -5881,6 +6392,7 @@ var SCRIPT = `(function () {
 
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
+    if (!canControl()) return;
     mount();
     markAgentActive();
     var text = label(event);
@@ -5943,8 +6455,11 @@ var SCRIPT = `(function () {
     var best = null;
     for (var i = 0; i < nodes.length; i += 1) {
       var node = nodes[i];
+      // textContent 不触发 layout；innerText 会对每个候选元素强制回流，这是最贵的一步。
+      var rawText = node.textContent || "";
+      if (rawText.length > 160) rawText = "";
       var labels = [
-        (node.innerText || "").trim(),
+        rawText.trim(),
         (node.getAttribute && (node.getAttribute("aria-label") || "")).trim(),
         (node.getAttribute && (node.getAttribute("title") || "")).trim()
       ];
@@ -6112,7 +6627,12 @@ var SCRIPT = `(function () {
     return point.x > 40 && point.y > 40 && point.x < w.innerWidth - 40 && point.y < w.innerHeight - 40;
   }
 
-  function runFit() {
+  var lastFitAt = 0;
+  function runFit(force) {
+    // 智能体连续操作时每个事件都可能触发 fit，画布每次 fit 都会重排整张图——
+    // 1.2 秒内重复触发直接跳过，保证不把宿主 renderer 拖死。
+    if (!force && Date.now() - lastFitAt < 1200) return;
+    lastFitAt = Date.now();
     // 画布自带「适应画布」快捷键 Ctrl/Cmd+2：写完一批节点后如果视口还停在原处，
     // 用户会以为画布是空的/打不开。合成键盘事件触发，兜底点界面上的「适应画布」按钮。
     var sendKey = function (target, type, mod) {
@@ -6145,8 +6665,20 @@ var SCRIPT = `(function () {
 
   function runCommand(command, commandId) {
     if (!command || typeof command.type !== "string") return;
+    if (command.type === "control") {
+      applyControl(command.mode);
+      return;
+    }
+    if (command.type === "policy") {
+      if (typeof command.controlTab === "boolean") controlPolicy.controlTab = command.controlTab;
+      if (typeof command.controlExternal === "boolean") controlPolicy.controlExternal = command.controlExternal;
+      applyPolicyUi();
+      return;
+    }
+    if (stoppedByUser) return;
+    if (!canControl()) return;
     if (command.type === "click" && Date.now() - lastClickAt < 500) return;
-    if ((command.type === "click" || command.type === "focus") && !canControl()) return;
+    if (userTakeover && (command.type === "click" || command.type === "focus" || command.type === "scroll")) return;
     markAgentActive();
     if (command.type === "toast") {
       mount();
@@ -6156,7 +6688,7 @@ var SCRIPT = `(function () {
 
     if (command.type === "fit") {
       if (!canControl()) return;
-      runFit();
+      runFit(true);
       postResult(commandId, { ok: true });
       return;
     }
@@ -6180,7 +6712,7 @@ var SCRIPT = `(function () {
           postResult(commandId, { ok: true, matched: check.matched, satisfied: false, timeout: true });
           return;
         }
-        w.setTimeout(pollWait, 150);
+        w.setTimeout(pollWait, 250);
       };
       pollWait();
       return;
@@ -6321,7 +6853,7 @@ var SCRIPT = `(function () {
       return;
     }
     refreshPolicy();
-    setInterval(refreshPolicy, 2000);
+    setInterval(refreshPolicy, 15000);
     var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
@@ -6433,12 +6965,24 @@ var SCRIPT = `(function () {
     compactMarks = keep;
   }
 
+  var compactRunning = false;
+  var compactPending = false;
   function scheduleCompact() {
-    if (compactTimer) clearTimeout(compactTimer);
+    if (!w.innerWidth || w.innerWidth >= 1000) {
+      if (compactMarks.length) relaxCompact();
+      return;
+    }
+    compactPending = true;
+    // 连续 DOM 变更时不要每次 clearTimeout/setTimeout：只保留一个定时器，
+    // 跑完如果期间又有变更再排下一次。旧写法在流式输出期间每秒上百次 timer 重排。
+    if (compactTimer || compactRunning) return;
     compactTimer = w.setTimeout(function () {
       compactTimer = 0;
-      compactHeader();
-    }, 180);
+      compactPending = false;
+      compactRunning = true;
+      try { compactHeader(); } finally { compactRunning = false; }
+      if (compactPending) scheduleCompact();
+    }, 250);
   }
 
   function boot() {
@@ -6783,6 +7327,19 @@ function servePreparation(req, res) {
     }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
     return;
   }
+  if (req.url === "/__canvas/agent/control" && req.method === "POST") {
+    void readJsonBody2(req).then((body) => {
+      const action = String(body?.action || "");
+      const mode = action === "stop" ? "stop" : action === "resume" ? "resume" : action === "takeover" ? "takeover" : "";
+      if (!mode) {
+        sendJson(res, { ok: false, code: "invalid-action" }, 400);
+        return;
+      }
+      publishCanvasCommand({ type: "control", mode });
+      sendJson(res, { ok: true, mode });
+    }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+    return;
+  }
   if (req.url === "/__canvas/agent/policy") {
     if (req.method === "GET") {
       sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
@@ -6794,6 +7351,7 @@ function servePreparation(req, res) {
         if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
         if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
         const saved = saveAgentPolicy(next);
+        publishCanvasCommand({ type: "policy", controlTab: saved.controlTab, controlExternal: saved.controlExternal });
         sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
       }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
       return;
@@ -7196,8 +7754,8 @@ function redirectToPinnedOrigin(req, res) {
   res.end();
 }
 async function verifyCapturedSession(token) {
-  if (!goPort) return;
-  await new Promise((resolve) => {
+  if (!goPort) return false;
+  return await new Promise((resolve) => {
     const req = http4.request(
       {
         hostname: "127.0.0.1",
@@ -7214,15 +7772,17 @@ async function verifyCapturedSession(token) {
             setSessionToken(null);
             saveSession(null);
             console.log("[open-ai-canvas] Captured session rejected by this canvas; dropped");
+            resolve(false);
+            return;
           }
         }
-        resolve();
+        resolve(res.statusCode === 200);
       }
     );
-    req.on("error", () => resolve());
+    req.on("error", () => resolve(false));
     req.on("timeout", () => {
       req.destroy();
-      resolve();
+      resolve(false);
     });
     req.end();
   });
@@ -7261,6 +7821,19 @@ function startProxy() {
       res.writeHead(405, { Allow: "POST", "Content-Type": "text/plain; charset=utf-8" });
       res.end("Method Not Allowed");
       return;
+    }
+    {
+      const cookieHeader = String(req.headers.cookie || "");
+      const match = cookieHeader.match(/open_ai_canvas_session=([^;]+)/);
+      const candidate = match?.[1];
+      if (candidate && candidate !== currentSessionToken()) {
+        void verifyCapturedSession(candidate).then((valid) => {
+          if (valid) {
+            setSessionToken(candidate);
+            saveSession(candidate);
+          }
+        });
+      }
     }
     if (!isApiPath(pathname) && serveWebAsset(req, res, pathname)) return;
     const proxyReq = http4.request(

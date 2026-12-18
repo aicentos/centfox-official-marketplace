@@ -42,7 +42,7 @@ export function CanvasCapabilitiesPanel({
 		<div className="flex flex-col gap-5">
 			<section>
 				<SectionHeading title={t("features.title")} hint={t("features.count", { enabled: featureItems.length - featureOff.length, total: featureItems.length })} />
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					{state.featuresError === "pending" ? (
 						<SettingRow title={t("features.loading")} />
 					) : state.featuresError === "loginRequired" ? (
@@ -74,7 +74,7 @@ export function CanvasCapabilitiesPanel({
 
 			<section>
 				<SectionHeading title={t("tools.title")} status={tools && tools.length > 0 ? t("tools.count", { count: tools.length }) : t("tools.loading")} />
-				<div className="overflow-hidden rounded-xl bg-card divide-y divide-border/60">
+				<div className="canvas-glass-card overflow-hidden rounded-2xl">
 					{ordered.length ? (
 						ordered.map(([group, entry]) => (
 							<SettingRow

@@ -47,7 +47,7 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 			: null;
 
 		return (
-			<div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+			<div className="canvas-glass-scope flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
 				<p className="text-[13px] text-muted-foreground">
 					{preparing ? (state.detail ?? t("tab.preparing")) : t("tab.notRunning")}
 				</p>

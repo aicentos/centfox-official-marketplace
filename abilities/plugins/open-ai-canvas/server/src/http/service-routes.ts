@@ -330,6 +330,24 @@ export function servePreparation(req, res) {
     return;
   }
 
+  // 底部 dock 的「接管 / 交还控制 / 终止任务」：同一个页面的按钮要影响所有页面（活动栏 tab
+  // 与外部浏览器看的是同一份事件流），所以在这里广播 control 指令而不是只改本页状态。
+  if (req.url === "/__canvas/agent/control" && req.method === "POST") {
+    void readJsonBody(req)
+      .then((body: any) => {
+        const action = String(body?.action || "");
+        const mode = action === "stop" ? "stop" : action === "resume" ? "resume" : action === "takeover" ? "takeover" : "";
+        if (!mode) {
+          sendJson(res, { ok: false, code: "invalid-action" }, 400);
+          return;
+        }
+        publishCanvasCommand({ type: "control", mode } as any);
+        sendJson(res, { ok: true, mode });
+      })
+      .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
+    return;
+  }
+
   if (req.url === "/__canvas/agent/policy") {
     if (req.method === "GET") {
       sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
@@ -342,6 +360,9 @@ export function servePreparation(req, res) {
           if (typeof body?.controlTab === "boolean") next.controlTab = body.controlTab;
           if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
           const saved = saveAgentPolicy(next);
+          // 策略变了立刻广播给所有已打开的页面：底部 dock 与「同时操控」开关要即时生效，
+          // 不能等页面各自轮询（旧实现 2 秒一次 fetch，还经常因为缓存看起来"没生效"）。
+          publishCanvasCommand({ type: "policy", controlTab: saved.controlTab, controlExternal: saved.controlExternal });
           sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
         })
         .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));

@@ -447,12 +447,21 @@ export function bridgeServeMedia(req, res, pathname) {
         });
         return;
       }
+      // 画布/OpenAI 风格的字段名不统一：size/aspect_ratio/aspectRatio 都可能出现。
+      const firstString = (...values: unknown[]) =>
+        values.find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim();
+      const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
+      const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : undefined);
+      const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
+      const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
       return enqueueMediaJob({
         kind,
         prompt,
         model,
-        ...(typeof body?.size === "string" ? { size: body.size } : {}),
-        ...(Number.isFinite(body?.seconds) ? { seconds: Number(body.seconds) } : {}),
+        ...(requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {}),
+        ...(requestRatio ? { aspectRatio: requestRatio } : {}),
+        ...(requestResolution ? { resolution: requestResolution } : {}),
+        ...(Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}),
       })
         .then(({ url }) => {
           bridgeJson(res, 200, { created: Math.floor(Date.now() / 1000), data: [{ url }] });
@@ -738,6 +747,29 @@ export function serveBridge(req, res, pathname, pinOrigin) {
       .catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
     return true;
   }
+  // 前台模型（逻辑模型）：画布前台只列 /api/admin/logical-models 里登记的模型，
+  // 后台渠道模型即便可用、创作目录里有，也不会出现在前台模型列表里。所以同步渠道后
+  // 还要为可用渠道模型补一条前台模型（route 指回该 channelModelId）。
+  if (req.method === "GET" && pathname === "/bridge/admin/logical-models") {
+    void rawCanvasApi("GET", "/api/admin/logical-models").then((result) => bridgeWriteResult(res, result));
+    return true;
+  }
+  if (req.method === "POST" && pathname === "/bridge/admin/logical-models") {
+    void readJsonBody(req)
+      .then((body) => rawCanvasApi("POST", "/api/admin/logical-models", body))
+      .then((result) => bridgeWriteResult(res, result))
+      .catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    return true;
+  }
+  const logicalModelMatch = pathname.match(/^\/bridge\/admin\/logical-models\/([^/]+)$/);
+  if (logicalModelMatch && req.method === "PATCH") {
+    void readJsonBody(req)
+      .then((body) => rawCanvasApi("PATCH", `/api/admin/logical-models/${logicalModelMatch[1]}`, body))
+      .then((result) => bridgeWriteResult(res, result))
+      .catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
+    return true;
+  }
+
   if (req.method === "GET" && pathname === "/bridge/canvas/model-catalog") {
     void readCanvasModelCatalog().then((result) => {
       if (result.status !== 200) {

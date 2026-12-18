@@ -6,6 +6,7 @@
 import { applyCanvasOperations, errorResult, fetchCanvasDocument, jsonResult, withCanvasUrl, canvasGraphOf, compileWorkflow, setLastWorkflow, publishCanvasCommand } from "../shared/deps.ts";
 import type { ToolDeps } from "../shared/deps.ts";
 import type { ToolResult } from "../shared/deps.ts";
+import { attachLogicalModel, resolveNodeModel } from "../shared/canvas-model-selection.ts";
 
 export async function handle(_name: string, args: any, deps: ToolDeps): Promise<ToolResult> {
   // 先读当前图：幂等（按 __key）与连线去重都依赖它。读不到就直报错——
@@ -14,6 +15,37 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
   if (doc.isError) return doc;
   const { graph: payload } = canvasGraphOf(doc);
   const existing = { nodes: payload.nodes || [], connections: payload.connections || [] };
+
+  // 媒体节点（image/video/audio）在落地前自动带上模型选择：画布只在节点 metadata 有
+  // channelId/channelModelKey（或 logicalModelId）时才认这个节点的模型；不带的话节点
+  // 看似建好了，生成时必然报"缺少模型选择"。优先用节点自带的，否则按能力挑一个可用模型。
+  const workflowNodes = Array.isArray(args.workflow?.nodes) ? args.workflow.nodes : [];
+  const autoSelected = [];
+  for (const node of workflowNodes) {
+    const kind = node?.type === "image" ? "image" : node?.type === "video" ? "video" : node?.type === "audio" ? "audio" : "";
+    if (!kind) continue;
+    const md = node.metadata && typeof node.metadata === "object" ? node.metadata : {};
+    if ((md.channelId && md.channelModelKey) || md.logicalModelId) continue;
+    const preferred = typeof md.model === "string" ? md.model : undefined;
+    const resolved = await resolveNodeModel(kind, preferred);
+    if (!resolved.model) continue;
+    const attached = await attachLogicalModel(kind, {
+      channelId: resolved.model.channelId,
+      channelModelKey: resolved.model.channelModelKey,
+    }).catch(() => ({}) as { logicalModelId?: string });
+    node.metadata = {
+      ...md,
+      channelId: resolved.model.channelId,
+      channelModelKey: resolved.model.channelModelKey,
+      ...(attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}),
+    };
+    autoSelected.push({
+      key: node.key,
+      channelId: resolved.model.channelId,
+      modelKey: resolved.model.channelModelKey,
+      ...(attached.logicalModelId ? { logicalModelId: attached.logicalModelId } : {}),
+    });
+  }
 
   let compiled;
   try {
@@ -42,8 +74,10 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
   publishCanvasCommand({ type: "fit", canvasId: args.canvas_id });
 
   // 生成需要显式开启：一句「搭 20 镜分镜」不该把 20 次付费生成打出去。
+  const mediaKindOf = (node: any) =>
+    ["image", "video", "audio"].includes(node?.type) ? node.type : undefined;
   const runTargets = args.run
-    ? (args.workflow.nodes ?? []).filter((node) => node?.run === true)
+    ? (args.workflow.nodes ?? []).filter((node) => node?.run === true || (mediaKindOf(node) && node?.run !== false))
     : [];
   const results = [];
   for (const node of runTargets) {
@@ -79,6 +113,7 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
       operations: compiled.operations.length,
       mapping: compiled.mapping,
       depth: compiled.depth,
+      ...(autoSelected.length > 0 && { auto_model_selection: autoSelected }),
       ...(results.length > 0 && { generations: results }),
     }),
     args.canvas_id,

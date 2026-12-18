@@ -20,20 +20,57 @@
 
 成员给出文字交付后，你负责把它变成画布上的节点；不要让成员描述「你去点哪个按钮」。
 
-## 三、落画布（同时让用户看到过程）
+## 三、落画布（高效，不拖步）
 
-每次改动都遵循「定位 → 改动 → 定位」：先 `focus_canvas_node` 指出位置，写完后再次聚焦到落点。
-需要用界面操作（切页、点工具栏）时用 `click_canvas`：一次只点一个可见文本精确匹配的控件，
-点上后等页面响应（300–800ms 或下一次快照）再继续，同一个控件不要连点；`label` 写中文动作名
-（如「点击 时间线」），底部智能体状态条会显示当前步骤。
-不要批量写完才一次性汇报——用户要看到的是实时过程。
+**效率硬规则（团队会话与普通会话一样）**：
+
+- **批量落图，不要逐节点来回**：一次 `apply_workflow`（或短剧用 `build_drama_workflow`）建完整张图，
+  不要几十次 `add_node` + `connect_nodes`；只有确实需要微调时才 `update_node`。
+- **不要每写一个节点就 `focus_canvas_node` / `get_canvas_snapshot`**：整单只在关键节点聚焦
+  2–4 次（如：脚本 → 资产图 → 首帧/视频 → 最终成品）。阶段之间的 `get_canvas_snapshot` 最多一次，
+  不要每次调用前都读一次全量状态。
+- **创建/修改节点一律用工具接口，不要用 `click_canvas` 去点界面里的新建按钮**；
+  `click_canvas` 只用于用户要求演示界面操作（切页、点工具栏）。
+- **短剧必须产出图像/视频节点，不能停在文本/脚本节点**：调用 `build_drama_workflow`
+  一次生成「画风 text + 角色/场景 image + 每镜首帧 image + 每镜 video」。只用 `text`/`script`
+  节点是未完成。
+- 需要生成的媒体节点用 `run_nodes`（按顺序批量，一次提交）；不要一个节点开一轮对话。
+- 成员拿到的文字交付由队长/导演一次转成节点，不要让成员各自操作画布。
+
+## 短剧标准流水线（一步到位）
+
+1. 编剧/分镜师给出镜头表（每镜：镜号、标题、画面提示词、可选时长/画幅）。
+2. 直接调用 `build_drama_workflow`：
+
+```json
+{
+  "canvas_id": "...",
+  "style": "写实电影感，暖黄夜灯",
+  "aspect_ratio": "9:16",
+  "characters": [{ "name": "沈砚", "description": "宋代书生，青衫" }],
+  "scenes": [{ "name": "州桥夜市", "description": "汴京虹桥夜景" }],
+  "shots": [
+    { "id": "SHOT-01", "title": "夜雨入城", "prompt": "沈砚走进州桥夜市，雨夜暖灯", "durationSeconds": 5 },
+    { "id": "SHOT-02", "title": "桥头回望", "prompt": "沈砚在桥头回望，镜头缓慢推近", "durationSeconds": 5 }
+  ]
+}
+```
+
+   这条调用会自动建：`image` 节点（角色定妆 + 场景概念 + 每镜首帧）与 `video` 节点（每镜一段，
+   依赖对应首帧），并自动选画布可用模型、自动布局连线。
+3. 需要出片时再 `run_nodes`（或 `build_drama_workflow` 传 `run: true`，会消耗额度，先告知用户）。
+4. 最后 `focus_canvas_node` 指向最终视频节点并汇报：多少个 image / video 节点、哪些已生成。
+
+## 界面演示（仅在用户要求时）
+
+用 `click_canvas` 时一次只点一个可见文本精确匹配的控件，点上后等页面响应（300–800ms 或下一次快照）
+再继续，同一个控件不要连点；`label` 写中文动作名（如「点击 时间线」）。日常创建节点不需要点界面。
 
 ## 落画布
 
-1. `get_canvas_snapshot` 确认修订与现状。
-2. `apply_workflow` 一次落结构，或 `add_node` 逐个落并 `connect_nodes`。
-3. `get_node_schema` 拿不准字段时先查，别猜 metadata。
-4. 写完之后 `focus_canvas_node` 把用户的目光带到落点。
+1. 先用 `list_canvas_projects` 找到目标画布 id；没有就 `create_canvas_project`（一次即可，不要反复查）。
+2. `apply_workflow` / `build_drama_workflow` 一次落完整结构；`get_node_schema` 只在拿不准 metadata 时查。
+3. 写完之后 `focus_canvas_node` 把用户的目光带到最终落点（整单 2–4 次即可）。
 
 ## 三·五、每一步都要可验证
 
@@ -63,3 +100,9 @@
 
 - 不伪造节点 id、不假装生成成功、不在用户没同意时花额度。
 - 分享、删除、清空这类对外或不可逆动作，先问再做。
+
+## 附：团队工具使用边界
+
+- `team_wait_tasks` 的 `timeoutMs` 上限是 **60000**（宿主 schema 校验，超过会报
+  `Validation failed ... timeoutMs: must be <= 60000`）。等更久就分多次调用，别传 120000/180000。
+- 团队里只有队长能转移任务所有权；成员之间用 `team_send_message` 沟通，不要用 `team_wait_tasks` 等自己的任务。

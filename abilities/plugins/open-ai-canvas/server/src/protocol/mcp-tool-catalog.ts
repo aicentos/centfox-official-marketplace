@@ -52,7 +52,7 @@ export const MCP_TOOLS = [
   // --- 节点操作 ---
   {
     name: "add_node",
-    description: "Add a node. Call get_node_schema first to know its metadata fields.",
+    description: "Add a node. Call get_node_schema first for its metadata fields.",
     inputSchema: {
       type: "object",
       properties: {
@@ -159,7 +159,7 @@ export const MCP_TOOLS = [
   // --- 生成与资源 ---
   {
     name: "run_generation",
-    description: "Generate on one node. Text nodes are written instead (free); everything else costs quota.",
+    description: "Generate one node. Auto-selects a canvas model when the node has none. Text nodes are written free; media spends quota.",
     inputSchema: {
       type: "object",
       properties: {
@@ -184,7 +184,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "get_canvas_state",
-    description: "Get the full canvas state: revision, nodes, and connections. Use before write operations for conflict detection.",
+    description: "Full canvas state: revision, nodes, connections.",
     inputSchema: {
       type: "object",
       properties: {
@@ -196,7 +196,7 @@ export const MCP_TOOLS = [
   // --- 实时预览与自动化 ---
   {
     name: "focus_canvas_node",
-    description: "Move the on-screen cursor to a node and outline it. Returns viewers (0 = no page open).",
+    description: "Move the cursor to a node and outline it. Returns viewers (0 = no page open).",
     inputSchema: {
       type: "object",
       properties: {
@@ -210,7 +210,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "click_canvas",
-    description: "Click inside the open canvas page (selector / visible text / x,y) and show an accurate cursor. Prefer one click per UI step: after clicking wait for the page to react before the next click, and never repeat the same click rapidly. Pass a short Chinese label (e.g. 点击 时间线) so the on-screen dock reads naturally. Canvas page only.",
+    description: "Click inside the open canvas page (selector, visible text, or x,y) with cursor feedback.",
     inputSchema: {
       type: "object",
       properties: {
@@ -308,7 +308,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "run_nodes",
-    description: "Run several nodes in order. Failures don't stop the rest unless stop_on_error.",
+    description: "Run several nodes in order; failures do not stop the rest unless stop_on_error.",
     inputSchema: {
       type: "object",
       properties: {
@@ -323,7 +323,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "wait_for_task",
-    description: "Block until a task finishes (after a generation timeout).",
+    description: "Block until a task finishes; use after a generation timeout.",
     inputSchema: {
       type: "object",
       properties: {
@@ -337,7 +337,7 @@ export const MCP_TOOLS = [
   // --- 批量操作 ---
   {
     name: "apply_operations",
-    description: "Raw batch of canvas operations — escape hatch.",
+    description: "Raw batch of canvas operations.",
     inputSchema: {
       type: "object",
       properties: {
@@ -355,7 +355,7 @@ export const MCP_TOOLS = [
   // --- 声明式编排---
   {
     name: "apply_workflow",
-    description: "Apply a whole graph in one request: nodes+edges, auto-laid out, idempotent by key. Generates only when run=true.",
+    description: "Apply nodes+edges in one request (auto layout, idempotent by key). Media nodes auto-pick a model; run=true generates them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -376,8 +376,38 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: "build_drama_workflow",
+    description: "Build a complete short-drama workflow in one call: style text, character/scene image assets, one image node and one video node per shot, all connected and auto-selected to available models. Use this instead of writing only text/script nodes for drama production.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvas_id: { type: "string", description: "Canvas project ID" },
+        style: { type: "string", description: "Visual style and global art direction text" },
+        aspect_ratio: { type: "string", description: "Default aspect ratio (default 9:16)" },
+        duration_seconds: { type: "number", description: "Default video duration per shot (default 5)" },
+        characters: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one character image node each",
+          items: { type: "object" },
+        },
+        scenes: {
+          type: "array",
+          description: "[{name, description?, prompt?}] → one scene concept image node each",
+          items: { type: "object" },
+        },
+        shots: {
+          type: "array",
+          description: "[{id?, title?, prompt, imagePrompt?, videoPrompt?, durationSeconds?, aspectRatio?}] → one image + one video node each",
+          items: { type: "object" },
+        },
+        run: { type: "boolean", description: "true also submits all media nodes for generation (costs quota)" },
+      },
+      required: ["canvas_id", "shots"],
+    },
+  },
+  {
     name: "export_workflow",
-    description: "Read a canvas back as an apply_workflow payload (reuse as template).",
+    description: "Read a canvas back as an apply_workflow payload.",
     inputSchema: {
       type: "object",
       properties: {
@@ -389,7 +419,7 @@ export const MCP_TOOLS = [
   // --- 媒体与额度（画布自己的目录与账户读数）---
   {
     name: "list_canvas_models",
-    description: "Models the canvas itself can run (kind/operations/available). A model missing here cannot be used by run_generation.",
+    description: "Models the canvas itself can run (kind/operations/available).",
     inputSchema: {
       type: "object",
       properties: { kind: { type: "string", description: "Filter: image / video / text / audio" } },
@@ -397,12 +427,12 @@ export const MCP_TOOLS = [
   },
   {
     name: "get_account_quota",
-    description: "Canvas account quota and plan readout. Read-only; call it before spending on generation.",
+    description: "Canvas account quota/plan readout. Read-only.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "cancel_task",
-    description: "Cancel a running canvas task. Cheaper than waiting when the result is no longer wanted.",
+    description: "Cancel a running canvas task.",
     inputSchema: {
       type: "object",
       properties: { task_id: { type: "string", description: "Task id from run_generation" } },
@@ -411,7 +441,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "get_sync_status",
-    description: "Canvas sync status for one canvas: is what you read the same revision the backend holds.",
+    description: "Canvas sync status for one canvas.",
     inputSchema: {
       type: "object",
       properties: { canvas_id: { type: "string", description: "Canvas project ID" } },
@@ -420,7 +450,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "share_canvas",
-    description: "Create a share link for a canvas, or revoke it with revoke=true. Sharing is an external action — confirm with the user first.",
+    description: "Create or revoke a canvas share link. External action — confirm with the user first.",
     inputSchema: {
       type: "object",
       properties: {
@@ -433,7 +463,7 @@ export const MCP_TOOLS = [
   },
   {
     name: "list_workspace_units",
-    description: "Units (episodes/chapters) inside one workspace project — the level below list_workspace_projects.",
+    description: "Units inside one workspace project.",
     inputSchema: {
       type: "object",
       properties: { project_id: { type: "string", description: "Workspace project id" } },
@@ -467,7 +497,7 @@ export const MCP_TOOLS = [
   // --- 技能库---
   {
     name: "list_skills",
-    description: "Browse the canvas skill library (tag/search/paging).",
+    description: "Browse the canvas skill library.",
     inputSchema: {
       type: "object",
       properties: {
@@ -603,6 +633,7 @@ export const MCP_TOOL_GROUPS: Record<string, string> = {
   wait_for_task: "automation",
   apply_operations: "batch",
   apply_workflow: "batch",
+  build_drama_workflow: "batch",
   export_workflow: "batch",
   list_workspace_projects: "workspace",
   list_workspace_units: "workspace",

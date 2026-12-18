@@ -374,6 +374,11 @@ async function protocolChecks(base) {
         .map((key) => `${tool.name}.${key}`),
     );
     check("required 的键都在 properties 里", dangling.length === 0, dangling.join(","));
+    check(
+      "tools/list 负载已精简（属性描述去掉，≤12k 字符）",
+      JSON.stringify(tools).length <= 12000,
+      `chars=${JSON.stringify(tools).length}`,
+    );
 
     for (const expected of [
       "list_workspace_projects",
@@ -389,7 +394,7 @@ async function protocolChecks(base) {
     }
     check(
       "工具总数符合预期（基础 16 + 工作流 2 + 工作区/任务 + 技能库 8 + 实时预览 8 + 自动化 2 + 画布接口 6）",
-      tools.length === 44,
+      tools.length === 45,
       `count=${tools.length}`,
     );
   }

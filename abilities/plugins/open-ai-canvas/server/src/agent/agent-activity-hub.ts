@@ -40,6 +40,8 @@ export interface ActivityTarget {
  */
 export type CanvasPageCommand =
   | { type: "focus"; canvasId?: string; nodeId?: string; label?: string }
+  | { type: "control"; mode: "takeover" | "resume" | "stop" }
+  | { type: "policy"; controlTab?: boolean; controlExternal?: boolean }
   | { type: "fit"; canvasId?: string }
   | { type: "toast"; text: string; tone?: "info" | "warn" }
   | { type: "snapshot"; label?: string }

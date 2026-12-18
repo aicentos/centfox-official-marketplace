@@ -21,6 +21,8 @@ export interface MediaBridgeJob {
   prompt: string;
   model: string;
   size?: string;
+  aspectRatio?: string;
+  resolution?: string;
   seconds?: number;
   createdAt: number;
   /** 插件取走后置 true，避免同一条作业被两个执行器重复提交。 */
@@ -40,6 +42,8 @@ export function enqueueMediaJob(input: {
   prompt: string;
   model: string;
   size?: string;
+  aspectRatio?: string;
+  resolution?: string;
   seconds?: number;
 }): Promise<{ url: string }> {
   const id = `media-${crypto.randomUUID()}`;
@@ -55,6 +59,8 @@ export function enqueueMediaJob(input: {
       prompt: input.prompt,
       model: input.model,
       ...(input.size ? { size: input.size } : {}),
+      ...(input.aspectRatio ? { aspectRatio: input.aspectRatio } : {}),
+      ...(input.resolution ? { resolution: input.resolution } : {}),
       ...(input.seconds ? { seconds: input.seconds } : {}),
       createdAt: Date.now(),
       assigned: false,
@@ -76,6 +82,8 @@ export function takeMediaJob(): Omit<MediaBridgeJob, "resolve" | "reject" | "tim
       prompt: job.prompt,
       model: job.model,
       ...(job.size ? { size: job.size } : {}),
+      ...(job.aspectRatio ? { aspectRatio: job.aspectRatio } : {}),
+      ...(job.resolution ? { resolution: job.resolution } : {}),
       ...(job.seconds ? { seconds: job.seconds } : {}),
       createdAt: job.createdAt,
     };

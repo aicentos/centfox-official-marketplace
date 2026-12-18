@@ -84,6 +84,15 @@ const server = http.createServer((req, res) => {
   };
   const url = req.url.split("?")[0];
 
+  // 画布模型目录：run_generation 从这里自动挑可用模型（media nodes 必须显式模型）
+  if (url.startsWith("/api/model-catalog")) return send({ code: 0, msg: "ok", data: { channels: [
+    { id: "CHANNEL_IMAGE", name: "astravia-bridge-host-image", models: [
+      { modelKey: "host-image::seedream", capability: "image", available: true, displayName: "Seedream" },
+    ] },
+    { id: "CHANNEL_VIDEO", name: "astravia-bridge-host-video", models: [
+      { modelKey: "host-video::seedance", capability: "video", available: true, displayName: "Seedance" },
+    ] },
+  ] } });
   if (req.method === "POST" && url === "/api/tasks") return send({ id: "task-1", status: "queued" });
   if (url.startsWith("/api/tasks/")) return send({ id: url.split("/").pop(), status: "completed", resultUrl: "https://example.com/out.png" });
   if (/^\\/api\\/canvas-projects\\/[^/]+$/.test(url) && req.method === "GET") return send(DOC);
@@ -322,7 +331,10 @@ async function main() {
         String(res.headers.get("content-type") ?? "").includes("javascript"),
         res.headers.get("content-type"),
       );
-      check("overlay 用上游的 data-node-id 定位节点", js.includes("[data-node-id]"));
+      check("overlay 用上游的 data-node-id 定位节点", js.includes("data-node-id=\"") && js.includes("pointFor"));
+      check("overlay 按文本查找不触发全页 innerText 布局", js.includes("textContent") && !js.includes("node.innerText"));
+      check("overlay waitCondition 不再先全页 querySelectorAll", !js.includes("var nodes = document.querySelectorAll('button, [role=\"button\"], a, [role=\"tab\"], [role=\"menuitem\"], li, span, div');"));
+      check("overlay fit 有节流（连续事件不反复重排画布）", js.includes("Date.now() - lastFitAt < 1200"));
       check("overlay 订阅活动流", js.includes("/__canvas/agent/events"));
       check("overlay 自带关闭开关", js.includes("openAiCanvas.agentCursor"));
       // 窄宽防换行：只在真的折行时接管，且放宽后撤回。
@@ -330,7 +342,7 @@ async function main() {
       check("overlay 只处理顶部区域", js.includes("rect.top > 180"));
       check("overlay 可撤回窄宽覆盖", js.includes("relaxCompact") && js.includes("data-oac-nowrap"));
       check("overlay 跟随面板宽度变化", js.includes("ResizeObserver") && js.includes("scheduleCompact"));
-      check("overlay 有底部智能体状态条与切换按钮", js.includes("影策智能体") && js.includes("data-follow") && js.includes("data-min"));
+      check("overlay 有底部 dock（正在控制 + 接管/终止任务）", js.includes("data-takeover") && js.includes("data-stop") && js.includes("正在控制") && js.includes("终止任务"));
       check("overlay 有智能体接管表面与呼吸徽标", js.includes("oac-surface-breathe") && js.includes("影策智能体正在操作"));
       check("overlay 按嵌入/外部区分操控面", js.includes("surface=") && js.includes("canControl"));
       check("overlay 节点不在视口时自动适应画布", js.includes("runFit"));
@@ -338,7 +350,7 @@ async function main() {
       check("overlay 支持等待条件/滚动/键盘", js.includes("waitCondition") && js.includes("doScroll") && js.includes("doKeyboard"));
       check("overlay 通过 command-result 回执", js.includes("/__canvas/agent/command-result") && js.includes("postResult"));
       check("overlay 跟随中锁定人类交互（交互盾 + hitTest 让开）", js.includes("shieldEl") && js.includes("setInteractionLock") && js.includes("hitTest"));
-      check("overlay 取消跟随后解锁、恢复跟随时重新锁定", js.includes("setInteractionLock(dockFollow && agentActive)"));
+      check("overlay 接管解锁、交还控制重新锁定", js.includes("mode === \"takeover\"") && js.includes("setInteractionLock(false)") && js.includes("mode === \"resume\""));
       check("overlay 光标标签用中文动作名", js.includes("TOOL_LABELS") && js.includes("toolNameZh"));
       check("overlay 点击只触发一次 click", js.includes("typeof target.click === \"function\"") && !js.includes('var types = ["pointerover"'));
       check("overlay.js 不可缓存", String(res.headers.get("cache-control")) === "no-cache", res.headers.get("cache-control"));
@@ -421,6 +433,24 @@ async function main() {
       check("get_canvas_snapshot 按类型汇总", parsed.by_type?.image === 1 && parsed.by_type?.text === 1, JSON.stringify(parsed.by_type));
       check("get_canvas_snapshot 带上 revision", parsed.revision === 7, String(parsed.revision));
       check("get_canvas_snapshot 每项带位置", parsed.nodes?.[0]?.position?.x === 100, JSON.stringify(parsed.nodes?.[0]?.position));
+    }
+
+    {
+      const drama = await callTool(shim.base, "build_drama_workflow", {
+        canvas_id: "canvas-verify",
+        style: "写实电影感",
+        aspect_ratio: "9:16",
+        characters: [{ name: "沈砚", description: "宋代书生" }],
+        scenes: [{ name: "州桥夜市", description: "汴京夜景" }],
+        shots: [
+          { id: "SHOT-01", title: "夜雨入城", prompt: "沈砚走进州桥夜市" },
+          { id: "SHOT-02", title: "桥头回望", prompt: "沈砚在桥头回望" },
+        ],
+      });
+      const parsed = JSON.parse(textOf(drama));
+      check("build_drama_workflow 一次建出图像与视频节点", parsed.image_nodes === 4 && parsed.video_nodes === 2, JSON.stringify({ i: parsed.image_nodes, v: parsed.video_nodes }));
+      check("build_drama_workflow 返回按类型计数", parsed.by_type?.image === 4 && parsed.by_type?.video === 2, JSON.stringify(parsed.by_type));
+      check("build_drama_workflow 自动选模型", Array.isArray(parsed.auto_model_selection) && parsed.auto_model_selection.length >= 6, String(parsed.auto_model_selection?.length));
     }
 
     {
@@ -516,6 +546,27 @@ async function main() {
     {
       const target = await (await fetch(`${shim.base}/__canvas/open-target`)).json();
       check("open-target 回传固定 origin 字段", "origin" in target, JSON.stringify(target).slice(0, 80));
+
+      const policyRes = await fetch(`${shim.base}/__canvas/agent/policy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ controlTab: true, controlExternal: true }),
+      });
+      check("策略 POST 广播给页面（即时生效）", policyRes.status === 200, `status=${policyRes.status}`);
+      const overlayJs = await (await fetch(`${shim.base}/__canvas/agent/overlay.js`)).text();
+      check(
+        "overlay 支持 policy 指令并显示待命 dock",
+        overlayJs.includes('command.type === "policy"') && overlayJs.includes("已接管画布"),
+        "policy+dock",
+      );
+
+      const control = await fetch(`${shim.base}/__canvas/agent/control`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "takeover" }),
+      });
+      const controlBody = await control.json();
+      check("dock 接管端点接受 takeover", control.status === 200 && controlBody.ok === true, JSON.stringify(controlBody).slice(0, 80));
 
       const shell = await (await fetch(`${shim.base}/__canvas/open`)).text();
       check(

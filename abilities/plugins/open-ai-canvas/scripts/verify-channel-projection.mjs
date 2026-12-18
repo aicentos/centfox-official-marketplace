@@ -171,9 +171,9 @@ const hostProviders = [
   { id: "compose-only", capabilities: [{ operation: "compose" }] },
 ];
 const images = projection.selectHostImageModels(hostProviders);
-check("只挑 generate + image 能力的模型", images.length === 1 && images[0].modelKey === "host-image::gpt-image", JSON.stringify(images));
+check("只挑 generate + image 能力的模型", images.length === 1 && images[0].modelKey === "host-image|gpt-image", JSON.stringify(images));
 check(
-  "模型身份是 provider::model，执行侧才还原得回去",
+  "模型身份是 provider|model，执行侧才还原得回去",
   projection.splitMediaModelKey(images[0].modelKey).providerId === "host-image" &&
     projection.splitMediaModelKey(images[0].modelKey).modelId === "gpt-image",
 );
@@ -198,7 +198,7 @@ check("单次只出 1 张，其它维度声明不支持",
 const videos = projection.selectHostMediaModels([
   { id: "host-video", capabilities: [{ operation: "generate", kind: "video", aspectRatios: ["16:9"], models: [{ id: "veo", displayName: "Veo" }] }] },
 ], "video");
-check("视频渠道只挑 generate + video 模型", videos.length === 1 && videos[0].modelKey === "host-video::veo");
+check("视频渠道只挑 generate + video 模型", videos.length === 1 && videos[0].modelKey === "host-video|veo");
 const videoPayload = projection.bridgeVideoChannelModelPayload(videos[0]);
 check("视频渠道协议为 newapi、能力为 video", videoPayload.protocol === "newapi" && videoPayload.capability === "video");
 check("视频能力配置有默认比例与生成模式", videoPayload.capabilityConfig.video.defaultRatio === "16:9" && videoPayload.capabilityConfig.video.defaultOperation === "text_to_video");
@@ -209,3 +209,21 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(`\n[verify-channel-projection] ok: ${checks.length} 项（渠道模型 payload 与目录读回分类）`);
+
+// 回归：图片/视频渠道的目录读回必须走带会话的桥端点。
+// 走 /api/model-catalog 是经由 shim 代理、无 cookie，必然 401，被映射成「画布登录失效」。
+{
+  const { readFileSync: read } = await import("node:fs");
+  const source = read("src/domain/canvas-bridge-channel.ts", "utf8");
+  const rawCatalog = (source.match(/path: "\/api\/model-catalog"/g) || []).length;
+  const bridgeCatalog = (source.match(/path: "\/bridge\/canvas\/model-catalog"/g) || []).length;
+  if (rawCatalog !== 0) {
+    console.error("FAIL  渠道读回仍直接调 /api/model-catalog（无会话 → 401）");
+    process.exit(1);
+  }
+  if (bridgeCatalog !== 3) {
+    console.error(`FAIL  期望 3 处走 /bridge/canvas/model-catalog，实际 ${bridgeCatalog}`);
+    process.exit(1);
+  }
+  console.log(`PASS  渠道读回全部走 /bridge/canvas/model-catalog（${bridgeCatalog} 处）`);
+}

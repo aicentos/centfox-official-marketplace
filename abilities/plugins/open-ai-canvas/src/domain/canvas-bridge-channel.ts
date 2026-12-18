@@ -88,14 +88,16 @@ function idOf(body: { data?: { channel?: CanvasChannel }; channel?: CanvasChanne
 export async function provisionBridgeChannel(
   ctx: PluginContext,
   baseUrl: string | undefined,
-  options: { refreshAll?: boolean } = {},
+  options: { refreshAll?: boolean; selectedKeys?: readonly string[] } = {},
 ): Promise<BridgeChannelResult> {
   if (!baseUrl) {
     throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
   }
   const token = await bridgeToken(ctx);
   const listed = await ctx.ai.listModels();
-  const models = selectBridgeTextModels(listed.models);
+  const allModels = selectBridgeTextModels(listed.models);
+  const wanted = options.selectedKeys ? new Set(options.selectedKeys) : null;
+  const models = wanted ? allModels.filter((model) => wanted.has(model.modelKey)) : allModels;
   if (models.length === 0) {
     throw new BridgeError("no-text-models", "the host has no text model available");
   }
@@ -192,6 +194,10 @@ export async function provisionBridgeChannel(
     );
   }
 
+  if (report.usable.length > 0) {
+    await ensureForegroundModels(ctx, channelId, report.usable).catch(() => undefined);
+  }
+
   return {
     channelId,
     created,
@@ -217,11 +223,14 @@ export async function provisionHostImageChannel(
   ctx: PluginContext,
   baseUrl: string | undefined,
   providers: Parameters<typeof selectHostImageModels>[0],
+  selectedKeys?: readonly string[],
 ): Promise<{ channelId: string; created: boolean; requested: string[]; usable: string[]; blocked: BridgeChannelResult["blocked"]; missing: string[]; rejected: BridgeChannelResult["rejected"]; removed: number }> {
   if (!baseUrl) {
     throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
   }
-  const models = selectHostImageModels(providers);
+  const allModels = selectHostImageModels(providers);
+  const wanted = selectedKeys ? new Set(selectedKeys) : null;
+  const models = wanted ? allModels.filter((model) => wanted.has(model.modelKey)) : allModels;
   const requested = models.map((model) => model.modelKey);
   const result = {
     channelId: "",
@@ -298,11 +307,14 @@ export async function provisionHostImageChannel(
     }
   }
 
-  const catalog = await bridgeRequest<unknown>(ctx, { path: "/api/model-catalog", method: "GET" });
+  const catalog = await bridgeRequest<unknown>(ctx, { path: "/bridge/canvas/model-catalog", method: "GET" });
   const report = classifyProjection(catalog, channelId, requested, "image");
   result.usable = report.usable;
   result.blocked = report.blocked;
   result.missing = report.missing;
+  if (report.usable.length > 0) {
+    await ensureForegroundModels(ctx, channelId, report.usable).catch(() => undefined);
+  }
   return result;
 }
 
@@ -313,11 +325,14 @@ export async function provisionHostVideoChannel(
   ctx: PluginContext,
   baseUrl: string | undefined,
   providers: Parameters<typeof selectHostImageModels>[0],
+  selectedKeys?: readonly string[],
 ): Promise<{ channelId: string; created: boolean; requested: string[]; usable: string[]; blocked: BridgeChannelResult["blocked"]; missing: string[]; rejected: BridgeChannelResult["rejected"]; removed: number }> {
   if (!baseUrl) {
     throw new BridgeError("canvas-channel-write-failed", "canvas service is not running");
   }
-  const models = selectHostMediaModels(providers, "video");
+  const allModels = selectHostMediaModels(providers, "video");
+  const wanted = selectedKeys ? new Set(selectedKeys) : null;
+  const models = wanted ? allModels.filter((model) => wanted.has(model.modelKey)) : allModels;
   const requested = models.map((model) => model.modelKey);
   const result = {
     channelId: "",
@@ -394,10 +409,214 @@ export async function provisionHostVideoChannel(
     }
   }
 
-  const catalog = await bridgeRequest<unknown>(ctx, { path: "/api/model-catalog", method: "GET" });
+  const catalog = await bridgeRequest<unknown>(ctx, { path: "/bridge/canvas/model-catalog", method: "GET" });
   const report = classifyProjection(catalog, channelId, requested, "video");
   result.usable = report.usable;
   result.blocked = report.blocked;
   result.missing = report.missing;
+  if (report.usable.length > 0) {
+    await ensureForegroundModels(ctx, channelId, report.usable).catch(() => undefined);
+  }
   return result;
+}
+
+/**
+ * 给「可用渠道模型」补前台模型（逻辑模型）。
+ *
+ * 为什么必需：画布前台模型页与模型选择器读的是 `/api/admin/logical-models`，只写渠道模型
+ * 的话后台管理能看到、创作目录里可用，但前台模型列表依然为空（用户截图的现象）。
+ * 每条前台模型用 routes 指回它的 channelModelId；已有一条 route 指过去就跳过（幂等）。
+ */
+export async function ensureForegroundModels(
+  ctx: PluginContext,
+  channelId: string,
+  usableModelKeys: readonly string[],
+): Promise<{ created: string[]; existing: number; failed: Array<{ modelKey: string; message: string }> }> {
+  const created: string[] = [];
+  const failed: Array<{ modelKey: string; message: string }> = [];
+  if (usableModelKeys.length === 0) return { created, existing: 0, failed };
+
+  const channelModels = await bridgeRequest<any>(ctx, {
+    path: `/bridge/admin/channels/${channelId}/models`,
+    method: "GET",
+  }).catch(() => null);
+  const rows: any[] = (channelModels as any)?.data?.models ?? (channelModels as any)?.models ?? [];
+  if (rows.length === 0) return { created, existing: 0, failed };
+
+  const listed = await bridgeRequest<any>(ctx, { path: "/bridge/admin/logical-models", method: "GET" }).catch(() => null);
+  const existing: any[] = (listed as any)?.data?.models ?? (listed as any)?.models ?? [];
+
+  // 文本渠道不建前台模型：112 个文本模型前台模型既没意义又拖慢同步（模型选择直接读渠道）。
+  // 顺手把上一版自动生成的文本前台模型停用，避免管理页多出 100 多条垃圾记录。
+  if (String(rows[0]?.capability) === "text") {
+    for (const row of rows) {
+      const autoCode = foregroundModelCode(String(row?.modelKey || ""));
+      const logical = existing.find((item: any) => String(item?.code) === autoCode && item?.enabled !== false);
+      if (logical?.id) {
+        await bridgeRequest(ctx, {
+          path: `/bridge/admin/logical-models/${logical.id}`,
+          method: "PATCH",
+          body: { enabled: false },
+        }).catch(() => undefined);
+      }
+    }
+    return { created, existing: 0, failed };
+  }
+  const claimedChannelModels = new Set<string>();
+  const logicalByChannelModel = new Map<string, any>();
+  for (const logical of existing) {
+    for (const route of logical?.routes ?? []) {
+      if (route?.channelModelId) {
+        claimedChannelModels.add(String(route.channelModelId));
+        logicalByChannelModel.set(String(route.channelModelId), logical);
+      }
+    }
+  }
+
+  let existingCount = 0;
+  for (const modelKey of usableModelKeys) {
+    const row = rows.find((item) => String(item?.modelKey) === modelKey);
+    if (!row?.id) continue;
+    const capability = String(row.capability || "image");
+    if (claimedChannelModels.has(String(row.id))) {
+      existingCount += 1;
+      // 已存在的前台模型可能是旧版本写下的空 capabilitySpec（operations: []）——
+      // 那在「模型选择」里等同于不可用。每次同步都补齐一次（幂等 PATCH）。
+      const logical = logicalByChannelModel.get(String(row.id));
+      const currentSpec = logical?.capabilitySpec || {};
+      const nextSpec = buildForegroundCapabilitySpec(capability, row.capabilityConfig);
+      if (logical?.id && (!Array.isArray(currentSpec.operations) || currentSpec.operations.length === 0)) {
+        try {
+          await bridgeRequest(ctx, {
+            path: `/bridge/admin/logical-models/${logical.id}`,
+            method: "PATCH",
+            body: { capabilitySpec: nextSpec },
+          });
+        } catch (error) {
+          failed.push({ modelKey, message: error instanceof Error ? error.message : String(error) });
+        }
+      }
+      continue;
+    }
+    const body = {
+      // 画布校验：code 只能 2-80 位小写字母/数字/点/下划线/连字符——modelKey 里的
+      // `:` 与 `|` 都会让 POST 被拒（所以之前自动建前台模型一直失败）。
+      code: foregroundModelCode(String(row.modelKey)),
+      name: String(row.displayName || row.modelKey),
+      icon: "",
+      description: "",
+      capability,
+      enabled: true,
+      sortOrder: 0,
+      pricePolicy: "channel",
+      billingMode: "fixed_request",
+      unitPriceMicrocredits: 0,
+      inputPriceMicrocredits: 0,
+      outputPriceMicrocredits: 0,
+      cachedPriceMicrocredits: 0,
+      capabilitySpec: buildForegroundCapabilitySpec(capability, row.capabilityConfig),
+      defaultOptions: {},
+      routes: [{ channelModelId: String(row.id), enabled: true, priority: 100, weight: 100 }],
+    };
+    try {
+      await bridgeRequest(ctx, { path: "/bridge/admin/logical-models", method: "POST", body });
+      created.push(modelKey);
+      // 旧版用 `::` 作为 provider/model 分隔符，模型的 code 是旧 key；切到 `|` 后把旧前台
+      // 模型停用，避免管理页出现一条指向已删除渠道模型的死记录。
+      const legacyCode = String(row.modelKey || "").replace("|", "::");
+      if (legacyCode && legacyCode !== String(row.modelKey)) {
+        const legacy = existing.find(
+          (logical: any) => String(logical?.code) === legacyCode && logical?.enabled !== false,
+        );
+        if (legacy?.id) {
+          await bridgeRequest(ctx, {
+            path: `/bridge/admin/logical-models/${legacy.id}`,
+            method: "PATCH",
+            body: { enabled: false },
+          }).catch(() => undefined);
+        }
+      }
+    } catch (error) {
+      failed.push({ modelKey, message: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { created, existing: existingCount, failed };
+}
+
+/**
+ * 从前台模型的「能力规格」从渠道模型的 capabilityConfig 推出来。
+ *
+ * 空规格（operations: []）会在前台的模型选择里被判成不可用——这正是「渠道同步了、
+ * 模型选择里 0 个可用」的直接成因。这里按画布自己的 capabilityConfig 形状映射：
+ * 图片给尺寸/质量/数量选项，视频给时长/比例/分辨率与 operation 列表。
+ */
+export function buildForegroundCapabilitySpec(capability: string, config: any) {
+  const cfg = config && typeof config === "object" ? config : {};
+  if (capability === "image") {
+    const image = cfg.image && typeof cfg.image === "object" ? cfg.image : {};
+    const references = image.references && typeof image.references === "object" ? image.references : {};
+    const size = image.size && typeof image.size === "object" ? image.size : {};
+    const quality = image.quality && typeof image.quality === "object" ? image.quality : {};
+    return {
+      version: 1,
+      capability,
+      operations: ["text_to_image"],
+      inputs: {
+        image: { min: 0, max: Number(references.maxImages) || 0 },
+        ...(references.maskSupported ? { mask: { min: 0, max: 1 } } : {}),
+      },
+      options: {
+        ...(Array.isArray(size.values) && size.values.length > 0 ? { size: { values: size.values } } : {}),
+        ...(quality.supported && Array.isArray(quality.values) ? { quality: { values: quality.values } } : {}),
+        count: { min: 1, max: Number(image.maxOutputs) || 1, step: 1 },
+      },
+    };
+  }
+  if (capability === "video") {
+    const video = cfg.video && typeof cfg.video === "object" ? cfg.video : {};
+    const references = video.references && typeof video.references === "object" ? video.references : {};
+    const duration = video.duration && typeof video.duration === "object" ? video.duration : {};
+    // 画布前台规格的选项键名与渠道配置不同（videoSeconds / size / vquality），
+    // 写成 duration/ratio/resolution 会被后端拒绝，导致视频前台模型永远建不出来。
+    const seconds =
+      duration.selection === "enum"
+        ? { values: Array.isArray(duration.values) ? duration.values : [5] }
+        : {
+            min: Number(duration.min) || 1,
+            max: Number(duration.max) || 15,
+            step: Number(duration.step) || 1,
+          };
+    const audio = video.generateAudio && typeof video.generateAudio === "object" ? video.generateAudio : {};
+    const watermark = video.watermark && typeof video.watermark === "object" ? video.watermark : {};
+    return {
+      version: 1,
+      capability,
+      operations: Array.isArray(video.operations) && video.operations.length > 0 ? video.operations : ["text_to_video"],
+      inputs: {
+        image: { min: Number(references.minImages) || 0, max: Number(references.maxImages) || 0 },
+        video: { min: 0, max: Number(references.maxVideos) || 0 },
+        audio: { min: 0, max: Number(references.maxAudios) || 0 },
+      },
+      options: {
+        videoSeconds: seconds,
+        ...(Array.isArray(video.ratios) && video.ratios.length > 0 ? { size: { values: video.ratios } } : {}),
+        ...(Array.isArray(video.resolutions) && video.resolutions.length > 0 ? { vquality: { values: video.resolutions } } : {}),
+        videoGenerateAudio: { values: audio.supported ? [false, true] : [false] },
+        videoWatermark: { values: watermark.supported ? [false, true] : [false] },
+      },
+    };
+  }
+  return { version: 1, capability, operations: [], inputs: {}, options: {} };
+}
+
+export function foregroundModelCode(modelKey: string): string {
+  const lower = modelKey.toLowerCase();
+  let slug = lower.replace(/[^a-z0-9._-]+/g, "-").replace(/^[-._]+|[-._]+$/g, "").replace(/-{2,}/g, "-");
+  if (slug.length < 2) slug = "host-model";
+  if (slug.length > 76) {
+    let hash = 0;
+    for (let i = 0; i < lower.length; i += 1) hash = (hash * 31 + lower.charCodeAt(i)) >>> 0;
+    slug = `${slug.slice(0, 64)}-${hash.toString(16)}`;
+  }
+  return slug.slice(0, 80);
 }

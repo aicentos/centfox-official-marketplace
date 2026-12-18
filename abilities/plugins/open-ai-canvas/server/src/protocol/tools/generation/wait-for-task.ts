@@ -26,9 +26,9 @@ export async function handle(_name: string, args: any, _deps: ToolDeps): Promise
     const status = String(last?.status ?? "").toLowerCase();
     if (["succeeded", "completed", "success", "failed", "cancelled", "canceled"].includes(status)) break;
     if (Date.now() >= deadline) {
-      return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: true, task: last });
+      return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: true, result_url: last?.outputUrl ?? last?.resultUrl ?? last?.url ?? last?.previewUrl ?? null });
     }
     await new Promise((resolve) => setTimeout(resolve, interval));
   }
-  return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: false, task: last });
+  return jsonResult({ task_id: taskId, status: last?.status ?? "unknown", timed_out: false, result_url: last?.outputUrl ?? last?.resultUrl ?? last?.url ?? last?.previewUrl ?? null, resource_id: last?.resourceId ?? last?.outputResourceId ?? null });
 }
