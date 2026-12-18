@@ -4,7 +4,7 @@ A Centfox plugin that turns GitLab into a to-do list and hands any item to the A
 
 ## Requirements
 
-- Centfox Desktop 0.5.59 or later
+- Centfox Desktop 0.1.0 or later
 - [GitLab CLI](https://gitlab.com/gitlab-org/cli) installed and signed in (`glab auth login --hostname <host>`). The plugin runs `glab` with your login; it never reads or stores a token.
 
 ## Surfaces

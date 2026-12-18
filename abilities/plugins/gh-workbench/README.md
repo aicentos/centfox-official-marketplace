@@ -4,7 +4,7 @@ A Centfox plugin that turns GitHub into a to-do list and hands any item to the A
 
 ## Requirements
 
-- Centfox Desktop 0.5.59 or later
+- Centfox Desktop 0.1.0 or later
 - [GitHub CLI](https://cli.github.com/) installed and signed in (`gh auth login`). The plugin runs `gh` with your login; it never reads or stores a token.
 
 ## Finding the clone
