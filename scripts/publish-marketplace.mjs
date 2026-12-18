@@ -143,6 +143,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     ? verifyMarketplacePublication(readJson(join(dir, 'site/.centfox/marketplace.json')), {
       token: process.env.GITHUB_TOKEN,
       candidateAppCommits: settings.candidateAppCommits,
+      appRepository: 'aicentos/centfox',
       // The promotion gate makes a dozen api.github.com calls in a row; one reset must not
       // cost the whole release after every package is already uploaded.
       fetcher: retryingFetch(),

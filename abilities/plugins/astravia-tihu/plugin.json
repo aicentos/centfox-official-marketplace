@@ -1,7 +1,7 @@
 {
   "id": "astravia-tihu",
   "name": "%name%",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {

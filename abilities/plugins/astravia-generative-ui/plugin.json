@@ -1,7 +1,7 @@
 {
   "id": "astravia-generative-ui",
   "name": "生成式 UI",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {

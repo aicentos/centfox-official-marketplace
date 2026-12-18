@@ -2,7 +2,7 @@
   "id": "dbx-pro",
   "name": "dbx",
   "icon": "assets/icon.png",
-  "version": "0.4.96",
+  "version": "0.4.97",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {

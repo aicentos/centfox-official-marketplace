@@ -57,6 +57,7 @@ export async function verifyCandidate(directory, tooling) {
   await verifyMarketplacePublication(manifest, {
     token: process.env.GITHUB_TOKEN,
     candidateAppCommits: settings.candidateAppCommits,
+    appRepository: 'aicentos/centfox',
     fetcher: async (url, init) => {
       const item = artifacts.get(String(url));
       if (!item) return fetch(url, init);

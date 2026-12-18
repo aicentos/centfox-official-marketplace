@@ -241,7 +241,7 @@ function packageFile(directory, path) {
 
 test("plugin sources declare compatibility without tracking releases or build output", () => {
   assert.equal(catalog.schemaVersion, 3);
-  assert.equal(catalog.minAppVersion, "0.5.59");
+  assert.equal(catalog.minAppVersion, "0.1.0");
   for (const ability of bySlug.values()) {
     if (ability.type !== "plugin") continue;
     const source = packageFile(root, ability.source.path);
@@ -422,7 +422,7 @@ test("Shimo ships its reader Skills inside the plugin package", () => {
 test("CLIProxyAPI keeps service-specific behavior in the marketplace plugin and pins a six-platform runtime set", () => {
   const ability = bySlug.get("cli-proxy-api");
   assert.equal(ability?.type, "plugin");
-  assert.equal(catalog.minAppVersion, "0.5.59");
+  assert.equal(catalog.minAppVersion, "0.1.0");
   const directory = packageFile(root, ability.source.path);
   const presentation = readJson(packageFile(directory, "ability.json"));
   assert.equal(presentation.icon, "assets/icon.png");
