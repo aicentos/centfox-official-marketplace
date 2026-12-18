@@ -316,7 +316,21 @@ export function applyVersionBump({ root, slug, to }) {
 }
 
 
-export async function prepareMarketplace({ root, output, previous, baseline, sourceSha, buildPlugin, date = new Date().toISOString().slice(0, 10).replaceAll('-', '.'), strictSlugs }) {
+/** 有界并发池：插件构建彼此独立（各自目录），串行跑 43 个 npm install+build 是发布慢的主因。 */
+export async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lanes = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await worker(items[index], index);
+    }
+  });
+  await Promise.all(lanes);
+  return results;
+}
+
+export async function prepareMarketplace({ root, output, previous, baseline, sourceSha, buildPlugin, buildConcurrency = 1, date = new Date().toISOString().slice(0, 10).replaceAll('-', '.'), strictSlugs }) {
   if (existsSync(output)) throw new Error(`Output already exists: ${output}`);
   if (!/^[a-f0-9]{40}$/.test(sourceSha)) throw new Error('A fixed source commit is required');
   const catalog = sourceCatalog(root);
@@ -330,6 +344,33 @@ export async function prepareMarketplace({ root, output, previous, baseline, sou
   mkdirSync(site, { recursive: true });
   mkdirSync(artifacts, { recursive: true });
   const packages = [], resolved = new Map();
+  // 第一遍只判定「哪些插件版本还没发布、需要构建」（增量：已发布版本永不重建），
+  // 并行构建完再进主循环打包。判定口径与主循环一致；strict 冲突在这里先抛，
+  // 免得白构建一轮才发现版本没抬。
+  const toBuild = [];
+  const planned = new Set();
+  for (const entry of entries(catalog)) {
+    if (entry.type !== 'plugin' || !entry.source || planned.has(entry.slug)) continue;
+    planned.add(entry.slug);
+    const source = inside(root, entry.source.path);
+    const descriptor = readJson(join(source, 'plugin.json'));
+    const releases = oldEntries.get(entry.slug)?.releases ?? [];
+    const existing = releases.find(x => x.version === descriptor.version);
+    const migrate = needsPluginReleaseMigration(existing, publishedPluginArtifact(catalog.repository, entry.slug, descriptor.version).url);
+    if (existing && !migrate && strictSlugs?.has(entry.slug)) {
+      throw new Error(`Runtime files changed under published version ${entry.slug} ${descriptor.version}: this change would never reach the marketplace, because a published version is not rebuilt. Run \`node scripts/marketplace.mjs bump --slug ${entry.slug} --apply\` — it rewrites plugin.json, ability.json, package.json, package-lock.json and .centfox/marketplace.source.json — then commit the new version.`);
+    }
+    if (!existing || migrate) toBuild.push({ slug: entry.slug, source });
+  }
+  if (toBuild.length) console.log(`Building ${toBuild.length} unpublished plugin version(s) with concurrency ${buildConcurrency}: ${toBuild.map(x => x.slug).join(', ')}`);
+  const buildStarted = Date.now();
+  await mapWithConcurrency(toBuild, buildConcurrency, async ({ slug, source }) => {
+    const started = Date.now();
+    await buildPlugin(source);
+    console.log(`[build] ${slug} done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  });
+  if (toBuild.length) console.log(`Plugin builds finished in ${((Date.now() - buildStarted) / 1000).toFixed(1)}s`);
+  const built = new Set(toBuild.map(x => x.slug));
   for (const entry of entries(catalog)) {
     if (!entry.source) continue;
     const source = inside(root, entry.source.path);
@@ -355,7 +396,7 @@ export async function prepareMarketplace({ root, output, previous, baseline, sou
       if (!existing || migrate) {
         if (!existing && releases.some(x => compareVersion(x.version, descriptor.version) >= 0)) throw new Error(`New version must advance: ${entry.slug}`);
         if (migrate) releases.splice(releases.indexOf(existing), 1);
-        await buildPlugin(source);
+        if (!built.has(entry.slug)) await buildPlugin(source);
         const release = stagePackage({ root, slug: entry.slug, minAppVersion: entry.minAppVersion, outputDir: artifacts });
         if (release.artifact.url !== artifact.url) throw new Error(`Unexpected artifact URL for ${entry.slug}`);
         if (migrate && release.artifact.sha256 !== existing.artifact.sha256) throw new Error(`Published bytes differ for ${entry.slug}; use a new version`);

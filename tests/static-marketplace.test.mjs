@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { applyVersionBump, assertDetailMeta, latestReleasesOnly, missingPackagedResources, planVersionBumps, prepareMarketplace, prunePluginReleases, reviewedSourceCommitMessage, reviewedSourceSha, runtimeSourcesChanged, sourceCatalog } from '../scripts/static-marketplace.mjs';
+import { applyVersionBump, assertDetailMeta, latestReleasesOnly, mapWithConcurrency, missingPackagedResources, planVersionBumps, prepareMarketplace, prunePluginReleases, reviewedSourceCommitMessage, reviewedSourceSha, runtimeSourcesChanged, sourceCatalog } from '../scripts/static-marketplace.mjs';
 import { publishMarketplace } from '../scripts/publish-marketplace.mjs';
 import { publicationSettings } from '../scripts/marketplace.mjs';
 
@@ -428,4 +428,17 @@ test('a presentation fix ships without a version bump while the skill instructio
   const instructions = readFileSync(join(second.site, 'abilities/skills/guide/SKILL.md'), 'utf8');
   assert.match(instructions, /Use the guide\./);
   assert.doesNotMatch(instructions, /Unpublished instructions/);
+});
+
+// 发布并行构建的并发池：上限生效、结果按原序、真的并行（不是串行伪装）。
+test('mapWithConcurrency bounds parallelism and preserves order', async () => {
+  let active = 0, peak = 0;
+  const results = await mapWithConcurrency([30, 10, 20, 0, 5], 2, async ms => {
+    active++; peak = Math.max(peak, active);
+    await new Promise(r => setTimeout(r, ms));
+    active--;
+    return ms * 2;
+  });
+  assert.deepEqual(results, [60, 20, 40, 0, 10]);
+  assert.equal(peak, 2);
 });

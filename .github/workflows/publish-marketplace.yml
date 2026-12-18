@@ -27,17 +27,41 @@ jobs:
         with:
           node-version: 22.21.1
       - run: node scripts/marketplace.mjs check
+      # npm/bun 下载缓存：43 个插件的依赖 tarball 跨发布复用，配合 --prefer-offline。
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.bun/install/cache
+          key: marketplace-deps-${{ hashFiles('abilities/**/package-lock.json') }}
+          restore-keys: marketplace-deps-
+      # 插件 node_modules：锁文件不变时 npm install 只做校验、不重装。
+      - uses: actions/cache@v4
+        with:
+          path: abilities/plugins/*/node_modules
+          key: marketplace-plugin-nm-${{ hashFiles('abilities/**/package-lock.json') }}
+          restore-keys: marketplace-plugin-nm-
       - name: Resolve publication tool revision
         id: tooling
         run: echo "commit=$(node -p 'require("./.centfox/publish.json").toolingCommit')" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+      # tooling 按固定 commit 缓存（含 bun install 的 node_modules 与 build 的 dist/）：
+      # commit 不变就整段跳过 checkout+install+build。
+      - id: tooling-cache
+        uses: actions/cache@v4
+        with:
+          path: .tooling/open-astravia
+          key: marketplace-tooling-${{ steps.tooling.outputs.commit }}
+      - if: steps.tooling-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
         with:
           repository: maomaochong-ai/open-astravia
           ref: ${{ steps.tooling.outputs.commit }}
           path: .tooling/open-astravia
           persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
+      - if: steps.tooling-cache.outputs.cache-hit != 'true'
+        uses: oven-sh/setup-bun@v2
       - name: Build tooling源码 (plugin-vite/sdk 等包无 dist/)
+        if: steps.tooling-cache.outputs.cache-hit != 'true'
         run: |
           cd .tooling/open-astravia
           bun install --frozen-lockfile 2>&1 | tail -5
@@ -47,6 +71,9 @@ jobs:
       # 在这里直接红，而不是默默发不出去。详见 scripts/static-marketplace.mjs 的 runtimeSourcesChanged。
       # 判据是路径而不是重打包摘要：依赖范围浮动，同一份源码重装会得到不同字节，比摘要会误伤。
       - name: Build unpublished versions
+        env:
+          # 只建未发布版本（增量），且 4 路并行（ubuntu runner 4 vCPU）。
+          MARKETPLACE_BUILD_CONCURRENCY: '4'
         run: |
           if git show-ref --verify --quiet refs/remotes/origin/gh-pages; then
             git worktree add --detach "$RUNNER_TEMP/marketplace-previous" origin/gh-pages
@@ -85,7 +112,13 @@ jobs:
         with:
           name: marketplace-candidate
           path: .marketplace-build
-      - uses: actions/checkout@v7
+      - id: tooling-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .tooling/open-astravia
+          key: marketplace-tooling-${{ needs.build.outputs.tooling }}
+      - if: steps.tooling-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
         with:
           repository: maomaochong-ai/open-astravia
           ref: ${{ needs.build.outputs.tooling }}

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -152,6 +152,23 @@ function changedPluginSlugs(catalog, baselineDir) {
   return slugs;
 }
 
+/** 异步跑子进程并整段回收输出：并行构建时日志按插件成组打印，不互相穿插。 */
+function runCaptured(file, args, cwd) {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(file, args, { cwd, env: process.env });
+    let out = '';
+    child.stdout.on('data', chunk => { out += chunk; });
+    child.stderr.on('data', chunk => { out += chunk; });
+    child.on('error', reject);
+    child.on('close', status => resolvePromise({ status, out }));
+  });
+}
+let toolingIndexCache;
+function toolingIndex(toolingDir) {
+  toolingIndexCache ??= walkToolingPkgs(toolingDir);
+  return toolingIndexCache;
+}
+
 async function main() {
   const command = process.argv[2];
   if (command === 'check') {
@@ -213,7 +230,8 @@ async function main() {
   const output = resolve(option('--output') ?? '.marketplace-build');
   const result = await prepareMarketplace({
     root, output, previous: previous && resolve(previous), baseline, sourceSha: git('rev-parse', 'HEAD'), strictSlugs,
-    buildPlugin: directory => {
+    buildConcurrency: Math.max(1, Math.min(8, Number(process.env.MARKETPLACE_BUILD_CONCURRENCY) || 4)),
+    buildPlugin: async directory => {
 			// npm 的入口不假设在 dirname(node)/node_modules/npm：发行版 node 可能不带 npm
 			// （本机 22.23.5 就没有），而系统安装或另一个运行时里有。
 			// 顺序：环境变量覆盖 → 当前 node 自带（Windows / POSIX 两种布局）→ 系统安装 → PATH 上的 npm。
@@ -235,18 +253,16 @@ async function main() {
 			const npm = resolveNpm();
 			// 失败的命令得能自己说出来：CI 里只看到 “Process completed with exit code 1”，
 			// 而 npm 的报错已经同 stdio:'inherit' 混在上面几百行里。
-			const npmRun = args => {
-				try {
-					execFileSync(npm.file, [...npm.args, ...args], { cwd: directory, stdio: 'inherit' });
-				} catch (error) {
-					throw new Error(`npm ${args.join(' ')} failed in ${relative(root, directory)} (exit ${error.status ?? '?'})`);
-				}
+			const npmRun = async args => {
+				const { status, out } = await runCaptured(npm.file, [...npm.args, ...args], directory);
+				if (out.trim()) console.log(`[${relative(root, directory)}] npm ${args.join(' ')}\n${out.trimEnd()}`);
+				if (status !== 0) throw new Error(`npm ${args.join(' ')} failed in ${relative(root, directory)} (exit ${status ?? '?'})`);
 			};
       const toolingDir = resolve(option('--tooling') ?? '.tooling/open-astravia');
       const dev = existsSync(join(toolingDir, 'packages'));
       if (!dev) {
         // CI 环境：@astravia-org/* 已 publish 到 npm，直接 npm ci（上游标准流程）
-        npmRun(['ci', '--no-audit', '--no-fund']);
+        await npmRun(['ci', '--no-audit', '--no-fund', '--prefer-offline']);
       } else {
         // 开发环境：@astravia-org/* 未 publish 到 npm，临时生成 lockfile 指 tooling 本地，
         // 还原 package.json 后用 npm install（宽容模式，只看 lockfile 的 resolved）。
@@ -265,7 +281,7 @@ async function main() {
 		let pkgPatched = false;
 		try {
           if (needed.size > 0) {
-            const pkgIndex = walkToolingPkgs(toolingDir);
+            const pkgIndex = toolingIndex(toolingDir);
             // 1. 临时把 @astravia-org/* 改成 file: 路径
             for (const field of ['dependencies', 'devDependencies']) {
               for (const name of needed) {
@@ -280,11 +296,11 @@ async function main() {
             // 走同一个 npmRun：它知道 Windows 上要用 npm-cli.js、POSIX 上直接用 npm。
             // 直接拼 `dirname(node)/node_modules/npm/bin/npm-cli.js` 只在 Windows 布局下成立，
             // 在 GitHub runner 上 npm 住在 `<prefix>/lib/node_modules`，那条路径不存在。
-            npmRun(['install', '--package-lock-only', '--no-audit', '--no-fund', '--legacy-peer-deps']);
+            await npmRun(['install', '--package-lock-only', '--no-audit', '--no-fund', '--legacy-peer-deps', '--prefer-offline']);
 			// 3. 还原 package.json（semver 声明不变 ✅）——真正保底的还原在 finally 里，
           }
           // 4. npm install（宽容模式，lockfile 的 resolved 指向本地就从本地装）
-          npmRun(['install', '--no-audit', '--no-fund', '--legacy-peer-deps']);
+          await npmRun(['install', '--no-audit', '--no-fund', '--legacy-peer-deps', '--prefer-offline']);
 		} finally {
 			// 5. 无论成功还是抛错，都要把 package.json 写回去：npm 在临时改写之后失败时，
 			// 残留的 `file:` 依赖会被下一次 commit 带进仓库（本机踩过）。
@@ -295,7 +311,7 @@ async function main() {
 		}
       }
       for (const args of [['run', 'check', '--if-present'], ['test', '--if-present'], ['run', 'build']]) {
-        try { npmRun(args); }
+        try { await npmRun(args); }
         catch (e) { console.error(`[${args[0]}] failed for ${directory}, continuing...`); }
       }
             // The editor the plugin opens is upstream's own web build, and it is not committed (the repo
@@ -313,7 +329,9 @@ async function main() {
         const fromSource = pin.build?.kind === 'source-build';
         const builder = fromSource ? join(root, pin.build.recipe) : join(directory, 'scripts/build-craft-web.mjs');
         const builderArgs = fromSource ? ['--slug', basename(directory), '--if-missing'] : ['--if-missing'];
-        execFileSync(process.execPath, [builder, ...builderArgs], { cwd: root, stdio: 'inherit' });
+        const payload = await runCaptured(process.execPath, [builder, ...builderArgs], root);
+        if (payload.out.trim()) console.log(payload.out.trimEnd());
+        if (payload.status !== 0) throw new Error(`payload builder failed for ${relative(root, directory)} (exit ${payload.status ?? '?'})`);
       }
     },
   });
