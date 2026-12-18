@@ -7,6 +7,8 @@
  * 让后端保留已有合法坐标；合法的拖拽/新建坐标原样放行。
  */
 
+import { defaultNodeSize } from "./canvas-node-contract.ts";
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -30,8 +32,24 @@ export function sanitizeCanvasOperationsBody(body: any): { body: any; changed: n
       continue;
     }
     if (operation.type === "create_node" && operation.node && typeof operation.node === "object") {
-      if (!isValidPosition(operation.node.position)) {
-        operations.push({ ...operation, node: { ...operation.node, position: { x: 0, y: 0 } } });
+      const node = operation.node;
+      const fallbackSize = defaultNodeSize(node.type, node.metadata);
+      const nextNode = { ...node };
+      let touched = false;
+      if (!isValidPosition(node.position)) {
+        nextNode.position = { x: 0, y: 0 };
+        touched = true;
+      }
+      if (!isFiniteNumber(node.width) || node.width <= 0) {
+        nextNode.width = fallbackSize.width;
+        touched = true;
+      }
+      if (!isFiniteNumber(node.height) || node.height <= 0) {
+        nextNode.height = fallbackSize.height;
+        touched = true;
+      }
+      if (touched) {
+        operations.push({ ...operation, node: nextNode });
         changed += 1;
       } else {
         operations.push(operation);
@@ -52,8 +70,20 @@ export function sanitizeCanvasOperationsBody(body: any): { body: any; changed: n
       delete patch.position;
       dropped.push("position");
     }
+    if (Object.prototype.hasOwnProperty.call(patch, "width") && (!isFiniteNumber(patch.width) || patch.width <= 0)) {
+      delete patch.width;
+      dropped.push("width");
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "height") && (!isFiniteNumber(patch.height) || patch.height <= 0)) {
+      delete patch.height;
+      dropped.push("height");
+    }
     for (const key of Object.keys(patch)) {
       if ((key === "position.x" || key === "position.y") && !isFiniteNumber(patch[key])) {
+        delete patch[key];
+        dropped.push(key);
+      }
+      if ((key === "width" || key === "height") && (!isFiniteNumber(patch[key]) || (patch[key] as number) <= 0)) {
         delete patch[key];
         dropped.push(key);
       }

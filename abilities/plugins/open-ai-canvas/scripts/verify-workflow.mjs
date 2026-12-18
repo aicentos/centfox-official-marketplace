@@ -110,6 +110,7 @@ const pieces = [
   // compileWorkflow 依赖它把 content/text 落到各类型真正读取的字段；抽少了会变成
   // ReferenceError，被 attempt() 吞成 ok:false，看起来像"编译器坏了"。
   sliceBlock("normalizeNodeMetadata", { isFunction: true }),
+  sliceBlock("defaultNodeSize", { isFunction: true }),
   sliceBlock("compileWorkflow", { isFunction: true }),
 ].map(toJs);
 

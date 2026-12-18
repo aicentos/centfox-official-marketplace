@@ -24,7 +24,7 @@ export function setLastWorkflow(value: any): void {
  * @param workflow    { nodes, edges }
  * @param existing    { nodes, connections }，来自当前画布（可为空）
  */
-import { normalizeNodeMetadata } from "./canvas-node-contract.ts";
+import { defaultNodeSize, normalizeNodeMetadata } from "./canvas-node-contract.ts";
 
 export function compileWorkflow(workflow: any, existing: any) {
   const nodes = Array.isArray(workflow?.nodes) ? workflow.nodes : [];
@@ -111,6 +111,11 @@ export function compileWorkflow(workflow: any, existing: any) {
 
     const id = crypto.randomUUID();
     mapping[node.key] = id;
+    const fallbackSize = defaultNodeSize(node.type, metadata);
+    const size = {
+      width: Number.isFinite(Number(node.width)) ? Number(node.width) : fallbackSize.width,
+      height: Number.isFinite(Number(node.height)) ? Number(node.height) : fallbackSize.height,
+    };
     operations.push({
       type: "create_node",
       id,
@@ -119,8 +124,7 @@ export function compileWorkflow(workflow: any, existing: any) {
         type: node.type,
         title: node.title || node.type,
         position,
-        ...(node.width !== undefined && { width: node.width }),
-        ...(node.height !== undefined && { height: node.height }),
+        ...size,
         metadata,
       },
     });

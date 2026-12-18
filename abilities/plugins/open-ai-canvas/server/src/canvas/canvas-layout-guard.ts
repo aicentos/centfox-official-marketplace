@@ -8,6 +8,7 @@
  */
 import { rawCanvasApi } from "../protocol/mcp-protocol-server.ts";
 import { publishCanvasCommand } from "../agent/agent-activity-hub.ts";
+import { defaultNodeSize } from "./canvas-node-contract.ts";
 
 const LAYOUT_STEP_X = 520;
 const LAYOUT_STEP_Y = 360;
@@ -24,8 +25,13 @@ function repairOperations(project: any): any[] {
   const nodes: any[] = Array.isArray(project?.nodes) ? project.nodes : [];
   const connections: any[] = Array.isArray(project?.connections) ? project.connections : [];
   if (nodes.length === 0) return [];
-  const bad = nodes.filter((node) => !validPos(node?.position));
-  if (bad.length === 0) return [];
+  const badPosition = nodes.filter((node) => !validPos(node?.position));
+  const badSize = nodes.filter((node) => {
+    const width = Number(node?.width);
+    const height = Number(node?.height);
+    return !Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0;
+  });
+  if (badPosition.length === 0 && badSize.length === 0) return [];
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const parents = new Map<string, string[]>();
@@ -43,7 +49,7 @@ function repairOperations(project: any): any[] {
   const positions = new Map<string, { x: number; y: number }>();
   for (const node of nodes) if (validPos(node.position)) positions.set(node.id, { x: Number(node.position.x), y: Number(node.position.y) });
 
-  // 沿连接向上/向下找最近一个已有合法坐标的邻居，按列步长回推。
+  // 先沿连接向上/向下找最近一个已有合法坐标的邻居，按列步长回推；同锚点节点错开一行。
   const anchorOf = (id: string, seen: Set<string>): { x: number; y: number } | null => {
     if (positions.has(id)) return positions.get(id)!;
     if (seen.has(id)) return null;
@@ -59,30 +65,43 @@ function repairOperations(project: any): any[] {
     return null;
   };
 
+  const used = new Set<string>();
+  for (const pos of positions.values()) used.add(`${pos.x}:${pos.y}`);
   let maxY = 0;
   for (const pos of positions.values()) maxY = Math.max(maxY, pos.y);
   let fallbackRow = Math.floor(maxY / LAYOUT_STEP_Y) + 1;
-  const usedRows = new Set<string>();
-  for (const pos of positions.values()) usedRows.add(`${pos.x}:${pos.y}`);
-  const operations: any[] = [];
-  for (const node of bad) {
+  const patches = new Map<string, Record<string, any>>();
+  const addPatch = (id: string, patch: Record<string, any>) => {
+    patches.set(id, { ...(patches.get(id) ?? {}), ...patch });
+    positions.set(id, patch.position ?? positions.get(id)!);
+  };
+
+  for (const node of badPosition) {
     let pos = anchorOf(node.id, new Set<string>());
     if (pos) {
-      // 同一锚点可能关联多个坏节点，错开一行避免完全重叠。
-      while (usedRows.has(`${pos.x}:${pos.y}`)) pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y };
+      while (used.has(`${pos.x}:${pos.y}`)) pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y };
     } else {
-      pos = { x: 0, y: fallbackRow * LAYOUT_STEP_Y };
-      fallbackRow += 1;
-      while (usedRows.has(`${pos.x}:${pos.y}`)) {
-        pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y };
+      let posFallback = { x: 0, y: fallbackRow * LAYOUT_STEP_Y };
+      while (used.has(`${posFallback.x}:${posFallback.y}`)) {
         fallbackRow += 1;
+        posFallback = { x: 0, y: fallbackRow * LAYOUT_STEP_Y };
       }
+      fallbackRow += 1;
+      pos = posFallback;
     }
-    usedRows.add(`${pos.x}:${pos.y}`);
-    positions.set(node.id, pos);
-    operations.push({ type: "patch_node", id: node.id, patch: { position: pos } });
+    used.add(`${pos.x}:${pos.y}`);
+    addPatch(node.id, { position: pos });
   }
-  return operations;
+  for (const node of badSize) {
+    const size = defaultNodeSize(node?.type, node?.metadata);
+    const patch: Record<string, any> = {};
+    const width = Number(node?.width);
+    const height = Number(node?.height);
+    if (!Number.isFinite(width) || width <= 0) patch.width = size.width;
+    if (!Number.isFinite(height) || height <= 0) patch.height = size.height;
+    if (Object.keys(patch).length > 0) addPatch(node.id, patch);
+  }
+  return [...patches.entries()].map(([id, patch]) => ({ type: "patch_node", id, patch }));
 }
 
 async function repairOnce(): Promise<void> {

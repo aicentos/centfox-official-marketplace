@@ -1809,6 +1809,27 @@ var NODE_SCHEMAS = {
 };
 var LAYOUT_STEP_X = 520;
 var LAYOUT_STEP_Y = 360;
+function defaultNodeSize(type, metadata) {
+  metadata = metadata || {};
+  const ratioText = typeof metadata?.aspectRatio === "string" ? metadata.aspectRatio : typeof metadata?.size === "string" ? metadata.size : "";
+  const match = /^(\d+(?:\.\d+)?)\s*[:x×]\s*(\d+(?:\.\d+)?)$/.exec(ratioText);
+  const ratio = match ? Number(match[1]) / Number(match[2]) : 0;
+  if (type === "image") {
+    if (ratio > 0 && ratio < 1) return { width: 292.5, height: 520 };
+    if (ratio > 1) return { width: 520, height: 292.5 };
+    return { width: 360, height: 360 };
+  }
+  if (type === "video") {
+    if (ratio > 0 && ratio < 1) return { width: 405, height: 720 };
+    if (ratio > 1) return { width: 720, height: 405 };
+    return { width: 420, height: 320 };
+  }
+  if (type === "audio") return { width: 360, height: 120 };
+  if (type === "script") return { width: 420, height: 480 };
+  if (type === "markdown") return { width: 460, height: 360 };
+  if (type === "text") return { width: 360, height: 240 };
+  return { width: 320, height: 240 };
+}
 
 // server/src/canvas/workflow-compiler.ts
 import crypto3 from "node:crypto";
@@ -2384,6 +2405,11 @@ function compileWorkflow(workflow, existing) {
     }
     const id = crypto3.randomUUID();
     mapping[node.key] = id;
+    const fallbackSize = defaultNodeSize(node.type, metadata);
+    const size = {
+      width: Number.isFinite(Number(node.width)) ? Number(node.width) : fallbackSize.width,
+      height: Number.isFinite(Number(node.height)) ? Number(node.height) : fallbackSize.height
+    };
     operations.push({
       type: "create_node",
       id,
@@ -2392,8 +2418,7 @@ function compileWorkflow(workflow, existing) {
         type: node.type,
         title: node.title || node.type,
         position,
-        ...node.width !== void 0 && { width: node.width },
-        ...node.height !== void 0 && { height: node.height },
+        ...size,
         metadata
       }
     });
@@ -7875,8 +7900,24 @@ function sanitizeCanvasOperationsBody(body) {
       continue;
     }
     if (operation.type === "create_node" && operation.node && typeof operation.node === "object") {
-      if (!isValidPosition(operation.node.position)) {
-        operations.push({ ...operation, node: { ...operation.node, position: { x: 0, y: 0 } } });
+      const node = operation.node;
+      const fallbackSize = defaultNodeSize(node.type, node.metadata);
+      const nextNode = { ...node };
+      let touched = false;
+      if (!isValidPosition(node.position)) {
+        nextNode.position = { x: 0, y: 0 };
+        touched = true;
+      }
+      if (!isFiniteNumber(node.width) || node.width <= 0) {
+        nextNode.width = fallbackSize.width;
+        touched = true;
+      }
+      if (!isFiniteNumber(node.height) || node.height <= 0) {
+        nextNode.height = fallbackSize.height;
+        touched = true;
+      }
+      if (touched) {
+        operations.push({ ...operation, node: nextNode });
         changed += 1;
       } else {
         operations.push(operation);
@@ -7894,8 +7935,20 @@ function sanitizeCanvasOperationsBody(body) {
       delete patch.position;
       dropped.push("position");
     }
+    if (Object.prototype.hasOwnProperty.call(patch, "width") && (!isFiniteNumber(patch.width) || patch.width <= 0)) {
+      delete patch.width;
+      dropped.push("width");
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "height") && (!isFiniteNumber(patch.height) || patch.height <= 0)) {
+      delete patch.height;
+      dropped.push("height");
+    }
     for (const key of Object.keys(patch)) {
       if ((key === "position.x" || key === "position.y") && !isFiniteNumber(patch[key])) {
+        delete patch[key];
+        dropped.push(key);
+      }
+      if ((key === "width" || key === "height") && (!isFiniteNumber(patch[key]) || patch[key] <= 0)) {
         delete patch[key];
         dropped.push(key);
       }
@@ -8222,8 +8275,13 @@ function repairOperations(project) {
   const nodes = Array.isArray(project?.nodes) ? project.nodes : [];
   const connections = Array.isArray(project?.connections) ? project.connections : [];
   if (nodes.length === 0) return [];
-  const bad = nodes.filter((node) => !validPos(node?.position));
-  if (bad.length === 0) return [];
+  const badPosition = nodes.filter((node) => !validPos(node?.position));
+  const badSize = nodes.filter((node) => {
+    const width = Number(node?.width);
+    const height = Number(node?.height);
+    return !Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0;
+  });
+  if (badPosition.length === 0 && badSize.length === 0) return [];
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const parents = /* @__PURE__ */ new Map();
   const children = /* @__PURE__ */ new Map();
@@ -8252,29 +8310,42 @@ function repairOperations(project) {
     }
     return null;
   };
+  const used = /* @__PURE__ */ new Set();
+  for (const pos of positions.values()) used.add(`${pos.x}:${pos.y}`);
   let maxY = 0;
   for (const pos of positions.values()) maxY = Math.max(maxY, pos.y);
   let fallbackRow = Math.floor(maxY / LAYOUT_STEP_Y2) + 1;
-  const usedRows = /* @__PURE__ */ new Set();
-  for (const pos of positions.values()) usedRows.add(`${pos.x}:${pos.y}`);
-  const operations = [];
-  for (const node of bad) {
+  const patches = /* @__PURE__ */ new Map();
+  const addPatch = (id, patch) => {
+    patches.set(id, { ...patches.get(id) ?? {}, ...patch });
+    positions.set(id, patch.position ?? positions.get(id));
+  };
+  for (const node of badPosition) {
     let pos = anchorOf(node.id, /* @__PURE__ */ new Set());
     if (pos) {
-      while (usedRows.has(`${pos.x}:${pos.y}`)) pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y2 };
+      while (used.has(`${pos.x}:${pos.y}`)) pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y2 };
     } else {
-      pos = { x: 0, y: fallbackRow * LAYOUT_STEP_Y2 };
-      fallbackRow += 1;
-      while (usedRows.has(`${pos.x}:${pos.y}`)) {
-        pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y2 };
+      let posFallback = { x: 0, y: fallbackRow * LAYOUT_STEP_Y2 };
+      while (used.has(`${posFallback.x}:${posFallback.y}`)) {
         fallbackRow += 1;
+        posFallback = { x: 0, y: fallbackRow * LAYOUT_STEP_Y2 };
       }
+      fallbackRow += 1;
+      pos = posFallback;
     }
-    usedRows.add(`${pos.x}:${pos.y}`);
-    positions.set(node.id, pos);
-    operations.push({ type: "patch_node", id: node.id, patch: { position: pos } });
+    used.add(`${pos.x}:${pos.y}`);
+    addPatch(node.id, { position: pos });
   }
-  return operations;
+  for (const node of badSize) {
+    const size = defaultNodeSize(node?.type, node?.metadata);
+    const patch = {};
+    const width = Number(node?.width);
+    const height = Number(node?.height);
+    if (!Number.isFinite(width) || width <= 0) patch.width = size.width;
+    if (!Number.isFinite(height) || height <= 0) patch.height = size.height;
+    if (Object.keys(patch).length > 0) addPatch(node.id, patch);
+  }
+  return [...patches.entries()].map(([id, patch]) => ({ type: "patch_node", id, patch }));
 }
 async function repairOnce() {
   if (running) return;

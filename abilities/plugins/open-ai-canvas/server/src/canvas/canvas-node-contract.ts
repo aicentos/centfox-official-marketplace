@@ -78,3 +78,32 @@ export const NODE_SCHEMAS: Record<string, NodeSchema> = {
 /** ：自动布局的网格尺寸。改这里只影响没给 position 的节点。 */
 export const LAYOUT_STEP_X = 520;
 export const LAYOUT_STEP_Y = 360;
+
+/**
+ * 画布节点的默认宽高。
+ *
+ * 前端「自动整理节点」/对齐/分布等按钮直接使用 node.width/node.height 计算坐标；
+ * 如果节点没有有限宽高，布局结果会变成 NaN，整张图看起来消失。所以插件创建节点时
+ * 必须写入合法尺寸，历史缺失节点也由布局守卫补齐。
+ */
+export function defaultNodeSize(type: string, metadata: any) {
+  metadata = metadata || {};
+  const ratioText = typeof metadata?.aspectRatio === "string" ? metadata.aspectRatio : typeof metadata?.size === "string" ? metadata.size : "";
+  const match = /^(\d+(?:\.\d+)?)\s*[:x×]\s*(\d+(?:\.\d+)?)$/.exec(ratioText);
+  const ratio = match ? Number(match[1]) / Number(match[2]) : 0;
+  if (type === "image") {
+    if (ratio > 0 && ratio < 1) return { width: 292.5, height: 520 };
+    if (ratio > 1) return { width: 520, height: 292.5 };
+    return { width: 360, height: 360 };
+  }
+  if (type === "video") {
+    if (ratio > 0 && ratio < 1) return { width: 405, height: 720 };
+    if (ratio > 1) return { width: 720, height: 405 };
+    return { width: 420, height: 320 };
+  }
+  if (type === "audio") return { width: 360, height: 120 };
+  if (type === "script") return { width: 420, height: 480 };
+  if (type === "markdown") return { width: 460, height: 360 };
+  if (type === "text") return { width: 360, height: 240 };
+  return { width: 320, height: 240 };
+}
