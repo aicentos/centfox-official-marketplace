@@ -7858,6 +7858,61 @@ function serveWebAsset(req, res, pathname) {
   return true;
 }
 
+// server/src/canvas/canvas-operation-sanitizer.ts
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+function isValidPosition(value) {
+  return Boolean(value) && typeof value === "object" && isFiniteNumber(value.x) && isFiniteNumber(value.y);
+}
+function sanitizeCanvasOperationsBody(body) {
+  if (!body || typeof body !== "object" || !Array.isArray(body.operations)) return { body, changed: 0 };
+  let changed = 0;
+  const operations = [];
+  for (const operation of body.operations) {
+    if (!operation || typeof operation !== "object") {
+      operations.push(operation);
+      continue;
+    }
+    if (operation.type === "create_node" && operation.node && typeof operation.node === "object") {
+      if (!isValidPosition(operation.node.position)) {
+        operations.push({ ...operation, node: { ...operation.node, position: { x: 0, y: 0 } } });
+        changed += 1;
+      } else {
+        operations.push(operation);
+      }
+      continue;
+    }
+    if (operation.type !== "patch_node" || !operation.patch || typeof operation.patch !== "object") {
+      operations.push(operation);
+      continue;
+    }
+    const patch = { ...operation.patch };
+    const before = operation.before && typeof operation.before === "object" ? { ...operation.before } : null;
+    const dropped = [];
+    if (Object.prototype.hasOwnProperty.call(patch, "position") && !isValidPosition(patch.position)) {
+      delete patch.position;
+      dropped.push("position");
+    }
+    for (const key of Object.keys(patch)) {
+      if ((key === "position.x" || key === "position.y") && !isFiniteNumber(patch[key])) {
+        delete patch[key];
+        dropped.push(key);
+      }
+    }
+    if (dropped.length === 0) {
+      operations.push(operation);
+      continue;
+    }
+    changed += 1;
+    if (before) for (const key of dropped) delete before[key];
+    if (Object.keys(patch).length === 0) continue;
+    operations.push({ ...operation, patch, ...before ? { before } : {} });
+  }
+  if (changed === 0) return { body, changed: 0 };
+  return { body: { ...body, operations }, changed };
+}
+
 // server/src/http/stable-origin-binding.ts
 var STABLE_SERVER = null;
 var REQUEST_HANDLER = null;
@@ -8017,6 +8072,74 @@ function startProxy() {
       }
     }
     if (!isApiPath(pathname) && serveWebAsset(req, res, pathname)) return;
+    const writeOperations = req.method === "PATCH" && /^\/api\/canvas-projects\/[^/]+\/operations$/.test(pathname);
+    const sendToBackend = (headers, body) => {
+      const proxyReq2 = http4.request(
+        {
+          hostname: "127.0.0.1",
+          port: goPort,
+          path: req.url,
+          method: req.method,
+          headers
+        },
+        (proxyRes) => {
+          const setCookie = proxyRes.headers["set-cookie"];
+          if (setCookie) {
+            const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+            for (const cookie of cookies) {
+              const match = cookie.match(/open_ai_canvas_session=([^;]+)/);
+              if (match) {
+                setSessionToken(match[1]);
+                saveSession(match[1]);
+                console.log("[open-ai-canvas] Session captured");
+                void verifyCapturedSession(match[1]);
+              }
+            }
+          }
+          res.writeHead(proxyRes.statusCode, embeddableResponseHeaders(proxyRes.headers));
+          proxyRes.pipe(res);
+        }
+      );
+      proxyReq2.on("error", (err) => {
+        res.writeHead(502, { "Content-Type": "text/plain" });
+        res.end(`Bad Gateway: ${err.message}`);
+      });
+      if (body !== void 0) proxyReq2.end(body);
+      else req.pipe(proxyReq2);
+    };
+    if (writeOperations && String(req.headers["content-type"] || "").includes("application/json")) {
+      const chunks = [];
+      let size = 0;
+      req.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > 64 * 1024 * 1024) {
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        let bodyText = raw;
+        try {
+          const parsed = JSON.parse(raw);
+          const sanitized = sanitizeCanvasOperationsBody(parsed);
+          if (sanitized.changed > 0) {
+            bodyText = JSON.stringify(sanitized.body);
+            console.log(`[open-ai-canvas] Dropped ${sanitized.changed} invalid node position write(s) before canvas operations`);
+          }
+          const headers = { ...req.headers };
+          delete headers["content-length"];
+          delete headers["accept-encoding"];
+          headers["content-length"] = String(Buffer.byteLength(bodyText));
+          sendToBackend(headers, bodyText);
+        } catch {
+          const headers = { ...req.headers };
+          sendToBackend(headers, raw);
+        }
+      });
+      return;
+    }
     const proxyReq = http4.request(
       {
         hostname: "127.0.0.1",
