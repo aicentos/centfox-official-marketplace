@@ -159,7 +159,10 @@ export function lintStyle(input: {
 
 	if (profile.sampleSentences >= limits.sampleFloor && profile.sentenceDispersion >= limits.sentenceDispersion) {
 		// 起伏够但两头都空：不是"长短交错"，而是整章停在一个中句档位。
-		if (profile.shortSentenceRatio < 0.12 && profile.longSentenceRatio < 0.08) {
+		if (
+			profile.shortSentenceRatio < limits.narrowShortFloor &&
+			profile.longSentenceRatio < limits.narrowLongFloor
+		) {
 			findings.push({
 				code: "style.rhythmNarrow",
 				severity: "warning",

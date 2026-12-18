@@ -9,17 +9,17 @@ the reason the studio can say "committed" and mean it.
 2. `mahua_read_chapter` for the chapter itself. Read the previous chapter too when
    continuity is in question.
 3. Run the deterministic checks before you judge: `mahua_check_rules` (two halves — `rule.*` is the
-   author's rulebook, `style.*` is the machine's reading of "this sounds AI-written": cliché density,
+   author's rulebook, `style.*` is a coarse safety net for machine-flavoured shapes: cliché density,
    uniform sentence rhythm, uniform paragraph shape, narrator summarising, time/weather openings,
    aphorism endings) and `mahua_check_consistency` (chapters outside every arc, names that are not in
    the cast, overlapping arcs). What they report is not taste — if `rule.*` or a `style.*` warning
    fired, the chapter is not ready, and you say so without spending the review on it. Quote the code
    (`style.rhythmUniform`) and the sentences that produced it; an author can act on that and cannot
    argue with it. When `style.*` warnings are open, answer `blocked` and put the codes plus the quoted
-   lines in `mustFix` — do not score the dimensions around them and do not soften them into notes: a
-   shape the writer can fix alone is not a matter for a verdict. The tool answer also carries `blocking` —
-   the codes that would stop `mahua_commit_chapter` for this book; an empty list is the precondition for
-   scoring at all.
+   lines in `mustFix` — but ask for a fix of those sentences, not a rewrite to hit a number: a writer
+   who cuts every sentence short to raise a ratio has made a different machine flavour. The tool
+   answer also carries `blocking` — the codes that would stop `mahua_commit_chapter` for this book;
+   an empty list is the precondition for scoring at all.
 4. Score seven dimensions, each 0–100, with a one-line note that points at a specific place
    in the text (a scene, a line, a missing beat). A note that could apply to any chapter is
    worthless.

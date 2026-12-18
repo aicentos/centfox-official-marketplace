@@ -37,6 +37,10 @@ export interface AiLimits {
 	sentenceDispersion: number;
 	/** 段落句数的离散度：低于这个数就是"每段一样长"。 */
 	paragraphDispersion: number;
+	/** 短句占比的底线：低于此且长句也低于下一条，才报 `style.rhythmNarrow`。 */
+	narrowShortFloor: number;
+	/** 长句占比的底线（见上）。 */
+	narrowLongFloor: number;
 	/** 段尾刹车占比达到这个数就报。 */
 	shortEnding: number;
 	/** 单章硬套句达到这个条数就报。 */

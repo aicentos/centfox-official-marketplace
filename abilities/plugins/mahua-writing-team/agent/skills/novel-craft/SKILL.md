@@ -26,6 +26,10 @@ description: Chinese long-form fiction craft — scene construction, dramatic sh
 4. 写正文：对话看 [dialogue-writing.md](references/dialogue-writing.md) 与
    [differentiation.md](references/differentiation.md)；语气与叙述看 [anti-ai-tone.md](references/anti-ai-tone.md)；
    传统笔法看 [classic-writing-books.md](references/classic-writing-books.md)。
+   写任何正文前先记住最小去 AI 味底线：具体动作/物件优先；不写“不是……而是……”“空气仿佛凝固了”
+   “眼中闪过一丝”“嘴角勾起”“下意识地”“如同潮水般”这类模板；不用“他知道/这意味着/原来”替读者总结；
+   不按固定比例切句，不每段都用短句刹停；章末停在动作、对话或场景余像上，不点题。没有固定配额——
+   `style.*` 只指出要改的句子，不是达标指标。
 5. 埋/收线索：[foreshadowing.md](references/foreshadowing.md)，并用 `mahua_flag_thread` 记账。
 6. 交章前：[banned-words.md](references/banned-words.md) 的十项自检 +
    [quality-checklist.md](references/quality-checklist.md)。`mahua_check_rules` 报 `style.*` 时，按
@@ -44,7 +48,8 @@ description: Chinese long-form fiction craft — scene construction, dramatic sh
 
 - 领域层只出 `reason.*` / `checkpoint.*` key，不产出任何成段文字建议；把方法讲成文字是这一层的职责。
 - 交章前 `mahua_check_rules` 与 `mahua_check_consistency` 必须无 error 级结果；带未清的 `style.*` warning
-  交给 editor 会被直接打回——那是能自己改掉的形状，不是品味分歧。再调 `mahua_save_review`。评审的每个维度都要引用原文，见
+  交给 editor 会被直接打回——那是能自己改掉的形状，不是品味分歧。按 `revision-pass` 只改被点名的句子，
+  不要为了过检查把句子切碎或拉长。再调 `mahua_save_review`。评审的每个维度都要引用原文，见
   `$longform-continuity` 的 [quantum-auditor.md](../longform-continuity/references/quantum-auditor.md)。
 - 不替路由做决定：下一步是什么以 `mahua_next_instruction` 为准。
 

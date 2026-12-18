@@ -1,6 +1,6 @@
 {
   "name": "@astravia-marketplace/mahua-writing-team",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "private": true,
   "type": "module",
   "scripts": {
