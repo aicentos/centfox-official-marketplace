@@ -5,14 +5,14 @@
       "type": "hero",
       "eyebrow": "ONE TRANSFORM, MANY BATCHES",
       "title": "Change 200 files without one 8,000-line diff",
-      "description": "Give Astravia the upgrade or the rename. It writes the transform down precisely, measures how far it reaches, then ships it one reviewable batch at a time — each batch verified before the next starts, with the trail recorded on one issue whenever you have a tracker.",
+      "description": "Give Centfox the upgrade or the rename. It writes the transform down precisely, measures how far it reaches, then ships it one reviewable batch at a time — each batch verified before the next starts, with the trail recorded on one issue whenever you have a tracker.",
       "badges": ["Blast-radius check", "AST codemods", "Batch-sized reviews", "Verified per batch"]
     },
     {
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Move this repo from jest to vitest.",
         "assistant_reply": "8 batches, tests green, one issue tracking it."
       }

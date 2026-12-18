@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "侧边栏里的图层修图台",
       "eyebrow": "图像编辑",
-      "description": "图层、蒙版、文字与真实的 PSD 文件——上游原版 Photocraft 编辑器跑在 Astravia 里，在你自己的机器上，打开的就是工作区里选中的那个文件。",
+      "description": "图层、蒙版、文字与真实的 PSD 文件——上游原版 Photocraft 编辑器跑在 Centfox 里，在你自己的机器上，打开的就是工作区里选中的那个文件。",
       "badges": [
         "不改上游",
         "本地运行",
@@ -32,7 +32,7 @@
         },
         {
           "title": "在工作区里打开与保存",
-          "description": "打开用的是你在资源管理器选中的文件，保存经 Astravia 写回原路径——字节落在项目里，而不是下载文件夹。",
+          "description": "打开用的是你在资源管理器选中的文件，保存经 Centfox 写回原路径——字节落在项目里，而不是下载文件夹。",
           "icon": "solar:folder-with-files-linear"
         },
         {

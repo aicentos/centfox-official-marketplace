@@ -1,8 +1,8 @@
 # Strix
 
-The Strix pentest screen, in a Astravia tab: the launch column you know from
+The Strix pentest screen, in a Centfox tab: the launch column you know from
 `strix`, and the scan view behind it — running on the model you already configured
-in Astravia, not on a second API key.
+in Centfox, not on a second API key.
 
 This plugin is a first-party integration over
 [usestrix/strix](https://github.com/usestrix/strix). It reproduces the terminal
@@ -36,7 +36,7 @@ Two phases, traced from upstream's Go TUI:
 | `render/styles.go` — the report palette | the `--sx-*` variables in `src/style.css` |
 
 The one line that differs is the model chip: upstream prints `STRIX_LLM`, this
-prints the model Astravia gave the plugin (`● glm-5.3 · openrouter/z-ai`).
+prints the model Centfox gave the plugin (`● glm-5.3 · openrouter/z-ai`).
 
 Styling is deliberately fixed to the terminal's surface — black, monospace, Strix's
 green — instead of host theme tokens, because a themed card no longer looks like the

@@ -12,7 +12,7 @@
   "ai.modelsHeader": "Models",
   "ai.noModelResults": "No matching models",
   "ai.noModelResultsHint": "Try a model or provider name",
-  "ai.noModels": "No text model is available. Configure a model provider in Astravia first.",
+  "ai.noModels": "No text model is available. Configure a model provider in Centfox first.",
   "ai.reloadModels": "Reload",
   "ai.searchModels": "Search models…",
   "ai.searchResultsHeader": "Results",

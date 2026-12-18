@@ -1,6 +1,6 @@
 # ego-browser
 
-`ego-browser` is the connection layer between Astravia agents and **ego lite**, a Chromium browser built for both humans and AI agents. It exposes the browser to the agent as a set of in-page JavaScript functions (snapshot, fill, click, wait, navigate, capture, …) that the agent composes into multi-step scripts, so it can automate websites using your real login state — without taking control of the browser away from you.
+`ego-browser` is the connection layer between Centfox agents and **ego lite**, a Chromium browser built for both humans and AI agents. It exposes the browser to the agent as a set of in-page JavaScript functions (snapshot, fill, click, wait, navigate, capture, …) that the agent composes into multi-step scripts, so it can automate websites using your real login state — without taking control of the browser away from you.
 
 ## How it works
 
@@ -31,7 +31,7 @@
 
 Give the agent any browser task — visit a site, fill a form, sign in, take a screenshot, extract data, download files, or automate a multi-page workflow. The agent will run the skill, confirm `ego-browser` is ready, and drive the browser in script rounds.
 
-In the Astravia chat, a quick example:
+In the Centfox chat, a quick example:
 
 > ego-browser 帮我看一下 example.com 今天发布了什么
 

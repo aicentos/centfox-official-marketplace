@@ -1,7 +1,7 @@
 {
   "plugin.name": "Excalidraw",
   "tab.label": "Excalidraw",
-  "plugin.description": "Sketch diagrams, flowcharts and whiteboards inside Astravia — the official Excalidraw editor, saving into your workspace.",
+  "plugin.description": "Sketch diagrams, flowcharts and whiteboards inside Centfox — the official Excalidraw editor, saving into your workspace.",
   "tool.open": "Open the whiteboard",
   "tool.status": "Whiteboard status",
   "tool.act": "Drive the whiteboard",

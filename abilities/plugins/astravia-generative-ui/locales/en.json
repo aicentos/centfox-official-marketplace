@@ -24,7 +24,7 @@
   "form.range": "Value is out of range",
   "html.untitled": "Interactive view",
   "html.sandbox": "Sandboxed",
-  "html.sandboxHint": "Runs isolated from Astravia: no access to your data, files or the network APIs.",
+  "html.sandboxHint": "Runs isolated from Centfox: no access to your data, files or the network APIs.",
   "html.confirmTitle": "This view wants to send a message",
   "html.send": "Send",
   "html.wideHint": "This view is wider than the conversation column. Open it enlarged to see the full layout.",

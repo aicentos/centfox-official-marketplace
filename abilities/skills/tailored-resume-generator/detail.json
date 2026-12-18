@@ -5,14 +5,14 @@
       "type": "hero",
       "eyebrow": "ONE POSTING AT A TIME",
       "title": "Stop sending the same resume to every job",
-      "description": "Give Astravia the posting and your resume. It finds what that employer is screening for, rebuilds the resume around the experience that matches, and tells you where the evidence still runs out.",
+      "description": "Give Centfox the posting and your resume. It finds what that employer is screening for, rebuilds the resume around the experience that matches, and tells you where the evidence still runs out.",
       "badges": ["Job description analysis", "ATS keywords", "Gap report", "Interview hooks"]
     },
     {
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Tailor my resume to this analyst posting.",
         "assistant_reply": "Rewritten for ATS, quantified, gaps flagged."
       }

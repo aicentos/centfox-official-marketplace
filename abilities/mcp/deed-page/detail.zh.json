@@ -4,7 +4,7 @@
     {
       "type": "hero",
       "eyebrow": "发布为链接",
-      "title": "把 Astravia 做好的页面变成可以发出去的链接",
+      "title": "把 Centfox 做好的页面变成可以发出去的链接",
       "description": "把 HTML 报告、原型或小型静态站点发布到公开的 deed.page 地址。开始使用不需要账号或 API Key。",
       "badges": [
         "无需注册",
@@ -16,14 +16,14 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "把你刚做好的总结页发布出来，我要发给团队，一周后自动失效。",
         "assistant_reply": "已发布并设七天有效期。所有者令牌请私密保存——它能改也能删你的站点。"
       }
     },
     {
       "type": "feature-grid",
-      "title": "可以让 Astravia 做什么",
+      "title": "可以让 Centfox 做什么",
       "items": [
         {
           "title": "分享成品页面",
@@ -44,14 +44,14 @@
     },
     {
       "type": "steps",
-      "title": "在 Astravia 中开始",
+      "title": "在 Centfox 中开始",
       "items": [
         {
           "title": "安装连接",
           "description": "首次使用时，可选的令牌字段留空即可。"
         },
         {
-          "title": "让 Astravia 发布",
+          "title": "让 Centfox 发布",
           "description": "说明要发布的内容，也可以指定 slug 或有效期。"
         },
         {

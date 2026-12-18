@@ -10,14 +10,14 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
-        "user_prompt": "maomaochong-ai/astravia-official-marketplace 的日志是在哪实现的？",
+        "brand_name": "Centfox",
+        "user_prompt": "aicentos/centfox-official-marketplace 的日志是在哪实现的？",
         "assistant_reply": "先读它的文档，再打开真正定义日志的那几个文件。"
       }
     },
     {
       "type": "feature-grid",
-      "title": "可以让 Astravia 做什么",
+      "title": "可以让 Centfox 做什么",
       "items": [
         {
           "title": "搜仓库文档",
@@ -45,7 +45,7 @@
           "description": "Zread 目前只对 Coding Plan 订阅用户开放，并且按请求计费。在 Z.ai 控制台创建 Key，并核对你的额度。"
         },
         {
-          "title": "在 Astravia 中安装此能力",
+          "title": "在 Centfox 中安装此能力",
           "description": "在提示时只输入 Key 本身，连接配置会补上 Bearer 前缀。提问时用 owner/name 指明仓库。"
         },
         {
@@ -66,7 +66,7 @@
     },
     {
       "type": "markdown",
-      "content": "Zread 由智谱（Z.ai）提供。本市场条目由 Astravia 维护。"
+      "content": "Zread 由智谱（Z.ai）提供。本市场条目由 Centfox 维护。"
     }
   ]
 }

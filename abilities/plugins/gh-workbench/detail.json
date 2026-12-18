@@ -3,7 +3,7 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "GitHub in Astravia",
+      "eyebrow": "GitHub in Centfox",
       "title": "Everything waiting on you on GitHub, one click from the AI",
       "description": "One page lists the PRs waiting for your review, your own PRs with failing CI or requested changes, mentions, and community contributions nobody has answered. Pick one and the AI starts in the right folder with the PR, CI and review context already filled in.",
       "badges": [

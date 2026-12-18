@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "能往返 .xlsx 的表格",
       "eyebrow": "电子表格",
-      "description": "单元格、公式、图表与透视表——上游 GridCraft 表格编辑器跑在 Astravia 里，直接对着工作区里打开的工作簿工作。",
+      "description": "单元格、公式、图表与透视表——上游 GridCraft 表格编辑器跑在 Centfox 里，直接对着工作区里打开的工作簿工作。",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "选中工作簿再打开",
-          "description": "编辑器里的「文件 → 打开」取 Astravia 里选中的文件。"
+          "description": "编辑器里的「文件 → 打开」取 Centfox 里选中的文件。"
         },
         {
           "title": "把结果导出回去",

@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "A timeline in the side panel",
       "eyebrow": "Video editing",
-      "description": "A timeline, clips, colour and sound — the upstream FilmCraft editor running inside Astravia, on your own machine, with the project you opened in the workspace.",
+      "description": "A timeline, clips, colour and sound — the upstream FilmCraft editor running inside Centfox, on your own machine, with the project you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -32,7 +32,7 @@
         },
         {
           "title": "Open and render through the workspace",
-          "description": "Opening uses the file selected in the Explorer, and whatever the editor hands back is written through Astravia instead of a downloads folder.",
+          "description": "Opening uses the file selected in the Explorer, and whatever the editor hands back is written through Centfox instead of a downloads folder.",
           "icon": "solar:folder-with-files-linear"
         },
         {
@@ -61,7 +61,7 @@
         },
         {
           "title": "Select a project, then open it",
-          "description": "File → Open inside the editor takes the file selected in Astravia rather than a system dialog."
+          "description": "File → Open inside the editor takes the file selected in Centfox rather than a system dialog."
         },
         {
           "title": "Render back through the workspace",
@@ -77,7 +77,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "Interface language: the editor itself is English only — upstream ships no other language. The tab shell and this page follow your Astravia language."
+      "content": "Interface language: the editor itself is English only — upstream ships no other language. The tab shell and this page follow your Centfox language."
     },
     {
       "type": "callout",

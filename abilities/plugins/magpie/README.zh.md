@@ -1,6 +1,6 @@
 # Magpie 网关
 
-把本机运行的 [magpie](https://usemagpie.ai) 网关接进 Astravia。magpie 用一个本地 OpenAI 兼容端点，把你已经配好的所有提供方统一到一处；这个插件读它的模型目录，并在你点「发布」时把这些模型写进 Astravia 自己的模型选择器。
+把本机运行的 [magpie](https://usemagpie.ai) 网关接进 Centfox。magpie 用一个本地 OpenAI 兼容端点，把你已经配好的所有提供方统一到一处；这个插件读它的模型目录，并在你点「发布」时把这些模型写进 Centfox 自己的模型选择器。
 
 ## 它做什么
 
@@ -14,10 +14,10 @@
 ## 它不做什么
 
 - 不把二进制打进包里。magpie 是 Go 程序，五个平台各 15–25 MB，而包体上限 50 MB。改成你点按钮时下载官方构建，装之前先用 `https://usemagpie.ai/api/latest` 里公布的校验和核对。
-- 不装系统服务。`magpie serve` 是插件的子进程，Astravia 退出它也跟着停；不写 launchd、不要 `sudo`、不改 `PATH`，除 `~/.local/bin` 与插件自己的存储之外不落文件。要重启后仍在跑，在终端执行一次 `magpie daemon install`。
-- 未经你允许不跑 `sh`。第一次按那个按钮时，Astravia 会问你是否允许这个插件执行 `sh`；拒绝的话面板会直说，不会静默失败。
+- 不装系统服务。`magpie serve` 是插件的子进程，Centfox 退出它也跟着停；不写 launchd、不要 `sudo`、不改 `PATH`，除 `~/.local/bin` 与插件自己的存储之外不落文件。要重启后仍在跑，在终端执行一次 `magpie daemon install`。
+- 未经你允许不跑 `sh`。第一次按那个按钮时，Centfox 会问你是否允许这个插件执行 `sh`；拒绝的话面板会直说，不会静默失败。
 - 不保存你的提供方密钥。那些在 magpie 自己的配置里（`~/.config/magpie`）；插件只在自己的私有存储里放网关地址与网关密钥。
-- 不做请求代理。发布之后是 Astravia 直接连网关。
+- 不做请求代理。发布之后是 Centfox 直接连网关。
 - magpie 没在跑的时候连不上。面板会区分「连接被拒 / 超时 / 不是 magpie / HTTP 错误」。
 
 ## 安装 magpie
@@ -34,7 +34,7 @@ magpie serve          # 或打开 App；网关默认 127.0.0.1:3425
 
 无论哪种，发布前先在 magpie 里加好至少一个提供方：空目录会被拒绝写入，而不是写成一个空提供方。
 
-插件拉起的网关是子进程，Astravia 一退出它就停。要一个跨登录常驻的，用 magpie 自己的服务：`magpie daemon install`。
+插件拉起的网关是子进程，Centfox 一退出它就停。要一个跨登录常驻的，用 magpie 自己的服务：`magpie daemon install`。
 
 ## 用到的端点
 

@@ -1,6 +1,6 @@
 # Magpie Gateway
 
-Connects the [magpie](https://usemagpie.ai) gateway running on this computer to Astravia. magpie puts one local OpenAI-compatible endpoint in front of every provider you already pay for; this plugin reads that endpoint's catalog and, when you ask it to, publishes those models into Astravia's own model picker.
+Connects the [magpie](https://usemagpie.ai) gateway running on this computer to Centfox. magpie puts one local OpenAI-compatible endpoint in front of every provider you already pay for; this plugin reads that endpoint's catalog and, when you ask it to, publishes those models into Centfox's own model picker.
 
 ## What it does
 
@@ -14,10 +14,10 @@ Connects the [magpie](https://usemagpie.ai) gateway running on this computer to 
 ## What it does not do
 
 - It does not ship a binary inside the package. magpie is a Go program; the five platform builds are 15–25 MB each and the package limit is 50 MB. The panel downloads the official build at your click instead, and verifies it against the checksum in `https://usemagpie.ai/api/latest` before installing.
-- It does not install a system service. `magpie serve` runs as a child of the plugin and stops when Astravia quits; there is no launchd unit, no `sudo`, no change to `PATH` and nothing written outside `~/.local/bin` and the plugin's own storage. For a gateway that survives a reboot, run `magpie daemon install` in a terminal once.
-- It does not run `sh` unless you allowed it. The first time the button is used, Astravia asks you to allow the `sh` command for this plugin; if you decline, the panel says so instead of failing silently.
+- It does not install a system service. `magpie serve` runs as a child of the plugin and stops when Centfox quits; there is no launchd unit, no `sudo`, no change to `PATH` and nothing written outside `~/.local/bin` and the plugin's own storage. For a gateway that survives a reboot, run `magpie daemon install` in a terminal once.
+- It does not run `sh` unless you allowed it. The first time the button is used, Centfox asks you to allow the `sh` command for this plugin; if you decline, the panel says so instead of failing silently.
 - It does not hold your provider keys. They stay in magpie's configuration (`~/.config/magpie`); the plugin only stores the gateway address and the gateway key in its own private storage.
-- It does not proxy requests. Astravia talks to the gateway directly once the provider is published.
+- It does not proxy requests. Centfox talks to the gateway directly once the provider is published.
 - It does not work when magpie is not running. The panel says which of "refused", "timed out", "not magpie" and "HTTP error" happened.
 
 ## Install
@@ -34,7 +34,7 @@ magpie serve          # or launch the app; default gateway 127.0.0.1:3425
 
 Either way, add at least one provider inside magpie before publishing: an empty catalog is refused rather than written as an empty provider.
 
-A gateway started by the plugin is a child process, so it does not survive an Astravia quit. To keep one running across logins, use magpie's own service: `magpie daemon install`.
+A gateway started by the plugin is a child process, so it does not survive a Centfox quit. To keep one running across logins, use magpie's own service: `magpie daemon install`.
 
 ## Endpoints used
 

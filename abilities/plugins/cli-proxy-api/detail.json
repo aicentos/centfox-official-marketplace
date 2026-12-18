@@ -5,7 +5,7 @@
       "type": "hero",
       "eyebrow": "Managed local model gateway",
       "title": "Use subscription-backed models through one local endpoint",
-      "description": "Connect your existing model subscriptions, choose their models for conversations in Astravia, and view account health and quota in one place.",
+      "description": "Connect your existing model subscriptions, choose their models for conversations in Centfox, and view account health and quota in one place.",
       "badges": [
         "Pinned releases",
         "Loopback only",
@@ -15,7 +15,7 @@
     {
       "type": "callout",
       "tone": "warning",
-      "content": "This is a third-party integration. Provider terms, regional rules and account policies still apply. You explicitly start each OAuth flow; Astravia does not import browser cookies or credentials from other CLIs."
+      "content": "This is a third-party integration. Provider terms, regional rules and account policies still apply. You explicitly start each OAuth flow; Centfox does not import browser cookies or credentials from other CLIs."
     },
     {
       "type": "feature-grid",
@@ -43,7 +43,7 @@
         {
           "icon": "solar:chart-square-bold",
           "title": "Health at a glance",
-          "description": "See request history, reported quota and cooldowns per account, and refresh credentials when needed. Model lists show upstream input and search capabilities; availability depends on your account and Astravia support."
+          "description": "See request history, reported quota and cooldowns per account, and refresh credentials when needed. Model lists show upstream input and search capabilities; availability depends on your account and Centfox support."
         }
       ]
     },
@@ -52,7 +52,7 @@
       "items": [
         {
           "title": "Install and enable",
-          "description": "The plugin downloads the two pinned assets for your OS and architecture; Astravia verifies SHA-256 again and starts the service on a dynamic loopback port."
+          "description": "The plugin downloads the two pinned assets for your OS and architecture; Centfox verifies SHA-256 again and starts the service on a dynamic loopback port."
         },
         {
           "title": "Connect accounts",
@@ -60,7 +60,7 @@
         },
         {
           "title": "Sync models",
-          "description": "Select the models you want to use in Astravia and apply. Image generation models appear in image model settings. Your selections survive restarts."
+          "description": "Select the models you want to use in Centfox and apply. Image generation models appear in image model settings. Your selections survive restarts."
         },
         {
           "title": "Run it from the CPA setup page",
@@ -71,7 +71,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "Quota appears only when the provider supplies it; clearing local cooldowns does not increase your provider allowance. Image input in chat requires a supporting Astravia version. Audio, video and native search labels describe upstream capabilities, not available Astravia inputs or search tools. See the technical documentation for advanced configuration."
+      "content": "Quota appears only when the provider supplies it; clearing local cooldowns does not increase your provider allowance. Image input in chat requires a supporting Centfox version. Audio, video and native search labels describe upstream capabilities, not available Centfox inputs or search tools. See the technical documentation for advanced configuration."
     }
   ]
 }

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "astravia-generative-ui",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
@@ -11,7 +11,7 @@
     "meta": [
       {
         "label": "Docs",
-        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/astravia-generative-ui/README.md"
+        "value": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/plugins/astravia-generative-ui/README.md"
       }
     ],
     "i18n": {
@@ -20,7 +20,7 @@
         "meta": [
           {
             "label": "文档",
-            "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/astravia-generative-ui/README.md"
+            "value": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/plugins/astravia-generative-ui/README.md"
           }
         ]
       }

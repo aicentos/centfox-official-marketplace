@@ -12,7 +12,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "评审刚合入的那个分支（对比 main），再把剩下的活拆成工单。",
         "assistant_reply": "我会沿 Standards 和 Spec 两条线评审，再把发现的活拆成 tracer-bullet 工单。"
       }

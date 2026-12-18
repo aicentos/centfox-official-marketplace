@@ -86,7 +86,7 @@
     {
       "type": "callout",
       "tone": "success",
-      "content": "Inspired by pi-memory, the memory extension for the pi coding agent: durable memory, a daily log, a scratchpad, recoverable deletion and a cache-stable prompt. Memory adapts these ideas to Astravia and adds project scope, pinning and a management page. Search is keyword-based; there is no semantic search."
+      "content": "Inspired by pi-memory, the memory extension for the pi coding agent: durable memory, a daily log, a scratchpad, recoverable deletion and a cache-stable prompt. Memory adapts these ideas to Centfox and adds project scope, pinning and a management page. Search is keyword-based; there is no semantic search."
     }
   ]
 }

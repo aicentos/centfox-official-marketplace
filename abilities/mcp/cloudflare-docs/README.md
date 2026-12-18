@@ -1,6 +1,6 @@
-# Cloudflare Documentation in Astravia
+# Cloudflare Documentation in Centfox
 
-This package connects Astravia directly to Cloudflare's official hosted documentation endpoint:
+This package connects Centfox directly to Cloudflare's official hosted documentation endpoint:
 
 ```text
 https://docs.mcp.cloudflare.com/mcp

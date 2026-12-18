@@ -1,6 +1,6 @@
 # LogoCreator
 
-在 Astravia 的活动面板里设计品牌标志：内置一套确定性的矢量引擎，从品牌名与一句话描述画出图形、文字标志、字母组合与徽章，并把整套品牌套件（SVG / PNG / 配色 / 可打印指南）导出。
+在 Centfox 的活动面板里设计品牌标志：内置一套确定性的矢量引擎，从品牌名与一句话描述画出图形、文字标志、字母组合与徽章，并把整套品牌套件（SVG / PNG / 配色 / 可打印指南）导出。
 
 引擎完全本地：不需要密钥、不联网，`renderLogo(spec)` 是纯函数，同一组参数 + 同一个 seed 永远得到同一份字节。上游 [LogoCreator](https://github.com/Nutlope/logocreator) 是 Together AI 上的 FLUX 生成器，没有本地绘图引擎——这里把它补上了，AI 生成作为可选路径保留。
 

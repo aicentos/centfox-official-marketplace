@@ -69,7 +69,7 @@
 				},
 				{
 					"icon": "solar:shield-keyhole-linear",
-					"title": "Icons fetched through Astravia",
+					"title": "Icons fetched through Centfox",
 					"description": "Site icons are requested by the desktop app itself, from the site you cited, and never handed to a third-party icon service."
 				}
 			]
@@ -130,7 +130,7 @@
 			"items": [
 				{
 					"label": "How the numbers are computed",
-					"href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/plugins/generation-speed/README.md"
+					"href": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/plugins/generation-speed/README.md"
 				}
 			]
 		}

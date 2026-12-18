@@ -1,10 +1,10 @@
 # GitHub Workbench
 
-A Astravia plugin that turns GitHub into a to-do list and hands any item to the AI with its context.
+A Centfox plugin that turns GitHub into a to-do list and hands any item to the AI with its context.
 
 ## Requirements
 
-- Astravia Desktop 0.5.59 or later
+- Centfox Desktop 0.5.59 or later
 - [GitHub CLI](https://cli.github.com/) installed and signed in (`gh auth login`). The plugin runs `gh` with your login; it never reads or stores a token.
 
 ## Finding the clone
@@ -14,7 +14,7 @@ The activity tab needs one fact: which GitHub repository the conversation's fold
 1. `git remote -v` in that folder — exact, and covers every setup where git runs.
 2. The folder's own `.git/config`, read through the plugin's file permission — walked upwards like git does, so a conversation started in `repo/packages/app` still finds the clone. Linked worktrees (`gitdir:` pointer plus `commondir`) and submodules are followed.
 
-Why the second one exists: on macOS a `/usr/bin/git` that is still the Xcode command-line-tools shim is refused by the host before it can spawn (it would pop the system installer), and an app-launched Astravia may not have Homebrew's git on its `PATH`. Before 0.0.5 that made a perfectly good clone report **“Not a GitHub repository”** — the folder was blamed for a git problem.
+Why the second one exists: on macOS a `/usr/bin/git` that is still the Xcode command-line-tools shim is refused by the host before it can spawn (it would pop the system installer), and an app-launched Centfox may not have Homebrew's git on its `PATH`. Before 0.0.5 that made a perfectly good clone report **“Not a GitHub repository”** — the folder was blamed for a git problem.
 
 When neither route works, the tab now says so instead: *“Cannot read this folder's git”*, with a *Try again* button. Two ways out: allow the plugin to read files (Settings → Abilities → Plugins → GitHub Workbench), or install the command-line tools (`xcode-select --install`) and retry.
 
@@ -78,5 +78,5 @@ Comment, approve, request changes, mark ready, merge, add labels, close and reop
 ```bash
 npm install
 npm run check && npm test && npm run build
-npx astravia-plugin-cli add .        # install the built package into the running Astravia
+npx astravia-plugin-cli add .        # install the built package into the running Centfox
 ```

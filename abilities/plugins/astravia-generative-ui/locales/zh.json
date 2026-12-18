@@ -24,7 +24,7 @@
   "form.range": "数值超出范围",
   "html.untitled": "交互视图",
   "html.sandbox": "沙箱运行",
-  "html.sandboxHint": "与 Astravia 隔离运行：无法访问你的数据、文件或网络接口。",
+  "html.sandboxHint": "与 Centfox 隔离运行：无法访问你的数据、文件或网络接口。",
   "html.confirmTitle": "该视图请求发送一条消息",
   "html.send": "发送",
   "html.wideHint": "该界面比对话列更宽，点右上角放大查看可见完整布局。",

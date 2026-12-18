@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Take an app apart, then rebuild it",
       "eyebrow": "Rebuilding apps",
-      "description": "Pick a target, study how it is put together, then rebuild it step by step — the upstream Craft Anything workbench running inside Astravia.",
+      "description": "Pick a target, study how it is put together, then rebuild it step by step — the upstream Craft Anything workbench running inside Centfox.",
       "badges": [
         "No fork",
         "Local",

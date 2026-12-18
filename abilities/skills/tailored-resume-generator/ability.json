@@ -6,7 +6,7 @@
   "description": "Rewrite a resume against one specific job posting: reorder real experience, mirror the posting's keywords for ATS parsing, quantify what can be quantified, and name the gaps worth closing.",
   "version": "1.0.3",
   "license": "Unspecified",
-  "author": "Astravia",
+  "author": "Centfox",
   "category": "Productivity",
   "categoryI18n": {
     "zh": "效率",
@@ -26,11 +26,11 @@
     "meta": [
       {
         "key": "repository",
-        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace"
+        "value": "https://github.com/aicentos/centfox-official-marketplace"
       },
       {
         "label": "Provenance",
-        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/skills/tailored-resume-generator/NOTICE.md"
+        "value": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/skills/tailored-resume-generator/NOTICE.md"
       },
       {
         "key": "license",

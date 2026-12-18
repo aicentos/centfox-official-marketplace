@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Materials assembled from nodes",
       "eyebrow": "Procedural materials",
-      "description": "A node graph that resolves to a material — the upstream MaterialCraft editor running inside Astravia, on the graph you opened in the workspace.",
+      "description": "A node graph that resolves to a material — the upstream MaterialCraft editor running inside Centfox, on the graph you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "Select a graph or start one",
-          "description": "File → Open takes the file selected in Astravia; a new graph starts empty."
+          "description": "File → Open takes the file selected in Centfox; a new graph starts empty."
         },
         {
           "title": "Export the material back",

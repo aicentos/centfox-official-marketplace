@@ -3,7 +3,7 @@
   "blocks": [
     {
       "type": "hero",
-      "title": "Astravia 内的 Open AI Canvas",
+      "title": "Centfox 内的 Open AI Canvas",
       "eyebrow": "AI 画布",
       "description": "在本地运行开源 AI 画布，通过宿主智能体与之交互。文生图、图生视频等功能——全部在你的工作区中完成。",
       "badges": [
@@ -30,8 +30,8 @@
           "icon": "solar:box-linear"
         },
         {
-          "title": "在画布里用 Astravia 的模型",
-          "description": "Astravia 通过本地模型桥把文本模型借给画布，一个 Key 就够。反方向则是把画布自己的图片与视频模型登记成 Astravia 的媒体 Provider——密钥留在画布，生成也仍在画布执行。",
+          "title": "在画布里用 Centfox 的模型",
+          "description": "Centfox 通过本地模型桥把文本模型借给画布，一个 Key 就够。反方向则是把画布自己的图片与视频模型登记成 Centfox 的媒体 Provider——密钥留在画布，生成也仍在画布执行。",
           "icon": "solar:routing-2-linear"
         },
         {
@@ -69,7 +69,7 @@
         },
         {
           "title": "接上模型",
-          "description": "画布就绪后会自己同步，两个方向一起走，概览页会分别列出往两个方向各走了几个模型。文本：你的 Astravia 模型会连同能力参数和一个免费价格档写进画布的「Astravia」渠道，写完插件会读回画布目录，告诉你实际有几个模型可用——不是「已发送」了事。媒体：你在画布里配好的图片与视频模型会出现在 Astravia 自己的生成入口里，随时可以重新同步或撤销登记。"
+          "description": "画布就绪后会自己同步，两个方向一起走，概览页会分别列出往两个方向各走了几个模型。文本：你的 Centfox 模型会连同能力参数和一个免费价格档写进画布的「Centfox」渠道，写完插件会读回画布目录，告诉你实际有几个模型可用——不是「已发送」了事。媒体：你在画布里配好的图片与视频模型会出现在 Centfox 自己的生成入口里，随时可以重新同步或撤销登记。"
         },
         {
           "title": "使用智能体",
@@ -80,7 +80,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "文本是单向桥接（Astravia → 画布）。图片与视频模型走反方向：只把模型名和能力登记给 Astravia，API Key 始终留在画布，每次生成仍由画布执行。参考图模式（图生图、图生视频）暂未桥接，生成的图片也不能回灌进画布当输入。"
+      "content": "文本是单向桥接（Centfox → 画布）。图片与视频模型走反方向：只把模型名和能力登记给 Centfox，API Key 始终留在画布，每次生成仍由画布执行。参考图模式（图生图、图生视频）暂未桥接，生成的图片也不能回灌进画布当输入。"
     },
     {
       "type": "callout",

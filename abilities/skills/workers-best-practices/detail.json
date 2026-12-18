@@ -5,14 +5,14 @@
       "type": "hero",
       "eyebrow": "PRODUCTION WORKERS",
       "title": "Catch Workers-specific mistakes before deployment",
-      "description": "Give Astravia focused review criteria for request handling, asynchronous work, global state, bindings, secrets and observability.",
+      "description": "Give Centfox focused review criteria for request handling, asynchronous work, global state, bindings, secrets and observability.",
       "badges": ["Code review", "Reliability", "Performance", "Security"]
     },
     {
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Review this Worker for production risks before I deploy it.",
         "assistant_reply": "I’ll check lifecycles, promises, streaming, bindings and secrets, then prioritize fixes."
       }
@@ -28,9 +28,9 @@
     },
     {
       "type": "steps",
-      "title": "Use it in Astravia",
+      "title": "Use it in Centfox",
       "items": [
-        { "title": "Point to the Worker", "description": "Ask Astravia to write or review the Worker and its Wrangler configuration." },
+        { "title": "Point to the Worker", "description": "Ask Centfox to write or review the Worker and its Wrangler configuration." },
         { "title": "State the production context", "description": "Share expected traffic, data dependencies, latency and failure requirements." },
         { "title": "Apply verified fixes", "description": "Review prioritized findings, update the code and run the project's relevant tests before deployment." }
       ]

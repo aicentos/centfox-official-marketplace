@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "A layers editor in the side panel",
       "eyebrow": "Image editing",
-      "description": "Layers, masks, type and real PSD files — the upstream Photocraft editor running inside Astravia, on your own machine, with the file you opened in the workspace.",
+      "description": "Layers, masks, type and real PSD files — the upstream Photocraft editor running inside Centfox, on your own machine, with the file you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -32,7 +32,7 @@
         },
         {
           "title": "Open and save inside your project",
-          "description": "Opening uses the file you selected in the Explorer, and saving writes back through Astravia — so the bytes land in your workspace instead of a downloads folder.",
+          "description": "Opening uses the file you selected in the Explorer, and saving writes back through Centfox — so the bytes land in your workspace instead of a downloads folder.",
           "icon": "solar:folder-with-files-linear"
         },
         {

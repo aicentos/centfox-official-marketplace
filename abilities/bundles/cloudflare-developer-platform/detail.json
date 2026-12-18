@@ -3,16 +3,16 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "CLOUDFLARE IN ASTRAVIA",
+      "eyebrow": "CLOUDFLARE IN CENTFOX",
       "title": "Build and operate on Cloudflare with current, official guidance",
-      "description": "Give Astravia Cloudflare's platform knowledge, project-aware Wrangler practices, live documentation and optional account access in one selectable package.",
+      "description": "Give Centfox Cloudflare's platform knowledge, project-aware Wrangler practices, live documentation and optional account access in one selectable package.",
       "badges": ["Workers", "Wrangler", "Live documentation", "Optional account access"]
     },
     {
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Review this Worker, add the right storage binding, test it locally and prepare a safe deployment plan.",
         "assistant_reply": "I’ll inspect the project, apply Workers guidance, and keep deploys behind your approval."
       }
@@ -52,7 +52,7 @@
         },
         {
           "title": "Describe the outcome and boundary",
-          "description": "Open your project and say what to build, review or inspect. State whether live changes are allowed before Astravia acts."
+          "description": "Open your project and say what to build, review or inspect. State whether live changes are allowed before Centfox acts."
         }
       ]
     },
@@ -74,7 +74,7 @@
       "items": [
         { "label": "Cloudflare developer documentation", "href": "https://developers.cloudflare.com/" },
         { "label": "Cloudflare official skills", "href": "https://github.com/cloudflare/skills" },
-        { "label": "Integration and security notes", "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/bundles/cloudflare-developer-platform/README.md" }
+        { "label": "Integration and security notes", "href": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/bundles/cloudflare-developer-platform/README.md" }
       ]
     }
   ]

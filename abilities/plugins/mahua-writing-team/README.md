@@ -2,7 +2,7 @@
 
 English · [中文](README.zh.md)
 
-A multi-agent novel studio plugin for Astravia. The host keeps the conversation; Mahua Novels keeps
+A multi-agent novel studio plugin for Centfox. The host keeps the conversation; Mahua Novels keeps
 the book.
 
 The design decision that makes this different from "ask a model to write a novel": **progress is
@@ -11,7 +11,7 @@ and the reason. The agents execute that instruction. Nobody is allowed to declar
 
 ## Install
 
-In Astravia, open **Capabilities → Marketplace**, install **Mahua Novels**, then open the activation
+In Centfox, open **Capabilities → Marketplace**, install **Mahua Novels**, then open the activation
 view once. A book starts in a conversation, not in a form: say what you want to write, settle the
 one-sentence premise with the team, and the architect lays out volumes and arcs from there.
 

@@ -119,7 +119,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "迁移做到一半，什么都落后了，我该从哪儿开始？",
         "assistant_reply": "先摸事实，再找牵制其余部分的矛盾。本周只打通一条端到端路径。"
       }
@@ -127,7 +127,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "上游靠 Claude Code 的会话启动钩子注入入口方法，并把入口与十份规程注册成十一个独立技能。Astravia 也有 SessionStart 引擎，钩子随包收录，但注入是否发生取决于宿主是否把这个目录当作钩子来源。没有也不影响使用：入口正文在技能被打开或命中时加载，具体规程只在用到时才读。规程正文按上游 2.0.0 原样分发，MIT 许可。"
+      "content": "上游靠 Claude Code 的会话启动钩子注入入口方法，并把入口与十份规程注册成十一个独立技能。Centfox 也有 SessionStart 引擎，钩子随包收录，但注入是否发生取决于宿主是否把这个目录当作钩子来源。没有也不影响使用：入口正文在技能被打开或命中时加载，具体规程只在用到时才读。规程正文按上游 2.0.0 原样分发，MIT 许可。"
     }
   ]
 }

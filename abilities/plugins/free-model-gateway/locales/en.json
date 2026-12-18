@@ -1,6 +1,6 @@
 {
 	"plugin.name": "Free Model Gateway",
-	"plugin.description": "A batteries-included local free-model gateway: ships the server runtime with the plugin, so it runs right after install and syncs its models into the Astravia model list. Compliance risk of the upstream channels is the user's own.",
+	"plugin.description": "A batteries-included local free-model gateway: ships the server runtime with the plugin, so it runs right after install and syncs its models into the Centfox model list. Compliance risk of the upstream channels is the user's own.",
 	"view.label": "Free Model Gateway",
 	"view.description": "Local free-model server and model sync",
 	"status.idle": "Stopped",
@@ -25,7 +25,7 @@
 	"actions.output": "Server log",
 	"actions.outputRefresh": "Refresh",
 	"usage.title": "How to use",
-	"usage.body": "Once ready, the models appear in the Astravia model picker — just select one. Channels that need a login must be signed in from the server management UI (open it in the browser and follow the QR prompt); login-free channels (EAC, Gemini) work immediately after install.",
+	"usage.body": "Once ready, the models appear in the Centfox model picker — just select one. Channels that need a login must be signed in from the server management UI (open it in the browser and follow the QR prompt); login-free channels (EAC, Gemini) work immediately after install.",
 	"error.serviceFailed": "The server failed; check the server log",
 	"error.installFailed": "Failed to install the server runtime; retry or reinstall the plugin",
 	"error.startFailed": "Failed to start the server; see the server log for the cause",

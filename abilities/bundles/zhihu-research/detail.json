@@ -3,9 +3,9 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "ZHIHU RESEARCH IN ASTRAVIA",
+      "eyebrow": "ZHIHU RESEARCH IN CENTFOX",
       "title": "Turn community experiences into useful evidence",
-      "description": "Tell Astravia what you want to understand. Find relevant Zhihu discussions, compare viewpoints and keep the links you need to check the answer.",
+      "description": "Tell Centfox what you want to understand. Find relevant Zhihu discussions, compare viewpoints and keep the links you need to check the answer.",
       "badges": [
         "Product experiences",
         "Current discussions",
@@ -16,7 +16,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Find Zhihu discussions about standing desks for working from home. Summarize the benefits, common complaints and source links.",
         "assistant_reply": "I’ll group the experiences, keep opinions apart from evidence, and link the gaps."
       }
@@ -46,11 +46,11 @@
       "type": "callout",
       "tone": "info",
       "title": "Before you start: one-time preparation",
-      "content": "You need a Zhihu Access Secret and uv, a small local helper. Astravia does not currently install uv for you. Use the preparation links below, then restart Astravia after installing it. The first connection also needs internet access to download supporting files."
+      "content": "You need a Zhihu Access Secret and uv, a small local helper. Centfox does not currently install uv for you. Use the preparation links below, then restart Centfox after installing it. The first connection also needs internet access to download supporting files."
     },
     {
       "type": "steps",
-      "title": "Three steps in Astravia",
+      "title": "Three steps in Centfox",
       "items": [
         {
           "title": "Install Zhihu Research",
@@ -86,7 +86,7 @@
         },
         {
           "label": "Advanced setup and troubleshooting",
-          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/bundles/zhihu-research/README.md"
+          "href": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/bundles/zhihu-research/README.md"
         }
       ]
     }

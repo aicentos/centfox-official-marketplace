@@ -4,7 +4,7 @@
     {
       "type": "hero",
       "eyebrow": "CLOUDFLARE ACCOUNT OPERATIONS",
-      "title": "Inspect and manage Cloudflare resources from Astravia",
+      "title": "Inspect and manage Cloudflare resources from Centfox",
       "description": "Connect through Cloudflare's browser authorization, choose the permissions to grant, and work across the Cloudflare API without sharing an API token in chat.",
       "badges": ["Browser authorization", "DNS", "Workers", "R2 and D1"]
     },
@@ -12,7 +12,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "List the Workers in my selected account and explain which ones have recent deployment failures. Do not change anything.",
         "assistant_reply": "I’ll stay read-only on the resources you granted, and ask before any change."
       }
@@ -23,16 +23,16 @@
       "items": [
         { "title": "Find the right API", "description": "Search Cloudflare's broad API surface instead of loading thousands of endpoint definitions into the conversation.", "icon": "assets/icons/magnifer-linear.svg" },
         { "title": "Read account state", "description": "Inspect zones, DNS, Workers, storage, security and other resources covered by the permissions you grant.", "icon": "assets/icons/eye-linear.svg" },
-        { "title": "Make explicit changes", "description": "Create or update resources when requested, while keeping the granted Cloudflare scope and Astravia confirmations in control.", "icon": "assets/icons/pen-new-square-linear.svg" }
+        { "title": "Make explicit changes", "description": "Create or update resources when requested, while keeping the granted Cloudflare scope and Centfox confirmations in control.", "icon": "assets/icons/pen-new-square-linear.svg" }
       ]
     },
     {
       "type": "steps",
-      "title": "Connect in Astravia",
+      "title": "Connect in Centfox",
       "items": [
         { "title": "Install and continue", "description": "Choose Cloudflare API in the Cloudflare Developer Platform package, then continue to browser authorization." },
         { "title": "Select permissions", "description": "Sign in to Cloudflare and grant only the accounts, resources and actions needed for your work." },
-        { "title": "State the boundary", "description": "Tell Astravia whether the request is read-only or may change resources, and review important operations before they run." }
+        { "title": "State the boundary", "description": "Tell Centfox whether the request is read-only or may change resources, and review important operations before they run." }
       ]
     },
     {
@@ -45,7 +45,7 @@
       "type": "callout",
       "tone": "info",
       "title": "How Code Mode works",
-      "content": "Cloudflare exposes a compact search-and-execute interface. Generated API orchestration code runs in an isolated Cloudflare Worker with outbound access restricted by the service; it does not run as a local installation in Astravia."
+      "content": "Cloudflare exposes a compact search-and-execute interface. Generated API orchestration code runs in an isolated Cloudflare Worker with outbound access restricted by the service; it does not run as a local installation in Centfox."
     },
     {
       "type": "links",
@@ -53,7 +53,7 @@
       "items": [
         { "label": "Cloudflare API connection guide", "href": "https://developers.cloudflare.com/agents/model-context-protocol/cloudflare/servers-for-cloudflare/" },
         { "label": "Cloudflare API server source", "href": "https://github.com/cloudflare/mcp" },
-        { "label": "Technical setup and security notes", "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/mcp/cloudflare-api/README.md" }
+        { "label": "Technical setup and security notes", "href": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/mcp/cloudflare-api/README.md" }
       ]
     }
   ]

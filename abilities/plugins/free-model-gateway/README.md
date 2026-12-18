@@ -1,6 +1,6 @@
 # Free Model Gateway（免费模型网关）
 
-Astravia 外置插件：把 [our-free-model](https://github.com/Ebony-Vinyl/dsh-our-free-model)（MIT）的 standalone 服务器**随插件一起分发**，以宿主托管进程运行，并把 `/v1/models` 同步进 Astravia 模型注册表，作为 OpenAI 兼容端点供所有会话使用。
+Centfox 外置插件：把 [our-free-model](https://github.com/Ebony-Vinyl/dsh-our-free-model)（MIT）的 standalone 服务器**随插件一起分发**，以宿主托管进程运行，并把 `/v1/models` 同步进 Centfox 模型注册表，作为 OpenAI 兼容端点供所有会话使用。
 
 **装完即用**：安装插件 → 启用并授权 → 模型自动出现在模型选择器里。无需克隆仓库、无需配置路径、无需手填密钥。
 
@@ -22,7 +22,7 @@ our-free-model 通过模拟厂商 IDE 客户端复用其免费推理通道，可
 2. 打开侧边栏「免费模型网关」工作区视图（首次在「更多」收纳里，可固定到顶部）。
 3. 默认「插件激活时自动启动服务」已开启；也可在视图里手动「启动并同步模型」。状态卡展示服务地址、已同步模型数、同步时间；出现错误时视图与日志给出原因。
 4. 首次使用需要登录的通道：点「打开管理界面」在浏览器完成扫码登录（服务自带管理 UI）；EAC、Gemini 等免登录通道装完即可用。
-5. 模型就绪后直接在 Astravia 模型选择器里选用。
+5. 模型就绪后直接在 Centfox 模型选择器里选用。
 
 ## 设计边界
 

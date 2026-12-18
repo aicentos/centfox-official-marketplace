@@ -1,6 +1,6 @@
 # Excalidraw
 
-Sketch diagrams, wireframes and flowcharts on an infinite hand-drawn canvas inside Astravia — the upstream Excalidraw editor, driven from the conversation.
+Sketch diagrams, wireframes and flowcharts on an infinite hand-drawn canvas inside Centfox — the upstream Excalidraw editor, driven from the conversation.
 
 插件把上游 Excalidraw 的 **web 应用**放进活动面板的一个 iframe 里跑：同一份 JavaScript、同一套工具、
 同一套素材库，没有分支、没有重写，也没有我们另画的编辑器界面。区别只有一个——站点是我们在打包时

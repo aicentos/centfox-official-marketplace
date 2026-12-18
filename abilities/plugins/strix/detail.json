@@ -42,7 +42,7 @@
 				},
 				{
 					"title": "Your model, no new key",
-					"description": "The console's loop runs on ctx.ai: the model and plan you already picked in Astravia.",
+					"description": "The console's loop runs on ctx.ai: the model and plan you already picked in Centfox.",
 					"icon": "solar:cpu-bolt-bold"
 				}
 			]

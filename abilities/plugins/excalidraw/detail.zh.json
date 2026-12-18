@@ -28,7 +28,7 @@
         },
         {
           "title": "保存到你的项目里",
-          "description": "绘图以 .excalidraw 文件通过 Astravia 落盘，不进下载目录；打开时用的也是资源管理器里选中的那个文件。",
+          "description": "绘图以 .excalidraw 文件通过 Centfox 落盘，不进下载目录；打开时用的也是资源管理器里选中的那个文件。",
           "icon": "solar:folder-with-files-linear"
         },
         {
@@ -73,7 +73,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "界面语言：Excalidraw 自带包括简体中文在内的数十种翻译，这个标签页跟随 Astravia 的界面语言。"
+      "content": "界面语言：Excalidraw 自带包括简体中文在内的数十种翻译，这个标签页跟随 Centfox 的界面语言。"
     },
     {
       "type": "callout",

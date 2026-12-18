@@ -51,11 +51,11 @@
       "items": [
         {
           "title": "Install the plugin",
-          "description": "Add the official REA plugin from the Astravia marketplace. The plugin ships the bundled Skill so the agent knows when to call REA."
+          "description": "Add the official REA plugin from the Centfox marketplace. The plugin ships the bundled Skill so the agent knows when to call REA."
         },
         {
           "title": "Install the REA CLI",
-          "description": "Astravia probes `npx -y rea-agents@latest --version` on first use. The CLI caches the package locally; no global install is performed."
+          "description": "Centfox probes `npx -y rea-agents@latest --version` on first use. The CLI caches the package locally; no global install is performed."
         },
         {
           "title": "Connect the engine you need",

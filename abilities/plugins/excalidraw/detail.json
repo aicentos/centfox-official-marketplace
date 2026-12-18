@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Excalidraw in the activity panel",
       "eyebrow": "Whiteboard",
-      "description": "Hand-drawn flowcharts, sketches and diagrams — the official Excalidraw editor running inside Astravia, with the drawing you opened in the workspace.",
+      "description": "Hand-drawn flowcharts, sketches and diagrams — the official Excalidraw editor running inside Centfox, with the drawing you opened in the workspace.",
       "badges": ["Upstream build", "Offline", "MIT"]
     },
     {
@@ -28,7 +28,7 @@
         },
         {
           "title": "Saves into your project",
-          "description": "A drawing arrives as a .excalidraw file through Astravia rather than a downloads folder, and opening one uses the file selected in the Explorer.",
+          "description": "A drawing arrives as a .excalidraw file through Centfox rather than a downloads folder, and opening one uses the file selected in the Explorer.",
           "icon": "solar:folder-with-files-linear"
         },
         {
@@ -73,7 +73,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "Interface language: Excalidraw ships dozens of translations and the tab follows your Astravia language, so a Chinese interface stays Chinese here."
+      "content": "Interface language: Excalidraw ships dozens of translations and the tab follows your Centfox language, so a Chinese interface stays Chinese here."
     },
     {
       "type": "callout",

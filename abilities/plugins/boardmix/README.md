@@ -1,6 +1,6 @@
 # Boardmix plugin
 
-Puts [boardmix](https://boardmix.cn/) — the hosted whiteboard product — inside an Astravia
+Puts [boardmix](https://boardmix.cn/) — the hosted whiteboard product — inside a Centfox
 activity tab, and gives the agent a small set of tools that can move that tab around.
 
 There is no reimplementation here and no bundled copy of the site: the tab holds one Electron

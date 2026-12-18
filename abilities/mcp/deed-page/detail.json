@@ -4,7 +4,7 @@
     {
       "type": "hero",
       "eyebrow": "PUBLISH TO A URL",
-      "title": "Turn a page Astravia built into a link you can send",
+      "title": "Turn a page Centfox built into a link you can send",
       "description": "Publish an HTML report, prototype or small static site to a public deed.page URL. No account or API key is needed to start.",
       "badges": [
         "No sign-up",
@@ -16,14 +16,14 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Publish the summary page you just made so I can send it to the team, and make it expire in a week.",
         "assistant_reply": "Published with a seven-day link. Keep the owner token private; it can delete your site."
       }
     },
     {
       "type": "feature-grid",
-      "title": "What you can ask Astravia to do",
+      "title": "What you can ask Centfox to do",
       "items": [
         {
           "title": "Share a finished page",
@@ -44,14 +44,14 @@
     },
     {
       "type": "steps",
-      "title": "Start in Astravia",
+      "title": "Start in Centfox",
       "items": [
         {
           "title": "Install the connection",
           "description": "Leave the optional token field empty the first time."
         },
         {
-          "title": "Ask Astravia to publish",
+          "title": "Ask Centfox to publish",
           "description": "Say what to publish and, if you like, a slug or an expiry."
         },
         {

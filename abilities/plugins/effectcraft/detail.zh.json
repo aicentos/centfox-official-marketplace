@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "合成、关键帧与渲染队列",
       "eyebrow": "动态图形",
-      "description": "合成、关键帧与渲染队列——上游原版 EffectCraft 合成器跑在 Astravia 里，打开的就是工作区里的那个工程。",
+      "description": "合成、关键帧与渲染队列——上游原版 EffectCraft 合成器跑在 Centfox 里，打开的就是工作区里的那个工程。",
       "badges": [
         "不改上游",
         "本地运行",
@@ -32,7 +32,7 @@
         },
         {
           "title": "在项目里打开与渲染",
-          "description": "打开用资源管理器选中的文件，渲染结果经 Astravia 写回，不落到下载文件夹。",
+          "description": "打开用资源管理器选中的文件，渲染结果经 Centfox 写回，不落到下载文件夹。",
           "icon": "solar:folder-with-files-linear"
         },
         {
@@ -61,7 +61,7 @@
         },
         {
           "title": "选中工程再打开",
-          "description": "在编辑器里按「文件 → 打开」，用的是 Astravia 里选中的文件，而不是系统对话框。"
+          "description": "在编辑器里按「文件 → 打开」，用的是 Centfox 里选中的文件，而不是系统对话框。"
         },
         {
           "title": "渲染后经工作区保存",
@@ -77,7 +77,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "界面语言：编辑器自身的界面只有英文（上游没有提供别的语言）。标签外壳与本页说明跟随 Astravia 的语言。"
+      "content": "界面语言：编辑器自身的界面只有英文（上游没有提供别的语言）。标签外壳与本页说明跟随 Centfox 的语言。"
     },
     {
       "type": "callout",
