@@ -622,7 +622,9 @@ export function bridgeServeMediaResult(req, res, jobId) {
   void readJsonBody(req)
     .then((body) => {
       let url = typeof body?.url === "string" && body.url ? body.url : undefined;
-      if (!url && body?.blob && typeof body.blob.data === "string") {
+      // blob 优先：执行器回报的 url 是 astravia-media:// 自定义协议，画布 Go 后端下载不了；
+      // 必须换成桥的短时 HTTP 地址，否则会出现「作品已生成，但保存未完成：下载结果失败」。
+      if (body?.blob && typeof body.blob.data === "string") {
         const blobId = storeMediaBlob(typeof body.blob.mimeType === "string" ? body.blob.mimeType : "application/octet-stream", body.blob.data);
         if (blobId) {
           const host = typeof req.headers?.host === "string" && req.headers.host ? req.headers.host : "127.0.0.1";

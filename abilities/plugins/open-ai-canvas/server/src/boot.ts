@@ -13,8 +13,10 @@
  */
 import { bindStableOrigin, startProxy } from "./http/stable-origin-binding.ts";
 import { prepareRuntime } from "./payload/preparation-orchestrator.ts";
+import { startCanvasLayoutGuard } from "./canvas/canvas-layout-guard.ts";
 
 // --- 启动序列 ---
 await bindStableOrigin();
 startProxy();
 void prepareRuntime();
+startCanvasLayoutGuard();

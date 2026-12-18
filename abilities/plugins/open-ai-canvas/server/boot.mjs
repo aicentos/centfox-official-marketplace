@@ -4519,13 +4519,13 @@ async function checkPayloadUpdate() {
   const peeked = await peekManifest();
   const spec = peeked.platforms[PLATFORM]?.payload;
   const available = spec ? peeked.payloadVersion : "";
-  const running = installedDir();
+  const running2 = installedDir();
   return {
     ...base,
     available,
     upstream: { current: MANIFEST.upstream?.tag ?? null, available: peeked.upstream?.tag ?? null },
     // 版本号不同要升；版本号相同但目录不在（上次没装成）也要升，否则会一直停在「可更新」之外。
-    upgradeAvailable: Boolean(available) && (available !== base.current || !running),
+    upgradeAvailable: Boolean(available) && (available !== base.current || !running2),
     note: spec ? void 0 : `发布清单里没有 ${PLATFORM} 的载荷`
   };
 }
@@ -4936,7 +4936,7 @@ function streamCanvasResource(resourceId, res) {
 // server/src/bridge/media-bridge-queue.ts
 import crypto5 from "node:crypto";
 var jobs = /* @__PURE__ */ new Map();
-var IMAGE_WAIT_MS = 18e4;
+var IMAGE_WAIT_MS = 3e5;
 var VIDEO_WAIT_MS = 6e5;
 var blobs = /* @__PURE__ */ new Map();
 function storeMediaBlob(mimeType, base64) {
@@ -5499,7 +5499,7 @@ function bridgeServeMediaJobs(res) {
 function bridgeServeMediaResult(req, res, jobId) {
   void readJsonBody(req).then((body) => {
     let url = typeof body?.url === "string" && body.url ? body.url : void 0;
-    if (!url && body?.blob && typeof body.blob.data === "string") {
+    if (body?.blob && typeof body.blob.data === "string") {
       const blobId = storeMediaBlob(typeof body.blob.mimeType === "string" ? body.blob.mimeType : "application/octet-stream", body.blob.data);
       if (blobId) {
         const host = typeof req.headers?.host === "string" && req.headers.host ? req.headers.host : "127.0.0.1";
@@ -8085,7 +8085,118 @@ function startProxy() {
   return server;
 }
 
+// server/src/canvas/canvas-layout-guard.ts
+var LAYOUT_STEP_X2 = 520;
+var LAYOUT_STEP_Y2 = 360;
+var GUARD_INTERVAL_MS = 2500;
+var lastRepairAt = /* @__PURE__ */ new Map();
+var lastRevision = /* @__PURE__ */ new Map();
+var running = false;
+function validPos(pos) {
+  return Boolean(pos && typeof pos === "object" && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y)));
+}
+function repairOperations(project) {
+  const nodes = Array.isArray(project?.nodes) ? project.nodes : [];
+  const connections = Array.isArray(project?.connections) ? project.connections : [];
+  if (nodes.length === 0) return [];
+  const bad = nodes.filter((node) => !validPos(node?.position));
+  if (bad.length === 0) return [];
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const parents = /* @__PURE__ */ new Map();
+  const children = /* @__PURE__ */ new Map();
+  for (const conn of connections) {
+    const from = conn?.fromNodeId;
+    const to = conn?.toNodeId;
+    if (!from || !to) continue;
+    if (!parents.has(to)) parents.set(to, []);
+    parents.get(to).push(from);
+    if (!children.has(from)) children.set(from, []);
+    children.get(from).push(to);
+  }
+  const positions = /* @__PURE__ */ new Map();
+  for (const node of nodes) if (validPos(node.position)) positions.set(node.id, { x: Number(node.position.x), y: Number(node.position.y) });
+  const anchorOf = (id, seen) => {
+    if (positions.has(id)) return positions.get(id);
+    if (seen.has(id)) return null;
+    seen.add(id);
+    for (const parent of parents.get(id) ?? []) {
+      const base = anchorOf(parent, seen);
+      if (base) return { x: base.x + LAYOUT_STEP_X2, y: base.y };
+    }
+    for (const child of children.get(id) ?? []) {
+      const base = anchorOf(child, seen);
+      if (base) return { x: base.x - LAYOUT_STEP_X2, y: base.y };
+    }
+    return null;
+  };
+  let maxY = 0;
+  for (const pos of positions.values()) maxY = Math.max(maxY, pos.y);
+  let fallbackRow = Math.floor(maxY / LAYOUT_STEP_Y2) + 1;
+  const usedRows = /* @__PURE__ */ new Set();
+  for (const pos of positions.values()) usedRows.add(`${pos.x}:${pos.y}`);
+  const operations = [];
+  for (const node of bad) {
+    let pos = anchorOf(node.id, /* @__PURE__ */ new Set());
+    if (pos) {
+      while (usedRows.has(`${pos.x}:${pos.y}`)) pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y2 };
+    } else {
+      pos = { x: 0, y: fallbackRow * LAYOUT_STEP_Y2 };
+      fallbackRow += 1;
+      while (usedRows.has(`${pos.x}:${pos.y}`)) {
+        pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y2 };
+        fallbackRow += 1;
+      }
+    }
+    usedRows.add(`${pos.x}:${pos.y}`);
+    positions.set(node.id, pos);
+    operations.push({ type: "patch_node", id: node.id, patch: { position: pos } });
+  }
+  return operations;
+}
+async function repairOnce() {
+  if (running) return;
+  running = true;
+  try {
+    const listed = await rawCanvasApi("GET", "/api/canvas-projects?page=1&pageSize=8");
+    if (listed.status !== 200) return;
+    const projects = Array.isArray(listed.body?.data?.projects) ? listed.body.data.projects : [];
+    for (const summary of projects.slice(0, 5)) {
+      const id = summary?.id;
+      if (typeof id !== "string" || !id) continue;
+      const summaryRevision = `${summary?.revision ?? ""}:${summary?.updatedAt ?? ""}`;
+      if (lastRevision.get(id) === summaryRevision) continue;
+      lastRevision.set(id, summaryRevision);
+      const fetched = await rawCanvasApi("GET", `/api/canvas-projects/${encodeURIComponent(id)}`);
+      if (fetched.status !== 200) continue;
+      const project = fetched.body?.data?.project ?? fetched.body?.data;
+      const operations = repairOperations(project);
+      if (operations.length === 0) continue;
+      const now = Date.now();
+      if (now - (lastRepairAt.get(id) ?? 0) < 5e3) continue;
+      lastRepairAt.set(id, now);
+      const revision = project?.revision;
+      const patched = await rawCanvasApi("PATCH", `/api/canvas-projects/${encodeURIComponent(id)}/operations`, {
+        operations,
+        ...revision !== void 0 ? { baseRevision: revision } : {},
+        mutationId: `layout-guard-${now}-${Math.random().toString(36).slice(2, 10)}`
+      });
+      if (patched.status >= 200 && patched.status < 300) {
+        publishCanvasCommand({ type: "fit", canvasId: id });
+      }
+    }
+  } catch {
+  } finally {
+    running = false;
+  }
+}
+function startCanvasLayoutGuard() {
+  const timer = setInterval(() => void repairOnce(), GUARD_INTERVAL_MS);
+  timer.unref?.();
+  void repairOnce();
+}
+
 // server/src/boot.ts
 await bindStableOrigin();
 startProxy();
 void prepareRuntime();
+startCanvasLayoutGuard();
