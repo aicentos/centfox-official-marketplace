@@ -1,7 +1,7 @@
 {
   "id": "astravia-tihu",
   "name": "%name%",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -22,7 +22,7 @@
     "%guidingWords.rain%"
   ],
   "description": "%description%",
-  "author": "Astravia",
+  "author": "Centfox",
   "icon": "assets/icon.svg",
   "defaultLocale": "en"
 }

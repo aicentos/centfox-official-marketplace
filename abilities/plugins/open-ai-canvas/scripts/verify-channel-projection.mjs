@@ -86,7 +86,7 @@ check(
   String(payload.capabilityConfig.text.references.promptMaxChars),
 );
 check("providerModelKey 与 modelKey 一致（同一个上游模型）", payload.providerModelKey === payload.modelKey);
-check("channelLabel 有值（画布目录按它分组）", payload.channelLabel === "Astravia");
+check("channelLabel 有值（画布目录按它分组）", payload.channelLabel === "Centfox");
 
 for (const model of selected) {
   const config = projection.bridgeChannelModelPayload(model).capabilityConfig.text;

@@ -1,7 +1,7 @@
 ---
 name: excalidraw
 alias: Excalidraw 白板
-description: Draw and edit diagrams in the Excalidraw whiteboard inside Astravia — flowcharts, boxes and arrows, sticky notes, text, frames — by writing scene elements through the editor's own API rather than by dragging pixels, then read the result back and export PNG, SVG or .excalidraw. Use when the task is a diagram, flowchart, architecture sketch, mind map, wireframe or whiteboard, or when an existing .excalidraw file has to be opened, changed and saved.
+description: Draw and edit diagrams in the Excalidraw whiteboard inside Centfox — flowcharts, boxes and arrows, sticky notes, text, frames — by writing scene elements through the editor's own API rather than by dragging pixels, then read the result back and export PNG, SVG or .excalidraw. Use when the task is a diagram, flowchart, architecture sketch, mind map, wireframe or whiteboard, or when an existing .excalidraw file has to be opened, changed and saved.
 ---
 
 # Excalidraw 白板

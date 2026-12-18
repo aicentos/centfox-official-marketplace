@@ -101,7 +101,7 @@
   "setup.keys.count": "{{saved}} of {{total}}",
   "setup.try": "Try a search",
   "setup.trying": "Searching…",
-  "setup.sampleQuery": "Astravia open source agents desktop",
+  "setup.sampleQuery": "Centfox open source agents desktop",
   "setup.results": "{{count}} results via {{provider}}",
   "setup.error": "The search failed",
   "setup.open": "Open full settings",

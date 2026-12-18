@@ -1,6 +1,6 @@
-# REA plugin for Astravia
+# REA plugin for Centfox
 
-This plugin wires the official [REA](https://rea.tools/) toolset into Astravia. The
+This plugin wires the official [REA](https://rea.tools/) toolset into Centfox. The
 Agent gains a structured workflow for reverse engineering shipped software —
 native binaries, JavaScript / Electron apps, managed (.NET / JVM) code, firmware
 and website traffic — and gets back Evidence records for every claim.

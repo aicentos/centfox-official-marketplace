@@ -14,7 +14,7 @@
       },
       {
         "key": "docs",
-        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/mcp/zhihu-search-mcp/README.md"
+        "value": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/mcp/zhihu-search-mcp/README.md"
       },
       {
         "key": "license",
@@ -25,7 +25,7 @@
       "zh": {
         "path": "detail.zh.json",
         "name": "知乎搜索",
-        "description": "在 Astravia 对话中搜索知乎内容、获取问题解答和查看当前热榜。",
+        "description": "在 Centfox 对话中搜索知乎内容、获取问题解答和查看当前热榜。",
         "tags": [
           "知乎",
           "搜索",
@@ -36,7 +36,7 @@
     }
   },
   "name": "Zhihu Search",
-  "description": "Search Zhihu, ask questions and explore current trending topics in your Astravia conversation.",
+  "description": "Search Zhihu, ask questions and explore current trending topics in your Centfox conversation.",
   "configVersion": 1,
   "license": "SATA-2.0",
   "author": "Klarkxy",

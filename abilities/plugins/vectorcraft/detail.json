@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Bezier paths that leave as SVG",
       "eyebrow": "Vector illustration",
-      "description": "Paths, handles and fills — the upstream VectorCraft illustration app running inside Astravia, on your own machine, with the drawing you opened in the workspace.",
+      "description": "Paths, handles and fills — the upstream VectorCraft illustration app running inside Centfox, on your own machine, with the drawing you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -32,7 +32,7 @@
         },
         {
           "title": "Open and save inside your project",
-          "description": "Opening uses the file selected in the Explorer, and output is written back through Astravia instead of a downloads folder.",
+          "description": "Opening uses the file selected in the Explorer, and output is written back through Centfox instead of a downloads folder.",
           "icon": "solar:folder-with-files-linear"
         },
         {
@@ -61,11 +61,11 @@
         },
         {
           "title": "Select a drawing, then open it",
-          "description": "File → Open inside the editor takes the file selected in Astravia rather than a system dialog."
+          "description": "File → Open inside the editor takes the file selected in Centfox rather than a system dialog."
         },
         {
           "title": "Save the result back",
-          "description": "The output goes through Astravia, so it can replace the source or become a new file."
+          "description": "The output goes through Centfox, so it can replace the source or become a new file."
         }
       ]
     },
@@ -77,7 +77,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "Interface language: the editor itself is English only — upstream ships no other language. The tab shell and this page follow your Astravia language."
+      "content": "Interface language: the editor itself is English only — upstream ships no other language. The tab shell and this page follow your Centfox language."
     },
     {
       "type": "callout",

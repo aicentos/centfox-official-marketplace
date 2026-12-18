@@ -73,7 +73,7 @@ export function registerDiagramTool(ctx: PluginContext): Disposable[] {
 						type: "boolean",
 						description: "Paste it onto the canvas now. Defaults to false: stage the file and hand over the path.",
 					},
-					preview: { type: "boolean", description: "Open the shot in Astravia's previewer. Defaults to true." },
+					preview: { type: "boolean", description: "Open the shot in Centfox's previewer. Defaults to true." },
 				},
 				required: ["text"],
 				additionalProperties: false,

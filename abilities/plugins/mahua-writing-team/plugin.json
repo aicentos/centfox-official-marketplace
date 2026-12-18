@@ -1,7 +1,7 @@
 {
   "id": "mahua-writing-team",
   "name": "%plugin.name%",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "icon": "assets/icon.svg",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.3.0",
@@ -117,5 +117,5 @@
     ]
   },
   "description": "%plugin.description%",
-  "author": "Astravia"
+  "author": "Centfox"
 }

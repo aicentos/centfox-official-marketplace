@@ -72,7 +72,7 @@ export function githubInboxTool(store: WorkbenchStore): PluginAgentToolRegistrat
                         connection.kind === "not-installed"
                             ? "GitHub CLI (gh) is not installed. Ask the user to install it (e.g. `brew install gh`) and run `gh auth login`."
                             : connection.kind === "command-disabled"
-                              ? "Running the GitHub CLI is turned off for the GitHub Workbench plugin. Ask the user to switch on the gh command in Astravia under Abilities → Installed → GitHub Workbench → Commands."
+                              ? "Running the GitHub CLI is turned off for the GitHub Workbench plugin. Ask the user to switch on the gh command in Centfox under Abilities → Installed → GitHub Workbench → Commands."
                               : connection.kind === "not-authenticated"
                               ? "GitHub CLI is not logged in. Ask the user to run `gh auth login` in a terminal."
                               : `Could not load GitHub data: ${connection.kind === "error" ? connection.message : "unknown error"}`,

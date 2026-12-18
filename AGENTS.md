@@ -1,6 +1,6 @@
 # 能力编写手册
 
-本仓库是 Astravia 桌面端「开放能力市场」的官方源。源码在 `main` 开发，由 CI 向 gh-pages 发布 schema v3 索引、向 GitHub Releases 发布固定 .astraviapkg。Desktop 读取 `gh-pages`。
+本仓库是 Centfox 桌面端「开放能力市场」的官方源。源码在 `main` 开发，由 CI 向 gh-pages 发布 schema v3 索引、向 GitHub Releases 发布固定 .astraviapkg。Desktop 读取 `gh-pages`。
 
 这份手册面向在本仓库中添加/修改能力的人与 AI。源码检查、发布检查与客户端校验分别保护不同边界；来源同步失败时查看主进程中的 open-marketplace 日志。
 
@@ -54,7 +54,7 @@ SDK 手册随 `@astravia-org/plugin-sdk` 装进各插件自己的 `node_modules`
 > 链接（锁文件里记作 `link: true` 的相对路径），CI 按 `.centfox/publish.json` 的
 > `toolingCommit` 检出同一份源码。手册随包发布，`astravia-plugin-cli docs` 可直接用。
 >
-> 本地首次装依赖：仓库根没有 `node_modules`，PATH 上的 `npm` 可能属于 Astravia 自带运行时
+> 本地首次装依赖：仓库根没有 `node_modules`，PATH 上的 `npm` 可能属于 Centfox 自带运行时
 > 而没有 npm-cli，用系统 npm 的入口脚本（`node "C:/Program Files/nodejs/node_modules/npm/bin/npm-cli.js" install`）
 > 或 `node scripts/marketplace.mjs build` 自带的解析逻辑。
 
@@ -104,12 +104,12 @@ abilities/<type>/<slug>/assets/
 {
   "type": "skill",
   "slug": "hello-astravia",
-  "name": "Hello Astravia",
+  "name": "Hello Centfox",
   "description": "一句话说明这个能力做什么。",
   "version": "1.0.0",
   "configVersion": 1,
   "license": "MIT",
-  "author": "Astravia",
+  "author": "Centfox",
   "category": "Examples",
   "categoryI18n": { "zh": "示例", "en": "Examples" },
   "tags": ["example"],
@@ -317,12 +317,12 @@ bundle 只是一个可勾选安装的集合，自己没有可执行内容：
 
 ## 展示层：`ability.json` / `detail.json`
 
-### 面向 Astravia 用户编写
+### 面向 Centfox 用户编写
 
-- 详情是 Astravia 中的产品介绍，不是上游官网、工具目录或开发者 README 的复制品。先说用户能得到什么，
+- 详情是 Centfox 中的产品介绍，不是上游官网、工具目录或开发者 README 的复制品。先说用户能得到什么，
   再给一个可直接在对话中使用的例子，最后用简短步骤说明安装、必要配置与开始使用。
 - 复用宿主的声明式详情区块；常见结构为用途介绍、对话示例、使用场景、开始步骤及必要提醒。
-  步骤描述用户在 Astravia 中的操作，不把工具调用、环境变量或内部存储流程写成用户操作。
+  步骤描述用户在 Centfox 中的操作，不把工具调用、环境变量或内部存储流程写成用户操作。
 - 命令、固定版本、协议和高级排查留在独立技术文档，通过帮助链接按需访问；不要把技术 README 设为详情的静默 fallback。
 - 简化不能变成虚假承诺：尚需用户安装的依赖、提供的凭据、费用/额度及重要权限边界，应在开始使用前简明告知，
   不宣称尚未实现的自动安装或免配置。示例回复用于说明预期流程，不冒充实际查询结果。

@@ -3,7 +3,7 @@
   "blocks": [
     {
       "type": "hero",
-      "title": "Open AI Canvas in Astravia",
+      "title": "Open AI Canvas in Centfox",
       "eyebrow": "AI Canvas",
       "description": "Run the open-source AI canvas locally and interact with it through the host agent. Text-to-image, image-to-video, and more — all from your workspace.",
       "badges": [
@@ -30,8 +30,8 @@
           "icon": "solar:box-linear"
         },
         {
-          "title": "Use Astravia's models inside the canvas",
-          "description": "Astravia lends the canvas its text models over a local bridge, so one key is enough. In the other direction the canvas's own image and video models are registered as an Astravia media provider — keys stay in the canvas, generation still runs there.",
+          "title": "Use Centfox's models inside the canvas",
+          "description": "Centfox lends the canvas its text models over a local bridge, so one key is enough. In the other direction the canvas's own image and video models are registered as a Centfox media provider — keys stay in the canvas, generation still runs there.",
           "icon": "solar:routing-2-linear"
         },
         {
@@ -69,7 +69,7 @@
         },
         {
           "title": "Connect models",
-          "description": "Syncing happens by itself once the canvas is ready — both directions at once, and the overview tab shows how many models went each way. Text: your Astravia models are written into the canvas's \"Astravia\" channel together with their capability parameters and one free price tier; the plugin then reads the canvas catalog back and tells you how many models are actually usable — not just that something was sent. Media: the image and video models you configured in the canvas appear in Astravia's own generate entry. You can re-sync or unregister them at any time."
+          "description": "Syncing happens by itself once the canvas is ready — both directions at once, and the overview tab shows how many models went each way. Text: your Centfox models are written into the canvas's \"Centfox\" channel together with their capability parameters and one free price tier; the plugin then reads the canvas catalog back and tells you how many models are actually usable — not just that something was sent. Media: the image and video models you configured in the canvas appear in Centfox's own generate entry. You can re-sync or unregister them at any time."
         },
         {
           "title": "Use the agent",
@@ -80,7 +80,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "Text is bridged one way (Astravia → canvas). Image and video models travel the other way: their names and capabilities are registered with Astravia, while the API keys stay inside the canvas and every generation still runs there. Reference-image modes (image-to-image, image-to-video) are not bridged yet, and a generated image cannot be pushed back into the canvas as an input."
+      "content": "Text is bridged one way (Centfox → canvas). Image and video models travel the other way: their names and capabilities are registered with Centfox, while the API keys stay inside the canvas and every generation still runs there. Reference-image modes (image-to-image, image-to-video) are not bridged yet, and a generated image cannot be pushed back into the canvas as an input."
     },
     {
       "type": "callout",

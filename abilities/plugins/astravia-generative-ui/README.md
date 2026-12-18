@@ -1,4 +1,4 @@
-# Astravia Generative UI
+# Centfox Generative UI
 
 Lets the Agent answer with interactive views rendered inline in the conversation.
 

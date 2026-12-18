@@ -81,7 +81,7 @@ a node) when the user is watching.
   that toggles tabs/buttons on and off and looks like the page is flickering in place.
 - Always pass a short Chinese `label` (e.g. `点击 时间线`) so the cursor HUD and bottom dock show
   what is happening in the user's language.
-- It only reaches the canvas page. The Astravia app's own sidebar is a different document — you
+- It only reaches the canvas page. The Centfox app's own sidebar is a different document — you
   cannot click it, and you must say so instead of pretending.
 - The dispatcher reports the click was delivered, not that the app acted. Confirm the outcome by
   reading state (`get_canvas_snapshot`) or by asking the user to look.

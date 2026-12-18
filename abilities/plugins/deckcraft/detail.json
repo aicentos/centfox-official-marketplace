@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Decks that leave as .pptx",
       "eyebrow": "Presentations",
-      "description": "Themes, layouts, shapes and charts — the upstream DeckCraft editor running inside Astravia, with the deck you opened in the workspace.",
+      "description": "Themes, layouts, shapes and charts — the upstream DeckCraft editor running inside Centfox, with the deck you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "Open a deck or start one",
-          "description": "File → Open takes the file selected in Astravia; a new deck starts from a theme."
+          "description": "File → Open takes the file selected in Centfox; a new deck starts from a theme."
         },
         {
           "title": "Export as .pptx through the workspace",

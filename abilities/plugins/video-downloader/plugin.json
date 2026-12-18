@@ -3,7 +3,7 @@
   "name": "%name%",
   "description": "%description%",
   "icon": "assets/icon.svg",
-  "version": "2.7.6",
+  "version": "2.7.7",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "styles": [
@@ -133,6 +133,6 @@
       }
     }
   },
-  "author": "Astravia",
+  "author": "Centfox",
   "defaultLocale": "en"
 }

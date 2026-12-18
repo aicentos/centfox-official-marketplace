@@ -2,7 +2,7 @@
   "id": "dbx-pro",
   "name": "dbx",
   "icon": "assets/icon.png",
-  "version": "0.4.95",
+  "version": "0.4.96",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -129,5 +129,5 @@
   },
   "defaultLocale": "zh",
   "description": "%plugin.description%",
-  "author": "Astravia"
+  "author": "Centfox"
 }

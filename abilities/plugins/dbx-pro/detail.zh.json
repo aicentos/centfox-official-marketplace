@@ -4,7 +4,7 @@
     {
       "type": "hero",
       "eyebrow": "数据库工作台",
-      "title": "dbx —— Astravia 里的数据库工作台与看板",
+      "title": "dbx —— Centfox 里的数据库工作台与看板",
       "description": "管理连接、浏览 Schema、编写并运行 SQL、查看可排序的结果表格，再把任意查询结果做成可筛选的看板。读路径经 dbx-mcp 支持 PostgreSQL、MySQL、SQLite、ClickHouse 等 100+ 种数据库；写与 DDL 经插件内置驱动执行。",
       "badges": ["100+ 种数据库", "看板", "11 种图表", "筛选与重新取数", "DDL 写入", "AI 双向联动"]
     },

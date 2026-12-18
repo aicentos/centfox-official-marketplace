@@ -14,7 +14,7 @@
 export const BRIDGE_CHANNEL_PREFIX = "astravia-bridge-";
 export const BRIDGE_CHANNEL_NAME = `${BRIDGE_CHANNEL_PREFIX}host-text`;
 /** 画布目录里给这批模型的分组名。 */
-export const BRIDGE_CHANNEL_LABEL = "Astravia";
+export const BRIDGE_CHANNEL_LABEL = "Centfox";
 /** shim 暴露的是 OpenAI 兼容的 `/bridge/v1`，所以协议只能是它。 */
 export const BRIDGE_CHANNEL_PROTOCOL = "chat-completion";
 

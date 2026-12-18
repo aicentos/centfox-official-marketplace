@@ -43,8 +43,8 @@ export class HostMediaError extends Error {
 
 /** Human-readable text for each host error code we can actually receive. */
 const ERROR_TEXT: Record<string, string> = {
-	unauthenticated: "The image provider is not signed in. Sign in to it in Astravia's settings first.",
-	"provider-unavailable": "No image provider is available right now. Add one in Astravia's settings.",
+	unauthenticated: "The image provider is not signed in. Sign in to it in Centfox's settings first.",
+	"provider-unavailable": "No image provider is available right now. Add one in Centfox's settings.",
 	"operation-unsupported": "The selected provider cannot generate images from text.",
 	"invalid-request": "The image request was rejected as invalid. Try a shorter brief.",
 	"not-entitled": "This account is not entitled to the selected image model.",

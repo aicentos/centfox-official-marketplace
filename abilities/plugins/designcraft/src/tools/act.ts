@@ -67,7 +67,7 @@ export function registerActTool(ctx: PluginContext): Disposable {
         preview: {
           type: "boolean",
           description:
-            "Open that capture in Astravia's own previewer so the user can see the editor. Defaults to true.",
+            "Open that capture in Centfox's own previewer so the user can see the editor. Defaults to true.",
         },
         expect: EXPECT_SCHEMA,
       },

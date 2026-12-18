@@ -387,7 +387,7 @@ async function buildAgentPayload({ canvasDir, platform, nodeBin }) {
   const chosenNode = await pickNodeBin(nodeBin);
   if (!chosenNode) {
     console.error(
-      `Error: 找不到 node ${NODE_MIN_MAJOR}.${NODE_MIN_MINOR}+ ：用 --node-bin 指定，或先让 Astravia 下载官方 node 运行时`,
+      `Error: 找不到 node ${NODE_MIN_MAJOR}.${NODE_MIN_MINOR}+ ：用 --node-bin 指定，或先让 Centfox 下载官方 node 运行时`,
     );
     process.exit(1);
   }

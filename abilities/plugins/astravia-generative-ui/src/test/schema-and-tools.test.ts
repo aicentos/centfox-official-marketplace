@@ -105,7 +105,7 @@ describe("form values", () => {
 });
 
 describe("html document libraries", () => {
-    it("ships the Astravia base styles by default and the vendored libraries only when requested", async () => {
+    it("ships the Centfox base styles by default and the vendored libraries only when requested", async () => {
         const plain = buildHtmlDocument("<select></select>", FALLBACK_PALETTE);
         expect(plain).toContain("@layer vg-base");
         expect(plain).toContain("vg-select-menu");

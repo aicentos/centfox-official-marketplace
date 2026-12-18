@@ -54,7 +54,7 @@ export function createImageTool(): PluginAgentToolRegistration<ImageToolInput> {
 		name: TOOL_IMAGE,
 		label: TOOL_LABELS.image,
 		description: [
-			"Generate raster logo marks with the image providers the user already connected in Astravia, and store them in the LogoCreator history.",
+			"Generate raster logo marks with the image providers the user already connected in Centfox, and store them in the LogoCreator history.",
 			"Use it when the brief is outside the vector engine's vocabulary: photographic texture, a specific character pose, a mascot doing something, a collage or illustration. The engine draws 26 pictograms; anything it cannot draw belongs here.",
 			"Results are PNG images: no SVG, no brand kit, and they cannot be rebuilt larger. Say that before the user plans print.",
 			"`count` defaults to 3 and each job is billed to the user's own provider account, so do not raise it without being asked.",

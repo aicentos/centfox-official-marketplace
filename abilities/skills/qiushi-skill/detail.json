@@ -119,7 +119,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "The migration is half done and everything is behind. Where do I even start?",
         "assistant_reply": "Facts first, then the contradiction, then one path end to end this week."
       }
@@ -127,7 +127,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "Upstream injects its entry method at session start through a Claude Code hook and registers eleven separate skills. Astravia has a SessionStart engine too, so the hook ships with this package, but whether it fires depends on the host treating the installed folder as a hook source. Nothing is lost if it does not: the entry text loads when the skill is opened or matched, and each method is read from its own file only when actually needed. Method texts are shipped unmodified from upstream 2.0.0 under the MIT license."
+      "content": "Upstream injects its entry method at session start through a Claude Code hook and registers eleven separate skills. Centfox has a SessionStart engine too, so the hook ships with this package, but whether it fires depends on the host treating the installed folder as a hook source. Nothing is lost if it does not: the entry text loads when the skill is opened or matched, and each method is read from its own file only when actually needed. Method texts are shipped unmodified from upstream 2.0.0 under the MIT license."
     }
   ]
 }

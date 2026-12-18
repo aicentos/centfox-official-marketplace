@@ -25,7 +25,7 @@ description: >-
   ↓
 ③ 输出：BPMN XML + 业务表（带 workflow_status 字段）
   ↓
-④ 如需运行时，由宿主应用（Astravia Agent）编排
+④ 如需运行时，由宿主应用（Centfox Agent）编排
 ```
 
 ## 审批节点类型（10 种）

@@ -2,7 +2,7 @@ import type { PluginAgentToolRegistration } from "@astravia-org/plugin-sdk";
 import { type Block, describeIssues, type UiDocument, uiDocumentSchema, uiToolParameters } from "../domain/ui-schema";
 import { GENERATIVE_UI_SCOPES, RENDER_UI_TOOL } from "./tool-scopes";
 
-const DESCRIPTION = `Render an interactive view in the conversation, built from Astravia's component library. The view follows the app theme.
+const DESCRIPTION = `Render an interactive view in the conversation, built from Centfox's component library. The view follows the app theme.
 
 Use it when a structured view helps more than prose: forms that collect several inputs, choices the user should click, KPI summaries, tables, charts, comparisons, status overviews.
 

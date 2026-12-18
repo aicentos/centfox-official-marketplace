@@ -15,7 +15,7 @@ description: |
 
 本文件是**角色简报**，不是宿主自动发现的 agent 定义。需要时由主对话把它作为任务描述交给子任务执行：
 
-- Astravia：`spawn_agent`，`agent_type` 用 `general`（需要读文件、跑命令）。**不要在填写了实现思路的主线上下文里就地审查**——那等于自己批自己，简报要只给目标、验收标准、制品位置。
+- Centfox：`spawn_agent`，`agent_type` 用 `general`（需要读文件、跑命令）。**不要在填写了实现思路的主线上下文里就地审查**——那等于自己批自己，简报要只给目标、验收标准、制品位置。
 - 其它宿主：用一个不携带实现细节的新会话执行同一份简报。
 
 审查所需的清单在 `references/skills/criticism-self-criticism/review-checklist.md`（路径相对技能根目录）。

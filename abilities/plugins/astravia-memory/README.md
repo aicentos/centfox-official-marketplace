@@ -1,6 +1,6 @@
 # Memory（记忆）
 
-Astravia 的长期记忆插件。把偏好、事实、决定和项目约定保存在本机，并在每轮对话开始时提供给 Agent；另有每日日志、待办清单，以及独立的「记忆」页面用于管理。设计参考 [pi-memory](https://www.npmjs.com/package/pi-memory)。
+Centfox 的长期记忆插件。把偏好、事实、决定和项目约定保存在本机，并在每轮对话开始时提供给 Agent；另有每日日志、待办清单，以及独立的「记忆」页面用于管理。设计参考 [pi-memory](https://www.npmjs.com/package/pi-memory)。
 
 ## 能力边界
 
@@ -32,7 +32,7 @@ Astravia 的长期记忆插件。把偏好、事实、决定和项目约定保�
 
 ### 有意不同或未实现
 
-- **没有语义/混合检索。** pi-memory 借助外部 qmd；Astravia 插件 SDK 没有嵌入模型 API，这里用 BM25 关键词检索（拉丁词、`#tag`、`[[link]]`、CJK 单字与双字）。`memory_status` 会如实说明。
+- **没有语义/混合检索。** pi-memory 借助外部 qmd；Centfox 插件 SDK 没有嵌入模型 API，这里用 BM25 关键词检索（拉丁词、`#tag`、`[[link]]`、CJK 单字与双字）。`memory_status` 会如实说明。
 - **没有 Markdown 文件落盘。** 数据保存在插件私有存储（`~/.astravia/plugin-data/astravia-memory/`）：`memories.json`、`scratchpad.json`、`recovery.json`、`settings.json`、`daily/<日期>.json`。
 - **宿主不向插件提供对话 transcript**，所以自动提取与会话总结基于插件自己在 `UserPromptSubmit` / `Stop` 中缓冲的最近 12 轮（每条截断到 1200 字符）。
 - 会话总结在 `SessionEnd` 异步完成；应用直接退出时可能来不及写入。
@@ -59,5 +59,5 @@ npm install
 npm run check
 npm test
 npm run build
-npm run install:local    # 打包并安装到正在运行的 Astravia
+npm run install:local    # 打包并安装到正在运行的 Centfox
 ```

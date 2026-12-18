@@ -3,16 +3,16 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "WRANGLER IN ASTRAVIA",
+      "eyebrow": "WRANGLER IN CENTFOX",
       "title": "Run the official Cloudflare workflow from your project",
-      "description": "Help Astravia choose current Wrangler commands, configuration and safe deployment steps without relying on stale syntax.",
+      "description": "Help Centfox choose current Wrangler commands, configuration and safe deployment steps without relying on stale syntax.",
       "badges": ["Local development", "Bindings", "Deployments", "Operations"]
     },
     {
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Add an R2 binding to this Worker, update its types, test locally and prepare a deployment.",
         "assistant_reply": "I’ll update the existing config, verify locally, and ask before any deployment."
       }
@@ -28,9 +28,9 @@
     },
     {
       "type": "steps",
-      "title": "Use it in Astravia",
+      "title": "Use it in Centfox",
       "items": [
-        { "title": "Open a Cloudflare project", "description": "Work from the project root so Astravia can inspect package and Wrangler configuration." },
+        { "title": "Open a Cloudflare project", "description": "Work from the project root so Centfox can inspect package and Wrangler configuration." },
         { "title": "Describe the operation", "description": "Ask to develop locally, configure a binding, inspect logs or prepare a deployment." },
         { "title": "Approve live changes", "description": "Review commands and deployment targets before actions that affect your Cloudflare account." }
       ]
@@ -39,7 +39,7 @@
       "type": "callout",
       "tone": "warning",
       "title": "Wrangler is installed per project",
-      "content": "This package does not install a global CLI. If Wrangler is missing, Astravia follows the project's package-manager conventions and Cloudflare's project-local installation guidance. Node.js and network access may be required."
+      "content": "This package does not install a global CLI. If Wrangler is missing, Centfox follows the project's package-manager conventions and Cloudflare's project-local installation guidance. Node.js and network access may be required."
     },
     {
       "type": "links",

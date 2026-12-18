@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Drafting with a real command line",
       "eyebrow": "Technical drawing",
-      "description": "A command line, object snaps, layers, dimensions and hatches — the upstream CADCraft drawing editor running inside Astravia, on the drawing you opened in the workspace.",
+      "description": "A command line, object snaps, layers, dimensions and hatches — the upstream CADCraft drawing editor running inside Centfox, on the drawing you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "Select a drawing, then open it",
-          "description": "File → Open inside the editor takes the file selected in Astravia rather than showing a system dialog."
+          "description": "File → Open inside the editor takes the file selected in Centfox rather than showing a system dialog."
         },
         {
           "title": "Plot or export back through the workspace",

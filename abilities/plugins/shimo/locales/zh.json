@@ -12,7 +12,7 @@
   "ai.modelsHeader": "模型",
   "ai.noModelResults": "没有匹配的模型",
   "ai.noModelResultsHint": "请尝试模型名称或服务商",
-  "ai.noModels": "没有可用的文本模型。请先在 Astravia 中配置模型服务。",
+  "ai.noModels": "没有可用的文本模型。请先在 Centfox 中配置模型服务。",
   "ai.reloadModels": "重新载入",
   "ai.searchModels": "搜索模型…",
   "ai.searchResultsHeader": "搜索结果",

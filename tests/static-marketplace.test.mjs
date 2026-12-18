@@ -375,7 +375,7 @@ test('a detail meta key outside the host enum fails the source check', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'marketplace-meta-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const directory = join(root, 'abilities/skills/demo');
-  mkdirSync(join(root, '.astravia'), { recursive: true });
+  mkdirSync(join(root, '.centfox'), { recursive: true });
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'SKILL.md'), '---\nname: demo\ndescription: Demo package\nversion: 1.0.0\n---\n\nBody.\n');
   writeFileSync(join(root, '.centfox/marketplace.source.json'), JSON.stringify({

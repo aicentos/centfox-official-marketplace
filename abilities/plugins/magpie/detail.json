@@ -4,7 +4,7 @@
     {
       "type": "hero",
       "eyebrow": "Local gateway",
-      "title": "Wire your local magpie into Astravia, installed and started in one click",
+      "title": "Wire your local magpie into Centfox, installed and started in one click",
       "description": "The panel reads the vendor's release feed, verifies the published SHA-256, installs into your user directory per platform, then starts the gateway as a plugin child process — PowerShell into %LOCALAPPDATA% on Windows, sh into ~/.local/bin on macOS and Linux. No terminal, no administrator rights.",
       "badges": [
         "No terminal",
@@ -41,7 +41,7 @@
           "icon": "solar:pallete-2-bold"
         },
         {
-          "title": "Models land in Astravia",
+          "title": "Models land in Centfox",
           "description": "One click publishes the gateway's current catalogue as a host provider; disconnecting removes only the entry this plugin wrote.",
           "icon": "solar:database-bold"
         }
@@ -67,7 +67,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "The gateway is a child process of this plugin and stops with Astravia. For a boot-time daemon, run magpie daemon install once after installing."
+      "content": "The gateway is a child process of this plugin and stops with Centfox. For a boot-time daemon, run magpie daemon install once after installing."
     }
   ]
 }

@@ -12,7 +12,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Review the branch we just merged since main, then cut the leftovers into tickets.",
         "assistant_reply": "I'll review along Standards and Spec, then file tracer-bullet tickets."
       }

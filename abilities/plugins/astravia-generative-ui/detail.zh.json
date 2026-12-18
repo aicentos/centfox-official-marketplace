@@ -7,7 +7,7 @@
       "title": "可点击、可填写、可探索的回答",
       "description": "当界面比一段文字更清楚时，AI 会直接在对话里生成它：对比矩阵、表单、看板或小型交互工具。样式跟随你的主题，你的操作会回到对话里继续交给 AI。",
       "badges": [
-        "风格与 Astravia 一致",
+        "风格与 Centfox 一致",
         "表单直接回复 AI",
         "Chart.js 图表",
         "可放大查看"
@@ -57,7 +57,7 @@
         ]
       },
       "right": {
-        "title": "使用 Astravia生成式UI",
+        "title": "使用 Centfox生成式UI",
         "tone": "accent",
         "items": [
           "卡片、分栏和标签页把回答分好组",
@@ -99,12 +99,12 @@
         {
           "icon": "solar:magic-stick-3-linear",
           "title": "自定义界面",
-          "description": "计算器、模拟器、示意图，控件自带 Astravia 风格，可选内置 Tailwind 与 Chart.js。"
+          "description": "计算器、模拟器、示意图，控件自带 Centfox 风格，可选内置 Tailwind 与 Chart.js。"
         },
         {
           "icon": "solar:shield-check-linear",
           "title": "隔离运行",
-          "description": "自定义界面在沙箱中运行，无法访问 Astravia、你的文件或发起网络请求；它想发送的内容会先给你确认。"
+          "description": "自定义界面在沙箱中运行，无法访问 Centfox、你的文件或发起网络请求；它想发送的内容会先给你确认。"
         }
       ]
     },
@@ -137,7 +137,7 @@
       "items": [
         {
           "label": "开发说明与组件参考",
-          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/tree/main/abilities/plugins/astravia-generative-ui/README.md"
+          "href": "https://github.com/aicentos/centfox-official-marketplace/tree/centfox/abilities/plugins/astravia-generative-ui/README.md"
         }
       ]
     }

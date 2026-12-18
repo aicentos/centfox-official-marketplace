@@ -18,16 +18,16 @@ demand. Never add a persistent MCP server merely to complete an occasional reque
 [references/setup.md](references/setup.md) only for installation, credentials, optional
 high-frequency MCP integration, or diagnostics.
 
-## Astravia integration boundary
+## Centfox integration boundary
 
 The companion server is registered as `zhihu-search-mcp`; match tools to that server's identity
 rather than assuming a literal unprefixed tool name. The bundle is optional: installing this guide
 alone does not install or start a server.
 
-Astravia stores the companion Access Secret in the MCP configuration and injects it only into that
-server process. It is not automatically available to standalone CLI commands. Never read Astravia configuration to extract credentials or copy them into the CLI, chat, logs, or command arguments.
+Centfox stores the companion Access Secret in the MCP configuration and injects it only into that
+server process. It is not automatically available to standalone CLI commands. Never read Centfox configuration to extract credentials or copy them into the CLI, chat, logs, or command arguments.
 If the companion server is installed but disconnected, disabled, or awaiting credentials, ask the
-user to enable/configure it in Astravia instead of bypassing that state with CLI calls. Use CLI
+user to enable/configure it in Centfox instead of bypassing that state with CLI calls. Use CLI
 fallback only for standalone use with credentials the user configured separately.
 
 ## Route the request

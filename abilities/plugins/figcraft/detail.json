@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Frames, components, variables",
       "eyebrow": "Interface design",
-      "description": "Frames, auto layout, components and variables — the upstream FigCraft editor running inside Astravia, on the file you opened in the workspace.",
+      "description": "Frames, auto layout, components and variables — the upstream FigCraft editor running inside Centfox, on the file you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "Select the design file, then open it",
-          "description": "File → Open inside the editor takes the file selected in Astravia."
+          "description": "File → Open inside the editor takes the file selected in Centfox."
         },
         {
           "title": "Export back through the workspace",

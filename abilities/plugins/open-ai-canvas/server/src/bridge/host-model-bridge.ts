@@ -356,7 +356,7 @@ export function bridgeServeChat(req, res) {
         bridgeJson(res, 503, {
           error: {
             message:
-              "Astravia is not currently relaying model calls. Open the Open AI Canvas view in Astravia and try again.",
+              "Centfox is not currently relaying model calls. Open the Open AI Canvas view in Centfox and try again.",
             code: "bridge-executor-offline",
           },
         });
@@ -441,7 +441,7 @@ export function bridgeServeMedia(req, res, pathname) {
       if (!bridgeExecutorOnline()) {
         bridgeJson(res, 503, {
           error: {
-            message: "The Astravia plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
+            message: "The Centfox plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
             code: "host-executor-offline",
           },
         });

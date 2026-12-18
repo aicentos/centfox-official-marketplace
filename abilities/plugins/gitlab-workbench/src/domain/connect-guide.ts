@@ -38,7 +38,7 @@ function hostOf(target: ConnectTarget): string {
 function loginSteps(host: string): string[] {
     return [
         `登录这个实例：\`glab auth login --hostname ${host} --token <token>\`。`,
-        `   - 先问我要 token，不要编造。自己创建也行：打开 https://${host}/-/user_settings/personal_access_tokens ，名称填 Astravia，scope 勾 api 与 read_api。`,
+        `   - 先问我要 token，不要编造。自己创建也行：打开 https://${host}/-/user_settings/personal_access_tokens ，名称填 Centfox，scope 勾 api 与 read_api。`,
         `   - 自建实例常挂在 VPN / 内网后面，浏览器 OAuth 回调会失败；这时必须用 --token，不要反复试浏览器流程。`,
         `验证：\`glab auth status --hostname ${host}\` 应显示已登录；再跑 \`glab api --hostname ${host} "projects?membership=true&per_page=1"\` 应返回项目数组（可以为空）。`,
         "把每一步的实际命令与输出贴给我；失败就说明卡在哪一步、报了什么错，不要跳过或假装成功。",
@@ -61,7 +61,7 @@ export function installAndLoginPrompt(target: ConnectTarget, platform: PlatformK
         ...loginSteps(host),
         "",
         "注意：",
-        "- 不要重启 Astravia，也不要改它的启动参数。插件会自己找到新装的 glab（会检查 PATH、where/which、%LOCALAPPDATA%\\Programs\\glab、WinGet Links、scoop shims 等位置）。",
+        "- 不要重启 Centfox，也不要改它的启动参数。插件会自己找到新装的 glab（会检查 PATH、where/which、%LOCALAPPDATA%\\Programs\\glab、WinGet Links、scoop shims 等位置）。",
         "- 不要修改我的全局 git 配置，也不要把 token 写进任何文件、命令历史或提交。",
     ].join("\n");
 }

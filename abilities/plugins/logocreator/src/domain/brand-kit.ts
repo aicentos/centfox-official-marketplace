@@ -110,7 +110,7 @@ set in system font stacks, so the wordmark renders with whatever similar typefac
 the viewer has. For pixel-exact typography, convert the wordmark to outlines in a
 vector editor.
 
-Generated with LogoCreator inside Astravia.
+Generated with LogoCreator inside Centfox.
 `;
 }
 

@@ -1,6 +1,6 @@
 {
   "plugin.name": "免费模型网关",
-  "plugin.description": "开箱即用的本地免费模型网关：随插件分发服务器运行时，装完即可启动并把模型同步进 Astravia 模型列表。上游通道的合规风险由使用者自行承担。",
+  "plugin.description": "开箱即用的本地免费模型网关：随插件分发服务器运行时，装完即可启动并把模型同步进 Centfox 模型列表。上游通道的合规风险由使用者自行承担。",
   "view.label": "免费模型网关",
   "view.description": "本地免费模型服务与模型同步",
   "status.idle": "未运行",
@@ -25,7 +25,7 @@
   "actions.output": "服务日志",
   "actions.outputRefresh": "刷新",
   "usage.title": "怎么用",
-  "usage.body": "服务就绪后模型会出现在 Astravia 模型选择器里，直接选用即可。第一次使用通道需要在服务管理界面完成登录（浏览器打开管理界面，按提示扫码）；无需登录的通道（如 EAC、Gemini）装完即可直接用。",
+  "usage.body": "服务就绪后模型会出现在 Centfox 模型选择器里，直接选用即可。第一次使用通道需要在服务管理界面完成登录（浏览器打开管理界面，按提示扫码）；无需登录的通道（如 EAC、Gemini）装完即可直接用。",
   "error.serviceFailed": "服务运行失败，请查看服务日志",
   "error.installFailed": "服务运行时安装失败，请重试或重新安装插件",
   "error.startFailed": "服务启动失败，请在服务日志里查看原因",

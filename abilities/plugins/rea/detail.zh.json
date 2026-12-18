@@ -51,11 +51,11 @@
       "items": [
         {
           "title": "安装插件",
-          "description": "从 Astravia 市场添加官方 REA 插件。插件内置 Skill，Agent 知道何时该调 REA。"
+          "description": "从 Centfox 市场添加官方 REA 插件。插件内置 Skill，Agent 知道何时该调 REA。"
         },
         {
           "title": "安装 REA CLI",
-          "description": "首次使用时 Astravia 会探测 `npx -y rea-agents@latest --version`。CLI 会在本地缓存包，不做全局安装。"
+          "description": "首次使用时 Centfox 会探测 `npx -y rea-agents@latest --version`。CLI 会在本地缓存包，不做全局安装。"
         },
         {
           "title": "按需接入引擎",

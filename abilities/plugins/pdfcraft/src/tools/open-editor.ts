@@ -18,7 +18,7 @@ export function registerOpenEditorTool(ctx: PluginContext): Disposable {
     id: `${id}_open_editor`,
     label: "%tool.open%",
     description:
-      `Open the ${APP.name} editor in an Astravia activity tab and report whether it started. ` +
+      `Open the ${APP.name} editor in a Centfox activity tab and report whether it started. ` +
       `Use this first when the user asks to work on ${APP.name} material; every other ${APP.name} tool ` +
       `needs this tab open. If exactly one file is selected in the Explorer it is offered to the editor ` +
       `and \`opened\` says whether the canvas took it; \`attempts\` lists what was tried. Returns the page ` +

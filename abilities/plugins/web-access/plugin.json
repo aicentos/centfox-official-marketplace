@@ -1,7 +1,7 @@
 {
   "id": "web-access",
   "name": "%plugin.name%",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "icon": "assets/icon.png",
   "defaultLocale": "en",
   "pluginApiVersion": "^2.4.0",
@@ -35,5 +35,5 @@
     "%guidingWords.read%"
   ],
   "description": "%plugin.description%",
-  "author": "Astravia"
+  "author": "Centfox"
 }

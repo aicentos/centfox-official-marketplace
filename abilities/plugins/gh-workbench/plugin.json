@@ -1,7 +1,7 @@
 {
   "id": "gh-workbench",
   "name": "%name%",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -35,7 +35,7 @@
     "%guidingWords.digest%"
   ],
   "description": "%description%",
-  "author": "Astravia",
+  "author": "Centfox",
   "icon": "assets/icon.png",
   "defaultLocale": "en"
 }

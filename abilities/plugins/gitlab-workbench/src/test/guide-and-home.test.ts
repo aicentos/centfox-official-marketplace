@@ -32,7 +32,7 @@ describe("connect prompts", () => {
         expect(prompt).toContain("winget install --id GitLab.GLab");
         expect(prompt).toContain("--token");
         // 真机教训：不要让人重启应用；PATH 是启动快照，插件自己会找。
-        expect(prompt).toContain("不要重启 Astravia");
+        expect(prompt).toContain("不要重启 Centfox");
         expect(prompt).toContain("%LOCALAPPDATA%");
         expect(prompt).toContain("不要修改我的全局 git 配置");
     });

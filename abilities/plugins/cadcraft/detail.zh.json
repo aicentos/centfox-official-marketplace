@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "用真正的命令行画图",
       "eyebrow": "技术制图",
-      "description": "命令行、对象捕捉、图层、标注与填充——上游 CADCraft 制图编辑器跑在 Astravia 里，直接对着工作区里打开的图纸工作。",
+      "description": "命令行、对象捕捉、图层、标注与填充——上游 CADCraft 制图编辑器跑在 Centfox 里，直接对着工作区里打开的图纸工作。",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "选中图纸再打开",
-          "description": "编辑器里的「文件 → 打开」取的是 Astravia 里选中的文件，不会弹系统对话框。"
+          "description": "编辑器里的「文件 → 打开」取的是 Centfox 里选中的文件，不会弹系统对话框。"
         },
         {
           "title": "打印或导出回到工作区",

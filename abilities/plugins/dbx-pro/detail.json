@@ -4,7 +4,7 @@
     {
       "type": "hero",
       "eyebrow": "Database workbench",
-      "title": "dbx — a database workbench and BI workspace inside Astravia",
+      "title": "dbx — a database workbench and BI workspace inside Centfox",
       "description": "Manage connections, browse schemas, write and run SQL, read sortable result grids — then turn any query result into a filterable dashboard. Reads go through dbx-mcp for PostgreSQL, MySQL, SQLite, ClickHouse and 100+ databases; writes and DDL run through the bundled drivers.",
       "badges": ["100+ databases", "Dashboards", "11 chart types", "Filters & refetch", "DDL writes", "Bidirectional AI"]
     },

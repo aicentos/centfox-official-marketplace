@@ -5,7 +5,7 @@
       "type": "hero",
       "eyebrow": "Web tooling",
       "title": "Pick any element, get structured context",
-      "description": "Open any webpage inside Astravia, click to pick elements, and generate structured context — CSS selectors, XPath, semantic paths and React component chains. Copy instantly or send straight to the AI.",
+      "description": "Open any webpage inside Centfox, click to pick elements, and generate structured context — CSS selectors, XPath, semantic paths and React component chains. Copy instantly or send straight to the AI.",
       "badges": ["Click to pick", "Structured context", "Send to AI"]
     },
     {
@@ -21,7 +21,7 @@
     {
       "type": "steps",
       "items": [
-        { "title": "Open a webpage", "description": "Load any URL inside the Astravia browser." },
+        { "title": "Open a webpage", "description": "Load any URL inside the Centfox browser." },
         { "title": "Pick elements", "description": "Click, Shift-click or drag-marquee the elements you need." },
         { "title": "Copy or send", "description": "Copy the generated context, or send it to the AI for code changes." }
       ]

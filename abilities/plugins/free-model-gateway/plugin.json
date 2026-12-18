@@ -2,7 +2,7 @@
   "id": "free-model-gateway",
   "name": "%plugin.name%",
   "icon": "assets/icon.png",
-  "version": "0.0.13",
+  "version": "0.0.14",
   "defaultLocale": "zh",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
@@ -97,5 +97,5 @@
     ]
   },
   "description": "%plugin.description%",
-  "author": "Astravia Community"
+  "author": "Aicentos Community"
 }

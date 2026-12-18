@@ -17,7 +17,7 @@
 
 **你的 AI 不应该是一个唯唯诺诺的工具。它应该是一个先看事实、再下判断的行动者。**
 
-本包把上游项目的十件方法论打成一个 Astravia 技能：市场里只有一张卡片，安装目录里是一份入口正文加十份按需读取的规程。不是口号，不是鸡汤，而是可操作的方法论集合。
+本包把上游项目的十件方法论打成一个 Centfox 技能：市场里只有一张卡片，安装目录里是一份入口正文加十份按需读取的规程。不是口号，不是鸡汤，而是可操作的方法论集合。
 
 每一条方法都有据可依、有迹可循，直接引用经典著作原文（详见 `references/skills/<name>/original-texts.md`）。出处、许可证与逐文件修改清单见 `NOTICE.md`。
 
@@ -114,7 +114,7 @@ graph TD
 
 ### 怎么指定一件方法
 
-上游有十个斜杠命令入口；Astravia 没有 slash command 目录，入口里改成了别名表 —— **说名字就行**：
+上游有十个斜杠命令入口；Centfox 没有 slash command 目录，入口里改成了别名表 —— **说名字就行**：
 
 ```text
 /contradiction-analysis   ⚔️  矛盾分析法
@@ -139,7 +139,7 @@ graph TD
 每份方法论都附有独立的原著引用文件，收录教员选集中的完整原文引用。这些引用不会被自动加载，但可随时查阅，保证每条方法论都有据可依。
 
 **🤖 Subagents（`agents/`）**
-可派遣的子 agent 角色简报，在独立上下文中执行方法论。Claude Code 会自动发现同目录的 `agents/*.md`；Astravia 不扫描技能包里的 agents，所以它们是**简报**——需要第二个上下文时读出来，作为任务描述交给子任务：
+可派遣的子 agent 角色简报，在独立上下文中执行方法论。Claude Code 会自动发现同目录的 `agents/*.md`；Centfox 不扫描技能包里的 agents，所以它们是**简报**——需要第二个上下文时读出来，作为任务描述交给子任务：
 
 - `investigator.md` — 只读调查研究员，产出「事实 / 推断 / 未知」三栏调查报告，主线可并行派遣多个分头调查
 - `self-critic.md` — 新鲜上下文审查员，只看制品不看作者叙述，每条批评附证据与改进建议
@@ -189,7 +189,7 @@ qiushi-skill/
 
 ## 📦 安装
 
-在 Astravia 的「能力 → 添加市场源」里添加本市场源，然后安装这张卡片：
+在 Centfox 的「能力 → 添加市场源」里添加本市场源，然后安装这张卡片：
 
 1. 市场页搜索「求是方法论」并安装
 2. 包落在 `~/.astravia/skills/qiushi-skill/`，技能面板里多出一条「求是方法论」，不需要逐个配置
@@ -197,7 +197,7 @@ qiushi-skill/
 
 ### 其他宿主，一条命令
 
-Astravia 不是唯一宿主。包里的布局每种文件型智能体都认，一个脚本就能放到各自会看的位置：
+Centfox 不是唯一宿主。包里的布局每种文件型智能体都认，一个脚本就能放到各自会看的位置：
 
 ```bash
 node scripts/install-platforms.mjs --list                  # 探测到了谁，会落到哪
@@ -237,7 +237,7 @@ node scripts/install-platforms.mjs --target claude-code --scope project
 node scripts/install-platforms.mjs --uninstall --target codex
 ```
 
-各宿主的目录表、hook 说明与手动 `cp -R` 兜底见 `PLATFORMS.md`。`commands/` 随包分发，给有斜杠命令机制的宿主；Astravia 没有这个机制，用上面的别名对照表代替。
+各宿主的目录表、hook 说明与手动 `cp -R` 兜底见 `PLATFORMS.md`。`commands/` 随包分发，给有斜杠命令机制的宿主；Centfox 没有这个机制，用上面的别名对照表代替。
 
 会话启动注入：上游的 `SessionStart` hook 已随包收录（`hooks/`，注入路径从 `skills/arming-thought/SKILL.md` 改指向本包根 `SKILL.md`，也就是那份入口的替代品）。宿主有 `SessionStart` 引擎、也会读 `hooks/hooks.json`，但**不会在安装时替你写配置**——注入是否生效取决于它是否把安装后的技能包当作 hook 来源扫描。若没有，也不影响使用：技能被打开或被描述命中时加载，入口正文从那一刻起生效。
 

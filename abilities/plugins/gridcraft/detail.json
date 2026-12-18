@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "A spreadsheet that round-trips .xlsx",
       "eyebrow": "Spreadsheets",
-      "description": "Cells, formulas, charts and pivot tables — the upstream GridCraft spreadsheet running inside Astravia, on the workbook you opened in the workspace.",
+      "description": "Cells, formulas, charts and pivot tables — the upstream GridCraft spreadsheet running inside Centfox, on the workbook you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "Select a workbook, then open it",
-          "description": "File → Open inside the editor takes the file selected in Astravia."
+          "description": "File → Open inside the editor takes the file selected in Centfox."
         },
         {
           "title": "Export the result back",

@@ -1,7 +1,7 @@
 <!-- plugin-guide-revision: 3 -->
 # GitHub Workbench
 
-Astravia 桌面插件工程（插件 id：`gh-workbench`）。
+Centfox 桌面插件工程（插件 id：`gh-workbench`）。
 
 **本文件不讲规则，只告诉你去哪读。** 规则在手册里，手册随 SDK 升级；写在这里的任何一条都会
 停在这个工程创建那天。两者冲突时一律以手册为准。
@@ -40,7 +40,7 @@ npm run check      # tsc --noEmit
 npm run test       # vitest
 npm run build      # 产出 dist/ 与 release/*.astraviapkg
 
-npx astravia-plugin-cli add ./release/gh-workbench-<版本>.astraviapkg   # 装进正在运行的 Astravia
+npx astravia-plugin-cli add ./release/gh-workbench-<版本>.astraviapkg   # 装进正在运行的 Centfox
 npx astravia-plugin-cli reload gh-workbench                            # 装完提示有 pending 版本时用它
 ```
 

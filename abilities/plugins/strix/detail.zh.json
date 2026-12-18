@@ -42,7 +42,7 @@
 				},
 				{
 					"title": "你的模型，不用新密钥",
-					"description": "控制台的循环走 ctx.ai：用你在 Astravia 里已经选好的模型与额度。",
+					"description": "控制台的循环走 ctx.ai：用你在 Centfox 里已经选好的模型与额度。",
 					"icon": "solar:cpu-bolt-bold"
 				}
 			]

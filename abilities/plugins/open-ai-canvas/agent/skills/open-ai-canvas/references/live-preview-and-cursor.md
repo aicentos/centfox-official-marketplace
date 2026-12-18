@@ -15,7 +15,7 @@ The shim publishes; the page's overlay (`/__canvas/agent/overlay.js`, injected i
 
 ## What it cannot do
 
-- **The Astravia sidebar is a different document.** The overlay runs inside the canvas page. Clicking
+- **The Centfox sidebar is a different document.** The overlay runs inside the canvas page. Clicking
   or pointing at the app's own sidebar, tabs or composer is impossible from here — say so instead of
   reporting a click you did not make.
 - **It does not move the canvas viewport.** The viewport is a transform owned by the app; writing it

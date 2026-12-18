@@ -4,7 +4,7 @@
     {
       "type": "hero",
       "eyebrow": "本机网关",
-      "title": "把本机 magpie 接进 Astravia，一键装好并起起来",
+      "title": "把本机 magpie 接进 Centfox，一键装好并起起来",
       "description": "面板读官方发布 feed、核对公布的 SHA-256、按平台装到用户目录，再以插件子进程的方式拉起网关——Windows 用 PowerShell 装到 %LOCALAPPDATA%，macOS / Linux 用 sh 装到 ~/.local/bin。不用开终端，也不要管理员。",
       "badges": [
         "零终端",
@@ -41,8 +41,8 @@
           "icon": "solar:pallete-2-bold"
         },
         {
-          "title": "目录写进 Astravia",
-          "description": "点一次「发布到 Astravia」，网关当前的模型目录就变成宿主里的一个提供方；摘掉时只删自己写的那份。",
+          "title": "目录写进 Centfox",
+          "description": "点一次「发布到 Centfox」，网关当前的模型目录就变成宿主里的一个提供方；摘掉时只删自己写的那份。",
           "icon": "solar:database-bold"
         }
       ]
@@ -67,7 +67,7 @@
     {
       "type": "callout",
       "tone": "info",
-      "content": "网关是插件拉起的子进程，随 Astravia 退出而停止；要开机常驻，装好后在终端运行 magpie daemon install。"
+      "content": "网关是插件拉起的子进程，随 Centfox 退出而停止；要开机常驻，装好后在终端运行 magpie daemon install。"
     }
   ]
 }

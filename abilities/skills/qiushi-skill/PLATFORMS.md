@@ -1,6 +1,6 @@
 # Using this package in other hosts
 
-The content is three plain things: ten skill folders, ten command templates, one hook. Nothing here is tied to Astravia. Any host that reads Markdown skills can use the playbooks; this page only says where each host expects the files.
+The content is three plain things: ten skill folders, ten command templates, one hook. Nothing here is tied to Centfox. Any host that reads Markdown skills can use the playbooks; this page only says where each host expects the files.
 
 ```text
 SKILL.md              entry: governing principle + routing table + alias map
@@ -40,7 +40,7 @@ Every write is recorded in `.qiushi-skill-install.json` inside the target root. 
 - **It will not overwrite what it did not write.** A file that already exists and is not in the ledger is left alone with a `keep` line; `--force` is the explicit override.
 - **Uninstall removes only its own entries**, then the ledger. Nothing else in that directory is touched.
 
-Copying the ten playbooks means a host that walks skill folders recursively (Astravia included) will see ten skills unless it also reads `references/skills/.ignore` — the file travels with the copy, and the rule `*/SKILL.md` is what keeps the panel at one entry.
+Copying the ten playbooks means a host that walks skill folders recursively (Centfox included) will see ten skills unless it also reads `references/skills/.ignore` — the file travels with the copy, and the rule `*/SKILL.md` is what keeps the panel at one entry.
 
 ## Per-host notes
 

@@ -39,7 +39,7 @@ export function canvasInstruction(facts: CanvasPromptFacts): string {
 		"Make it visible: after creating or changing nodes call focus_canvas_node on the node that matters so the cursor lands there, and click_canvas when you need to operate the canvas UI. Tool calls alone change data; only those two put something on the user's screen.",
 		"Order of work: get_canvas_snapshot (know the canvas) → apply_workflow or add_node (write) → focus_canvas_node (show) → run_nodes only when the user agreed to spend quota.",
 		facts.ready
-			? `The canvas backend is running${facts.origin ? ` at ${facts.origin}` : ""}. The UI is open in the browser next to Astravia; the same state is what your tools read and write.`
+			? `The canvas backend is running${facts.origin ? ` at ${facts.origin}` : ""}. The UI is open in the browser next to Centfox; the same state is what your tools read and write.`
 			: `The canvas backend is NOT ready yet${facts.detail ? ` (${facts.detail})` : ""}. Start with a status call; if the tools are missing from your roster, say so in one sentence and ask the user to toggle the canvas chip once more rather than inventing results.`,
 		"Read before you write: list the current project and canvas, then act. Never invent project, canvas or node ids.",
 		"After changing something, state in one sentence what changed and on which canvas.",

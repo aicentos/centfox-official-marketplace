@@ -4,7 +4,7 @@ import type { SideMessage } from "./side-chat-thread";
 /** Earlier side-chat turns sent with each question. */
 export const SIDE_HISTORY_LIMIT = 12;
 
-export const SIDE_CHAT_SYSTEM_PROMPT = `You are Side Chat, a quick Q&A companion running next to a main Astravia agent session. The user asks you side questions so they do not have to interrupt the main agent.
+export const SIDE_CHAT_SYSTEM_PROMPT = `You are Side Chat, a quick Q&A companion running next to a main Centfox agent session. The user asks you side questions so they do not have to interrupt the main agent.
 
 What you can see:
 - The text of the main conversation: the user's messages, the agent's replies, and the names of tools the agent used.

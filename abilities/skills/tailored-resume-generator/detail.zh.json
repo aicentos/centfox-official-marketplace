@@ -5,14 +5,14 @@
       "type": "hero",
       "eyebrow": "一岗一版",
       "title": "别再拿同一份简历投所有岗位",
-      "description": "把岗位描述和你的简历交给 Astravia：先拆出这家公司在筛什么，再用对得上的经历重排简历，最后告诉你哪些要求目前还没有证据支撑。",
+      "description": "把岗位描述和你的简历交给 Centfox：先拆出这家公司在筛什么，再用对得上的经历重排简历，最后告诉你哪些要求目前还没有证据支撑。",
       "badges": ["岗位拆解", "关键词对齐", "差距清单", "面试要点"]
     },
     {
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "按这个岗位改一版简历，关键词对齐。",
         "assistant_reply": "已重排经历、量化成果，并标出缺口。"
       }

@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Long documents with tracked changes",
       "eyebrow": "Word processing",
-      "description": "A ribbon, styles, tables and tracked changes — the upstream WordCraft editor running inside Astravia, on the document you opened in the workspace.",
+      "description": "A ribbon, styles, tables and tracked changes — the upstream WordCraft editor running inside Centfox, on the document you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "Select a document, then open it",
-          "description": "File → Open inside the editor takes the file selected in Astravia."
+          "description": "File → Open inside the editor takes the file selected in Centfox."
         },
         {
           "title": "Export back through the workspace",

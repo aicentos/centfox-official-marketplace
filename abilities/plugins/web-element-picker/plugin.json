@@ -2,7 +2,7 @@
   "id": "web-element-picker",
   "name": "%plugin.name%",
   "icon": "assets/icon.png",
-  "version": "0.3.16",
+  "version": "0.3.17",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -24,5 +24,5 @@
   ],
   "defaultLocale": "zh",
   "description": "%plugin.description%",
-  "author": "Astravia"
+  "author": "Centfox"
 }

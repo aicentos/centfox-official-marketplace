@@ -182,7 +182,7 @@ export function registerSurfaceTools(ctx: PluginContext): Disposable[] {
 			label: "%tool.shot.label%",
 			description:
 				"Capture what the Boardmix panel is showing as a PNG, save it inside the project " +
-				"(`.boardmix/shots/`, newest four kept) and open it in Astravia's own previewer so the user sees the " +
+				"(`.boardmix/shots/`, newest four kept) and open it in Centfox's own previewer so the user sees the " +
 				"board too. Then read the returned path to look at the picture yourself — whiteboards, diagrams and " +
 				"slides exist only as pixels, so this is the only way to see what the user sees. " +
 				"Requires the panel to be open.",
@@ -191,7 +191,7 @@ export function registerSurfaceTools(ctx: PluginContext): Disposable[] {
 				properties: {
 					preview: {
 						type: "boolean",
-						description: "Open the capture in Astravia's previewer. Defaults to true.",
+						description: "Open the capture in Centfox's previewer. Defaults to true.",
 					},
 				},
 				additionalProperties: false,

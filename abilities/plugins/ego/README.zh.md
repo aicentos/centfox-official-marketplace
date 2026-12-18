@@ -1,6 +1,6 @@
 # ego-browser
 
-`ego-browser` 是 Astravia 的 Agent 与 **ego lite** 之间的连接层。ego lite 是一款同时面向人类与 AI Agent 的 Chromium 浏览器；本技能把浏览器以一组页内 JavaScript 函数（snapshot、fill、click、wait、navigate、capture……）暴露给 Agent，让它用你真实的登录态去自动化网页操作——而不抢走你对浏览器的控制权。
+`ego-browser` 是 Centfox 的 Agent 与 **ego lite** 之间的连接层。ego lite 是一款同时面向人类与 AI Agent 的 Chromium 浏览器；本技能把浏览器以一组页内 JavaScript 函数（snapshot、fill、click、wait、navigate、capture……）暴露给 Agent，让它用你真实的登录态去自动化网页操作——而不抢走你对浏览器的控制权。
 
 ## 工作原理
 
@@ -31,7 +31,7 @@
 
 把任何浏览器任务交给 Agent 即可——访问网站、填表、登录、截图、抽取数据、下载文件，或在多个页面间自动化一条流程。Agent 会加载本技能，确认 `ego-browser` 就绪，分轮次驱动浏览器。
 
-在 Astravia 聊天里直接说，例如：
+在 Centfox 聊天里直接说，例如：
 
 > ego-browser 帮我看一下 example.com 今天发布了什么
 

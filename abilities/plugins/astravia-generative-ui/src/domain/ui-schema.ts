@@ -306,7 +306,7 @@ export const htmlDocumentSchema = z.object({
         .array(z.enum(["tailwind", "chartjs"]))
         .max(2)
         .optional()
-        .describe("Optional built-in libraries, injected offline: \"tailwind\" (Tailwind CSS v4 utilities, themed to Astravia) and \"chartjs\" (global Chart). Only request what the page uses."),
+        .describe("Optional built-in libraries, injected offline: \"tailwind\" (Tailwind CSS v4 utilities, themed to Centfox) and \"chartjs\" (global Chart). Only request what the page uses."),
     height: z
         .number()
         .min(120)

@@ -1,10 +1,10 @@
 # GitLab Workbench
 
-An Astravia plugin that turns GitLab into a to-do list and hands any item to the AI with its context.
+A Centfox plugin that turns GitLab into a to-do list and hands any item to the AI with its context.
 
 ## Requirements
 
-- Astravia Desktop 0.5.59 or later
+- Centfox Desktop 0.5.59 or later
 - [GitLab CLI](https://gitlab.com/gitlab-org/cli) installed and signed in (`glab auth login --hostname <host>`). The plugin runs `glab` with your login; it never reads or stores a token.
 
 ## Surfaces
@@ -34,7 +34,7 @@ never needs an app restart.
 Two failures look the same and are not: the CLI is missing, or it is installed but has no session. The plugin keeps them apart and gives each its own action.
 
 - **Missing CLI** → *Let the AI install it* (a prompt with the platform's install command), or *Copy the command*.
-- **Installed, not signed in** → a **login dialog inside the plugin** with the same three choices `glab` offers: **Token** (paste an access token — works through VPN), **Web** (the plugin runs `glab auth login --web`, glab opens the browser and finishes on its callback), **Device** (the plugin shows the `--device` command and can hand it to the AI, because the code is printed live and cannot be captured here). Then pick the target instance (the one from the current clone, any configured host, or type a new one — `glab`'s own prompt does the same), open its token page with the name (`Astravia`) and scopes (`api,read_api`) prefilled, paste the token, and the plugin runs `glab auth login --hostname <host> --token …`. It then verifies with a real request, records the host in the settings (otherwise a refresh would only ask gitlab.com again) and reloads the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
+- **Installed, not signed in** → a **login dialog inside the plugin** with the same three choices `glab` offers: **Token** (paste an access token — works through VPN), **Web** (the plugin runs `glab auth login --web`, glab opens the browser and finishes on its callback), **Device** (the plugin shows the `--device` command and can hand it to the AI, because the code is printed live and cannot be captured here). Then pick the target instance (the one from the current clone, any configured host, or type a new one — `glab`'s own prompt does the same), open its token page with the name (`Centfox`) and scopes (`api,read_api`) prefilled, paste the token, and the plugin runs `glab auth login --hostname <host> --token …`. It then verifies with a real request, records the host in the settings (otherwise a refresh would only ask gitlab.com again) and reloads the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
 
 Self-hosted instances usually cannot finish the browser OAuth callback (VPN, internal DNS, an `issuer` that points at an internal address), which is why the token path is the primary one rather than a fallback.
 
@@ -42,7 +42,7 @@ The settings button lives only in the host page header; panels do not carry a se
 
 ### After installing, retry works
 
-Astravia's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin resolves it in four steps, cheapest first, **without needing a shell**:
+Centfox's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin resolves it in four steps, cheapest first, **without needing a shell**:
 
 1. `glab` on `PATH` (works once the app restarts);
 2. `where glab.exe` / `which glab`, then the directory it reports;
@@ -53,7 +53,7 @@ Each candidate is proved by running `glab --version` with that folder placed in 
 
 The answer is cached per runner and dropped by **Retry**, so the panel comes to life right after installing; no restart, no terminal.
 
-To see which step succeeds on this machine, run the same four steps outside Astravia:
+To see which step succeeds on this machine, run the same four steps outside Centfox:
 
 ```bash
 node scripts/where-glab.mjs
@@ -64,7 +64,7 @@ node scripts/where-glab.mjs
 Two failures look the same and are not: the CLI is missing, or it is installed but has no session. The plugin keeps them apart and gives each its own action.
 
 - **Missing CLI** → *Let the AI install it* (a prompt with the platform's install command), or *Copy the command*.
-- **Installed, not signed in** → a **login dialog inside the plugin**: it opens the instance's token page with the name (`Astravia`) and scopes (`api,read_api`) prefilled, takes the token, runs `glab auth login --hostname <host> --token …`, then verifies with a real request and refreshes the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
+- **Installed, not signed in** → a **login dialog inside the plugin**: it opens the instance's token page with the name (`Centfox`) and scopes (`api,read_api`) prefilled, takes the token, runs `glab auth login --hostname <host> --token …`, then verifies with a real request and refreshes the page. No terminal, no restart, and the token is never written to plugin storage — `glab` keeps it.
 
 Self-hosted instances usually cannot finish the browser OAuth callback (VPN, internal DNS, an `issuer` that points at an internal address), which is why the token path is the primary one rather than a fallback.
 
@@ -72,7 +72,7 @@ The settings button lives only in the host page header; panels do not carry a se
 
 ### After installing, retry works
 
-Astravia's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin therefore resolves the executable itself:
+Centfox's process keeps the `PATH` it started with, so a `glab` installed from the conversation is invisible to it. The plugin therefore resolves the executable itself:
 
 1. `glab` on `PATH` (works once the app restarts);
 2. `where glab.exe` / `which glab`;
@@ -87,7 +87,7 @@ If `cmd` / `sh` are switched off in the plugin's command list, the plugin falls 
 
 The resolved answer is cached per runner and dropped by **Retry**, so the panel comes to life right after installing instead of asking for an app restart.
 
-To see which step succeeds on the current machine, run the diagnostic — it walks the same four steps outside Astravia:
+To see which step succeeds on the current machine, run the diagnostic — it walks the same four steps outside Centfox:
 
 ```bash
 node scripts/where-glab.mjs
@@ -156,7 +156,7 @@ The activity tab needs one fact: which GitLab project the conversation's folder 
 1. `git remote -v` in that folder;
 2. the folder's own `.git/config`, read with the plugin's file permission — walked upwards like git does, so a conversation started in `repo/packages/app` still finds the clone. Linked worktrees (`gitdir:` pointer plus `commondir`) and submodules are followed.
 
-The second exists because on macOS a `/usr/bin/git` that is still the Xcode command-line-tools shim is refused by the host before it can spawn, and an app-launched Astravia may not have Homebrew's git on its `PATH`. When neither route works the panel says *"Cannot read this folder's git"* instead of blaming the folder.
+The second exists because on macOS a `/usr/bin/git` that is still the Xcode command-line-tools shim is refused by the host before it can spawn, and an app-launched Centfox may not have Homebrew's git on its `PATH`. When neither route works the panel says *"Cannot read this folder's git"* instead of blaming the folder.
 
 Answers expire and are re-checked in place: a project 5 min, "no project here" 20 s, "git cannot run" 10 s. The panel also re-checks when it becomes visible or the window regains focus, so cloning a repository, installing the tools or granting file access takes effect without a restart.
 

@@ -3,7 +3,7 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "在 Astravia 里处理 GitHub",
+      "eyebrow": "在 Centfox 里处理 GitHub",
       "title": "GitHub 上等你处理的事，一页看清，一键交给 AI",
       "description": "等你 review 的 PR、你自己 CI 失败或被要求修改的 PR、@你 的讨论，以及没人回复的社区贡献，都在一个页面里。点一条，AI 就在对应仓库的本地目录里开工，PR、CI 和 review 的上下文已经替你写好。",
       "badges": [

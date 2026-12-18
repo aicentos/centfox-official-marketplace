@@ -7,7 +7,7 @@
       "title": "Answers you can click, fill in and explore",
       "description": "When a view says more than a paragraph, the AI builds it right in the conversation: a comparison matrix, a form, a dashboard or a small interactive tool. It follows your theme and replies to the AI when you act.",
       "badges": [
-        "Matches Astravia",
+        "Matches Centfox",
         "Forms reply to the AI",
         "Chart.js charts",
         "Enlarge for full width"
@@ -57,7 +57,7 @@
         ]
       },
       "right": {
-        "title": "With Astravia Generative UI",
+        "title": "With Centfox Generative UI",
         "tone": "accent",
         "items": [
           "Cards, columns and tabs that group the answer",
@@ -99,12 +99,12 @@
         {
           "icon": "solar:magic-stick-3-linear",
           "title": "Custom views",
-          "description": "Calculators, simulators and diagrams, with Astravia-styled controls and optional Tailwind and Chart.js built in."
+          "description": "Calculators, simulators and diagrams, with Centfox-styled controls and optional Tailwind and Chart.js built in."
         },
         {
           "icon": "solar:shield-check-linear",
           "title": "Isolated by design",
-          "description": "Custom views run in a sandbox with no access to Astravia, your files or network requests. Anything they want to send is shown to you first."
+          "description": "Custom views run in a sandbox with no access to Centfox, your files or network requests. Anything they want to send is shown to you first."
         }
       ]
     },
@@ -137,7 +137,7 @@
       "items": [
         {
           "label": "Developer notes and component reference",
-          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/tree/main/abilities/plugins/astravia-generative-ui/README.md"
+          "href": "https://github.com/aicentos/centfox-official-marketplace/tree/centfox/abilities/plugins/astravia-generative-ui/README.md"
         }
       ]
     }

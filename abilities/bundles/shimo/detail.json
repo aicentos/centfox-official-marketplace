@@ -3,9 +3,9 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "IMMERSIVE READING IN ASTRAVIA",
+      "eyebrow": "IMMERSIVE READING IN CENTFOX",
       "title": "Read slowly, ask naturally, remember what matters",
-      "description": "Shimo keeps the page quiet until you need help. Read books, poetry and articles in Chinese or English, select a passage to ask Astravia, show pinyin above Chinese characters, and keep every note with the copy you are studying.",
+      "description": "Shimo keeps the page quiet until you need help. Read books, poetry and articles in Chinese or English, select a passage to ask Centfox, show pinyin above Chinese characters, and keep every note with the copy you are studying.",
       "badges": [
         "PDF · Markdown · TXT",
         "Chinese + English",
@@ -16,7 +16,7 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "Explain this line of poetry, show pinyin above the Chinese characters, and save the interpretation with my reading notes.",
         "assistant_reply": "I’ll explain the line, add pinyin above the characters, and save it to the record."
       }
@@ -52,11 +52,11 @@
         },
         {
           "title": "Select when something catches",
-          "description": "Use the small category-aware action bar for explanation, poetry analysis, pinyin, translation, a note or a question to Astravia."
+          "description": "Use the small category-aware action bar for explanation, poetry analysis, pinyin, translation, a note or a question to Centfox."
         },
         {
           "title": "Return to the thought later",
-          "description": "Answers save automatically in the existing Astravia conversation and as a reading record. Export records using a filename based on the material's title."
+          "description": "Answers save automatically in the existing Centfox conversation and as a reading record. Export records using a filename based on the material's title."
         }
       ]
     },
@@ -64,7 +64,7 @@
       "type": "callout",
       "tone": "info",
       "title": "OCR is local by default",
-      "content": "Shimo uses Astravia's built-in local OCR Provider by default. Remote OCR is an optional future Provider Plugin protocol, not a bundled vendor integration; a remote Provider is never selected silently."
+      "content": "Shimo uses Centfox's built-in local OCR Provider by default. Remote OCR is an optional future Provider Plugin protocol, not a bundled vendor integration; a remote Provider is never selected silently."
     },
     {
       "type": "links",
@@ -72,11 +72,11 @@
       "items": [
         {
           "label": "Shimo integration notes",
-          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/bundles/shimo/README.md"
+          "href": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/bundles/shimo/README.md"
         },
         {
-          "label": "Astravia official marketplace",
-          "href": "https://github.com/maomaochong-ai/astravia-official-marketplace"
+          "label": "Centfox official marketplace",
+          "href": "https://github.com/aicentos/centfox-official-marketplace"
         }
       ]
     }

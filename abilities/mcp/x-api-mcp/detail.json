@@ -21,7 +21,7 @@
           "icon": "assets/icons/shield-check-bold.svg"
         },
         {
-          "title": "Astravia-managed secret input",
+          "title": "Centfox-managed secret input",
           "description": "The token is collected as a secret parameter and stored in the MCP header configuration.",
           "icon": "assets/icons/key-bold.svg"
         }
@@ -37,7 +37,7 @@
         },
         {
           "title": "Install this Ability",
-          "description": "Astravia connects to the hosted X MCP endpoint and asks for the token through a protected input field."
+          "description": "Centfox connects to the hosted X MCP endpoint and asks for the token through a protected input field."
         },
         {
           "title": "Search and inspect X",
@@ -53,7 +53,7 @@
     },
     {
       "type": "markdown",
-      "content": "## Security\n\nUse a dedicated X app and grant only the scopes you need. Astravia sends the Bearer Token only to `https://api.x.com/mcp` over HTTPS; never paste the token into prompts, source files or shared logs. X API usage remains subject to X rate limits and developer terms."
+      "content": "## Security\n\nUse a dedicated X app and grant only the scopes you need. Centfox sends the Bearer Token only to `https://api.x.com/mcp` over HTTPS; never paste the token into prompts, source files or shared logs. X API usage remains subject to X rate limits and developer terms."
     }
   ]
 }

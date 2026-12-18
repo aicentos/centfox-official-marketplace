@@ -13,7 +13,7 @@ double-click the file, or run <code>./scripts/open-preview.sh</code></p>
 
 > Build agents that investigate first, focus on the main contradiction, validate in practice, and keep pushing until the work is actually done.
 
-This package turns the upstream project into **one** Astravia skill. The market shows one card; the installed folder holds one entry text that states the governing principle and routes, plus ten method playbooks it reads on demand from its own `references/` folder. Nothing is duplicated into the panel, and nothing calls the network.
+This package turns the upstream project into **one** Centfox skill. The market shows one card; the installed folder holds one entry text that states the governing principle and routes, plus ten method playbooks it reads on demand from its own `references/` folder. Nothing is duplicated into the panel, and nothing calls the network.
 
 Every method is traceable to a source text — the quotations live in `references/skills/<name>/original-texts.md` and are never loaded unless asked for. Provenance, the licence and the per-file modification list are in `NOTICE.md`.
 
@@ -116,12 +116,12 @@ One card installs one skill entry. The entry `SKILL.md` is deliberately narrow �
 
 Every method playbook keeps only five sections: **use / don't use** (trigger boundary), **procedure** (concrete actions), **output template** (an observable artifact), **discipline** (hard constraints), and **handoff** (which method usually comes next). Quotations, lookup tables and stage indicators sit in sibling files and are loaded on demand.
 
-On session-start injection: upstream ships a `SessionStart` hook that pushes the entry text into context before the first turn. The hook is included here (`hooks/`, with the injection path repointed from `skills/arming-thought/SKILL.md` to this package's root `SKILL.md`, which is that entry's replacement), and the Astravia host does have a `SessionStart` engine that reads hook configuration from `hooks/hooks.json`. What the host does **not** do is write that configuration for you at install time, so whether the injection fires depends on whether it scans the installed package as a hook source. If it does not, nothing is lost: the skill loads when you open it or when its description matches, and the entry text is the constraint from then on.
+On session-start injection: upstream ships a `SessionStart` hook that pushes the entry text into context before the first turn. The hook is included here (`hooks/`, with the injection path repointed from `skills/arming-thought/SKILL.md` to this package's root `SKILL.md`, which is that entry's replacement), and the Centfox host does have a `SessionStart` engine that reads hook configuration from `hooks/hooks.json`. What the host does **not** do is write that configuration for you at install time, so whether the injection fires depends on whether it scans the installed package as a hook source. If it does not, nothing is lost: the skill loads when you open it or when its description matches, and the entry text is the constraint from then on.
 
 ### Naming a method
 
 
-Upstream ships ten slash-command entrypoints. The Astravia panel has no command directory, so the entry carries an alias table instead — **just say the name**:
+Upstream ships ten slash-command entrypoints. The Centfox panel has no command directory, so the entry carries an alias table instead — **just say the name**:
 /contradiction-analysis   ⚔️  contradiction analysis
 /practice-cognition       🔄  practice and cognition
 /investigation-first      🔎  investigation first
@@ -134,13 +134,13 @@ Upstream ships ten slash-command entrypoints. The Astravia panel has no command 
 /workflows                🔗  workflows
 Slash form, bare slug (`mass-line`) and the Chinese name all resolve through the same table to `references/skills/<name>/SKILL.md`. There is one discipline: **read it, or it did not happen** — claiming to apply a method without reading its playbook is the failure mode this package exists to prevent.
 
-The same ten entrypoints are also shipped as real slash-command files in `commands/`, one per method, for hosts that register a command directory (Claude Code, Cursor, OpenCode). They are inert in Astravia; `scripts/install-platforms.mjs` copies them where they are not.
+The same ten entrypoints are also shipped as real slash-command files in `commands/`, one per method, for hosts that register a command directory (Claude Code, Cursor, OpenCode). They are inert in Centfox; `scripts/install-platforms.mjs` copies them where they are not.
 
 ## Supporting Files
 
 **📜 Source texts (`original-texts.md`)** — one per method, complete quotations with chapter and year. Never auto-loaded, always available, so every method stays traceable.
 
-**🤖 Sub-agents (`agents/`)** — role briefs for work that needs a second context. Claude Code auto-discovers sibling `agents/*.md`; Astravia does not scan a skill package for agents, so here they are briefs you read out and hand to a sub-task:
+**🤖 Sub-agents (`agents/`)** — role briefs for work that needs a second context. Claude Code auto-discovers sibling `agents/*.md`; Centfox does not scan a skill package for agents, so here they are briefs you read out and hand to a sub-task:
 
 - `investigator.md` — read-only investigator returning a fact / inference / unknown ledger; dispatch several in parallel when one line of inquiry is not enough
 - `self-critic.md` — fresh-context reviewer that looks only at artifacts, not at the author's narrative, and attaches evidence to each finding
@@ -189,7 +189,7 @@ The ten playbooks keep the upstream filename, `SKILL.md`, and are byte-identical
 
 ## Install
 
-Add this marketplace in Astravia (Skills → Add source), then install the card:
+Add this marketplace in Centfox (Skills → Add source), then install the card:
 
 1. search for "Qiushi Methodology" in the market and install it
 2. the package lands in `~/.astravia/skills/qiushi-skill/` and one entry appears in the skill panel; nothing to configure per method
@@ -197,7 +197,7 @@ Add this marketplace in Astravia (Skills → Add source), then install the card:
 
 ### Other hosts, one command
 
-Astravia is not the only host. The package carries the same layout every file-based agent understands, so one script places it where each one looks:
+Centfox is not the only host. The package carries the same layout every file-based agent understands, so one script places it where each one looks:
 
 ```bash
 node scripts/install-platforms.mjs --list                  # what is detected, and where it would go
@@ -237,7 +237,7 @@ node scripts/install-platforms.mjs --target claude-code --scope project
 node scripts/install-platforms.mjs --uninstall --target codex
 ```
 
-`PLATFORMS.md` has the per-host table, the hook story, and the manual `cp -R` fallback. `commands/` goes along for hosts that register slash commands; Astravia does not, and uses the alias table above instead.
+`PLATFORMS.md` has the per-host table, the hook story, and the manual `cp -R` fallback. `commands/` goes along for hosts that register slash commands; Centfox does not, and uses the alias table above instead.
 
 The upstream `bin/` installer is **not** shipped: it resolves an `npx` package name and a GitHub coordinate, neither of which exists here. Its copy-and-ledger behaviour is what the script above reimplements, without the network.
 

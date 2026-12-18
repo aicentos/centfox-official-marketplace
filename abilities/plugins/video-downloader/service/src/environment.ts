@@ -29,5 +29,5 @@ export function readEnvironment(): ServiceEnvironment {
 }
 
 export function defaultDownloadDirectory(): string {
-  return join(process.env.ASTRAVIA_DOWNLOADS_DIR?.trim() || homedir(), "Downloads", "Astravia Video");
+  return join(process.env.ASTRAVIA_DOWNLOADS_DIR?.trim() || homedir(), "Downloads", "Centfox Video");
 }

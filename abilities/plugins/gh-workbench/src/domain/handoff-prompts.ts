@@ -176,7 +176,7 @@ export function buildDigestSchedulePrompt(options: { hour: number; minute: numbe
     const time = `${String(options.hour).padStart(2, "0")}:${String(options.minute).padStart(2, "0")}`;
     if (zh(options.locale)) {
         return [
-            `请帮我在 Astravia 里创建一个定时任务「GitHub 早报」：${options.weekdaysOnly ? "每个工作日（周一到周五）" : "每天"} ${time} 运行，在新会话中执行。`,
+            `请帮我在 Centfox 里创建一个定时任务「GitHub 早报」：${options.weekdaysOnly ? "每个工作日（周一到周五）" : "每天"} ${time} 运行，在新会话中执行。`,
             "定时任务的提示词如下：",
             "",
             "> 调用 github_inbox 工具获取我的 GitHub 待办，整理成一份简短早报：先列需要我 review 的 PR，再列我自己 CI 失败或被要求修改的 PR，然后是 @我 和分配给我的 Issue，最后是等待回复超过一周的社区贡献。每条附链接，按紧急程度排序，最后给出今天建议优先处理的三件事。",
@@ -185,7 +185,7 @@ export function buildDigestSchedulePrompt(options: { hour: number; minute: numbe
         ].join("\n");
     }
     return [
-        `Please create a Astravia scheduled task "GitHub morning digest": run ${options.weekdaysOnly ? "every weekday (Mon–Fri)" : "every day"} at ${time} in a new session.`,
+        `Please create a Centfox scheduled task "GitHub morning digest": run ${options.weekdaysOnly ? "every weekday (Mon–Fri)" : "every day"} at ${time} in a new session.`,
         "Use this prompt for the task:",
         "",
         "> Call the github_inbox tool to get my GitHub to-dos and write a short digest: PRs waiting for my review first, then my own PRs with failing CI or requested changes, then issues mentioning or assigned to me, then community contributions waiting over a week. Link every item, order by urgency, and end with the three things I should handle first today.",

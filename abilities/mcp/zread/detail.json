@@ -10,14 +10,14 @@
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
-        "user_prompt": "Where is logging implemented in maomaochong-ai/astravia-official-marketplace?",
+        "brand_name": "Centfox",
+        "user_prompt": "Where is logging implemented in aicentos/centfox-official-marketplace?",
         "assistant_reply": "I'll read its docs first, then the files that actually define logging."
       }
     },
     {
       "type": "feature-grid",
-      "title": "What you can ask Astravia to do",
+      "title": "What you can ask Centfox to do",
       "items": [
         {
           "title": "Search a repository's docs",
@@ -45,7 +45,7 @@
           "description": "Zread is open to Coding Plan subscribers only and is billed per request. Create the key in the Z.ai console and check your quota there."
         },
         {
-          "title": "Install this Ability in Astravia",
+          "title": "Install this Ability in Centfox",
           "description": "Enter the key itself when prompted; the connection adds the Bearer prefix. Name the repository as owner/name in your prompt."
         },
         {
@@ -66,7 +66,7 @@
     },
     {
       "type": "markdown",
-      "content": "Zread is provided by Z.ai (Zhipu AI). The Astravia marketplace listing is maintained by Astravia."
+      "content": "Zread is provided by Z.ai (Zhipu AI). The Centfox marketplace listing is maintained by Centfox."
     }
   ]
 }

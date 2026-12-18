@@ -17,12 +17,12 @@
         },
         {
           "title": "Built-in QR login",
-          "description": "Astravia obtains a QR code from the upstream login API and trusts only the upstream status API for sign-in state.",
+          "description": "Centfox obtains a QR code from the upstream login API and trusts only the upstream status API for sign-in state.",
           "icon": "assets/icons/qr-code-bold.svg"
         },
         {
           "title": "Managed local runtime",
-          "description": "Astravia downloads and verifies the official release binary for your platform; no Go or manual MCP configuration is required.",
+          "description": "Centfox downloads and verifies the official release binary for your platform; no Go or manual MCP configuration is required.",
           "icon": "assets/icons/shield-check-bold.svg"
         }
       ]
@@ -33,15 +33,15 @@
       "items": [
         {
           "title": "Install this Ability",
-          "description": "Astravia selects the matching official release, verifies its SHA-256 and installs it in an isolated runtime directory."
+          "description": "Centfox selects the matching official release, verifies its SHA-256 and installs it in an isolated runtime directory."
         },
         {
           "title": "Complete QR login",
-          "description": "Open the sign-in flow in Astravia and scan the QR code with Xiaohongshu. Cookies are stored outside the versioned runtime."
+          "description": "Open the sign-in flow in Centfox and scan the QR code with Xiaohongshu. Cookies are stored outside the versioned runtime."
         },
         {
           "title": "Configure if needed, then use",
-          "description": "Optionally enter a proxy under Connection settings. Saving does not start QR sign-in; Astravia connects to the upstream service directly over managed loopback HTTP."
+          "description": "Optionally enter a proxy under Connection settings. Saving does not start QR sign-in; Centfox connects to the upstream service directly over managed loopback HTTP."
         }
       ]
     },
@@ -53,7 +53,7 @@
     },
     {
       "type": "markdown",
-      "content": "## Privacy and account safety\n\nThis Ability connects to the official `xpzouying/xiaohongshu-mcp` server. Astravia stores cookies in its managed Ability data directory and does not place them in the versioned executable directory. Review the upstream project's terms and Xiaohongshu account policies before publishing or interacting at scale."
+      "content": "## Privacy and account safety\n\nThis Ability connects to the official `xpzouying/xiaohongshu-mcp` server. Centfox stores cookies in its managed Ability data directory and does not place them in the versioned executable directory. Review the upstream project's terms and Xiaohongshu account policies before publishing or interacting at scale."
     }
   ]
 }

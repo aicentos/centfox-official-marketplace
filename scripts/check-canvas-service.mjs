@@ -60,7 +60,7 @@ console.log("");
 if (live.length > 0) {
 	console.log(`结论：服务在 ${live.map((item) => item.port).join(", ")} 上健康。`);
 	console.log("如果界面仍显示「服务未就绪」，那是宿主 provider 的就绪记录停在了上一次超时——");
-	console.log("在「能力 → 我的 → 影策」点一次重新加载（或重启 Astravia），provider 会重新拉起并识别。");
+	console.log("在「能力 → 我的 → 影策」点一次重新加载（或重启 Centfox），provider 会重新拉起并识别。");
 	console.log("插件里「重新加载」不会丢数据：后端用的是同一个数据目录。");
 } else {
 	console.log("结论：四个稳定端口都没有健康应答 —— 服务确实没起来。");

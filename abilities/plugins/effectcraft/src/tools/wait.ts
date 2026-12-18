@@ -55,7 +55,7 @@ export function registerWaitTool(ctx: PluginContext): Disposable {
         shot: { type: "boolean", description: "Capture the canvas once it settles. Defaults to false." },
         preview: {
           type: "boolean",
-          description: "Open that capture in Astravia's own previewer. Defaults to true.",
+          description: "Open that capture in Centfox's own previewer. Defaults to true.",
         },
       },
       additionalProperties: false,

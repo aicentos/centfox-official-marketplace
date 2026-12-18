@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "build-apple-apps",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
@@ -11,7 +11,7 @@
     "meta": [
       {
         "key": "repository",
-        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace"
+        "value": "https://github.com/aicentos/centfox-official-marketplace"
       }
     ],
     "i18n": {

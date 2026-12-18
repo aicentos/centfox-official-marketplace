@@ -28,7 +28,7 @@ function hostOf(url: string): string {
  */
 export function TestSearchPanel({ store, call, settings }: TestSearchPanelProps) {
   const { t } = useTranslation();
-  const [query, setQuery] = useState("Astravia desktop agent");
+  const [query, setQuery] = useState("Centfox desktop agent");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ outcome: SearchOutcome; ms: number } | null>(null);
   const [error, setError] = useState<string | null>(null);

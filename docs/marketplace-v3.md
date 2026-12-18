@@ -4,9 +4,9 @@
 
 ## 三个位置
 
-- main：能力源码与 `.astravia/marketplace.source.json`，不存构建包或发布索引。
+- main：能力源码与 `.centfox/marketplace.source.json`，不存构建包或发布索引。
 - Releases：每个插件使用一个 `plugin-<slug>` Release，里面按版本追加不可变 `.astraviapkg`；历史 `.zip` 可以继续被目录引用。
-- gh-pages：CI 生成 `.astravia/marketplace.json`、展示资源和非插件安装文件。
+- gh-pages：CI 生成 `.centfox/marketplace.json`、展示资源和非插件安装文件。
 
 Desktop 添加仓库时使用分支 gh-pages。无需开启 GitHub Pages；包括私有仓库在内，都可以沿用 GitHub 分支读取和鉴权。
 客户端下载的精简快照只包含分发内容，不包含源码仓库；插件安装时单独下载 Release 包。
@@ -24,10 +24,10 @@ Desktop 添加仓库时使用分支 gh-pages。无需开启 GitHub Pages；包�
 
 ## 索引体积
 
-客户端每次刷新和安装前都会下载 gh-pages 的归档或 `.astravia/marketplace.json`，所以索引里不该有等不到的东西：
+客户端每次刷新和安装前都会下载 gh-pages 的归档或 `.centfox/marketplace.json`，所以索引里不该有等不到的东西：
 
 - 每个插件只保留「`minAppVersion` + `pluginApiVersion` 组合最新的一版」发布记录。客户端选版本时先按这两个字段过滤再取最高版，同组合的旧版本永远不会被选中；Release 资产仍按版本追加，不受影响。兼容性只取决于这两个字段，所以同一组合的成员要么全兼容要么全不兼容——只留最新一版不会改变任何宿主装到的版本。
-- `.astravia/marketplace.json` 以紧凑 JSON 写出。它是机器读的，缩进只是传输成本。
+- `.centfox/marketplace.json` 以紧凑 JSON 写出。它是机器读的，缩进只是传输成本。
 
 展示图也属于下载内容：卡片图标 256px、详情大图不超过 1200px 就够，源图直接给 1024px 或更大只会拉长刷新时间。
 
@@ -44,7 +44,7 @@ Node.js 22.21.1+、Python 3、Git 为前置依赖。Windows Python shim 环境�
 本地构建不上传，不访问用户 Desktop 数据。
 
 构建任务无写凭证，发布任务具有 contents: write，不执行插件构建脚本。
-.astravia/publish.json 固定 Desktop 校验工具提交；调整它也需源码 PR 审核。
+.centfox/publish.json 固定 Desktop 校验工具提交；调整它也需源码 PR 审核。
 通常要求最低 Desktop 已正式发布且提供所需 API。首次联调尚未正式发布的 Desktop 版本时，
 `candidateAppCommits` 可以把精确版本钉到 OpenAstravia 的 40 位不可变 commit；门禁会从该提交
 核对 Desktop 版本、Plugin API 和 schema v3。候选只在稳定 Release 返回 404 时生效，正式
@@ -55,7 +55,7 @@ GitHub Release 和索引不是跨服务事务：索引失败时包可能已经�
 
 ## 迁移
 
-受支持的 Desktop 读取 `gh-pages`。`main` 是源码分支，生成的 `.astravia/marketplace.json` 只存在于 `gh-pages`。
+受支持的 Desktop 读取 `gh-pages`。`main` 是源码分支，生成的 `.centfox/marketplace.json` 只存在于 `gh-pages`。
 有有效历史 v3 分发时，将经过验证的目录和资源导入 gh-pages 再接入发布工具；不可导入 404 或摘要不符的制品记录。
 本次官方旧 v3 测试目录存在不可下载的 Release 地址，因此当前 gh-pages 由源码生成真实制品。
 新建市场不需要任何历史引导配置。源码分支使用 `main`，分发分支使用 `gh-pages`。

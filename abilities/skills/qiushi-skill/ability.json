@@ -4,10 +4,10 @@
   "slug": "qiushi-skill",
   "version": "2.5.4",
   "name": "qiushi-skill",
-  "description": "Arm Astravia with ten playbooks to think before acting: settle the facts first, then judge the contradiction, pick the main effort and test the plan instead of guessing.",
+  "description": "Arm Centfox with ten playbooks to think before acting: settle the facts first, then judge the contradiction, pick the main effort and test the plan instead of guessing.",
   "configVersion": 1,
   "license": "MIT",
-  "author": "HughYau / Astravia",
+  "author": "HughYau / Centfox",
   "category": "Productivity",
   "categoryI18n": {
     "zh": "效率",
@@ -31,7 +31,7 @@
       },
       {
         "key": "docs",
-        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/blob/main/abilities/skills/qiushi-skill/README.md"
+        "value": "https://github.com/aicentos/centfox-official-marketplace/blob/centfox/abilities/skills/qiushi-skill/README.md"
       },
       {
         "key": "license",
@@ -42,7 +42,7 @@
       "zh": {
         "path": "detail.zh.json",
         "name": "求是方法论",
-        "description": "十份方法论规程：先弄清事实，再判断矛盾、选择主攻、检验方案，让 Astravia 的长任务推进有据可依。",
+        "description": "十份方法论规程：先弄清事实，再判断矛盾、选择主攻、检验方案，让 Centfox 的长任务推进有据可依。",
         "tags": [
           "方法论",
           "判断",

@@ -8,7 +8,7 @@ description: >-
 # dbx-pro-aiflow —— AI 编排知识库（jeecg-aiflow 对等）
 
 > **dbx-pro 没有 AI 编排运行时。本 skill 提供 jeecg-aiflow 知识层：
-> 28 种节点模板 + 编排模式，Agent 按此组织多步工作流，由宿主 Astravia Agent 执行。**
+> 28 种节点模板 + 编排模式，Agent 按此组织多步工作流，由宿主 Centfox Agent 执行。**
 
 ## 触发条件
 
@@ -93,7 +93,7 @@ AI 流程 / 编排 / 节点 / 工作流编排 / agent workflow / 多步 agent / 
 
 | 维度 | jeecg-aiflow | dbx-pro-aiflow |
 |---|---|---|
-| 运行时 | Java 执行引擎（Spring Boot）| 宿主 Astravia Agent 执行 |
+| 运行时 | Java 执行引擎（Spring Boot）| 宿主 Centfox Agent 执行 |
 | 存储 | 数据库表 aiflow_definition | JSON 文本输出 |
 | SQL 节点 | JeecgBoot 数据源 | dbx MCP 直连 60+ 数据库 |
 | 节点数 | 28 种（Java SPI）| 28 种知识层模板 |

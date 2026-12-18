@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "web-access",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "icon": "assets/icon.png",
   "name": "Web Access",
   "description": "Search the web and read pages or PDFs inside a conversation — free by default, or with your own search and reader keys.",
   "configVersion": 1,
   "license": "MIT",
-  "author": "Astravia",
+  "author": "Centfox",
   "category": "Research",
   "categoryI18n": {
     "zh": "研究",
@@ -30,7 +30,7 @@
     "meta": [
       {
         "key": "docs",
-        "value": "https://github.com/maomaochong-ai/astravia-official-marketplace/tree/main/abilities/plugins/web-access"
+        "value": "https://github.com/aicentos/centfox-official-marketplace/tree/centfox/abilities/plugins/web-access"
       }
     ],
     "i18n": {

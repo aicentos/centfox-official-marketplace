@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "在模型上刷，烘出贴图",
       "eyebrow": "3D 贴图",
-      "description": "分层 PBR 绘制、烘焙与智能材质——上游 TextureCraft 编辑器跑在 Astravia 里，直接对着工作区里打开的模型工作。",
+      "description": "分层 PBR 绘制、烘焙与智能材质——上游 TextureCraft 编辑器跑在 Centfox 里，直接对着工作区里打开的模型工作。",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "选中模型再打开",
-          "description": "编辑器里的「文件 → 打开」取 Astravia 里选中的文件。"
+          "description": "编辑器里的「文件 → 打开」取 Centfox 里选中的文件。"
         },
         {
           "title": "烘焙后导出",

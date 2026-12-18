@@ -2,7 +2,7 @@
   "id": "todesk",
   "name": "%plugin.name%",
   "icon": "assets/icon.svg",
-  "version": "0.4.20",
+  "version": "0.4.21",
   "defaultLocale": "en",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
@@ -43,5 +43,5 @@
     }
   },
   "description": "%plugin.description%",
-  "author": "Astravia"
+  "author": "Centfox"
 }

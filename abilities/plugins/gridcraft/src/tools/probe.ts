@@ -36,7 +36,7 @@ export function registerProbeTool(ctx: PluginContext): Disposable {
       `Set \`save\` when the user asked for a screenshot: that writes a real PNG the user picks a location ` +
       `for, which the model does not receive. ` +
       `Every call also writes a PNG into the project (\`.craft/${APP.id}/shots/\`, newest six kept), returns its ` +
-      `path as \`shot\`, and opens it in Astravia's own previewer so the user sees the editor too. ` +
+      `path as \`shot\`, and opens it in Centfox's own previewer so the user sees the editor too. ` +
       `Read the file when the answer depends on how the canvas actually looks. ` +
       `Two more fields turn a look into a check: \`remember_as\` saves this reading under a name ` +
       `(\`.craft/${APP.id}/baseline/<name>.json\`), and \`expect\` compares this reading with a colour ` +
@@ -54,7 +54,7 @@ export function registerProbeTool(ctx: PluginContext): Disposable {
         scale: { type: "number", description: "PNG magnification when saving, 1–4." },
         preview: {
           type: "boolean",
-          description: "Open the capture in Astravia's own previewer so the user can see it. Defaults to true.",
+          description: "Open the capture in Centfox's own previewer so the user can see it. Defaults to true.",
         },
         remember_as: {
           type: "string",

@@ -5,14 +5,14 @@
       "type": "hero",
       "eyebrow": "一条规则，分批推进",
       "title": "两百个文件要改，别变成一个八千行的 diff",
-      "description": "把升级目标或重命名要求交给 Astravia：它先把变换写成一条精确规则，量出影响范围，然后一次交付一批可评审的改动——每批验证通过才开下一批，有追踪工具时进度落在同一个 issue 上。",
+      "description": "把升级目标或重命名要求交给 Centfox：它先把变换写成一条精确规则，量出影响范围，然后一次交付一批可评审的改动——每批验证通过才开下一批，有追踪工具时进度落在同一个 issue 上。",
       "badges": ["影响范围盘点", "语法级改造", "批次大小可评审", "逐批验证"]
     },
     {
       "type": "showcase",
       "showcase": {
         "template": "chat-thread",
-        "brand_name": "Astravia",
+        "brand_name": "Centfox",
         "user_prompt": "把这个仓库从 jest 换到 vitest。",
         "assistant_reply": "8 个批次，测试全绿，一条 issue 记完。"
       }

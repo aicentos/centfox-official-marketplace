@@ -2,7 +2,7 @@
   "id": "cli-proxy-api",
   "name": "%name%",
   "icon": "assets/nav-icon.png",
-  "version": "1.11.3",
+  "version": "1.11.4",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
   "styles": [
@@ -162,6 +162,6 @@
     ]
   },
   "description": "%description%",
-  "author": "Astravia / Router For Me",
+  "author": "Centfox / Router For Me",
   "defaultLocale": "en"
 }

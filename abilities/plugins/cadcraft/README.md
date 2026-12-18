@@ -1,6 +1,6 @@
 ﻿# CADCraft
 
-Draft and edit drawings inside Astravia — the upstream CADCraft editor, with a real command line, object snaps, layers, dimensions, hatches, blocks, and DXF and DWG files.
+Draft and edit drawings inside Centfox — the upstream CADCraft editor, with a real command line, object snaps, layers, dimensions, hatches, blocks, and DXF and DWG files.
 
 插件把上游 CADCraft 的 web 应用放进活动面板的一个 iframe 里跑：同一份 wasm、同一份 JavaScript，
 没有分支、没有重新编译，也没有我们另写的编辑器界面。站点就是上游为这一版发出来的
@@ -38,7 +38,7 @@ sha256 与上游同版 `SHA256SUMS.txt` 里那一行必须同时对上，然后�
 ## 界面语言
 
 这个上游构建只有英文界面，画布因此保持英文。硬切中文只会得到英文文案加中文日期与数字格式，那是更隐蔽的错位，所以语言种子留空。
-外壳（标签标题、状态条、本页说明）仍是中英双语，跟随 Astravia 语言。
+外壳（标签标题、状态条、本页说明）仍是中英双语，跟随 Centfox 语言。
 
 ## 文件怎么进、怎么出
 

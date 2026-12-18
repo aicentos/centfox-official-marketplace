@@ -54,7 +54,7 @@ version: 0.4.15
 | POST /api/codegen/{generate,list,save} | SQL 脚手架生成 | ✅ 是 |
 | POST /api/system/{save,query,list,delete} | 字典/角色 CRUD | ✅ 是 |
 
-## 工具清单（Astravia Agent 注册）
+## 工具清单（Centfox Agent 注册）
 
 | 工具名 | 内部实现 | 用途 |
 |---|---|---|

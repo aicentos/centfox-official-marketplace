@@ -88,7 +88,7 @@ export function registerAiPromptTool(ctx: PluginContext): Disposable[] {
 						type: "boolean",
 						description: "Press send. Defaults to false — the user's click, the user's points.",
 					},
-					preview: { type: "boolean", description: "Open the shot in Astravia's previewer. Defaults to true." },
+					preview: { type: "boolean", description: "Open the shot in Centfox's previewer. Defaults to true." },
 				},
 				required: ["prompt"],
 				additionalProperties: false,

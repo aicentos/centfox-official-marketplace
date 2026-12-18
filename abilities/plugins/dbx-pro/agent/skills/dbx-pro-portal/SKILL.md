@@ -52,7 +52,7 @@ description: >-
   "palette": "biz",
   "layout": "portal",
   "components": [
-    { "type": "JNavBanner", "title": "Astravia 企业门户" },
+    { "type": "JNavBanner", "title": "Centfox 企业门户" },
     { "type": "JQuickNav", "cols": 8,
       "items": [
         { "label": "销售管理", "icon": "📊", "link": "/sales" },

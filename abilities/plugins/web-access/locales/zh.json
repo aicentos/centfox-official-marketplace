@@ -101,7 +101,7 @@
   "setup.keys.count": "{{saved}} / {{total}}",
   "setup.try": "试搜一次",
   "setup.trying": "搜索中…",
-  "setup.sampleQuery": "Astravia 开源 agent 桌面端",
+  "setup.sampleQuery": "Centfox 开源 agent 桌面端",
   "setup.results": "{{count}} 条结果 · 来自 {{provider}}",
   "setup.error": "搜索失败",
   "setup.open": "打开完整设置",

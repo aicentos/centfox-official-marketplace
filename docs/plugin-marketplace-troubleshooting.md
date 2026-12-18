@@ -265,7 +265,7 @@ node scripts/marketplace.mjs build --previous "$TMPDIR/mp"
 0. 改源码 + bump 版本
    abilities/plugins/<slug>/plugin.json  version 0.0.11 → 0.0.12
    abilities/plugins/<slug>/ability.json  version 同步
-   .astravia/marketplace.source.json     version 同步
+   .centfox/marketplace.source.json     version 同步
 
 1. 本地检查
    node scripts/marketplace.mjs check
@@ -289,7 +289,7 @@ node scripts/marketplace.mjs build --previous "$TMPDIR/mp"
 - [ ] `abilities/plugins/<slug>/ability.json` — type、version（和 plugin.json 同步）
 - [ ] `abilities/plugins/<slug>/locales/zh.json` — **扁平点号 key**（不是嵌套对象！）
 - [ ] `abilities/plugins/<slug>/locales/en.json` — 同上
-- [ ] `.astravia/marketplace.source.json` — abilities[] 加一条声明（type、slug、version、source.path）
+- [ ] `.centfox/marketplace.source.json` — abilities[] 加一条声明（type、slug、version、source.path）
 - [ ] `abilities/plugins/<slug>/package.json` — `@astravia-org/*` 用 npm 版本号（`^0.3.2`），**不要**写死 file: 路径
 - [ ] 跑一遍 `node scripts/marketplace.mjs check`
 
@@ -325,7 +325,7 @@ if (!existing || migrate) {
 # 三个文件必须同步改
 abilities/plugins/<slug>/plugin.json       version: 0.0.12 → 0.0.13
 abilities/plugins/<slug>/ability.json      version: 0.0.12 → 0.0.13
-.astravia/marketplace.source.json           version: 0.0.12 → 0.0.13
+.centfox/marketplace.source.json           version: 0.0.12 → 0.0.13
 ```
 
 ### 为什么这是"追加"而不是"覆盖"
@@ -386,10 +386,10 @@ git checkout HEAD~1 -- abilities/plugins/<slug>/package.json
 
 | 文件 | 作用 | 谁维护 |
 |------|------|--------|
-| `.astravia/marketplace.source.json` | 声明式清单（我有哪些能力、版本多少） | **人手动写** |
-| `.astravia/publish.json` | CI 配置（sourceBranch、gh-pages、toolingCommit） | **人手动写** |
+| `.centfox/marketplace.source.json` | 声明式清单（我有哪些能力、版本多少） | **人手动写** |
+| `.centfox/publish.json` | CI 配置（sourceBranch、gh-pages、toolingCommit） | **人手动写** |
 | `.marketplace-build/publication.json` | build 产出的发布计划（packages 列表、SHA、sourceSha） | **CI 自动生成** |
-| `gh-pages:.astravia/marketplace.json` | open-astravia 消费的完整索引（含所有 releases + SHA） | **CI 自动生成** |
+| `gh-pages:.centfox/marketplace.json` | open-astravia 消费的完整索引（含所有 releases + SHA） | **CI 自动生成** |
 | `scripts/static-marketplace.mjs` | prepareMarketplace 主流程（遍历 abilities、buildPlugin、stage-plugin-release） | 对齐上游 + buildPlugin 重写 |
 | `scripts/marketplace.mjs` | CLI 入口（check / build / verify） + buildPlugin 实现 | 对齐上游 + file: 重写 |
 | `scripts/publish-marketplace.mjs` | publish 主流程（Step1 GitHub Release → Step4 push gh-pages） | **完全对齐上游** |
@@ -407,7 +407,7 @@ git checkout HEAD~1 -- abilities/plugins/<slug>/package.json
 # 1. 改三个文件
 edit abilities/plugins/dbx-pro/plugin.json          # version: "0.0.11" → "0.0.12"
 edit abilities/plugins/dbx-pro/ability.json         # version: "0.0.11" → "0.0.12"
-edit .astravia/marketplace.source.json              # version: "0.0.11" → "0.0.12"
+edit .centfox/marketplace.source.json              # version: "0.0.11" → "0.0.12"
 
 # 2. 本地检查
 node scripts/marketplace.mjs check                  # ✅
@@ -462,7 +462,7 @@ edit abilities/plugins/dbx-pro/package.json
 # 4. bump 版本（关键！让 CI 重新 build + pack）
 edit abilities/plugins/dbx-pro/plugin.json           # version: "0.0.12" → "0.0.13"
 edit abilities/plugins/dbx-pro/ability.json          # version: "0.0.12" → "0.0.13"
-edit .astravia/marketplace.source.json               # version: "0.0.12" → "0.0.13"
+edit .centfox/marketplace.source.json               # version: "0.0.12" → "0.0.13"
 
 # 5. 本地验证
 rm -rf .marketplace-build
@@ -489,7 +489,7 @@ git push origin main
 
 # 8. 最终验证
 gh release view plugin-dbx-pro --jq '[.assets[] | .name]'     # ✅ 有 dbx-pro-0.0.13.astraviapkg
-git show origin/gh-pages:.astravia/marketplace.json          # ✅ dbx-pro releases 含 v0.0.13
+git show origin/gh-pages:.centfox/marketplace.json          # ✅ dbx-pro releases 含 v0.0.13
 gh release download plugin-dbx-pro --pattern dbx-pro-0.0.13.astraviapkg
 python3 -c "
 import zipfile, json

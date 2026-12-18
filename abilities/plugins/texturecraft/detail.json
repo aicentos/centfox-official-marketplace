@@ -5,7 +5,7 @@
       "type": "hero",
       "title": "Paint on the model, bake the map",
       "eyebrow": "3D texturing",
-      "description": "Layered PBR painting, bakes and smart materials — the upstream TextureCraft editor running inside Astravia, on the mesh you opened in the workspace.",
+      "description": "Layered PBR painting, bakes and smart materials — the upstream TextureCraft editor running inside Centfox, on the mesh you opened in the workspace.",
       "badges": [
         "No fork",
         "Local",
@@ -61,7 +61,7 @@
         },
         {
           "title": "Select a mesh, then open it",
-          "description": "File → Open inside the editor takes the file selected in Astravia."
+          "description": "File → Open inside the editor takes the file selected in Centfox."
         },
         {
           "title": "Bake and export back",

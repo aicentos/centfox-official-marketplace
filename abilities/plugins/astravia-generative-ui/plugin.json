@@ -1,7 +1,7 @@
 {
   "id": "astravia-generative-ui",
   "name": "生成式 UI",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -26,7 +26,7 @@
     "%guidingWords.html%"
   ],
   "description": "%description%",
-  "author": "Astravia",
+  "author": "Centfox",
   "icon": "assets/icon.png",
   "defaultLocale": "zh"
 }
