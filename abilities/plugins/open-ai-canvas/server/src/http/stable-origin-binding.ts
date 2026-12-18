@@ -31,6 +31,7 @@ export function setPublicOrigin(origin: string, port: number): void {
 import { bridgeToken, serveBridge } from "../bridge/host-model-bridge.ts";
 import { isApiPath, serveWebAsset } from "./web-dist-hosting.ts";
 import { OPEN_SHELL_PATH } from "./open-shell-page.ts";
+import { sanitizeCanvasOperationsBody } from "../canvas/canvas-operation-sanitizer.ts";
 
 
 // --- 浏览器 origin 绑定---
@@ -261,6 +262,80 @@ export function startProxy() {
 
     // 前端产物。/api 是后端自己的路由空间，一律透传——shim 不猜路由。
     if (!isApiPath(pathname) && serveWebAsset(req, res, pathname)) return;
+
+    const writeOperations = req.method === "PATCH" && /^\/api\/canvas-projects\/[^/]+\/operations$/.test(pathname);
+
+    const sendToBackend = (headers: Record<string, any>, body?: Buffer | string) => {
+      const proxyReq = http.request(
+        {
+          hostname: "127.0.0.1",
+          port: goPort,
+          path: req.url,
+          method: req.method,
+          headers,
+        },
+        (proxyRes) => {
+          // 捕获 session cookie
+          const setCookie = proxyRes.headers["set-cookie"];
+          if (setCookie) {
+            const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+            for (const cookie of cookies) {
+              const match = cookie.match(/open_ai_canvas_session=([^;]+)/);
+              if (match) {
+                setSessionToken(match[1]);
+                saveSession(match[1]);
+                console.log("[open-ai-canvas] Session captured");
+                void verifyCapturedSession(match[1]);
+              }
+            }
+          }
+          res.writeHead(proxyRes.statusCode, embeddableResponseHeaders(proxyRes.headers));
+          proxyRes.pipe(res);
+        },
+      );
+      proxyReq.on("error", (err) => {
+        res.writeHead(502, { "Content-Type": "text/plain" });
+        res.end(`Bad Gateway: ${err.message}`);
+      });
+      if (body !== undefined) proxyReq.end(body);
+      else req.pipe(proxyReq);
+    };
+
+    // operations 写入前清洗非法 position（见 canvas-operation-sanitizer.ts），
+    // 防止前端差量保存把节点坐标清成 {} 让整张画布空白。
+    if (writeOperations && String(req.headers["content-type"] || "").includes("application/json")) {
+      const chunks: Buffer[] = [];
+      let size = 0;
+      req.on("data", (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > 64 * 1024 * 1024) {
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        let bodyText = raw;
+        try {
+          const parsed = JSON.parse(raw);
+          const sanitized = sanitizeCanvasOperationsBody(parsed);
+          if (sanitized.changed > 0) {
+            bodyText = JSON.stringify(sanitized.body);
+            console.log(`[open-ai-canvas] Dropped ${sanitized.changed} invalid node position write(s) before canvas operations`);
+          }
+          const headers = { ...req.headers };
+          delete headers["content-length"];
+          delete headers["accept-encoding"];
+          headers["content-length"] = String(Buffer.byteLength(bodyText));
+          sendToBackend(headers, bodyText);
+        } catch {
+          const headers = { ...req.headers };
+          sendToBackend(headers, raw);
+        }
+      });
+      return;
+    }
 
     // 透传到 Go 后端
     const proxyReq = http.request(

@@ -24,7 +24,7 @@ export function setLastWorkflow(value: any): void {
  * @param workflow    { nodes, edges }
  * @param existing    { nodes, connections }，来自当前画布（可为空）
  */
-import { normalizeNodeMetadata } from "./canvas-node-contract.ts";
+import { defaultNodeSize, normalizeNodeMetadata } from "./canvas-node-contract.ts";
 
 export function compileWorkflow(workflow: any, existing: any) {
   const nodes = Array.isArray(workflow?.nodes) ? workflow.nodes : [];
@@ -88,7 +88,13 @@ export function compileWorkflow(workflow: any, existing: any) {
     const column = depthOf(node.key);
     const row = rows.get(column) ?? 0;
     rows.set(column, row + 1);
-    const position = node.position ?? { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
+    // 只接受带数值 x/y 的 position；空对象 `{}` 或字符串在画布里会被当成 NaN/0 坐标，
+    // 节点就「存在但不在画布上」（实测过 21 个 image 节点 position 为 {}）。
+    const explicit = node.position && typeof node.position === "object" ? node.position : null;
+    const position =
+      explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y))
+        ? { x: Number(explicit.x), y: Number(explicit.y) }
+        : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
     const metadata = { ...normalizeNodeMetadata(node.type, node.metadata), __key: node.key };
     const prior = priorByKey.get(node.key);
 
@@ -105,6 +111,11 @@ export function compileWorkflow(workflow: any, existing: any) {
 
     const id = crypto.randomUUID();
     mapping[node.key] = id;
+    const fallbackSize = defaultNodeSize(node.type, metadata);
+    const size = {
+      width: Number.isFinite(Number(node.width)) ? Number(node.width) : fallbackSize.width,
+      height: Number.isFinite(Number(node.height)) ? Number(node.height) : fallbackSize.height,
+    };
     operations.push({
       type: "create_node",
       id,
@@ -113,8 +124,7 @@ export function compileWorkflow(workflow: any, existing: any) {
         type: node.type,
         title: node.title || node.type,
         position,
-        ...(node.width !== undefined && { width: node.width }),
-        ...(node.height !== undefined && { height: node.height }),
+        ...size,
         metadata,
       },
     });

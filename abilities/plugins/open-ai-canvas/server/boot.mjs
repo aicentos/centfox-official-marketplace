@@ -1384,6 +1384,8 @@ var MCP_TOOL_GROUPS = {
 // server/src/agent/agent-activity-hub.ts
 var BUFFER_LIMIT = 24;
 var sequence = 0;
+var activeCalls = 0;
+var lastActivityAt = 0;
 var buffer = [];
 var listeners = /* @__PURE__ */ new Set();
 var commandListeners = /* @__PURE__ */ new Set();
@@ -1424,6 +1426,9 @@ function publishAgentActivity(input) {
     ...input.phase === "settle" ? { ok: input.ok !== false } : {},
     ...input.error ? { error: input.error } : {}
   };
+  if (event.phase === "start") activeCalls += 1;
+  else activeCalls = Math.max(0, activeCalls - 1);
+  lastActivityAt = event.at;
   buffer.push(event);
   if (buffer.length > BUFFER_LIMIT) buffer.splice(0, buffer.length - BUFFER_LIMIT);
   for (const listener of listeners) {
@@ -1473,6 +1478,9 @@ function activitySummary(sinceMs = 10 * 60 * 1e3) {
     nodes: nodes.slice(-24),
     lastAt: settles.length > 0 ? settles[settles.length - 1].at : null
   };
+}
+function agentIsActive(recentMs = 2500) {
+  return activeCalls > 0 || lastActivityAt > 0 && Date.now() - lastActivityAt < recentMs;
 }
 function agentActivityBacklog() {
   return buffer.slice();
@@ -1801,6 +1809,27 @@ var NODE_SCHEMAS = {
 };
 var LAYOUT_STEP_X = 520;
 var LAYOUT_STEP_Y = 360;
+function defaultNodeSize(type, metadata) {
+  metadata = metadata || {};
+  const ratioText = typeof metadata?.aspectRatio === "string" ? metadata.aspectRatio : typeof metadata?.size === "string" ? metadata.size : "";
+  const match = /^(\d+(?:\.\d+)?)\s*[:x×]\s*(\d+(?:\.\d+)?)$/.exec(ratioText);
+  const ratio = match ? Number(match[1]) / Number(match[2]) : 0;
+  if (type === "image") {
+    if (ratio > 0 && ratio < 1) return { width: 292.5, height: 520 };
+    if (ratio > 1) return { width: 520, height: 292.5 };
+    return { width: 360, height: 360 };
+  }
+  if (type === "video") {
+    if (ratio > 0 && ratio < 1) return { width: 405, height: 720 };
+    if (ratio > 1) return { width: 720, height: 405 };
+    return { width: 420, height: 320 };
+  }
+  if (type === "audio") return { width: 360, height: 120 };
+  if (type === "script") return { width: 420, height: 480 };
+  if (type === "markdown") return { width: 460, height: 360 };
+  if (type === "text") return { width: 360, height: 240 };
+  return { width: 320, height: 240 };
+}
 
 // server/src/canvas/workflow-compiler.ts
 import crypto3 from "node:crypto";
@@ -2361,7 +2390,8 @@ function compileWorkflow(workflow, existing) {
     const column = depthOf(node.key);
     const row = rows.get(column) ?? 0;
     rows.set(column, row + 1);
-    const position = node.position ?? { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
+    const explicit = node.position && typeof node.position === "object" ? node.position : null;
+    const position = explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y)) ? { x: Number(explicit.x), y: Number(explicit.y) } : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
     const metadata = { ...normalizeNodeMetadata(node.type, node.metadata), __key: node.key };
     const prior = priorByKey.get(node.key);
     if (prior) {
@@ -2375,6 +2405,11 @@ function compileWorkflow(workflow, existing) {
     }
     const id = crypto3.randomUUID();
     mapping[node.key] = id;
+    const fallbackSize = defaultNodeSize(node.type, metadata);
+    const size = {
+      width: Number.isFinite(Number(node.width)) ? Number(node.width) : fallbackSize.width,
+      height: Number.isFinite(Number(node.height)) ? Number(node.height) : fallbackSize.height
+    };
     operations.push({
       type: "create_node",
       id,
@@ -2383,8 +2418,7 @@ function compileWorkflow(workflow, existing) {
         type: node.type,
         title: node.title || node.type,
         position,
-        ...node.width !== void 0 && { width: node.width },
-        ...node.height !== void 0 && { height: node.height },
+        ...size,
         metadata
       }
     });
@@ -2796,6 +2830,24 @@ async function handle2(_name, args, deps) {
   } catch (err) {
     return errorResult(`${err.code || "workflow-invalid"}: ${err.message}`);
   }
+  const existingNodes = Array.isArray(existing.nodes) ? existing.nodes : [];
+  let healed = 0;
+  const patchedIds = new Set(
+    compiled.operations.filter((op) => op?.type === "patch_node").map((op) => op.id)
+  );
+  existingNodes.forEach((node, index) => {
+    const pos = node?.position;
+    const valid = pos && typeof pos === "object" && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y));
+    if (valid || patchedIds.has(node?.id)) return;
+    const column = index % 4;
+    const row = Math.floor(index / 4);
+    compiled.operations.push({
+      type: "patch_node",
+      id: node.id,
+      patch: { position: { x: column * 520, y: row * 360 } }
+    });
+    healed += 1;
+  });
   if (compiled.operations.length === 0) {
     return jsonResult({ applied: false, reason: "nothing-to-do", mapping: compiled.mapping, depth: compiled.depth });
   }
@@ -2841,6 +2893,7 @@ async function handle2(_name, args, deps) {
       operations: compiled.operations.length,
       mapping: compiled.mapping,
       depth: compiled.depth,
+      ...healed > 0 ? { healed_positions: healed } : {},
       ...autoSelected.length > 0 && { auto_model_selection: autoSelected },
       ...results.length > 0 && { generations: results }
     }),
@@ -3131,9 +3184,12 @@ async function handle11(_name, args, _deps) {
     ...logicalOptions,
     ...config,
     ...config.aspectRatio !== void 0 && config.size === void 0 ? { size: config.aspectRatio } : {},
-    ...config.durationSeconds !== void 0 && config.videoSeconds === void 0 ? { videoSeconds: config.durationSeconds } : {},
+    ...config.durationSeconds !== void 0 && config.videoSeconds === void 0 ? { videoSeconds: String(config.durationSeconds) } : {},
     ...config.resolution !== void 0 && config.vquality === void 0 ? { vquality: config.resolution } : {}
   };
+  if (typeof normalizedConfig.videoSeconds === "number") {
+    normalizedConfig.videoSeconds = String(normalizedConfig.videoSeconds);
+  }
   const taskBody = {
     type: `canvas_${mode}`,
     operation: mode,
@@ -4488,13 +4544,13 @@ async function checkPayloadUpdate() {
   const peeked = await peekManifest();
   const spec = peeked.platforms[PLATFORM]?.payload;
   const available = spec ? peeked.payloadVersion : "";
-  const running = installedDir();
+  const running2 = installedDir();
   return {
     ...base,
     available,
     upstream: { current: MANIFEST.upstream?.tag ?? null, available: peeked.upstream?.tag ?? null },
     // 版本号不同要升；版本号相同但目录不在（上次没装成）也要升，否则会一直停在「可更新」之外。
-    upgradeAvailable: Boolean(available) && (available !== base.current || !running),
+    upgradeAvailable: Boolean(available) && (available !== base.current || !running2),
     note: spec ? void 0 : `发布清单里没有 ${PLATFORM} 的载荷`
   };
 }
@@ -4905,14 +4961,32 @@ function streamCanvasResource(resourceId, res) {
 // server/src/bridge/media-bridge-queue.ts
 import crypto5 from "node:crypto";
 var jobs = /* @__PURE__ */ new Map();
-var MEDIA_WAIT_MS = 18e4;
+var IMAGE_WAIT_MS = 3e5;
+var VIDEO_WAIT_MS = 6e5;
+var blobs = /* @__PURE__ */ new Map();
+function storeMediaBlob(mimeType, base64) {
+  const data = Buffer.from(base64, "base64");
+  if (data.length === 0) return null;
+  const id = `blob-${crypto5.randomUUID()}`;
+  blobs.set(id, { mimeType: mimeType || "application/octet-stream", data, at: Date.now() });
+  while (blobs.size > 24) {
+    const oldest = [...blobs.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (!oldest) break;
+    blobs.delete(oldest[0]);
+  }
+  return id;
+}
+function readMediaBlob(id) {
+  const blob = blobs.get(id);
+  return blob ? { mimeType: blob.mimeType, data: blob.data } : null;
+}
 function enqueueMediaJob(input) {
   const id = `media-${crypto5.randomUUID()}`;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       jobs.delete(id);
       reject(new Error("host-media-timeout: 宿主没有在限定时间内完成这次生成"));
-    }, MEDIA_WAIT_MS);
+    }, input.kind === "video" ? VIDEO_WAIT_MS : IMAGE_WAIT_MS);
     timer.unref?.();
     jobs.set(id, {
       id,
@@ -5010,7 +5084,7 @@ function readJsonBody(req) {
     let body = "";
     req.on("data", (chunk) => {
       body += chunk;
-      if (body.length > 4 * 1024 * 1024) reject(new Error("request body too large"));
+      if (body.length > 128 * 1024 * 1024) reject(new Error("request body too large"));
     });
     req.on("end", () => {
       if (!body) return resolve({});
@@ -5298,44 +5372,130 @@ function bridgeServeChat(req, res) {
     bridgeWakeWaiter();
   }).catch((err) => bridgeJson(res, 400, { error: { message: err.message, code: "bridge-bad-request" } }));
 }
-function bridgeServeMedia(req, res, pathname) {
-  const kind = pathname.includes("/videos/") ? "video" : "image";
+function parseMediaRequest(body, kind) {
+  const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
+  const model = typeof body?.model === "string" ? body.model.trim() : "";
+  if (!prompt) return { error: { status: 400, message: "prompt is required", code: "media-prompt-required" } };
+  if (!model) {
+    return {
+      error: {
+        status: 400,
+        message: "model is required (pick a model the canvas registered from the host)",
+        code: "media-model-required"
+      }
+    };
+  }
+  if (!bridgeExecutorOnline()) {
+    return {
+      error: {
+        status: 503,
+        message: "The Centfox plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
+        code: "host-executor-offline"
+      }
+    };
+  }
+  const firstString = (...values) => values.find((value) => typeof value === "string" && value.trim().length > 0)?.trim();
+  const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
+  const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : void 0);
+  const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
+  const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
+  return {
+    kind,
+    prompt,
+    model,
+    ...requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {},
+    ...requestRatio ? { aspectRatio: requestRatio } : {},
+    ...requestResolution ? { resolution: requestResolution } : {},
+    ...Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}
+  };
+}
+var BRIDGE_VIDEO_TASKS = /* @__PURE__ */ new Map();
+function sweepVideoTasks() {
+  const now = Date.now();
+  for (const [id, task] of BRIDGE_VIDEO_TASKS) {
+    if (now - task.createdAt > 30 * 6e4) BRIDGE_VIDEO_TASKS.delete(id);
+  }
+}
+function bridgeServeVideoTaskCreate(req, res) {
   void readJsonBody(req).then((body) => {
-    const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
-    const model = typeof body?.model === "string" ? body.model.trim() : "";
-    if (!prompt) {
-      bridgeJson(res, 400, { error: { message: "prompt is required", code: "media-prompt-required" } });
+    const parsed = parseMediaRequest(body, "video");
+    if ("error" in parsed) {
+      bridgeJson(res, parsed.error.status, { error: { message: parsed.error.message, code: parsed.error.code } });
       return;
     }
-    if (!model) {
-      bridgeJson(res, 400, {
-        error: { message: "model is required (pick a model the canvas registered from the host)", code: "media-model-required" }
-      });
+    const id = `video-${crypto6.randomUUID()}`;
+    sweepVideoTasks();
+    BRIDGE_VIDEO_TASKS.set(id, { id, status: "queued", createdAt: Date.now(), model: parsed.model });
+    bridgeJson(res, 200, {
+      id,
+      task_id: id,
+      object: "video",
+      status: "queued",
+      model: parsed.model,
+      created_at: Math.floor(Date.now() / 1e3),
+      created: Math.floor(Date.now() / 1e3)
+    });
+    const { kind, ...input } = parsed;
+    void enqueueMediaJob({ kind, ...input }).then(({ url }) => {
+      const task = BRIDGE_VIDEO_TASKS.get(id);
+      if (task) Object.assign(task, { status: "completed", url });
+    }).catch((error) => {
+      const task = BRIDGE_VIDEO_TASKS.get(id);
+      if (task) Object.assign(task, { status: "failed", error: error?.message ?? String(error) });
+    });
+  }).catch((error) => bridgeJson(res, 400, { error: { message: error?.message ?? "bad request" } }));
+}
+function bridgeServeVideoTaskGet(res, id) {
+  const task = BRIDGE_VIDEO_TASKS.get(id);
+  if (!task) {
+    bridgeJson(res, 404, { error: { message: "Unknown video task", code: "video-task-missing" } });
+    return;
+  }
+  if (task.status === "queued" || task.status === "in_progress") {
+    bridgeJson(res, 200, {
+      id: task.id,
+      task_id: task.id,
+      object: "video",
+      status: task.status === "queued" ? "queued" : "in_progress",
+      progress: task.status === "queued" ? 0 : 50
+    });
+    return;
+  }
+  if (task.status === "failed") {
+    bridgeJson(res, 200, {
+      id: task.id,
+      task_id: task.id,
+      object: "video",
+      status: "failed",
+      error: { message: task.error ?? "video generation failed" }
+    });
+    return;
+  }
+  const url = task.url ?? "";
+  bridgeJson(res, 200, {
+    id: task.id,
+    task_id: task.id,
+    object: "video",
+    status: "completed",
+    state: "succeeded",
+    progress: 100,
+    url,
+    video_url: url,
+    output: url,
+    data: [{ url }],
+    result: { url, video_url: url }
+  });
+}
+function bridgeServeMedia(req, res, pathname) {
+  const kind = /\/videos?(\/|$)/.test(pathname) ? "video" : "image";
+  void readJsonBody(req).then((body) => {
+    const parsed = parseMediaRequest(body, kind);
+    if ("error" in parsed) {
+      bridgeJson(res, parsed.error.status, { error: { message: parsed.error.message, code: parsed.error.code } });
       return;
     }
-    if (!bridgeExecutorOnline()) {
-      bridgeJson(res, 503, {
-        error: {
-          message: "The Centfox plugin runtime is not connected, so no host model can run this. Keep the plugin active and retry.",
-          code: "host-executor-offline"
-        }
-      });
-      return;
-    }
-    const firstString = (...values) => values.find((value) => typeof value === "string" && value.trim().length > 0)?.trim();
-    const requestSize = firstString(body?.size, body?.aspect_ratio, body?.aspectRatio);
-    const requestRatio = firstString(body?.aspect_ratio, body?.aspectRatio, /^\d+:\d+$/.test(requestSize ?? "") ? requestSize : void 0);
-    const requestResolution = firstString(body?.resolution, body?.quality, body?.vquality);
-    const durationValue = Number(body?.seconds ?? body?.durationSeconds ?? body?.duration ?? body?.video_seconds);
-    return enqueueMediaJob({
-      kind,
-      prompt,
-      model,
-      ...requestSize && /^\d+x\d+$/i.test(requestSize) ? { size: requestSize } : {},
-      ...requestRatio ? { aspectRatio: requestRatio } : {},
-      ...requestResolution ? { resolution: requestResolution } : {},
-      ...Number.isFinite(durationValue) && durationValue > 0 ? { seconds: durationValue } : {}
-    }).then(({ url }) => {
+    const { kind: requestKind, ...input } = parsed;
+    return enqueueMediaJob({ kind: requestKind, ...input }).then(({ url }) => {
       bridgeJson(res, 200, { created: Math.floor(Date.now() / 1e3), data: [{ url }] });
     }).catch((error) => {
       bridgeJson(res, 502, {
@@ -5344,14 +5504,35 @@ function bridgeServeMedia(req, res, pathname) {
     });
   }).catch((error) => bridgeJson(res, 400, { error: { message: error?.message ?? "bad request" } }));
 }
+function bridgeServeMediaBlob(res, id) {
+  const blob = readMediaBlob(id);
+  if (!blob) {
+    bridgeJson(res, 404, { error: { message: "Media blob expired or missing", code: "media-blob-missing" } });
+    return;
+  }
+  res.writeHead(200, {
+    "Content-Type": blob.mimeType,
+    "Content-Length": String(blob.data.length),
+    "Cache-Control": "no-store"
+  });
+  res.end(blob.data);
+}
 function bridgeServeMediaJobs(res) {
   const job = takeMediaJob();
   bridgeJson(res, 200, { job });
 }
 function bridgeServeMediaResult(req, res, jobId) {
   void readJsonBody(req).then((body) => {
+    let url = typeof body?.url === "string" && body.url ? body.url : void 0;
+    if (body?.blob && typeof body.blob.data === "string") {
+      const blobId = storeMediaBlob(typeof body.blob.mimeType === "string" ? body.blob.mimeType : "application/octet-stream", body.blob.data);
+      if (blobId) {
+        const host = typeof req.headers?.host === "string" && req.headers.host ? req.headers.host : "127.0.0.1";
+        url = `http://${host}/bridge/media/blob/${encodeURIComponent(blobId)}?token=${encodeURIComponent(bridgeToken())}`;
+      }
+    }
     const ok2 = completeMediaJob(jobId, {
-      ...typeof body?.url === "string" && body.url ? { url: body.url } : {},
+      ...url ? { url } : {},
       ...typeof body?.error === "string" && body.error ? { error: body.error } : {}
     });
     bridgeJson(res, ok2 ? 200 : 404, ok2 ? { ok: true } : { error: { message: "Unknown job", code: "bridge-job-missing" } });
@@ -5417,6 +5598,16 @@ function serveBridge(req, res, pathname, pinOrigin) {
     bridgeServeModels(res);
     return true;
   }
+  const mediaBlobMatch = pathname.match(/^\/bridge\/media\/blob\/([^/]+)$/);
+  if (req.method === "GET" && mediaBlobMatch) {
+    const query = new URLSearchParams(String(req.url ?? "").split("?")[1] ?? "");
+    if (query.get("token") !== bridgeToken()) {
+      bridgeUnauthorized(res);
+      return true;
+    }
+    bridgeServeMediaBlob(res, decodeURIComponent(mediaBlobMatch[1]));
+    return true;
+  }
   if (!bridgeAuthorized(req)) {
     bridgeUnauthorized(res);
     return true;
@@ -5442,6 +5633,15 @@ function serveBridge(req, res, pathname, pinOrigin) {
   }
   if (req.method === "POST" && /^\/bridge\/v1\/(images|videos)\/generations$/.test(pathname)) {
     bridgeServeMedia(req, res, pathname);
+    return true;
+  }
+  if (req.method === "POST" && (pathname === "/bridge/v1/videos" || pathname === "/bridge/v1/video/generations")) {
+    bridgeServeVideoTaskCreate(req, res);
+    return true;
+  }
+  const videoTaskMatch = pathname.match(/^\/bridge\/v1\/(?:videos|video\/generations)\/([^/]+)$/);
+  if (req.method === "GET" && videoTaskMatch && videoTaskMatch[1] !== "generations") {
+    bridgeServeVideoTaskGet(res, decodeURIComponent(videoTaskMatch[1]));
     return true;
   }
   if (req.method === "GET" && pathname === "/bridge/jobs") {
@@ -5670,7 +5870,7 @@ var SCRIPT = `(function () {
   // 外部浏览器打开同一个外壳页时只有两层。用 parent !== top 区分，而不是只看 !== top。
   var embedded = false;
   try { embedded = w.self !== w.top && w.parent !== w.top; } catch (e) { embedded = true; }
-  var controlPolicy = { controlTab: true, controlExternal: true };
+  var controlPolicy = { controlTab: true, controlExternal: true, active: false };
   var viewerCounts = { tab: 0, external: 0 };
   var surfaceEl = null;
   var surfaceBadge = null;
@@ -5937,8 +6137,8 @@ var SCRIPT = `(function () {
 
     dockEl = box(
       "position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(6px);display:none;" +
-        "align-items:center;gap:12px;width:min(680px,calc(100vw - 32px));min-width:min(320px,calc(100vw - 32px));" +
-        "padding:10px 12px 10px 14px;border-radius:18px;" +
+        "align-items:center;gap:8px;width:auto;max-width:min(460px,calc(100vw - 24px));min-width:0;" +
+        "padding:7px 8px 7px 10px;border-radius:16px;" +
         "background:#0b0d12;color:#f8fafc;" +
         "border:1px solid rgba(255,255,255,.10);" +
         "box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.5);" +
@@ -5946,16 +6146,16 @@ var SCRIPT = `(function () {
         "pointer-events:auto;user-select:none;transition:opacity .2s ease,transform .2s ease;opacity:0;"
     );
     dockEl.innerHTML =
-      '<span style="width:26px;height:26px;border-radius:9px;background:rgba(59,130,246,.18);display:grid;place-items:center;flex:0 0 auto;">' +
-        '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#60a5fa;box-shadow:0 0 10px #60a5fa;display:block;"></span>' +
+      '<span style="width:22px;height:22px;border-radius:7px;background:rgba(59,130,246,.18);display:grid;place-items:center;flex:0 0 auto;">' +
+        '<span data-dot style="width:7px;height:7px;border-radius:99px;background:#60a5fa;box-shadow:0 0 8px #60a5fa;display:block;"></span>' +
       '</span>' +
-      '<span style="display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:1px;">' +
-        '<span data-title style="font-weight:650;font-size:12.5px;white-space:nowrap;">正在控制</span>' +
-        '<span data-text style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11.5px;"></span>' +
+      '<span style="display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:0;">' +
+        '<span data-title style="font-weight:650;font-size:12px;white-space:nowrap;">正在控制</span>' +
+        '<span data-text style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:240px;font-size:11px;"></span>' +
       '</span>' +
-      '<span data-steps style="color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px;flex:0 0 auto;"></span>' +
-      '<button data-takeover type="button" style="cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:#f8fafc;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">接管</button>' +
-      '<button data-stop type="button" style="cursor:pointer;border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.16);color:#fecaca;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">终止任务</button>';
+      '<span data-steps style="color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:10.5px;flex:0 0 auto;"></span>' +
+      '<button data-takeover type="button" style="cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:#f8fafc;border-radius:999px;padding:4px 10px;font:11.5px/1.25 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">接管</button>' +
+      '<button data-stop type="button" style="cursor:pointer;border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.16);color:#fecaca;border-radius:999px;padding:4px 10px;font:11.5px/1.25 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">终止任务</button>';
     dockText = dockEl.querySelector("[data-text]");
     dockSteps = dockEl.querySelector("[data-steps]");
     dockTitle = dockEl.querySelector("[data-title]");
@@ -6044,55 +6244,68 @@ var SCRIPT = `(function () {
       userTakeover = false;
       stoppedByUser = false;
       dockFollow = true;
-      setInteractionLock(agentActive);
-      if (dockTitle) dockTitle.textContent = agentActive ? "正在控制" : "已接管画布";
-      var takeBtn2 = dockEl && dockEl.querySelector("[data-takeover]");
-      if (takeBtn2) {
-        takeBtn2.textContent = "接管";
-        takeBtn2.style.background = "rgba(255,255,255,.10)";
-        takeBtn2.style.borderColor = "rgba(255,255,255,.22)";
-      }
+      refreshPolicy();
       return;
     }
   }
 
-  /** 策略变化后的界面反应：开启显示 dock/待命光标；关闭不藏入口，留下可恢复的 dock。 */
+  /** 智能体回合结束：收起 dock / 交互盾 / 光标，绝不把页面继续锁住。 */
+  function deactivateAgent() {
+    agentActive = false;
+    setInteractionLock(false);
+    if (surfaceTimer) { clearTimeout(surfaceTimer); surfaceTimer = null; }
+    if (dockEl) { dockEl.style.opacity = "0"; dockEl.style.display = "none"; }
+    if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+    if (surfaceBadge) { surfaceBadge.style.opacity = "0"; }
+    if (cursorEl) cursorEl.style.opacity = "0";
+    if (hudEl) hudEl.style.opacity = "0";
+  }
+
+  /** 策略变化/回合状态变化后的界面反应。 */
   function applyPolicyUi() {
     mount();
     var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
     if (!canControl()) {
-      // 关闭操控后仍保留底部 dock，只是标题与按钮改成「已暂停 / 恢复操控」。
-      // 之前直接隐藏 dock 与光标，用户在页面里再也找不到恢复入口。
-      setInteractionLock(false);
+      // 关闭操控后仍保留可恢复入口，但绝不锁页面。
+      deactivateAgent();
       resetTakeoverButton(takeBtn, "恢复操控", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
       if (dockTitle) dockTitle.textContent = "智能体操控已暂停";
       if (dockText) dockText.textContent = "已暂停。点右侧「恢复操控」或在影策侧栏重新开启。";
       if (dockSteps) dockSteps.textContent = "";
       if (dockEl) {
         dockEl.style.display = "flex";
-        w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+        dockEl.style.opacity = "1";
       }
-      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
-      if (surfaceBadge) surfaceBadge.style.opacity = "0";
-      if (cursorEl) cursorEl.style.opacity = "0";
       return;
     }
-    if (stoppedByUser) return;
-    // 策略恢复后恢复按钮与标题
+    if (stoppedByUser) {
+      deactivateAgent();
+      return;
+    }
+    // 权威 active 来自 shim：没有在跑的工具调用就立刻解除接管与交互盾。
+    if (controlPolicy.active && !agentActive) {
+      markAgentActive();
+    } else if (!controlPolicy.active && agentActive) {
+      agentActive = false;
+    }
+    if (!agentActive) {
+      userTakeover = false;
+      deactivateAgent();
+      return;
+    }
     if (takeBtn) {
       if (userTakeover) resetTakeoverButton(takeBtn, "交还控制", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
       else resetTakeoverButton(takeBtn, "接管", "rgba(255,255,255,.10)", "rgba(255,255,255,.22)");
     }
-    setInteractionLock(dockFollow && agentActive);
-    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
-    if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0)) {
-      dockText.textContent = "等待智能体操作…";
+    setInteractionLock(dockFollow && agentActive && !userTakeover);
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
+    if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0 || dockText.textContent.indexOf("等待智能体") === 0)) {
+      dockText.textContent = "智能体操作进行中…";
     }
-    if (dockEl && dockEl.style.display !== "flex") {
+    if (dockEl) {
       dockEl.style.display = "flex";
       w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
     }
-    if (!agentActive) parkCursor();
   }
 
   function resetTakeoverButton(btn, text, bg, border) {
@@ -6107,7 +6320,12 @@ var SCRIPT = `(function () {
     mount();
     agentActive = true;
     if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
-    setInteractionLock(dockFollow);
+    if (dockText && !userTakeover) dockText.textContent = "智能体操作进行中…";
+    if (dockEl && dockEl.style.display !== "flex") {
+      dockEl.style.display = "flex";
+      w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+    }
+    setInteractionLock(dockFollow && !userTakeover);
     if (!surfaceEl) return;
     surfaceEl.style.opacity = "1";
     if (surfaceBadge) {
@@ -6140,6 +6358,12 @@ var SCRIPT = `(function () {
           if (!data) return;
           if (typeof data.controlTab === "boolean") controlPolicy.controlTab = data.controlTab;
           if (typeof data.controlExternal === "boolean") controlPolicy.controlExternal = data.controlExternal;
+          if (typeof data.active === "boolean") controlPolicy.active = data.active;
+          if (!controlPolicy.active) {
+            // 回合已经结束：终止标记与接管态都归零，下一次对话仍能正常接管。
+            if (stoppedByUser) stoppedByUser = false;
+            if (userTakeover) userTakeover = false;
+          }
           if (data.viewers) {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
@@ -6392,7 +6616,7 @@ var SCRIPT = `(function () {
 
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
-    if (!canControl()) return;
+    if (!canControl() || stoppedByUser) return;
     mount();
     markAgentActive();
     var text = label(event);
@@ -6417,6 +6641,8 @@ var SCRIPT = `(function () {
     }
 
     if (!dockFollow) { hud(text); return; }
+    // settle 后很快刷新策略：最后一个工具结束后 2.5 秒内就收起 dock/交互盾。
+    if (event.phase === "settle") w.setTimeout(refreshPolicy, 1200);
     var point = pointFor(event.nodeId);
     if (!point) {
       // 刚落地的节点可能不在当前视口：自动适应画布，让画面跟着操作记录变化。
@@ -6826,26 +7052,6 @@ var SCRIPT = `(function () {
    * 这里在页面右下角先放一个半透明指针，作为「通道已就绪」的可视信号；
    * 12 秒没有事件就淡出，不长期占屏。收到事件时 moveTo 会接管。
    */
-  function parkCursor() {
-    mount();
-    var x = Math.max(24, w.innerWidth - 120);
-    var y = Math.max(24, w.innerHeight - 160);
-    curX = x;
-    curY = y;
-    targetX = x;
-    targetY = y;
-    placed = true;
-    cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "0.8";
-    cursorEl.style.transform = "translate3d(" + x + "px," + y + "px,0)";
-    hudEl.style.transform = "translate3d(" + (x + 18) + "px," + (y + 20) + "px,0)";
-    w.setTimeout(function () {
-      // 12 秒内已经有真实事件时不要收走：驻留光标只是「通道已就绪」的提示，
-      // 一旦智能体开始动作，是否显示由 moveTo 决定。
-      if (!placed || !cursorEl) return;
-      if (Date.now() - lastEventAt < 8000) return;
-      cursorEl.style.opacity = "0";
-    }, 12000);
-  }
 
   function connect() {
     if (!w.EventSource) {
@@ -6853,7 +7059,11 @@ var SCRIPT = `(function () {
       return;
     }
     refreshPolicy();
-    setInterval(refreshPolicy, 15000);
+    setInterval(refreshPolicy, 2000);
+    w.addEventListener("focus", refreshPolicy);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) refreshPolicy();
+    });
     var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
@@ -6986,7 +7196,6 @@ var SCRIPT = `(function () {
   }
 
   function boot() {
-    parkCursor();
     connect();
     scheduleCompact();
     // 面板被拖动改宽时也要重算；ResizeObserver 不存在就退回 resize。
@@ -7342,7 +7551,7 @@ function servePreparation(req, res) {
   }
   if (req.url === "/__canvas/agent/policy") {
     if (req.method === "GET") {
-      sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
+      sendJson(res, { ok: true, ...agentPolicy, active: agentIsActive(), viewers: { ...surfaceCounts } });
       return;
     }
     if (req.method === "POST") {
@@ -7352,7 +7561,7 @@ function servePreparation(req, res) {
         if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
         const saved = saveAgentPolicy(next);
         publishCanvasCommand({ type: "policy", controlTab: saved.controlTab, controlExternal: saved.controlExternal });
-        sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
+        sendJson(res, { ok: true, ...saved, active: agentIsActive(), viewers: { ...surfaceCounts } });
       }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
       return;
     }
@@ -7677,6 +7886,89 @@ function serveWebAsset(req, res, pathname) {
   return true;
 }
 
+// server/src/canvas/canvas-operation-sanitizer.ts
+function isFiniteNumber(value) {
+  return typeof value === "number" && Number.isFinite(value);
+}
+function isValidPosition(value) {
+  return Boolean(value) && typeof value === "object" && isFiniteNumber(value.x) && isFiniteNumber(value.y);
+}
+function sanitizeCanvasOperationsBody(body) {
+  if (!body || typeof body !== "object" || !Array.isArray(body.operations)) return { body, changed: 0 };
+  let changed = 0;
+  const operations = [];
+  for (const operation of body.operations) {
+    if (!operation || typeof operation !== "object") {
+      operations.push(operation);
+      continue;
+    }
+    if (operation.type === "create_node" && operation.node && typeof operation.node === "object") {
+      const node = operation.node;
+      const fallbackSize = defaultNodeSize(node.type, node.metadata);
+      const nextNode = { ...node };
+      let touched = false;
+      if (!isValidPosition(node.position)) {
+        nextNode.position = { x: 0, y: 0 };
+        touched = true;
+      }
+      if (!isFiniteNumber(node.width) || node.width <= 0) {
+        nextNode.width = fallbackSize.width;
+        touched = true;
+      }
+      if (!isFiniteNumber(node.height) || node.height <= 0) {
+        nextNode.height = fallbackSize.height;
+        touched = true;
+      }
+      if (touched) {
+        operations.push({ ...operation, node: nextNode });
+        changed += 1;
+      } else {
+        operations.push(operation);
+      }
+      continue;
+    }
+    if (operation.type !== "patch_node" || !operation.patch || typeof operation.patch !== "object") {
+      operations.push(operation);
+      continue;
+    }
+    const patch = { ...operation.patch };
+    const before = operation.before && typeof operation.before === "object" ? { ...operation.before } : null;
+    const dropped = [];
+    if (Object.prototype.hasOwnProperty.call(patch, "position") && !isValidPosition(patch.position)) {
+      delete patch.position;
+      dropped.push("position");
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "width") && (!isFiniteNumber(patch.width) || patch.width <= 0)) {
+      delete patch.width;
+      dropped.push("width");
+    }
+    if (Object.prototype.hasOwnProperty.call(patch, "height") && (!isFiniteNumber(patch.height) || patch.height <= 0)) {
+      delete patch.height;
+      dropped.push("height");
+    }
+    for (const key of Object.keys(patch)) {
+      if ((key === "position.x" || key === "position.y") && !isFiniteNumber(patch[key])) {
+        delete patch[key];
+        dropped.push(key);
+      }
+      if ((key === "width" || key === "height") && (!isFiniteNumber(patch[key]) || patch[key] <= 0)) {
+        delete patch[key];
+        dropped.push(key);
+      }
+    }
+    if (dropped.length === 0) {
+      operations.push(operation);
+      continue;
+    }
+    changed += 1;
+    if (before) for (const key of dropped) delete before[key];
+    if (Object.keys(patch).length === 0) continue;
+    operations.push({ ...operation, patch, ...before ? { before } : {} });
+  }
+  if (changed === 0) return { body, changed: 0 };
+  return { body: { ...body, operations }, changed };
+}
+
 // server/src/http/stable-origin-binding.ts
 var STABLE_SERVER = null;
 var REQUEST_HANDLER = null;
@@ -7836,6 +8128,74 @@ function startProxy() {
       }
     }
     if (!isApiPath(pathname) && serveWebAsset(req, res, pathname)) return;
+    const writeOperations = req.method === "PATCH" && /^\/api\/canvas-projects\/[^/]+\/operations$/.test(pathname);
+    const sendToBackend = (headers, body) => {
+      const proxyReq2 = http4.request(
+        {
+          hostname: "127.0.0.1",
+          port: goPort,
+          path: req.url,
+          method: req.method,
+          headers
+        },
+        (proxyRes) => {
+          const setCookie = proxyRes.headers["set-cookie"];
+          if (setCookie) {
+            const cookies = Array.isArray(setCookie) ? setCookie : [setCookie];
+            for (const cookie of cookies) {
+              const match = cookie.match(/open_ai_canvas_session=([^;]+)/);
+              if (match) {
+                setSessionToken(match[1]);
+                saveSession(match[1]);
+                console.log("[open-ai-canvas] Session captured");
+                void verifyCapturedSession(match[1]);
+              }
+            }
+          }
+          res.writeHead(proxyRes.statusCode, embeddableResponseHeaders(proxyRes.headers));
+          proxyRes.pipe(res);
+        }
+      );
+      proxyReq2.on("error", (err) => {
+        res.writeHead(502, { "Content-Type": "text/plain" });
+        res.end(`Bad Gateway: ${err.message}`);
+      });
+      if (body !== void 0) proxyReq2.end(body);
+      else req.pipe(proxyReq2);
+    };
+    if (writeOperations && String(req.headers["content-type"] || "").includes("application/json")) {
+      const chunks = [];
+      let size = 0;
+      req.on("data", (chunk) => {
+        size += chunk.length;
+        if (size > 64 * 1024 * 1024) {
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("end", () => {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        let bodyText = raw;
+        try {
+          const parsed = JSON.parse(raw);
+          const sanitized = sanitizeCanvasOperationsBody(parsed);
+          if (sanitized.changed > 0) {
+            bodyText = JSON.stringify(sanitized.body);
+            console.log(`[open-ai-canvas] Dropped ${sanitized.changed} invalid node position write(s) before canvas operations`);
+          }
+          const headers = { ...req.headers };
+          delete headers["content-length"];
+          delete headers["accept-encoding"];
+          headers["content-length"] = String(Buffer.byteLength(bodyText));
+          sendToBackend(headers, bodyText);
+        } catch {
+          const headers = { ...req.headers };
+          sendToBackend(headers, raw);
+        }
+      });
+      return;
+    }
     const proxyReq = http4.request(
       {
         hostname: "127.0.0.1",
@@ -7904,7 +8264,135 @@ function startProxy() {
   return server;
 }
 
+// server/src/canvas/canvas-layout-guard.ts
+var LAYOUT_STEP_X2 = 520;
+var LAYOUT_STEP_Y2 = 360;
+var GUARD_INTERVAL_MS = 2500;
+var lastRepairAt = /* @__PURE__ */ new Map();
+var lastRevision = /* @__PURE__ */ new Map();
+var running = false;
+function validPos(pos) {
+  return Boolean(pos && typeof pos === "object" && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y)));
+}
+function repairOperations(project) {
+  const nodes = Array.isArray(project?.nodes) ? project.nodes : [];
+  const connections = Array.isArray(project?.connections) ? project.connections : [];
+  if (nodes.length === 0) return [];
+  const badPosition = nodes.filter((node) => !validPos(node?.position));
+  const badSize = nodes.filter((node) => {
+    const width = Number(node?.width);
+    const height = Number(node?.height);
+    return !Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0;
+  });
+  if (badPosition.length === 0 && badSize.length === 0) return [];
+  const parents = /* @__PURE__ */ new Map();
+  const children = /* @__PURE__ */ new Map();
+  for (const conn of connections) {
+    const from = conn?.fromNodeId;
+    const to = conn?.toNodeId;
+    if (!from || !to) continue;
+    if (!parents.has(to)) parents.set(to, []);
+    parents.get(to).push(from);
+    if (!children.has(from)) children.set(from, []);
+    children.get(from).push(to);
+  }
+  const positions = /* @__PURE__ */ new Map();
+  for (const node of nodes) if (validPos(node.position)) positions.set(node.id, { x: Number(node.position.x), y: Number(node.position.y) });
+  const anchorOf = (id, seen) => {
+    if (positions.has(id)) return positions.get(id);
+    if (seen.has(id)) return null;
+    seen.add(id);
+    for (const parent of parents.get(id) ?? []) {
+      const base = anchorOf(parent, seen);
+      if (base) return { x: base.x + LAYOUT_STEP_X2, y: base.y };
+    }
+    for (const child of children.get(id) ?? []) {
+      const base = anchorOf(child, seen);
+      if (base) return { x: base.x - LAYOUT_STEP_X2, y: base.y };
+    }
+    return null;
+  };
+  const used = /* @__PURE__ */ new Set();
+  for (const pos of positions.values()) used.add(`${pos.x}:${pos.y}`);
+  let maxY = 0;
+  for (const pos of positions.values()) maxY = Math.max(maxY, pos.y);
+  let fallbackRow = Math.floor(maxY / LAYOUT_STEP_Y2) + 1;
+  const patches = /* @__PURE__ */ new Map();
+  const addPatch = (id, patch) => {
+    patches.set(id, { ...patches.get(id) ?? {}, ...patch });
+    positions.set(id, patch.position ?? positions.get(id));
+  };
+  for (const node of badPosition) {
+    let pos = anchorOf(node.id, /* @__PURE__ */ new Set());
+    if (pos) {
+      while (used.has(`${pos.x}:${pos.y}`)) pos = { x: pos.x, y: pos.y + LAYOUT_STEP_Y2 };
+    } else {
+      let posFallback = { x: 0, y: fallbackRow * LAYOUT_STEP_Y2 };
+      while (used.has(`${posFallback.x}:${posFallback.y}`)) {
+        fallbackRow += 1;
+        posFallback = { x: 0, y: fallbackRow * LAYOUT_STEP_Y2 };
+      }
+      fallbackRow += 1;
+      pos = posFallback;
+    }
+    used.add(`${pos.x}:${pos.y}`);
+    addPatch(node.id, { position: pos });
+  }
+  for (const node of badSize) {
+    const size = defaultNodeSize(node?.type, node?.metadata);
+    const patch = {};
+    const width = Number(node?.width);
+    const height = Number(node?.height);
+    if (!Number.isFinite(width) || width <= 0) patch.width = size.width;
+    if (!Number.isFinite(height) || height <= 0) patch.height = size.height;
+    if (Object.keys(patch).length > 0) addPatch(node.id, patch);
+  }
+  return [...patches.entries()].map(([id, patch]) => ({ type: "patch_node", id, patch }));
+}
+async function repairOnce() {
+  if (running) return;
+  running = true;
+  try {
+    const listed = await rawCanvasApi("GET", "/api/canvas-projects?page=1&pageSize=8");
+    if (listed.status !== 200) return;
+    const projects = Array.isArray(listed.body?.data?.projects) ? listed.body.data.projects : [];
+    for (const summary of projects.slice(0, 5)) {
+      const id = summary?.id;
+      if (typeof id !== "string" || !id) continue;
+      const summaryRevision = `${summary?.revision ?? ""}:${summary?.updatedAt ?? ""}`;
+      if (lastRevision.get(id) === summaryRevision) continue;
+      lastRevision.set(id, summaryRevision);
+      const fetched = await rawCanvasApi("GET", `/api/canvas-projects/${encodeURIComponent(id)}`);
+      if (fetched.status !== 200) continue;
+      const project = fetched.body?.data?.project ?? fetched.body?.data;
+      const operations = repairOperations(project);
+      if (operations.length === 0) continue;
+      const now = Date.now();
+      if (now - (lastRepairAt.get(id) ?? 0) < 5e3) continue;
+      lastRepairAt.set(id, now);
+      const revision = project?.revision;
+      const patched = await rawCanvasApi("PATCH", `/api/canvas-projects/${encodeURIComponent(id)}/operations`, {
+        operations,
+        ...revision !== void 0 ? { baseRevision: revision } : {},
+        mutationId: `layout-guard-${now}-${Math.random().toString(36).slice(2, 10)}`
+      });
+      if (patched.status >= 200 && patched.status < 300) {
+        publishCanvasCommand({ type: "fit", canvasId: id });
+      }
+    }
+  } catch {
+  } finally {
+    running = false;
+  }
+}
+function startCanvasLayoutGuard() {
+  const timer = setInterval(() => void repairOnce(), GUARD_INTERVAL_MS);
+  timer.unref?.();
+  void repairOnce();
+}
+
 // server/src/boot.ts
 await bindStableOrigin();
 startProxy();
 void prepareRuntime();
+startCanvasLayoutGuard();

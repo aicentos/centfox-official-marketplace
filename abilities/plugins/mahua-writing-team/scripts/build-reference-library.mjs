@@ -148,6 +148,8 @@ const limitKeys = [
 	"brakeRatio",
 	"sentenceDispersion",
 	"paragraphDispersion",
+	"narrowShortFloor",
+	"narrowLongFloor",
 	"hardTellTotal",
 	"softTellPerKilo",
 	"explainTails",

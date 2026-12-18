@@ -81,6 +81,21 @@ describe("AI 腔画像", () => {
 		expect(profile.hardTells.find((tell) => tell.phrase === "不由得")?.count).toBe(3);
 	});
 
+	it("recognises the modern Chinese machine-flavour templates", () => {
+		const modern = [
+			"这不是结束，而是开始。空气仿佛凝固了。",
+			"他眼中闪过一丝慌乱，嘴角勾起一抹笑。",
+			"她下意识地后退一步，心中一惊。",
+			"他似乎想起了什么，那一刻，时间仿佛静止了。",
+		].join("");
+		const profile = analyzeAiProfile([modern], AI_LEXICON);
+		const phrases = profile.hardTells.map((tell) => tell.phrase);
+		for (const phrase of ["不是……而是……", "空气凝固", "眼中闪过", "嘴角勾起", "下意识", "心中一惊"]) {
+			expect(phrases, phrase).toContain(phrase);
+		}
+		expect(profile.softTellCount).toBeGreaterThan(0);
+	});
+
 	it("stays quiet on an empty manuscript", () => {
 		const profile = analyzeAiProfile(["", "   "], AI_LEXICON);
 		expect(profile.chapters).toBe(0);

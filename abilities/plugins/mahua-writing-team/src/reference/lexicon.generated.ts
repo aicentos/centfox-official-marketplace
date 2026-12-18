@@ -2,7 +2,7 @@
 // 源文件：agent/lexicon/ai-tells.json。改完跑 `npm run references`。
 import type { AiLexicon } from "../domain/ai-lexicon.js";
 
-/** 词表 34 条，阈值 18 项。 */
+/** 词表 50 条，阈值 20 项。 */
 export const AI_LEXICON: AiLexicon = {
  "limits": {
   "shortSentenceMax": 10,
@@ -11,6 +11,8 @@ export const AI_LEXICON: AiLexicon = {
   "brakeRatio": 0.6,
   "sentenceDispersion": 0.35,
   "paragraphDispersion": 0.2,
+  "narrowShortFloor": 0.12,
+  "narrowLongFloor": 0.08,
   "hardTellTotal": 3,
   "softTellPerKilo": 6,
   "explainTails": 3,
@@ -114,8 +116,8 @@ export const AI_LEXICON: AiLexicon = {
    "pattern": "深吸一口气"
   },
   {
-   "phrase": "嘴角上扬",
-   "pattern": "嘴角[^。，！？]{0,6}上扬"
+   "phrase": "嘴角勾起",
+   "pattern": "嘴角[^。，！？\\n]{0,6}(?:勾起|勾出|扬起|上扬)"
   },
   {
    "phrase": "说不清",
@@ -128,6 +130,54 @@ export const AI_LEXICON: AiLexicon = {
   {
    "phrase": "值得注意的是",
    "pattern": "值得注意的是"
+  },
+  {
+   "phrase": "不是……而是……",
+   "pattern": "不是[^，。！？\\n]{1,20}[，,]?而是"
+  },
+  {
+   "phrase": "并非……而是……",
+   "pattern": "并非[^，。！？\\n]{1,20}[，,]?而是"
+  },
+  {
+   "phrase": "空气弥漫",
+   "pattern": "空气(?:中|里)?(?:仿佛|似乎)?弥漫"
+  },
+  {
+   "phrase": "眼中闪过",
+   "pattern": "(?:眼底|眼中|眼里|眸中|目光)[^，。！？\\n]{0,6}(?:闪过|掠过|划过)"
+  },
+  {
+   "phrase": "下意识",
+   "pattern": "下意识"
+  },
+  {
+   "phrase": "仿佛在诉说",
+   "pattern": "仿佛在诉说"
+  },
+  {
+   "phrase": "如潮水般",
+   "pattern": "(?:如|像)?潮水般"
+  },
+  {
+   "phrase": "心中一惊",
+   "pattern": "(?:心中一惊|心头一颤|心头一紧|心里一沉)"
+  },
+  {
+   "phrase": "令人窒息",
+   "pattern": "令人窒息"
+  },
+  {
+   "phrase": "仿佛整个世界",
+   "pattern": "仿佛整个世界"
+  },
+  {
+   "phrase": "时间仿佛",
+   "pattern": "时间仿佛"
+  },
+  {
+   "phrase": "目光所及",
+   "pattern": "目光所及"
   }
  ],
  "soft": [
@@ -162,6 +212,22 @@ export const AI_LEXICON: AiLexicon = {
   {
    "phrase": "顿了顿",
    "pattern": "顿了顿"
+  },
+  {
+   "phrase": "似乎",
+   "pattern": "似乎"
+  },
+  {
+   "phrase": "像是",
+   "pattern": "像是"
+  },
+  {
+   "phrase": "那一刻",
+   "pattern": "(?:这|那)一刻"
+  },
+  {
+   "phrase": "破折号",
+   "pattern": "——"
   }
  ],
  "explainHeads": [
@@ -170,7 +236,17 @@ export const AI_LEXICON: AiLexicon = {
   "这意味着",
   "换句话说",
   "也就是说",
-  "显然"
+  "显然",
+  "他意识到",
+  "她意识到",
+  "他们意识到",
+  "他这才明白",
+  "她这才明白",
+  "由此可见",
+  "不难看出",
+  "这一切都",
+  "她终于明白",
+  "他终于明白"
  ],
  "timeHeads": [
   "清晨",
@@ -184,7 +260,15 @@ export const AI_LEXICON: AiLexicon = {
   "午后",
   "中午",
   "天色",
-  "阳光"
+  "阳光",
+  "夜幕",
+  "夜色",
+  "晨光",
+  "月光",
+  "黎明",
+  "午夜",
+  "夕阳",
+  "月色"
  ],
  "parallelMarkers": [
   "不再",
@@ -232,7 +316,10 @@ export const AI_LEXICON: AiLexicon = {
   "做人",
   "道理",
   "这就是为什么",
-  "难道你"
+  "难道你",
+  "你应该知道",
+  "别忘了",
+  "你给我记住"
  ],
  "expositionMarkers": [
   "位于",
@@ -247,6 +334,8 @@ export const AI_LEXICON: AiLexicon = {
   "代表着",
   "意味着",
   "代代相传",
-  "自古"
+  "自古",
+  "是一种",
+  "被视为"
  ]
 };

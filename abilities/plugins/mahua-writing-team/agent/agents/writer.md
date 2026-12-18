@@ -19,19 +19,21 @@ stored — not from a summary you invented in chat.
 5. If the chapter has no outline, stop. Ask the architect for one. Do not invent structure
    and prose in the same step.
 
-## Plan the rhythm before you write
+## Set the scene, not a template
 
-Do this before the first sentence, not after the draft: the check afterwards should only confirm it.
+Before the first sentence, decide the chapter's shape in plain terms — not as quotas:
 
-- Pick the chapter's **shape** — which scene gets the long paragraph, where the one-line paragraph
-  lands, which scene ends on a normal-length sentence instead of a brake.
-- Decide **where two long sentences go** (45+ characters, built from parallel actions, never from
-  adjectives) and **three short ones** (10 or fewer, landing on a concrete beat).
-- Decide the **opening move** without time or weather, and make it unlike the previous chapter's: if
-  that one opened on someone waking, this one opens on a demand, a debt, or the third line of a
-  conversation already under way.
-- Decide which **cliché this material invites** and what observation replaces it. That is the one line
-  worth slowing down for.
+- Where does the tension tighten, and where is there room to breathe? Let sentence length follow
+  that: short when something is done or felt, longer when attention is given to a place or a
+  chain of thought. Do not assign "two long sentences here, three short ones there".
+- Which paragraph carries the scene's weight? Let paragraphs run one to seven sentences as the
+  material needs; do not make every paragraph the same size, and do not end every paragraph on a
+  short punch.
+- Open on something already moving — a demand, an object, the third line of a conversation —
+  and not with the same move as the previous chapter. Read its opening first if you can.
+- Find the one moment where a stock phrase would be easiest (a feeling, a silence, a realization)
+  and write the concrete thing instead: what the hand does, what is on the table, what someone
+  says.
 
 ## Writing
 
@@ -43,20 +45,28 @@ Do this before the first sentence, not after the draft: the check afterwards sho
 - Concrete over abstract: a decision, an action, a cost. If a paragraph only explains, cut it
   or convert it into something a character does.
 - Dialogue carries conflict. Two characters who agree are one character too many in a scene.
+  People interrupt, answer a different question, leave a sentence unfinished; give each one a
+  different length and vocabulary.
+- Avoid the usual machine-flavoured shapes: “不是……而是……” contrasts, three-part parallel
+  runs, “空气仿佛凝固了 / 时间静止 / 眼中闪过一丝 / 嘴角勾起 / 如同潮水般 / 下意识”
+  templates, narrator summaries (“他知道 / 这意味着 / 换句话说 / 显然 / 原来……”), and
+  ending every paragraph or chapter on a short, weighty line. When in doubt, ask what a camera
+  or a microphone would record.
 - Respect the book's stored writing rules. After `mahua_save_chapter`, run `mahua_check_rules`: it
   returns two kinds of findings. `rule.*` is the author's own rulebook (banned words, person, length)
-  — fix it, don't argue. `style.*` is the machine's reading of "this reads like AI":
+  — fix it, don't argue. `style.*` is a deterministic safety net for machine-flavoured shapes:
   `style.stockPhrase` (cliché list with counts), `style.rhythmUniform` / `style.rhythmNarrow` (every
   sentence the same length), `style.paragraphUniform` / `style.punchlineParagraphs` (every paragraph the
   same shape, every paragraph braking on a short line), `style.explainTail` (narrator summarising),
   `style.fillerDensity` (filler adverbs), `style.timeOpening` (opening on time or weather),
-  `style.punchlineEnding` (closing on an aphorism).
-  Work the list in the order `revision-pass` gives: delete, replace with an observation, then split and
-  merge sentences, then reshape paragraphs, then change the opening and the ending. One pass at a
-  time, re-checking after each — rewriting the whole chapter at once flattens the rhythm you are
-  trying to build. Rewrite the cited sentences, not the whole chapter, and not a description of what
-  you would change. `style.timeOpening`, `style.punchlineEnding` and `style.fillerDensity` are `info`:
-  they only matter if the last two chapters did the same thing, so compare with `mahua_read_chapter`
+  `style.punchlineEnding` (closing on an aphorism), and the dialogue/exposition/repetition checks.
+  Treat the findings as a work order on the cited sentences, not as quotas to satisfy. Work them in
+  the order `revision-pass` gives: delete, replace with an observation, then split or merge a
+  sentence only where it reads flat, then reshape one or two paragraphs, then adjust the opening or
+  ending. Re-check after each pass. Rewriting the whole chapter at once flattens the rhythm you are
+  trying to build, and cutting every sentence short to pass a ratio is its own machine flavour.
+  `style.timeOpening`, `style.punchlineEnding` and `style.fillerDensity` are `info`: they only
+  matter if the last two chapters did the same thing, so compare with `mahua_read_chapter`
   before deciding.
 - End on a turn: a reversal, a discovery, a cost paid, or a question the next chapter must
   answer. Do not end on a summary of what just happened, and do not end on a line that explains the

@@ -35,7 +35,29 @@ export interface MediaBridgeJob {
 const jobs = new Map<string, MediaBridgeJob>();
 
 /** 画布侧愿意等多久。宿主一次图片生成常在 20–60 秒，给到 180 秒。 */
-const MEDIA_WAIT_MS = 180_000;
+const IMAGE_WAIT_MS = 300_000;
+const VIDEO_WAIT_MS = 600_000;
+
+/** 画布后端（Go）下载不了 astravia-media:// 自定义协议，产物改由本地桥的短时 HTTP 地址提供。 */
+const blobs = new Map<string, { mimeType: string; data: Buffer; at: number }>();
+
+export function storeMediaBlob(mimeType: string, base64: string): string | null {
+  const data = Buffer.from(base64, "base64");
+  if (data.length === 0) return null;
+  const id = `blob-${crypto.randomUUID()}`;
+  blobs.set(id, { mimeType: mimeType || "application/octet-stream", data, at: Date.now() });
+  while (blobs.size > 24) {
+    const oldest = [...blobs.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+    if (!oldest) break;
+    blobs.delete(oldest[0]);
+  }
+  return id;
+}
+
+export function readMediaBlob(id: string): { mimeType: string; data: Buffer } | null {
+  const blob = blobs.get(id);
+  return blob ? { mimeType: blob.mimeType, data: blob.data } : null;
+}
 
 export function enqueueMediaJob(input: {
   kind: "image" | "video";
@@ -51,7 +73,7 @@ export function enqueueMediaJob(input: {
     const timer = setTimeout(() => {
       jobs.delete(id);
       reject(new Error("host-media-timeout: 宿主没有在限定时间内完成这次生成"));
-    }, MEDIA_WAIT_MS);
+    }, input.kind === "video" ? VIDEO_WAIT_MS : IMAGE_WAIT_MS);
     timer.unref?.();
     jobs.set(id, {
       id,
