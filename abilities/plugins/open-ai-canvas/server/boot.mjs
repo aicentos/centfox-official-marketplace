@@ -1384,6 +1384,8 @@ var MCP_TOOL_GROUPS = {
 // server/src/agent/agent-activity-hub.ts
 var BUFFER_LIMIT = 24;
 var sequence = 0;
+var activeCalls = 0;
+var lastActivityAt = 0;
 var buffer = [];
 var listeners = /* @__PURE__ */ new Set();
 var commandListeners = /* @__PURE__ */ new Set();
@@ -1424,6 +1426,9 @@ function publishAgentActivity(input) {
     ...input.phase === "settle" ? { ok: input.ok !== false } : {},
     ...input.error ? { error: input.error } : {}
   };
+  if (event.phase === "start") activeCalls += 1;
+  else activeCalls = Math.max(0, activeCalls - 1);
+  lastActivityAt = event.at;
   buffer.push(event);
   if (buffer.length > BUFFER_LIMIT) buffer.splice(0, buffer.length - BUFFER_LIMIT);
   for (const listener of listeners) {
@@ -1473,6 +1478,9 @@ function activitySummary(sinceMs = 10 * 60 * 1e3) {
     nodes: nodes.slice(-24),
     lastAt: settles.length > 0 ? settles[settles.length - 1].at : null
   };
+}
+function agentIsActive(recentMs = 6e4) {
+  return activeCalls > 0 || lastActivityAt > 0 && Date.now() - lastActivityAt < recentMs;
 }
 function agentActivityBacklog() {
   return buffer.slice();
@@ -5670,7 +5678,7 @@ var SCRIPT = `(function () {
   // 外部浏览器打开同一个外壳页时只有两层。用 parent !== top 区分，而不是只看 !== top。
   var embedded = false;
   try { embedded = w.self !== w.top && w.parent !== w.top; } catch (e) { embedded = true; }
-  var controlPolicy = { controlTab: true, controlExternal: true };
+  var controlPolicy = { controlTab: true, controlExternal: true, active: false };
   var viewerCounts = { tab: 0, external: 0 };
   var surfaceEl = null;
   var surfaceBadge = null;
@@ -5937,8 +5945,8 @@ var SCRIPT = `(function () {
 
     dockEl = box(
       "position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(6px);display:none;" +
-        "align-items:center;gap:12px;width:min(680px,calc(100vw - 32px));min-width:min(320px,calc(100vw - 32px));" +
-        "padding:10px 12px 10px 14px;border-radius:18px;" +
+        "align-items:center;gap:8px;width:auto;max-width:min(460px,calc(100vw - 24px));min-width:0;" +
+        "padding:7px 8px 7px 10px;border-radius:16px;" +
         "background:#0b0d12;color:#f8fafc;" +
         "border:1px solid rgba(255,255,255,.10);" +
         "box-shadow:0 18px 48px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.5);" +
@@ -5946,16 +5954,16 @@ var SCRIPT = `(function () {
         "pointer-events:auto;user-select:none;transition:opacity .2s ease,transform .2s ease;opacity:0;"
     );
     dockEl.innerHTML =
-      '<span style="width:26px;height:26px;border-radius:9px;background:rgba(59,130,246,.18);display:grid;place-items:center;flex:0 0 auto;">' +
-        '<span data-dot style="width:8px;height:8px;border-radius:99px;background:#60a5fa;box-shadow:0 0 10px #60a5fa;display:block;"></span>' +
+      '<span style="width:22px;height:22px;border-radius:7px;background:rgba(59,130,246,.18);display:grid;place-items:center;flex:0 0 auto;">' +
+        '<span data-dot style="width:7px;height:7px;border-radius:99px;background:#60a5fa;box-shadow:0 0 8px #60a5fa;display:block;"></span>' +
       '</span>' +
-      '<span style="display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:1px;">' +
-        '<span data-title style="font-weight:650;font-size:12.5px;white-space:nowrap;">正在控制</span>' +
-        '<span data-text style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:11.5px;"></span>' +
+      '<span style="display:flex;min-width:0;flex:1 1 auto;flex-direction:column;gap:0;">' +
+        '<span data-title style="font-weight:650;font-size:12px;white-space:nowrap;">正在控制</span>' +
+        '<span data-text style="color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:240px;font-size:11px;"></span>' +
       '</span>' +
-      '<span data-steps style="color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px;flex:0 0 auto;"></span>' +
-      '<button data-takeover type="button" style="cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:#f8fafc;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">接管</button>' +
-      '<button data-stop type="button" style="cursor:pointer;border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.16);color:#fecaca;border-radius:999px;padding:5px 13px;font:12px/1.2 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">终止任务</button>';
+      '<span data-steps style="color:#64748b;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:10.5px;flex:0 0 auto;"></span>' +
+      '<button data-takeover type="button" style="cursor:pointer;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.10);color:#f8fafc;border-radius:999px;padding:4px 10px;font:11.5px/1.25 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">接管</button>' +
+      '<button data-stop type="button" style="cursor:pointer;border:1px solid rgba(248,113,113,.45);background:rgba(239,68,68,.16);color:#fecaca;border-radius:999px;padding:4px 10px;font:11.5px/1.25 inherit;font-weight:600;white-space:nowrap;flex:0 0 auto;">终止任务</button>';
     dockText = dockEl.querySelector("[data-text]");
     dockSteps = dockEl.querySelector("[data-steps]");
     dockTitle = dockEl.querySelector("[data-title]");
@@ -6083,10 +6091,15 @@ var SCRIPT = `(function () {
       if (userTakeover) resetTakeoverButton(takeBtn, "交还控制", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
       else resetTakeoverButton(takeBtn, "接管", "rgba(255,255,255,.10)", "rgba(255,255,255,.22)");
     }
-    setInteractionLock(dockFollow && agentActive);
+    // 页面切画布 / 刷新后本地 agentActive 归零，但宿主对话可能正在跑工具（例如 run_generation
+    // 一跑几十秒）。从 shim 读到的 active 为准：显示「正在控制」并锁住人工点击，直到用户点「接管」。
+    if (controlPolicy.active && !agentActive) {
+      markAgentActive();
+    }
+    setInteractionLock(dockFollow && agentActive && !userTakeover);
     if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
     if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0)) {
-      dockText.textContent = "等待智能体操作…";
+      dockText.textContent = agentActive ? "智能体操作进行中…" : "等待智能体操作…";
     }
     if (dockEl && dockEl.style.display !== "flex") {
       dockEl.style.display = "flex";
@@ -6140,6 +6153,7 @@ var SCRIPT = `(function () {
           if (!data) return;
           if (typeof data.controlTab === "boolean") controlPolicy.controlTab = data.controlTab;
           if (typeof data.controlExternal === "boolean") controlPolicy.controlExternal = data.controlExternal;
+          if (typeof data.active === "boolean") controlPolicy.active = data.active;
           if (data.viewers) {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
@@ -7342,7 +7356,7 @@ function servePreparation(req, res) {
   }
   if (req.url === "/__canvas/agent/policy") {
     if (req.method === "GET") {
-      sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
+      sendJson(res, { ok: true, ...agentPolicy, active: agentIsActive(), viewers: { ...surfaceCounts } });
       return;
     }
     if (req.method === "POST") {
@@ -7352,7 +7366,7 @@ function servePreparation(req, res) {
         if (typeof body?.controlExternal === "boolean") next.controlExternal = body.controlExternal;
         const saved = saveAgentPolicy(next);
         publishCanvasCommand({ type: "policy", controlTab: saved.controlTab, controlExternal: saved.controlExternal });
-        sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
+        sendJson(res, { ok: true, ...saved, active: agentIsActive(), viewers: { ...surfaceCounts } });
       }).catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
       return;
     }

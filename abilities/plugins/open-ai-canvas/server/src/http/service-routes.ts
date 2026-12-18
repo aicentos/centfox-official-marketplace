@@ -30,6 +30,7 @@ import {
   canvasPageViewerCount,
   publishCanvasCommand,
   subscribeAgentActivity,
+  agentIsActive,
   subscribeCanvasCommands,
   resolveCanvasCommandResult,
 } from "../agent/agent-activity-hub.ts";
@@ -350,7 +351,7 @@ export function servePreparation(req, res) {
 
   if (req.url === "/__canvas/agent/policy") {
     if (req.method === "GET") {
-      sendJson(res, { ok: true, ...agentPolicy, viewers: { ...surfaceCounts } });
+      sendJson(res, { ok: true, ...agentPolicy, active: agentIsActive(), viewers: { ...surfaceCounts } });
       return;
     }
     if (req.method === "POST") {
@@ -363,7 +364,7 @@ export function servePreparation(req, res) {
           // 策略变了立刻广播给所有已打开的页面：底部 dock 与「同时操控」开关要即时生效，
           // 不能等页面各自轮询（旧实现 2 秒一次 fetch，还经常因为缓存看起来"没生效"）。
           publishCanvasCommand({ type: "policy", controlTab: saved.controlTab, controlExternal: saved.controlExternal });
-          sendJson(res, { ok: true, ...saved, viewers: { ...surfaceCounts } });
+          sendJson(res, { ok: true, ...saved, active: agentIsActive(), viewers: { ...surfaceCounts } });
         })
         .catch(() => sendJson(res, { ok: false, code: "invalid-body" }, 400));
       return;

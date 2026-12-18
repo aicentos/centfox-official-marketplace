@@ -85,6 +85,8 @@ export interface CanvasCommandFrame {
 const BUFFER_LIMIT = 24;
 
 let sequence = 0;
+let activeCalls = 0;
+let lastActivityAt = 0;
 const buffer: AgentActivityEvent[] = [];
 const listeners = new Set<(event: AgentActivityEvent) => void>();
 const commandListeners = new Set<(frame: CanvasCommandFrame) => void>();
@@ -145,6 +147,10 @@ export function publishAgentActivity(
     ...(input.phase === "settle" ? { ok: input.ok !== false } : {}),
     ...(input.error ? { error: input.error } : {}),
   };
+
+  if (event.phase === "start") activeCalls += 1;
+  else activeCalls = Math.max(0, activeCalls - 1);
+  lastActivityAt = event.at;
 
   buffer.push(event);
   if (buffer.length > BUFFER_LIMIT) buffer.splice(0, buffer.length - BUFFER_LIMIT);
@@ -221,6 +227,17 @@ export function activitySummary(sinceMs = 10 * 60 * 1000): ActivitySummary {
     nodes: nodes.slice(-24),
     lastAt: settles.length > 0 ? settles[settles.length - 1].at : null,
   };
+}
+
+/**
+ * 页面上「智能体是否正在操作」的权威状态。
+ *
+ * 页面切画布 / 刷新后本地 agentActive 会归零，但宿主对话可能正在跑工具（eval 一跑几十秒）。
+ * 只看本地事件会让新页面显示「已接管画布 · 等待智能体操作」且不锁交互，用户还能自己点。
+ * 所以由 shim 记录未结算的 start 与最近活动时间，页面加载/轮询时读它。
+ */
+export function agentIsActive(recentMs = 60_000): boolean {
+  return activeCalls > 0 || (lastActivityAt > 0 && Date.now() - lastActivityAt < recentMs);
 }
 
 export function agentActivityBacklog(): readonly AgentActivityEvent[] {
@@ -308,6 +325,8 @@ export function canvasPageViewerCount(): number {
 /** 只给测试用：清空计数与积压，避免用例之间互相看见对方的事件。 */
 export function resetAgentActivityHub(): void {
   sequence = 0;
+  activeCalls = 0;
+  lastActivityAt = 0;
   buffer.length = 0;
   listeners.clear();
   commandListeners.clear();

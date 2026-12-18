@@ -553,10 +553,15 @@ async function main() {
         body: JSON.stringify({ controlTab: true, controlExternal: true }),
       });
       check("策略 POST 广播给页面（即时生效）", policyRes.status === 200, `status=${policyRes.status}`);
+      const policyBody = await policyRes.json();
+      check("策略返回服务端 active 状态", typeof policyBody.active === "boolean", JSON.stringify(policyBody).slice(0, 100));
       const overlayJs = await (await fetch(`${shim.base}/__canvas/agent/overlay.js`)).text();
       check(
         "overlay 支持 policy 指令并显示待命 dock",
-        overlayJs.includes('command.type === "policy"') && overlayJs.includes("已接管画布"),
+        overlayJs.includes('command.type === "policy"') &&
+          overlayJs.includes("已接管画布") &&
+          overlayJs.includes("controlPolicy.active") &&
+          overlayJs.includes("max-width:min(460px"),
         "policy+dock",
       );
 
