@@ -50,29 +50,43 @@ export function BranchCard({
     mr,
     cwd,
     defaultBranch,
+    refreshKey = 0,
 }: {
     deps: WorkbenchDeps;
     target: RemoteTarget;
     mr: MergeRequestRow | null;
     cwd: string;
     defaultBranch?: string | null;
-}): ReactElement {
+    refreshKey?: number;
+}): ReactElement | null {
     const { t, locale } = useTranslation();
     const [status, setStatus] = useState<BranchStatus | null>(null);
+    const [loaded, setLoaded] = useState(false);
 
     useEffect(() => {
         let live = true;
-        void fetchBranchStatus(deps.client, cwd).then((next) => {
-            if (live) setStatus(next);
-        });
+        setLoaded(false);
+        void fetchBranchStatus(deps.client, cwd)
+            .then((next) => {
+                if (live) setStatus(next);
+            })
+            .catch(() => {
+                if (live) setStatus(null);
+            })
+            .finally(() => {
+                if (live) setLoaded(true);
+            });
         return () => {
             live = false;
         };
-    }, [deps.client, cwd]);
+    }, [deps.client, cwd, refreshKey]);
 
-    if (!status) {
-        return <div className="h-24 animate-pulse rounded-2xl bg-muted/50" aria-hidden />;
+    if (!loaded) {
+        // 静态占位而不是无限 animate-pulse：git 被禁用 / 分离头指针时状态是 null，
+        // 一直呼吸的骨架会让整个面板看起来在闪。
+        return <div className="h-24 rounded-2xl bg-muted/40" aria-hidden />;
     }
+    if (!status) return null;
 
     const hand = (prompt: string) => {
         // 起草 PR 基于当前分支，必须留在当前会话。

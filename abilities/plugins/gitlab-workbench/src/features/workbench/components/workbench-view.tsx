@@ -121,8 +121,9 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                 </div>
             ),
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    });
+        // 只在页头真正依赖的状态变化时同步。没有依赖数组时每次渲染都写入新对象，
+        // 会驱动宿主页头跟着重渲染，整页看起来一直在闪。
+    }, [deps, snapshot, state.refreshing, store, t, locale]);
     useEffect(() => () => deps.setHeader(null), [deps]);
 
     const needsConnect =

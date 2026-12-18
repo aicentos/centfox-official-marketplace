@@ -14,7 +14,7 @@ import { ProjectTurnCard } from "./features/conversation/components/project-turn
 import { ProjectPreviewHost } from "./features/workbench/components/project-preview-host";
 import { WorkbenchView } from "./features/workbench/components/workbench-view";
 import type { WorkbenchDeps } from "./shared/state/workbench-deps";
-import { leaveWorkspaceView, panelReturnCwd } from "./shared/state/panel-return";
+import { isWorkspaceRoute, leaveWorkspaceView, panelReturnCwd } from "./shared/state/panel-return";
 import { gitlabInboxTool } from "./tools/gitlab-inbox";
 // Tailwind pipeline only — business CSS here would leak into the host page.
 import "./style.css";
@@ -138,35 +138,58 @@ export default definePlugin({
                 leaveWorkspaceView();
             },
             insertPrompt: (text, options) => {
+                const putInComposer = (): boolean => {
+                    try {
+                        ctx.conversation.insertText(text);
+                        return true;
+                    } catch (error) {
+                        log.warn("Could not insert the hand-off prompt", { error });
+                        ctx.ui.notify({ message: t("error.handoff"), error });
+                        return false;
+                    }
+                };
                 // 需要留在当前会话的动作：直接写进输入框，不参与交棒判断。
                 if (options?.local) {
-                    ctx.conversation.insertText(text);
+                    if (putInComposer() && isWorkspaceRoute()) leaveWorkspaceView();
                     return;
                 }
                 void (async () => {
-                    const settings = store.getSettings();
-                    const activeIsProject = activeCwd ? await probes.isProjectDir(activeCwd) : false;
-                    const remembered = settings.chatCwd || null;
-                    // 记错的普通对话目录（被记成了项目克隆）不能用来回跳，否则跳回去还是同一个会话。
-                    const chatCwd = remembered && remembered !== activeCwd ? remembered : null;
-                    const plan = planHandoff({
-                        activeCwd,
-                        activeIsProject,
-                        chatCwd,
-                        target: settings.handoffTarget,
-                    });
-                    if (plan.kind === "learn-chat") {
-                        // 当前就在普通对话里：记下它，下次从项目会话交棒时回得来。
-                        void store.saveSettings({ ...settings, chatCwd: plan.cwd }).catch((error: unknown) => log.warn("Could not remember the chat folder", { error }));
-                    }
-                    if (plan.kind === "start-chat") {
-                        try {
-                            await ctx.conversation.createSession(plan.cwd);
-                        } catch (error) {
-                            log.warn("Could not switch to the ordinary conversation", { error });
+                    try {
+                        const settings = store.getSettings();
+                        const workspaceRoute = isWorkspaceRoute();
+                        // 工作区整页上没有挂载的会话输入框；以最后一次前台会话目录作为当前位置，
+                        // 并优先把用户带回会话页，否则插入成功了用户也看不见。
+                        const current = activeCwd ?? panelReturnCwd();
+                        const activeIsProject = current ? await probes.isProjectDir(current) : false;
+                        const remembered = settings.chatCwd || null;
+                        // 记错的普通对话目录（被记成了项目克隆）不能用来回跳，否则跳回去还是同一个会话。
+                        const chatCwd = remembered && remembered !== current ? remembered : null;
+                        let plan = planHandoff({
+                            activeCwd: current,
+                            activeIsProject,
+                            chatCwd,
+                            target: settings.handoffTarget,
+                        });
+                        if (workspaceRoute && plan.kind === "insert") {
+                            const fallback = chatCwd ?? current ?? Object.values(settings.projectPaths).find(Boolean) ?? null;
+                            if (fallback) plan = { kind: "start-chat", cwd: fallback };
                         }
+                        if (plan.kind === "learn-chat") {
+                            // 当前就在普通对话里：记下它，下次从项目会话交棒时回得来。
+                            void store.saveSettings({ ...settings, chatCwd: plan.cwd }).catch((error: unknown) => log.warn("Could not remember the chat folder", { error }));
+                        }
+                        if (plan.kind === "start-chat") {
+                            try {
+                                await ctx.conversation.createSession(plan.cwd);
+                            } catch (error) {
+                                log.warn("Could not switch to the ordinary conversation", { error });
+                            }
+                        }
+                        if (putInComposer() && isWorkspaceRoute()) leaveWorkspaceView();
+                    } catch (error) {
+                        log.warn("Could not hand off the prompt", { error });
+                        ctx.ui.notify({ message: t("error.handoff"), error });
                     }
-                    ctx.conversation.insertText(text);
                 })();
             },
             version: ctx.plugin.version,

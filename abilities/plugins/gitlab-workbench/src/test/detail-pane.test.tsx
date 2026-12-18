@@ -125,8 +125,15 @@ describe("item detail pane", () => {
         await userEvent.click(header);
         expect(header.getAttribute("aria-expanded")).toBe("true");
 
-        const expanded = header.parentElement!;
+        const expanded = header.closest("[data-diff-file]")!;
         expect(expanded.textContent).toContain("42");
+        // 新增/删除行必须有可区分的样式与标记；只看行号与内联高亮不能说明改前改后。
+        const added = expanded.querySelector('[data-kind="add"]');
+        const removed = expanded.querySelector('[data-kind="remove"]');
+        expect(added?.textContent).toContain("+");
+        expect(removed?.textContent).toContain("-");
+        expect(added?.className).toContain("emerald");
+        expect(removed?.className).toContain("red");
         // 高亮是行内样式（插件 CSS 是全局的，不能靠 hljs-* 类），所以加进来的行一定带 style。
         expect(expanded.querySelector("[style*='color']")).not.toBeNull();
     });

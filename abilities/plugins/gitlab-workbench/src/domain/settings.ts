@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_HOST, canonicalProjectKey, isHostLike, normalizeHost } from "./instance";
+import { DEFAULT_HOST, canonicalProjectKey, isForeignForgeHost, isHostLike, looksLikeMirroredPath, normalizeHost, parseProjectKey } from "./instance";
 
 export const RECENT_PROJECT_LIMIT = 8;
 
@@ -85,14 +85,20 @@ export function healSettings(settings: WorkbenchSettings): WorkbenchSettings {
         }
     }
 
+    const isUsableProjectKey = (key: string): boolean => {
+        const target = parseProjectKey(key);
+        return Boolean(target && !isForeignForgeHost(target.host) && !looksLikeMirroredPath(target.path));
+    };
     const recents: string[] = [];
     for (const key of settings.recentProjects) {
+        if (!isUsableProjectKey(key)) continue;
         const canonical = canonicalProjectKey(key);
         if (canonical && !recents.includes(canonical)) recents.push(canonical);
     }
 
     const paths: Record<string, string> = {};
     for (const [key, folder] of Object.entries(settings.projectPaths)) {
+        if (!isUsableProjectKey(key)) continue;
         const canonical = canonicalProjectKey(key);
         if (canonical && folder) paths[canonical] = folder;
     }
