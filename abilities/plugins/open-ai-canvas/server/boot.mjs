@@ -1479,7 +1479,7 @@ function activitySummary(sinceMs = 10 * 60 * 1e3) {
     lastAt: settles.length > 0 ? settles[settles.length - 1].at : null
   };
 }
-function agentIsActive(recentMs = 6e4) {
+function agentIsActive(recentMs = 2500) {
   return activeCalls > 0 || lastActivityAt > 0 && Date.now() - lastActivityAt < recentMs;
 }
 function agentActivityBacklog() {
@@ -6244,60 +6244,68 @@ var SCRIPT = `(function () {
       userTakeover = false;
       stoppedByUser = false;
       dockFollow = true;
-      setInteractionLock(agentActive);
-      if (dockTitle) dockTitle.textContent = agentActive ? "正在控制" : "已接管画布";
-      var takeBtn2 = dockEl && dockEl.querySelector("[data-takeover]");
-      if (takeBtn2) {
-        takeBtn2.textContent = "接管";
-        takeBtn2.style.background = "rgba(255,255,255,.10)";
-        takeBtn2.style.borderColor = "rgba(255,255,255,.22)";
-      }
+      refreshPolicy();
       return;
     }
   }
 
-  /** 策略变化后的界面反应：开启显示 dock/待命光标；关闭不藏入口，留下可恢复的 dock。 */
+  /** 智能体回合结束：收起 dock / 交互盾 / 光标，绝不把页面继续锁住。 */
+  function deactivateAgent() {
+    agentActive = false;
+    setInteractionLock(false);
+    if (surfaceTimer) { clearTimeout(surfaceTimer); surfaceTimer = null; }
+    if (dockEl) { dockEl.style.opacity = "0"; dockEl.style.display = "none"; }
+    if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
+    if (surfaceBadge) { surfaceBadge.style.opacity = "0"; }
+    if (cursorEl) cursorEl.style.opacity = "0";
+    if (hudEl) hudEl.style.opacity = "0";
+  }
+
+  /** 策略变化/回合状态变化后的界面反应。 */
   function applyPolicyUi() {
     mount();
     var takeBtn = dockEl && dockEl.querySelector("[data-takeover]");
     if (!canControl()) {
-      // 关闭操控后仍保留底部 dock，只是标题与按钮改成「已暂停 / 恢复操控」。
-      // 之前直接隐藏 dock 与光标，用户在页面里再也找不到恢复入口。
-      setInteractionLock(false);
+      // 关闭操控后仍保留可恢复入口，但绝不锁页面。
+      deactivateAgent();
       resetTakeoverButton(takeBtn, "恢复操控", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
       if (dockTitle) dockTitle.textContent = "智能体操控已暂停";
       if (dockText) dockText.textContent = "已暂停。点右侧「恢复操控」或在影策侧栏重新开启。";
       if (dockSteps) dockSteps.textContent = "";
       if (dockEl) {
         dockEl.style.display = "flex";
-        w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+        dockEl.style.opacity = "1";
       }
-      if (surfaceEl) { surfaceEl.style.opacity = "0"; surfaceEl.style.animation = ""; }
-      if (surfaceBadge) surfaceBadge.style.opacity = "0";
-      if (cursorEl) cursorEl.style.opacity = "0";
       return;
     }
-    if (stoppedByUser) return;
-    // 策略恢复后恢复按钮与标题
+    if (stoppedByUser) {
+      deactivateAgent();
+      return;
+    }
+    // 权威 active 来自 shim：没有在跑的工具调用就立刻解除接管与交互盾。
+    if (controlPolicy.active && !agentActive) {
+      markAgentActive();
+    } else if (!controlPolicy.active && agentActive) {
+      agentActive = false;
+    }
+    if (!agentActive) {
+      userTakeover = false;
+      deactivateAgent();
+      return;
+    }
     if (takeBtn) {
       if (userTakeover) resetTakeoverButton(takeBtn, "交还控制", "rgba(96,165,250,.22)", "rgba(96,165,250,.55)");
       else resetTakeoverButton(takeBtn, "接管", "rgba(255,255,255,.10)", "rgba(255,255,255,.22)");
     }
-    // 页面切画布 / 刷新后本地 agentActive 归零，但宿主对话可能正在跑工具（例如 run_generation
-    // 一跑几十秒）。从 shim 读到的 active 为准：显示「正在控制」并锁住人工点击，直到用户点「接管」。
-    if (controlPolicy.active && !agentActive) {
-      markAgentActive();
-    }
     setInteractionLock(dockFollow && agentActive && !userTakeover);
-    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : (agentActive ? "正在控制" : "已接管画布");
-    if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0)) {
-      dockText.textContent = agentActive ? "智能体操作进行中…" : "等待智能体操作…";
+    if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
+    if (dockText && (!dockText.textContent || dockText.textContent.indexOf("已暂停") === 0 || dockText.textContent.indexOf("等待智能体") === 0)) {
+      dockText.textContent = "智能体操作进行中…";
     }
-    if (dockEl && dockEl.style.display !== "flex") {
+    if (dockEl) {
       dockEl.style.display = "flex";
       w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
     }
-    if (!agentActive) parkCursor();
   }
 
   function resetTakeoverButton(btn, text, bg, border) {
@@ -6312,7 +6320,12 @@ var SCRIPT = `(function () {
     mount();
     agentActive = true;
     if (dockTitle) dockTitle.textContent = userTakeover ? "你已接管" : "正在控制";
-    setInteractionLock(dockFollow);
+    if (dockText && !userTakeover) dockText.textContent = "智能体操作进行中…";
+    if (dockEl && dockEl.style.display !== "flex") {
+      dockEl.style.display = "flex";
+      w.requestAnimationFrame(function () { dockEl.style.opacity = "1"; });
+    }
+    setInteractionLock(dockFollow && !userTakeover);
     if (!surfaceEl) return;
     surfaceEl.style.opacity = "1";
     if (surfaceBadge) {
@@ -6346,6 +6359,11 @@ var SCRIPT = `(function () {
           if (typeof data.controlTab === "boolean") controlPolicy.controlTab = data.controlTab;
           if (typeof data.controlExternal === "boolean") controlPolicy.controlExternal = data.controlExternal;
           if (typeof data.active === "boolean") controlPolicy.active = data.active;
+          if (!controlPolicy.active) {
+            // 回合已经结束：终止标记与接管态都归零，下一次对话仍能正常接管。
+            if (stoppedByUser) stoppedByUser = false;
+            if (userTakeover) userTakeover = false;
+          }
           if (data.viewers) {
             viewerCounts.tab = Number(data.viewers.tab || 0);
             viewerCounts.external = Number(data.viewers.external || 0);
@@ -6598,7 +6616,7 @@ var SCRIPT = `(function () {
 
   function apply(event) {
     if (!event || typeof event.tool !== "string") return;
-    if (!canControl()) return;
+    if (!canControl() || stoppedByUser) return;
     mount();
     markAgentActive();
     var text = label(event);
@@ -6623,6 +6641,8 @@ var SCRIPT = `(function () {
     }
 
     if (!dockFollow) { hud(text); return; }
+    // settle 后很快刷新策略：最后一个工具结束后 2.5 秒内就收起 dock/交互盾。
+    if (event.phase === "settle") w.setTimeout(refreshPolicy, 1200);
     var point = pointFor(event.nodeId);
     if (!point) {
       // 刚落地的节点可能不在当前视口：自动适应画布，让画面跟着操作记录变化。
@@ -7032,26 +7052,6 @@ var SCRIPT = `(function () {
    * 这里在页面右下角先放一个半透明指针，作为「通道已就绪」的可视信号；
    * 12 秒没有事件就淡出，不长期占屏。收到事件时 moveTo 会接管。
    */
-  function parkCursor() {
-    mount();
-    var x = Math.max(24, w.innerWidth - 120);
-    var y = Math.max(24, w.innerHeight - 160);
-    curX = x;
-    curY = y;
-    targetX = x;
-    targetY = y;
-    placed = true;
-    cursorEl.style.opacity = Date.now() < userActiveUntil ? "0" : "0.8";
-    cursorEl.style.transform = "translate3d(" + x + "px," + y + "px,0)";
-    hudEl.style.transform = "translate3d(" + (x + 18) + "px," + (y + 20) + "px,0)";
-    w.setTimeout(function () {
-      // 12 秒内已经有真实事件时不要收走：驻留光标只是「通道已就绪」的提示，
-      // 一旦智能体开始动作，是否显示由 moveTo 决定。
-      if (!placed || !cursorEl) return;
-      if (Date.now() - lastEventAt < 8000) return;
-      cursorEl.style.opacity = "0";
-    }, 12000);
-  }
 
   function connect() {
     if (!w.EventSource) {
@@ -7059,7 +7059,11 @@ var SCRIPT = `(function () {
       return;
     }
     refreshPolicy();
-    setInterval(refreshPolicy, 15000);
+    setInterval(refreshPolicy, 2000);
+    w.addEventListener("focus", refreshPolicy);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) refreshPolicy();
+    });
     var source = new w.EventSource("/__canvas/agent/events?surface=" + (embedded ? "tab" : "external"));
     var failures = 0;
     source.onopen = function () {
@@ -7192,7 +7196,6 @@ var SCRIPT = `(function () {
   }
 
   function boot() {
-    parkCursor();
     connect();
     scheduleCompact();
     // 面板被拖动改宽时也要重算；ResizeObserver 不存在就退回 resize。
@@ -8282,7 +8285,6 @@ function repairOperations(project) {
     return !Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0;
   });
   if (badPosition.length === 0 && badSize.length === 0) return [];
-  const byId = new Map(nodes.map((node) => [node.id, node]));
   const parents = /* @__PURE__ */ new Map();
   const children = /* @__PURE__ */ new Map();
   for (const conn of connections) {

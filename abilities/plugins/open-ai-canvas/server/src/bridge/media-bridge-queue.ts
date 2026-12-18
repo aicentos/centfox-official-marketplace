@@ -59,10 +59,6 @@ export function readMediaBlob(id: string): { mimeType: string; data: Buffer } | 
   return blob ? { mimeType: blob.mimeType, data: blob.data } : null;
 }
 
-export function deleteMediaBlob(id: string): void {
-  blobs.delete(id);
-}
-
 export function enqueueMediaJob(input: {
   kind: "image" | "video";
   prompt: string;

@@ -559,10 +559,10 @@ async function main() {
       check(
         "overlay 支持 policy 指令并显示待命 dock",
         overlayJs.includes('command.type === "policy"') &&
-          overlayJs.includes("已接管画布") &&
+          overlayJs.includes("deactivateAgent") &&
           overlayJs.includes("controlPolicy.active") &&
           overlayJs.includes("max-width:min(460px"),
-        "policy+dock",
+        "policy+dock-cleanup",
       );
 
       const control = await fetch(`${shim.base}/__canvas/agent/control`, {

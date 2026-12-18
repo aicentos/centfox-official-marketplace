@@ -236,7 +236,7 @@ export function activitySummary(sinceMs = 10 * 60 * 1000): ActivitySummary {
  * 只看本地事件会让新页面显示「已接管画布 · 等待智能体操作」且不锁交互，用户还能自己点。
  * 所以由 shim 记录未结算的 start 与最近活动时间，页面加载/轮询时读它。
  */
-export function agentIsActive(recentMs = 60_000): boolean {
+export function agentIsActive(recentMs = 2500): boolean {
   return activeCalls > 0 || (lastActivityAt > 0 && Date.now() - lastActivityAt < recentMs);
 }
 

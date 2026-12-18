@@ -19,7 +19,6 @@ import { sendJson } from "../http/service-routes.ts";
 import { pinChannelOrigin } from "./bridge-channel-pin.ts";
 import {
   completeMediaJob,
-  deleteMediaBlob,
   enqueueMediaJob,
   readMediaBlob,
   storeMediaBlob,

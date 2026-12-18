@@ -3,7 +3,6 @@ import { Button } from "@astravia-org/ui";
 import { type JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
-import { featureLabel } from "../../../shared/formatters/feature-label.ts";
 import { MetricPill, SectionHeading, SettingRow } from "../../../shared/components/setting-section.tsx";
 
 /**

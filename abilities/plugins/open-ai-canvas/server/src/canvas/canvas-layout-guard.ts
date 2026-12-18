@@ -33,7 +33,6 @@ function repairOperations(project: any): any[] {
   });
   if (badPosition.length === 0 && badSize.length === 0) return [];
 
-  const byId = new Map(nodes.map((node) => [node.id, node]));
   const parents = new Map<string, string[]>();
   const children = new Map<string, string[]>();
   for (const conn of connections) {
