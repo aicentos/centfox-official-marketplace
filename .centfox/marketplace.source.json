@@ -2451,6 +2451,73 @@
           }
         }
       }
+    },
+    {
+      "type": "plugin",
+      "slug": "viral-topic-distill",
+      "name": "爆款选题工作台",
+      "description": "搜集 YouTube、TikTok、Reddit、X、小红书、抖音的爆款，生成带数据依据的选题、AI 洞察与封面；粘贴任意爆款链接即可生成可编辑图文与视频复刻方案，并复用宿主已配置的国内外模型，无需插件 Key。",
+      "version": "0.2.22",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Aicentos Community",
+      "category": "Content Creation",
+      "categoryI18n": {
+        "zh": "内容创作",
+        "en": "Content Creation"
+      },
+      "tags": [
+        "爆款",
+        "选题",
+        "复刻",
+        "短视频",
+        "图文",
+        "YouTube",
+        "TikTok",
+        "小红书",
+        "抖音",
+        "viral",
+        "topics",
+        "remake"
+      ],
+      "source": {
+        "path": "abilities/plugins/viral-topic-distill"
+      },
+      "minAppVersion": "0.1.0",
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "爆款选题工作台",
+            "description": "搜集各平台爆款，一键出带数据依据的选题、AI 洞察与封面；粘贴任意爆款链接即可拆解并生成可编辑图文和视频复刻方案。全部 AI 生成复用宿主已配置的国内外模型，不需要额外 Key。",
+            "tags": [
+              "爆款",
+              "选题",
+              "复刻",
+              "图文",
+              "视频",
+              "YouTube",
+              "TikTok",
+              "小红书",
+              "抖音"
+            ]
+          },
+          "en": {
+            "name": "Viral Topic Workbench",
+            "description": "Collect viral posts across YouTube, TikTok, Reddit, X, Xiaohongshu and Douyin, generate evidence-based topics, AI insights and covers, and turn any viral link into an editable image post or video remake plan using host-configured models with no plugin API key.",
+            "tags": [
+              "viral",
+              "topics",
+              "remake",
+              "image-post",
+              "video",
+              "YouTube",
+              "TikTok",
+              "Xiaohongshu",
+              "Douyin"
+            ]
+          }
+        }
+      }
     }
   ],
   "version": "0.4.88"

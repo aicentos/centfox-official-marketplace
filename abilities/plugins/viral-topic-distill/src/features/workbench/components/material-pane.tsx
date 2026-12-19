@@ -1,0 +1,330 @@
+import { useState, type ReactElement } from "react";
+import type { SourceKey, VideoItem, RedditItem } from "../../../domain/types";
+import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import { PLATFORM_META, metricOf } from "../../../domain/remake-text";
+import { fmt, mmss } from "../../../domain/format";
+import { channelInsights, groupComments } from "../../../domain/insights";
+import { Button } from "../../../shared/components/button";
+import { ChannelScatter } from "./channel-scatter";
+import { PlatformIcon } from "../../../shared/components/platform-icon";
+import { Icon } from "../../../shared/components/icons";
+import { SmartImage } from "../../../shared/components/smart-image";
+import placeholderCover from "../../../assets/placeholder-cover.svg";
+import { coverFor } from "../../../assets/covers";
+
+interface CardItem {
+  title: string;
+  sub?: string;
+  metric: number;
+  metricLabel: string;
+  url?: string;
+  thumb?: string;
+  dur?: number | null;
+  open?: string;
+  chips?: string[];
+}
+
+export function MaterialPane({
+  store,
+  state,
+  source,
+  setSource,
+  evidence,
+  onBackToTopics,
+  onRemake,
+}: {
+  store: WorkbenchStore;
+  state: WorkbenchState;
+  source: SourceKey;
+  setSource: (source: SourceKey) => void;
+  evidence: { i: number; k: SourceKey; why: string } | null;
+  onBackToTopics: () => void;
+  onRemake: (url: string) => void;
+}): ReactElement {
+  const [view, setView] = useState<"card" | "list">("card");
+  const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState("");
+  const chInsights = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
+  const commentGroups = state.data.cm.length ? groupComments(state.data.cm) : [];
+  const keys = (Object.keys(PLATFORM_META) as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
+  const active = keys.includes(source) ? source : keys[0] ?? "yt";
+  const meta = PLATFORM_META[active];
+  const raw = (state.data[active] ?? []) as Array<VideoItem | RedditItem>;
+  const items: CardItem[] = raw.map((item) => {
+    if (active === "rd") {
+      const r = item as RedditItem;
+      return { title: r.title, sub: `r/${r.sub} · ${fmt(r.comments ?? 0)} 评论`, metric: r.likes, metricLabel: "赞", url: r.url };
+    }
+    if (active === "cm") {
+      const c = item as unknown as { title: string; likes: number; from: string };
+      return { title: c.title, sub: `来自：${c.from}`, metric: c.likes, metricLabel: "赞" };
+    }
+    const v = item as VideoItem;
+    const chips: string[] = [];
+    if (active === "xhs" || active === "dy") {
+      chips.push(`赞 ${fmt(v.likes ?? 0)}`);
+      chips.push(`藏 ${fmt(v.collects ?? 0)}`);
+      chips.push(`评 ${fmt(v.comments ?? 0)}`);
+    }
+    if (active === "wx") {
+      chips.push("视频号 / 微信公开索引");
+      if (v.open) chips.push(v.open.slice(0, 42));
+    }
+    return {
+      title: v.title,
+      sub: [v.ch ? `@${String(v.ch).replace(/^@/, "")}` : "", v.date ?? ""].filter(Boolean).join(" · "),
+      metric: metricOf(active, v as unknown as Record<string, unknown>),
+      metricLabel: meta?.metric ?? "播放",
+      url: v.url,
+      thumb: v.thumb,
+      dur: v.dur,
+      open: v.open,
+      chips,
+    };
+  });
+  const sorted = view === "list" && !["rd", "x", "cm"].includes(active) ? items : items;
+  const q = query.trim().toLowerCase();
+  const filtered = q ? sorted.filter((x) => `${x.title} ${x.sub ?? ""} ${x.open ?? ""}`.toLowerCase().includes(q)) : sorted;
+  const shown = expanded ? filtered : filtered.slice(0, 12);
+  const max = Math.max(...shown.map((x) => x.metric), 1);
+  const isListOnly = ["rd", "x", "cm"].includes(active);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {evidence ? (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#163ff]/25 bg-[#eef1ff] px-3.5 py-2.5 text-[12.5px] text-foreground/85 dark:bg-[#161d45]">
+          <span className="rounded bg-[#1638ff] px-2 py-0.5 text-[10.5px] font-bold text-white">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
+          <span className="min-w-0 flex-1">{evidence.why}</span>
+          <Button variant="secondary" onClick={onBackToTopics}>← 回到选题</Button>
+        </div>
+      ) : null}
+
+      {state.data.ch.length || state.data.cm.length || state.data.rd.length || state.insights.length || state.error ? (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-[15px] font-semibold">赛道洞察</h2>
+            <span className="text-[11.5px] text-muted-foreground">用宿主文本模型把素材总结成可执行洞察</span>
+            <span className="ml-auto" />
+            <Button variant="primary" icon="spark" busy={state.insightsBusy} onClick={() => void store.generateInsights()}>
+              {state.insights.length ? "重新生成洞察" : "生成 AI 洞察"}
+            </Button>
+          </div>
+          {state.insightsError ? <div className="mb-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.insightsError}</div> : null}
+          {state.insights.length ? (
+            <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
+              {state.insights.map((item, i) => (
+                <div key={i} className="rounded-xl border border-[#1638ff]/20 bg-[#eef1ff]/70 p-3 dark:bg-[#161d45]/70">
+                  <div className="text-[12.5px] font-bold leading-snug"><span className="mr-1.5 font-mono text-[#1638ff]">{String(i + 1).padStart(2, "0")}</span>{item.h}</div>
+                  <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{item.p}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">
+              {state.data.ch.length ? `已识别对标频道 ${chInsights?.name}：短视频 ${chInsights?.shortCount} 条、长视频 ${chInsights?.longCount} 条，可生成频道蒸馏与评论区需求洞察。` : "搜集素材后点「生成 AI 洞察」，会结合频道、热评和 Reddit 给出带数据的结论。"}
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {active === "ch" && chInsights ? (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-[15px] font-semibold">频道蒸馏 · {chInsights.name}</h2>
+            <span className="text-[11.5px] text-muted-foreground">{chInsights.count} 条视频 · 按 7 分钟分界看长短视频播放中位数</span>
+          </div>
+          <div className="mb-3 grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-muted/40 p-3">
+              <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.shortMedian)}</b>
+              <span className="mt-1 block text-[11.5px] text-muted-foreground">7 分钟以内 {chInsights.shortCount} 条 · 播放中位数</span>
+            </div>
+            <div className="rounded-xl bg-muted/40 p-3">
+              <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.longMedian)}</b>
+              <span className="mt-1 block text-[11.5px] text-muted-foreground">更长的 {chInsights.longCount} 条 · 播放中位数</span>
+            </div>
+          </div>
+          {chInsights.topKeywords.length ? (
+            <div className="mb-3">
+              <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">标题高频词</div>
+              <div className="flex flex-wrap gap-1.5">
+                {chInsights.topKeywords.map((k) => (
+                  <span key={k.word} className="rounded-full bg-muted px-2 py-0.5 text-[11.5px]">{k.word} <b className="font-mono text-muted-foreground">{k.count}</b></span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <div className="mb-3">
+            <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">时长 × 播放量散点</div>
+            <ChannelScatter items={state.data.ch} />
+          </div>
+          {chInsights.openingSamples.length ? (
+            <div>
+              <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">开头字幕 / 文案样本</div>
+              <div className="flex flex-col gap-1.5">
+                {chInsights.openingSamples.slice(0, 3).map((sample, i) => (
+                  <p key={i} className="m-0 border-l-2 border-[#1638ff]/50 pl-2 text-[12px] leading-relaxed text-foreground/80">{sample}</p>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {active === "cm" && commentGroups.length ? (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-[15px] font-semibold">评论区需求归类</h2>
+            <span className="text-[11.5px] text-muted-foreground">按提问 / 抱怨 / 求推荐 / 想要更多归类，带点赞与原话</span>
+          </div>
+          <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
+            {commentGroups.map((g) => (
+              <div key={g.key} className="rounded-xl border border-border bg-muted/25 p-3">
+                <div className="mb-1.5 flex items-center gap-2 text-[12.5px] font-bold">
+                  <span>{g.label}</span>
+                  <span className="rounded-full bg-card px-2 py-0.5 text-[10.5px] text-muted-foreground">{g.count} 条 · {fmt(g.likes)} 赞</span>
+                </div>
+                {g.quotes.map((q, i) => (
+                  <p key={i} className="m-0 mt-1 border-l-2 border-border pl-2 text-[11.5px] leading-relaxed text-muted-foreground">“{q.text}” · {q.likes} 赞</p>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {keys.length ? (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(100px,1fr))] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+          {keys.map((k) => {
+            const m = PLATFORM_META[k];
+            const list = state.data[k] as unknown as Array<Record<string, unknown>>;
+            const top = Math.max(...list.map((x) => metricOf(k, x)), 1);
+            const on = k === active;
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => { setSource(k); setExpanded(false); }}
+                className={`border-l border-border px-3 py-2.5 text-left first:border-l-0 ${on ? "bg-[#eef1ff] shadow-[inset_0_-3px_0_#1638ff] dark:bg-[#161d45]" : "hover:bg-muted/50"}`}
+              >
+                <span className="flex items-center gap-1.5 text-[11.5px] font-bold">
+                  <PlatformIcon source={k} size={16} />
+                  <span className="truncate">{m?.label ?? k}</span>
+                  <span className="ml-auto font-mono text-[10.5px] font-medium text-muted-foreground">{list.length}</span>
+                </span>
+                <span className="mt-1 block font-mono text-[16px] leading-none font-extrabold">{fmt(top)}</span>
+                <span className="mt-0.5 block text-[10.5px] text-muted-foreground">最高{m?.metric}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-dashed border-border bg-muted/30 px-4 py-8 text-center text-[12.5px] text-muted-foreground">还没有素材数据</div>
+      )}
+
+      {keys.length ? (
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-[15px] font-semibold">{meta?.label ?? active} 爆款</h2>
+            <span className="text-[11.5px] text-muted-foreground">
+              {active === "tt" ? "按播放量排序，带开头字幕的会显示前几句" : active === "dy" ? "按点赞排序（抖音不返回播放量）· 绿色：收藏比点赞多 · 橙色：评论比点赞多" : active === "rd" ? "按点赞排序" : active === "x" ? "按浏览量排序" : active === "wx" ? "来自 Bing 公开索引，点击卡片可打开原链接；也可在复刻页粘贴视频号链接解析" : active === "cm" ? "热门视频下点赞最高的评论" : "按" + (meta?.metric ?? "数据") + "排序"}
+            </span>
+            <span className="ml-auto flex items-center gap-2">
+              <input
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); setExpanded(false); }}
+                placeholder="筛选当前平台标题…"
+                aria-label="筛选当前平台素材"
+                className="h-7 w-40 rounded-lg border border-border bg-muted/40 px-2 text-[12px] outline-none focus:border-[#1638ff]"
+              />
+              <span className="text-[11px] text-muted-foreground">{filtered.length} / {sorted.length}</span>
+            </span>
+            {!isListOnly ? (
+              <span className="inline-flex overflow-hidden rounded-lg border border-border">
+                {(["card", "list"] as const).map((v) => (
+                  <button key={v} type="button" onClick={() => setView(v)} className={`h-7 px-2.5 text-[12px] font-semibold ${view === v ? "bg-foreground text-background" : "bg-card text-muted-foreground"}`}>
+                    {v === "card" ? "卡片" : "列表"}
+                  </button>
+                ))}
+              </span>
+            ) : null}
+          </div>
+
+          {shown.length === 0 ? (
+            <p className="m-0 rounded-xl border border-dashed border-border px-3 py-8 text-center text-[12px] text-muted-foreground">没有匹配「{query}」的素材，换个关键词或清空筛选。</p>
+          ) : isListOnly || view === "list" ? (
+            <div className="flex flex-col">
+              {shown.map((item, i) => (
+                <div key={`${item.title}-${i}`} className="grid grid-cols-[28px_minmax(0,1fr)_74px] items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted/40">
+                  <span className="text-center font-mono text-[12px] text-muted-foreground">{i + 1}</span>
+                  <div className="min-w-0">
+                    <div className="line-clamp-2 text-[12.5px] leading-snug">
+                      {item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:underline">{item.title}</a> : item.title}
+                    </div>
+                    {item.sub ? <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.sub}</div> : null}
+                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted">
+                      <i className="block h-full rounded-full" style={{ width: `${Math.max(2, (item.metric / max) * 100)}%`, background: meta?.color }} />
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <b className="block font-mono text-[13.5px]">{fmt(item.metric)}</b>
+                    <span className="text-[10.5px] text-muted-foreground">{item.metricLabel}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={`grid gap-3 ${active === "tt" || active === "xhs" || active === "dy" || active === "wx" ? "grid-cols-[repeat(auto-fill,minmax(170px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]"}`}>
+              {shown.map((item, i) => (
+                <div key={`${item.title}-${i}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
+                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="relative block aspect-video overflow-hidden bg-gradient-to-br from-[#1b2350] to-[#0d0f13]">
+                    <span className="absolute inset-0 flex flex-col justify-end gap-1 bg-gradient-to-t from-black/70 via-black/10 to-transparent p-3 text-[12px] font-bold text-white">
+                      <small className="text-[10px] font-semibold opacity-70">{meta?.label}</small>
+                      <span className="line-clamp-3">{item.title.slice(0, 70)}</span>
+                    </span>
+                    <SmartImage
+                      store={store}
+                      src={item.thumb || coverFor(item.title, active)}
+                      fallbackSrc={coverFor(item.title, active)}
+                      alt={item.title}
+                      loading="lazy"
+                      className="absolute inset-0 size-full object-cover"
+                    />
+                    <span className="absolute top-2 left-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[11px] font-bold text-white">{i + 1}</span>
+                    {item.dur ? <span className="absolute right-2 bottom-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[10.5px] text-white">{mmss(item.dur)}</span> : null}
+                  </a>
+                  <div className="flex flex-1 flex-col gap-1.5 p-2.5">
+                    <div className="line-clamp-2 text-[12.5px] leading-snug font-semibold">{item.title}</div>
+                    {item.open ? <div className="line-clamp-3 border-l-2 border-border pl-2 text-[11.5px] text-muted-foreground">{item.open}</div> : null}
+                    {item.chips?.length ? (
+                      <div className="flex flex-wrap gap-1">
+                        {item.chips.map((chip) => <span key={chip} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">{chip}</span>)}
+                      </div>
+                    ) : null}
+                    <div className="mt-auto flex items-baseline gap-1 text-[11.5px] text-muted-foreground">
+                      <b className="font-mono text-[14px] font-extrabold text-foreground">{fmt(item.metric)}</b>
+                      {item.metricLabel}
+                      <span className="ml-auto truncate">{item.sub}</span>
+                    </div>
+                    {item.url && /^https?:\/\//i.test(item.url) ? (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <Button variant="soft" icon="copy" onClick={() => onRemake(item.url!)}>复刻同款</Button>
+                        <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-border bg-card px-2 text-[12px] font-bold whitespace-nowrap hover:bg-muted/70">打开原帖</a>
+                      </div>
+                    ) : null}
+                    <Button size="sm" variant="ghost" icon="copy" onClick={() => void store.copyText(`${item.title}\n${item.url ?? ""}`)}>复制标题与链接</Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {sorted.length > 12 ? (
+            <div className="mt-4 flex justify-center">
+              <Button onClick={() => setExpanded((v) => !v)}>{expanded ? "收起" : `展开全部 ${sorted.length} 条`}</Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

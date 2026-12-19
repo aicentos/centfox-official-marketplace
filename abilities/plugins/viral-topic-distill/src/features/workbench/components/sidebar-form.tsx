@@ -1,0 +1,113 @@
+import type { ReactElement } from "react";
+import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import { list } from "../../../domain/format";
+import { Button } from "../../../shared/components/button";
+import { Field, SelectInput, Switch, TextInput } from "../../../shared/components/field";
+import { PlatformIcon } from "../../../shared/components/platform-icon";
+
+export function SidebarForm({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement {
+  const form = state.settings.form;
+  const kw = list(form.keywords).length;
+  const freeJobs = kw * 2 + (form.channel.trim() ? 1 : 0) + list(form.reddit).length + (form.deep ? (kw || form.channel.trim() ? 3 + 3 : 0) : 0);
+  const paidJobs = list(form.xAccounts).length + list(form.xhsKeywords).length + list(form.douyinKeywords).length + list(form.wechatKeywords).length;
+  const collecting = state.busy === "collect";
+  const topicBusy = state.busy === "topics";
+  const hasData = Object.values(state.data).some((v) => Array.isArray(v) && v.length > 0);
+
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+        <section className="min-w-0 space-y-2.5">
+          <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+            <span>搜什么</span>
+            <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
+          </div>
+          <Field label="我的定位（出选题时参考）">
+            <TextInput value={state.settings.me} onChange={(e) => void store.updateSettings({ me: e.target.value })} placeholder="例：我做 AI 视频教程，发 X 和小红书" />
+          </Field>
+          <Field label={<span className="inline-flex items-center gap-1.5">赛道关键词 · <PlatformIcon source="yt" size={14} /> YouTube 和 <PlatformIcon source="tt" size={14} /> TikTok 都搜</span>}>
+            <TextInput value={form.keywords} onChange={(e) => void store.updateForm({ keywords: e.target.value })} placeholder="AI video, AI tools" />
+          </Field>
+          <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))]">
+            <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="yt" size={14} /> YouTube 对标频道</span>}>
+              <TextInput value={form.channel} onChange={(e) => void store.updateForm({ channel: e.target.value })} placeholder="@TheoreticallyMedia" />
+            </Field>
+            <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="rd" size={14} /> Reddit 社区</span>}>
+              <TextInput value={form.reddit} onChange={(e) => void store.updateForm({ reddit: e.target.value })} placeholder="aivideo" />
+            </Field>
+          </div>
+          <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))]">
+            <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="tt" size={14} /> TikTok 时间</span>}>
+              <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
+                <option value="this-week">近一周</option>
+                <option value="this-month">近一个月</option>
+                <option value="">不限</option>
+              </SelectInput>
+            </Field>
+            <div className="flex items-center gap-2 pb-2 text-[12.5px]">
+              <Switch checked={form.deep} onChange={(next) => void store.updateForm({ deep: next })} label="读开头字幕和热评" />
+              <span>读开头字幕和热评</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="min-w-0 space-y-2.5 border-t border-border pt-4">
+          <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+            <span>更多平台对标</span>
+            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 + B 站 / 视频号索引</span>
+          </div>
+          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="x" size={14} /> X 账号</span>}>
+            <TextInput value={form.xAccounts} onChange={(e) => void store.updateForm({ xAccounts: e.target.value })} placeholder="op7418, dotey" />
+          </Field>
+          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="xhs" size={14} /> 小红书关键词</span>}>
+            <TextInput value={form.xhsKeywords} onChange={(e) => void store.updateForm({ xhsKeywords: e.target.value })} placeholder="AI视频教程" />
+          </Field>
+          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="dy" size={14} /> 抖音关键词</span>}>
+            <TextInput value={form.douyinKeywords} onChange={(e) => void store.updateForm({ douyinKeywords: e.target.value })} placeholder="AI视频教程" />
+          </Field>
+          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="wx" size={14} /> 微信视频号关键词</span>}>
+            <TextInput value={form.wechatKeywords} onChange={(e) => void store.updateForm({ wechatKeywords: e.target.value })} placeholder="AI视频教程（Bing 公开索引，也可直接粘贴视频号链接解析）" />
+          </Field>
+          <div className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/25 px-2 py-1.5 text-[11px] text-muted-foreground">
+            <PlatformIcon source="bili" size={16} />
+            <span>B 站搜索自动跟随「赛道关键词」，作为公开网页兜底数据源</span>
+          </div>
+        </section>
+      </div>
+
+      <div className="min-w-0 shrink-0 border-t border-border bg-card px-4 py-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+          <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
+          <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
+        </div>
+        <div className="grid min-w-0 grid-cols-2 gap-2">
+          <Button variant="primary" size="md" busy={collecting} onClick={() => void store.collect()}>
+            {collecting ? "收集中…" : "开始搜集"}
+          </Button>
+          <Button size="md" busy={topicBusy} disabled={!hasData || topicBusy} onClick={() => void store.generateTopics()}>
+            {topicBusy ? "出选题中…" : "出选题"}
+          </Button>
+        </div>
+        {state.error ? <p className="m-0 mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
+        <div className="mt-2 grid grid-cols-2 gap-2 text-[11.5px]">
+          <label className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2 font-bold text-muted-foreground hover:bg-muted/70">
+            导入素材 JSON
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                void file.text().then((text) => store.importRunData(text, file.name.replace(/\.json$/i, "")));
+              }}
+            />
+          </label>
+          <Button size="sm" variant="secondary" icon="spark" onClick={() => store.loadDemo()}>看示例数据</Button>
+        </div>
+        <p className="m-0 mt-2 text-center text-[11px] text-muted-foreground">数据来自可公开访问的网页；公开页被风控时可导入素材 JSON 或先用示例体验；AI 生成使用宿主已配置的国内 / 国外模型</p>
+      </div>
+    </div>
+  );
+}
