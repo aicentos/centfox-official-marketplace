@@ -105,7 +105,7 @@ export function ViralWorkbench({
 
   const sidebar = (
     <aside
-      className={`flex min-w-0 flex-col bg-card ${wide ? "border-r border-border/50" : ""}`}
+      className="flex min-w-0 flex-col"
       style={{ width: "100%", minHeight: 0 }}
     >
       {!wide ? (
@@ -127,24 +127,24 @@ export function ViralWorkbench({
   return (
     <div
       ref={rootRef}
-      className="vt-root relative flex min-w-0 flex-col bg-background text-foreground"
+      className="vt-root vt-workbench relative flex min-w-0 flex-col"
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}
     >
       <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} />
 
       <div
-        className="min-w-0"
+        className="vt-workbench-body min-w-0"
         style={
           wide
-            ? { display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
-            : { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
+            ? { display: "grid", gridTemplateColumns: "252px minmax(0, 1fr)", flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
+            : { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 12, paddingLeft: 8 }
         }
       >
         {wide ? sidebar : null}
         <div
           ref={scrollRef}
-          className="min-w-0"
-          style={{ width: "100%", minHeight: 0, overflowY: "auto", overflowX: "hidden" }}
+          className="vt-sheet min-w-0"
+          style={{ width: "100%", minHeight: 0, overflowY: "auto", overflowX: "hidden", ...(wide ? {} : { flex: "1 1 auto" }) }}
         >
           {!wide ? sidebar : null}
           {showIntro ? (
@@ -152,7 +152,7 @@ export function ViralWorkbench({
               <IntroHero store={store} state={state} />
             </div>
           ) : (
-            <div className="w-full min-w-0 max-w-none px-5 py-4">
+            <div className="w-full min-w-0 max-w-none px-6 py-5">
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
                   <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">

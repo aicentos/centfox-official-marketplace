@@ -15,7 +15,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
   const hasData = Object.values(state.data).some((v) => Array.isArray(v) && v.length > 0);
 
   return (
-    <div className="flex min-h-0 flex-col">
+    <div className="vt-rail-card flex h-full min-h-0 flex-col">
       <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
         <section className="min-w-0 space-y-2.5">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
@@ -75,7 +75,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         </section>
       </div>
 
-      <div className="min-w-0 shrink-0 bg-card px-4 py-3">
+      <div className="vt-rail-foot min-w-0 shrink-0 px-4 py-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
           <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
           <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>

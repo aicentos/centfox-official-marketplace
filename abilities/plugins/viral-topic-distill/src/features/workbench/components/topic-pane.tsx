@@ -195,15 +195,15 @@ function TopicRow({
           role="dialog"
           aria-modal="true"
           aria-label="封面预览"
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 p-4"
           onClick={() => setPreviewCover(null)}
         >
-          <div className="relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-2xl border border-white/15 bg-black/55 p-3 shadow-2xl backdrop-blur-xl" onClick={(event) => event.stopPropagation()}>
+          <div className="relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-2xl border border-white/15 bg-black/55 p-3 shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <button
               type="button"
               aria-label="关闭封面预览"
               onClick={() => setPreviewCover(null)}
-              className="absolute top-2.5 right-2.5 z-10 flex size-8 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/80"
+              className="absolute top-2.5 right-2.5 z-10 flex size-8 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white transition-colors hover:bg-black/80"
             >
               <Icon name="close" className="size-4" />
             </button>

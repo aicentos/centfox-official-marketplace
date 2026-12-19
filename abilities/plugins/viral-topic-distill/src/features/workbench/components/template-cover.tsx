@@ -29,7 +29,7 @@ export function TemplateCover({ template, store }: { template: TemplateEntry; st
       <SmartImage store={store} src={preview || fallback} fallbackSrc={fallback} alt={template.name} loading="lazy" className="absolute inset-0 size-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/10" />
       {mock ? (
-        <div className="absolute inset-4 flex flex-col justify-center gap-2 rounded-xl border border-white/20 bg-black/45 p-3 shadow-lg backdrop-blur-sm">
+        <div className="absolute inset-4 flex flex-col justify-center gap-2 rounded-xl border border-white/20 bg-black/45 p-3 shadow-lg">
           <div className="flex items-center gap-1.5">
             <i className="size-2.5 rounded-full" style={{ background: mock.accent }} />
             <span className="text-[9px] font-bold tracking-wide text-white/70 uppercase">{template.nameEn || template.id}</span>
@@ -45,7 +45,7 @@ export function TemplateCover({ template, store }: { template: TemplateEntry; st
       ) : null}
       <div className="absolute inset-x-0 bottom-0 p-3 text-white">
         <div className="mb-1 flex items-center gap-1.5">
-          <span className="rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold backdrop-blur">{label}</span>
+          <span className="rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold">{label}</span>
           {template.categories?.slice(0, 2).map((c) => <span key={c} className="rounded-full bg-black/40 px-2 py-0.5 text-[9px]">{c}</span>)}
         </div>
         <div className="line-clamp-2 text-[13.5px] leading-snug font-extrabold drop-shadow">{template.name}</div>

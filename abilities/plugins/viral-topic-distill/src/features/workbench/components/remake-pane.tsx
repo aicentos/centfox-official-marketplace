@@ -31,7 +31,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
             <SmartImage store={store} src={cover} fallbackSrc={fallbackCover} alt="原帖封面" className="max-h-[26rem] w-full object-contain" />
           )}
           {!post.images.length && !post.videoUrl ? (
-            <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur">原站未提供封面 · 已使用默认封面</span>
+            <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[10.5px] font-semibold text-white">原站未提供封面 · 已使用默认封面</span>
           ) : null}
         </div>
         {post.images.length > 1 ? (

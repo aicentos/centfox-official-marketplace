@@ -136,7 +136,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
             </span>
           </button>
           {open ? (
-            <div role="menu" className="absolute bottom-full left-0 z-[70] mb-1.5 flex min-w-[132px] flex-col gap-0.5 rounded-xl border border-border bg-card p-1 shadow-2xl backdrop-blur-xl">
+            <div role="menu" className="absolute bottom-full left-0 z-[70] mb-1.5 flex min-w-[132px] flex-col gap-0.5 rounded-xl border border-border bg-card p-1 shadow-2xl">
               {hidden.map((action) => (
                 <button
                   key={action.key}

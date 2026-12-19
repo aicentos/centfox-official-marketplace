@@ -5,21 +5,75 @@
 
 @custom-variant dark (&:is([data-mode="dark"] *));
 
-/* 选题工作台自己的品牌强调色（viral-topic-distill 官方蓝）。 */
+/* ==========================================================================
+   爆款选题工作台：参考 mahua-writing-team 的纸面布局与卡片设计
+   - 不使用任何毛玻璃 / backdrop-filter
+   - 五级纸面明度（canvas → inset → surface → raised → well）全部从宿主 token 派生
+   - 卡片：无边框 + 小圆角 + 1px 抬起投影；内容靠底色与间距区分，不靠硬分割线
+   - 根容器与插件面板四角不设置圆角
+   ========================================================================== */
 :root {
   --vt-blue: #1638ff;
   --vt-green: #08784a;
   --vt-amber: #a35b00;
 }
 
-/* 字体与字重：对齐 viral-topic-distill 的 Inter / 系统中文字体与 700–800 粗体层级。 */
 .vt-root {
+  --vt-canvas: light-dark(
+    color-mix(in oklab, var(--card, #fafafa) 94%, var(--foreground, #000)),
+    var(--background, #14161e)
+  );
+  --vt-surface: var(--card, #fafafa);
+  --vt-raised: light-dark(
+    var(--background, #ffffff),
+    color-mix(in oklab, var(--card, #1a1c24) 88%, var(--foreground, #dce0ea))
+  );
+  --vt-inset: light-dark(
+    color-mix(in oklab, var(--card, #fafafa) 93%, var(--foreground, #000)),
+    color-mix(in oklab, var(--card, #1a1c24) 84%, var(--background, #14161e))
+  );
+  --vt-well: light-dark(
+    color-mix(in oklab, var(--card, #fafafa) 96%, var(--foreground, #000)),
+    color-mix(in oklab, var(--card, #1a1c24) 96%, var(--background, #14161e))
+  );
+  --vt-wash: color-mix(in oklab, var(--foreground, #000) 5%, transparent);
+  --vt-wash-strong: color-mix(in oklab, var(--foreground, #000) 9%, transparent);
+
+  --vt-ink: var(--foreground, #000);
+  --vt-ink-soft: color-mix(in oklab, var(--foreground, #000) 78%, var(--card, #fafafa));
+  --vt-ink-faint: light-dark(
+    color-mix(in oklab, var(--foreground, #000) 42%, var(--card, #fafafa)),
+    var(--muted-foreground, #8a90a0)
+  );
+  --vt-line-soft: color-mix(in oklab, var(--border, #e6e6e6) 55%, var(--card, #fafafa));
+  --vt-line: var(--border, #e6e6e6);
+  --vt-line-strong: color-mix(in oklab, var(--border, #e6e6e6) 70%, var(--foreground, #000));
+
+  --vt-accent: light-dark(#2544f5, #8fa2ff);
+  --vt-accent-strong: light-dark(#1638ff, #3f5dff);
+  --vt-accent-soft: color-mix(in oklab, var(--vt-accent) 14%, var(--card, #fafafa));
+  --vt-accent-ink: light-dark(
+    color-mix(in oklab, var(--vt-accent) 86%, var(--foreground, #000)),
+    color-mix(in oklab, var(--vt-accent) 72%, var(--foreground, #dce0ea))
+  );
+
+  --vt-radius-tile: 6px;
+  --vt-radius-control: 9px;
+  --vt-radius-panel: 12px;
+  --vt-radius-sheet: 14px;
+
+  --vt-shadow-raise: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4));
+  --vt-shadow-pop: 0 10px 28px -12px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
+  --vt-shadow-sheet: 0 24px 60px -28px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.6));
+
   font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   font-size: 14px;
   line-height: 1.55;
   font-synthesis-weight: auto;
   overflow-wrap: break-word;
   word-break: normal;
+  color: var(--vt-ink);
+  background-color: var(--vt-canvas);
 }
 .vt-root img,
 .vt-root video {
@@ -51,13 +105,13 @@
 }
 .vt-root button {
   font-family: inherit;
+  cursor: pointer;
 }
 .vt-root input,
 .vt-root select,
 .vt-root textarea {
   font-family: inherit;
 }
-
 .vt-root .font-semibold {
   font-weight: 700;
 }
@@ -65,13 +119,89 @@
   font-weight: 500;
 }
 
+/* 布局：报头 + 左侧窄栏 + 一张圆角纸面（参考 mahua StudioShell） */
+.vt-root.vt-workbench {
+  display: flex;
+  flex-direction: column;
+  background: var(--vt-canvas);
+}
+.vt-root .vt-masthead {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  background: transparent;
+}
+.vt-root .vt-masthead-brand {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+}
+.vt-root .vt-masthead-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.vt-root .vt-masthead-sub {
+  font-size: 11px;
+  color: var(--vt-ink-faint);
+  white-space: nowrap;
+}
+.vt-root .vt-masthead-actions {
+  margin-left: auto;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+.vt-root .vt-masthead-actions button:not(.vt-pill) {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--vt-ink-soft);
+  border-radius: var(--vt-radius-control) !important;
+}
+.vt-root .vt-masthead-actions button:not(.vt-pill):hover:not(:disabled) {
+  background: var(--vt-wash) !important;
+  color: var(--vt-ink);
+}
+.vt-root .vt-masthead-actions button[data-variant="primary"] {
+  background: var(--vt-accent-soft) !important;
+  color: var(--vt-accent-ink) !important;
+}
+.vt-root .vt-masthead-actions button[data-variant="primary"]:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
+}
+
+.vt-root .vt-rail-card {
+  background: var(--vt-raised) !important;
+  border-radius: var(--vt-radius-panel) !important;
+  box-shadow: var(--vt-shadow-raise) !important;
+  overflow: hidden;
+}
+.vt-root .vt-rail-card > .vt-rail-foot {
+  background: var(--vt-well) !important;
+  box-shadow: none !important;
+}
+.vt-root .vt-sheet {
+  background: var(--vt-surface);
+  border-radius: var(--vt-radius-sheet);
+  box-shadow: var(--vt-shadow-raise);
+  overflow: auto;
+}
+
 /* 滚动条、选中与焦点细节 */
 .vt-root * {
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, currentColor 22%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, currentColor 18%, transparent) transparent;
 }
 .vt-root ::selection {
-  background: color-mix(in srgb, #1638ff 28%, transparent);
+  background: color-mix(in srgb, var(--vt-accent) 26%, transparent);
 }
 .vt-root button,
 .vt-root a,
@@ -84,7 +214,7 @@
 .vt-root select:focus-visible,
 .vt-root textarea:focus-visible,
 .vt-root summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, #1638ff 65%, transparent);
+  outline: 1px solid var(--vt-line-strong);
   outline-offset: 1px;
 }
 .vt-root button:not(:disabled),
@@ -97,118 +227,40 @@
   height: 8px;
 }
 .vt-root ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, currentColor 22%, transparent);
+  background: color-mix(in srgb, currentColor 18%, transparent);
   border-radius: 999px;
 }
 .vt-root ::-webkit-scrollbar-track {
   background: transparent;
 }
 
-@keyframes vt-flow {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-@keyframes vt-pulse-dot {
-  0%, 100% { opacity: 0.35; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.15); }
-}
-.vt-flow-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(22, 56, 255, 0.35);
-  background:
-    linear-gradient(110deg, rgba(255,255,255,0.02) 20%, rgba(22,56,255,0.22) 45%, rgba(124,77,255,0.16) 55%, rgba(255,255,255,0.02) 80%);
-  background-size: 200% 100%;
-  animation: vt-flow 1.8s linear infinite;
-}
-.vt-flow-bar {
-  background: linear-gradient(90deg, #1638ff, #7c4dff, #ff2b83, #1638ff);
-  background-size: 200% 100%;
-  animation: vt-flow 1.4s linear infinite;
-}
-.vt-flow-dot {
-  animation: vt-pulse-dot 1.1s ease-in-out infinite;
-}
-
 /* ==========================================================================
-   顶部右侧导航按钮：Apple 风格毛玻璃（仅此区域使用毛玻璃，其余界面保持简洁卡片设计）
+   卡片：无边框 + 小圆角 + 1px 抬起投影；杜绝生硬分割线与硬边描边
    ========================================================================== */
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .vt-root .vt-glass-btn {
-    border-radius: 999px;
-    border-color: color-mix(in srgb, var(--foreground, #15171c) 13%, transparent);
-    background: color-mix(in srgb, var(--card, #ffffff) 58%, transparent);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    backdrop-filter: blur(24px) saturate(180%);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 30%, transparent), 0 6px 18px -10px rgba(0, 0, 0, 0.38);
-    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
-  }
-  .vt-root .vt-glass-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--card, #ffffff) 74%, transparent);
-    border-color: color-mix(in srgb, var(--foreground, #15171c) 20%, transparent);
-  }
-  .vt-root .vt-glass-btn:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-  .vt-root .vt-glass-btn[data-variant="primary"] {
-    color: #ffffff;
-    border-color: color-mix(in srgb, #ffffff 26%, transparent);
-    background: linear-gradient(180deg, color-mix(in srgb, #4f6bff 84%, transparent), color-mix(in srgb, #1638ff 86%, transparent));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 8px 22px -10px rgba(22, 56, 255, 0.55);
-  }
-  .vt-root .vt-glass-btn[data-variant="primary"]:hover:not(:disabled) {
-    background: linear-gradient(180deg, color-mix(in srgb, #5d77ff 88%, transparent), color-mix(in srgb, #2244ff 88%, transparent));
-  }
+.vt-root [class~="rounded-2xl"],
+.vt-root [class~="rounded-xl"] {
+  border-radius: var(--vt-radius-panel) !important;
 }
-
-/* 模版库操作胶囊（延续上一轮胶囊化需求） */
+.vt-root [class~="rounded-lg"] {
+  border-radius: var(--vt-radius-control) !important;
+}
 .vt-root .vt-pill {
   border-radius: 999px !important;
   padding-left: 14px;
   padding-right: 14px;
 }
-
-/* ==========================================================================
-   0.2.25 配色与卡片精修：无边框小圆角卡片、去除生硬分割线、克制高级配色
-   ========================================================================== */
-.vt-root {
-  --vt-accent: #2f55ff;
-  --vt-accent-soft: color-mix(in srgb, #2f55ff 12%, transparent);
-  --vt-line-soft: color-mix(in srgb, var(--foreground, #15171c) 7%, transparent);
-  --vt-card-shadow: 0 1px 0 color-mix(in srgb, #ffffff 4%, transparent) inset, 0 1px 2px rgba(0, 0, 0, 0.08), 0 10px 24px -20px rgba(0, 0, 0, 0.45);
-  background-color: var(--background);
-  background-image:
-    radial-gradient(1100px 420px at 88% -12%, color-mix(in srgb, #2f55ff 9%, transparent), transparent 70%),
-    radial-gradient(900px 420px at 8% 112%, color-mix(in srgb, #6d5cff 6%, transparent), transparent 72%);
-}
-
-/* 小圆角：仅作用于内容卡片/控件，不触碰 .vt-root 与宿主面板四角 */
-.vt-root [class~="rounded-2xl"],
-.vt-root [class~="rounded-xl"] {
-  border-radius: 12px !important;
-}
-.vt-root [class~="rounded-lg"] {
-  border-radius: 10px !important;
-}
-.vt-root .vt-pill,
-.vt-root .vt-glass-btn {
-  border-radius: 999px !important;
-}
-
-/* 无边框圆角卡片：去掉生硬描边，以微弱底色差和轻阴影分层 */
-.vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea) {
+.vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea):not(label) {
+  background: var(--vt-raised) !important;
   border-color: transparent !important;
-  box-shadow: var(--vt-card-shadow);
+  box-shadow: var(--vt-shadow-raise);
 }
-.vt-root [class~="bg-card"][class~="shadow-sm"],
-.vt-root [class~="bg-card"][class~="shadow-md"] {
-  box-shadow: var(--vt-card-shadow);
+.vt-root article[class~="bg-card"] {
+  transition: box-shadow 160ms ease, transform 160ms ease;
 }
 .vt-root article[class~="bg-card"]:hover {
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 14px 30px -22px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--vt-shadow-pop);
+  transform: translateY(-1px);
 }
-
-/* 细微分割线统一：必须存在的线用同一低对比令牌，避免生硬白线 */
 .vt-root [class~="border-border"],
 .vt-root [class*="border-border/"] {
   border-color: var(--vt-line-soft);
@@ -219,31 +271,113 @@
 .vt-root [class~="divide-x"] > :not([hidden]) ~ :not([hidden]) {
   border-left-color: var(--vt-line-soft);
 }
-
-/* 主要按钮：克制的品牌蓝层次 */
-.vt-root button[data-variant="primary"]:not(.vt-glass-btn) {
-  border-color: transparent;
-  background: linear-gradient(180deg, #3f5dff, #1638ff);
-  box-shadow: 0 4px 12px -8px rgba(22, 56, 255, 0.55);
-}
-.vt-root button[data-variant="primary"]:not(.vt-glass-btn):hover:not(:disabled) {
-  background: linear-gradient(180deg, #4c68ff, #2042ff);
-}
-.vt-root button[data-variant="soft"]:not(.vt-glass-btn):not(.vt-pill) {
-  background: color-mix(in srgb, #2f55ff 11%, transparent);
-  color: color-mix(in srgb, #2f55ff 82%, var(--foreground, #15171c));
-}
-
-/* 侧栏、表格、详情等内嵌面板的淡底层次 */
-.vt-root aside.bg-card {
-  background: color-mix(in srgb, var(--card) 88%, var(--background));
-}
-.vt-root details[class~="bg-card"] {
-  background: color-mix(in srgb, var(--card) 92%, var(--background));
-}
-.vt-root label[class~="bg-card"] {
-  border-color: transparent !important;
+.vt-root details[class~="bg-card"],
+.vt-root [class~="bg-card"][class~="bg-muted/30"] {
+  background: var(--vt-inset) !important;
+  box-shadow: none;
 }
 .vt-root summary {
-  color: color-mix(in srgb, var(--foreground) 55%, transparent);
+  color: var(--vt-ink-faint);
+}
+
+/* 表单：内嵌槽，不靠描边 */
+.vt-root .vt-field {
+  border: 1px solid transparent !important;
+  border-radius: var(--vt-radius-control) !important;
+  background: var(--vt-inset) !important;
+  box-shadow: none !important;
+  color: var(--vt-ink);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+.vt-root .vt-field::placeholder {
+  color: var(--vt-ink-faint);
+}
+.vt-root .vt-field:hover {
+  border-color: var(--vt-line) !important;
+}
+.vt-root .vt-field:focus {
+  border-color: var(--vt-accent) !important;
+  background: var(--vt-surface) !important;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 18%, transparent) !important;
+}
+.vt-root input.vt-field.border-0,
+.vt-root textarea.vt-field.border-0 {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 按钮：扁平纸面按钮，主按钮使用宿主强调色；不做渐变与毛玻璃 */
+.vt-root button[data-variant="primary"]:not(.vt-pill) {
+  border-color: transparent;
+  background: var(--vt-accent-strong);
+  color: #ffffff;
+  box-shadow: var(--vt-shadow-raise);
+}
+.vt-root button[data-variant="primary"]:not(.vt-pill):hover:not(:disabled) {
+  background: color-mix(in oklab, var(--vt-accent-strong) 88%, #000000);
+}
+.vt-root button[data-variant="secondary"]:not(.vt-pill) {
+  border-color: var(--vt-line-soft);
+  background: var(--vt-raised);
+  box-shadow: var(--vt-shadow-raise);
+}
+.vt-root button[data-variant="secondary"]:not(.vt-pill):hover:not(:disabled) {
+  background: var(--vt-inset);
+}
+.vt-root button[data-variant="ghost"]:not(.vt-pill):hover:not(:disabled) {
+  background: var(--vt-wash);
+}
+.vt-root button[data-variant="soft"]:not(.vt-pill) {
+  border-color: transparent;
+  background: var(--vt-accent-soft);
+  color: var(--vt-accent-ink);
+}
+.vt-root button[data-variant="soft"]:not(.vt-pill):hover:not(:disabled) {
+  background: color-mix(in oklab, var(--vt-accent) 20%, transparent);
+}
+.vt-root .vt-pill[data-variant="soft"] {
+  background: var(--vt-accent-strong) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+/* 工作台内部盒子与页面节奏 */
+.vt-root .vt-workbench-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  gap: 8px;
+  padding: 2px 12px 12px 8px;
+}
+.vt-root .vt-workbench-body > .vt-rail-card {
+  flex-shrink: 0;
+}
+
+@keyframes vt-flow {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes vt-pulse-dot {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.vt-flow-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--vt-accent) 30%, transparent);
+  border-radius: var(--vt-radius-panel);
+  background: color-mix(in oklab, var(--vt-accent) 8%, var(--vt-surface));
+  background-image: linear-gradient(110deg, transparent 20%, color-mix(in oklab, var(--vt-accent) 14%, transparent) 45%, transparent 80%);
+  background-size: 200% 100%;
+  animation: vt-flow 2.2s linear infinite;
+  box-shadow: var(--vt-shadow-raise);
+}
+.vt-flow-bar {
+  background: var(--vt-accent);
+}
+.vt-flow-dot {
+  background: var(--vt-accent);
+  animation: vt-pulse-dot 1.1s ease-in-out infinite;
 }
