@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
 import { RATIO_SIZES, blockId, emptyPage, imageBlock, textBlock } from "../../../domain/carousel";
 import type { WorkbenchStore } from "../../../services/store";
-import { exportCarousel, downloadBlob, buildHtmlExport } from "../../../services/exporter";
+import { exportCarousel, downloadBlob, buildHtmlExport, buildSeriesPlan, buildCarouselChecklist } from "../../../services/exporter";
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon, type IconName } from "../../../shared/components/icons";
@@ -632,6 +632,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     downloadBlob(`${draft.title.replace(/[\\/:*?"<>|]/g, "_")}-project.json`, blob);
     setNotice("已导出工程 JSON");
   };
+  const exportSeriesPlan = () => {
+    const title = draftRef.current.title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 40) || "图文";
+    downloadBlob(`${title}-series-plan.json`, new Blob([buildSeriesPlan(draftRef.current)], { type: "application/json;charset=utf-8" }));
+    setNotice("已导出系列计划 JSON");
+  };
+  const exportChecklist = () => {
+    const title = draftRef.current.title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 40) || "图文";
+    const md = buildCarouselChecklist(draftRef.current);
+    downloadBlob(`${title}-交付自检.md`, new Blob([md], { type: "text/markdown;charset=utf-8" }));
+    setNotice("已导出自检清单");
+  };
 
   const pageStyle: CSSProperties = { width: draft.width, height: draft.height, background: page.background };
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
@@ -1068,6 +1079,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   ))}
                 </div>
                 <Button variant="secondary" icon="download" onClick={exportProjectJson}>导出工程 JSON</Button>
+                <Button variant="secondary" icon="download" onClick={exportSeriesPlan}>系列计划 JSON</Button>
+                <Button variant="secondary" icon="download" onClick={exportChecklist}>交付自检 MD</Button>
                 <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1.5 text-[12px] font-semibold hover:bg-muted/70">
                   导入工程 JSON
                   <input

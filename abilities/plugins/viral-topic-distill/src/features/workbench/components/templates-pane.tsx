@@ -23,21 +23,38 @@ export function TemplatesPane({
 }): ReactElement {
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("all");
+  const [category, setCategory] = useState("all");
   const tab = useActivityTab();
   const [previewOpening, setPreviewOpening] = useState<string | null>(null);
   const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [guideId, setGuideId] = useState<string | null>(null);
   const [visible, setVisible] = useState(60);
   const platforms = useMemo(() => [...new Set(templates.map((t) => t.platform))], [templates]);
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of templates) {
+      for (const c of t.categories ?? []) counts.set(c, (counts.get(c) ?? 0) + 1);
+      if (!t.categories?.length) for (const g of t.goals.slice(0, 1)) counts.set(g, (counts.get(g) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .filter(([, n]) => n >= 2)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 24)
+      .map(([name]) => name);
+  }, [templates]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return templates.filter((t) => {
       if (platform !== "all" && t.platform !== platform) return false;
+      if (category !== "all") {
+        const tags = [...(t.categories ?? []), ...t.goals];
+        if (!tags.some((tag) => tag === category || tag.includes(category))) return false;
+      }
       if (!q) return true;
-      const hay = [t.id, t.name, t.nameEn, t.summary, t.summaryEn, t.useWhen, ...t.goals].join(" ").toLowerCase();
+      const hay = [t.id, t.name, t.nameEn, t.summary, t.summaryEn, t.useWhen, ...t.goals, ...(t.categories ?? [])].join(" ").toLowerCase();
       return q.split(/\s+/).every((word) => hay.includes(word));
     });
-  }, [templates, query, platform]);
+  }, [templates, query, platform, category]);
 
   const use = (t: TemplateEntry) => {
     store.updateRemake({
@@ -57,6 +74,10 @@ export function TemplatesPane({
         <SelectInput value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label="模板平台" className="w-40">
           <option value="all">全部平台</option>
           {platforms.map((p) => <option key={p} value={p}>{PLATFORM_LABELS[p] ?? p}</option>)}
+        </SelectInput>
+        <SelectInput value={category} onChange={(e) => setCategory(e.target.value)} aria-label="模板分类" className="w-40">
+          <option value="all">全部分类</option>
+          {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </SelectInput>
         <span className="ml-auto text-[11.5px] text-muted-foreground">共 {templates.length} 个模板 · 来自 Popost 模板库</span>
       </div>

@@ -31,6 +31,7 @@ import { parsePost } from "./post-parser";
 import { generateTopics, planRemake, resolveTextModel } from "./ai";
 import { generateImage, generateVideo, mediaOptions } from "./media";
 import { exportWithFfmpeg } from "./ffmpeg-export";
+import { applySrtToShots } from "./exporter";
 import type { AppDeps } from "./deps";
 import { SAMPLE_DATA } from "../reference/sample.generated";
 import { COVER_RATIOS } from "../domain/remake-text";
@@ -1303,6 +1304,29 @@ export class WorkbenchStore {
       this.setRemake({ busy: null, error: message });
       this.showToast(`图片生成失败：${message}`, "error");
     }
+  }
+
+  /** 导入 SRT 字幕并同步到镜头（没有镜头时自动创建），对齐 Popost 字幕工作流。 */
+  applySrt(text: string): { ok: boolean; count: number; error?: string } {
+    const plan = this.state.remake.plan;
+    if (!plan) {
+      this.setRemake({ error: "先生成复刻方案，再导入 SRT 字幕。" });
+      return { ok: false, count: 0, error: "请先生成复刻方案" };
+    }
+    const { shots, count } = applySrtToShots(plan, text);
+    if (!count) {
+      this.setRemake({ error: "没有在 SRT 中解析到有效字幕条目。" });
+      return { ok: false, count: 0, error: "没有解析到有效字幕" };
+    }
+    const next = { ...plan, shots };
+    this.setRemake({ plan: next, error: null, message: `已导入 ${count} 条字幕并同步到镜头` });
+    const latest = this.state.remakeHistory[0];
+    if (latest && latest.url === this.state.remake.url) {
+      this.set({ remakeHistory: [{ ...latest, plan: next }, ...this.state.remakeHistory.slice(1)] });
+      void this.persistRemakes();
+    }
+    this.showToast(`已导入 ${count} 条 SRT 字幕`, "success");
+    return { ok: true, count };
   }
 
   updateShot(index: number, patch: Partial<RemakeShot>): void {

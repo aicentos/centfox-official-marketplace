@@ -485,6 +485,20 @@ export function RemakePane({
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">
               <span className="text-[11.5px] font-bold text-muted-foreground">交付导出</span>
               <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>字幕 SRT</Button>
+              <label className="inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[12.5px] font-bold whitespace-nowrap hover:bg-muted/70">
+                导入字幕 SRT
+                <input
+                  type="file"
+                  accept=".srt,text/plain"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    void file.text().then((text) => store.applySrt(text));
+                  }}
+                />
+              </label>
               <Button size="sm" icon="download" onClick={() => void exportFiles("voice")}>配音稿 MD</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("md")}>分镜脚本 MD</Button>
               <Button size="sm" icon="play" onClick={() => speakScript()}>本地试听台词</Button>
