@@ -104,7 +104,7 @@ export function MaterialPane({
   const isListOnly = ["rd", "x", "cm"].includes(active);
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <HostResultCard store={store} result={state.hostResult?.kind === "materials" ? state.hostResult : null} />
       {evidence ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-primary/10 px-3.5 py-2.5 text-[12.5px] text-foreground/85 dark:bg-primary/15">

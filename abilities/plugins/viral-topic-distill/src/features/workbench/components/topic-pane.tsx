@@ -258,7 +258,7 @@ export function TopicPane({
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   };
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <HostResultCard store={store} result={state.hostResult?.kind === "topics" ? state.hostResult : null} />
       {topics.length ? (
         <div className="flex flex-wrap items-center gap-2">

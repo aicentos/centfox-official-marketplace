@@ -16,723 +16,733 @@
    - 只有真正悬浮的弹层（弹窗 / 菜单 / toast）保留一层 --vt-shadow-pop
    - 根容器与插件面板四角不设置圆角
    ========================================================================== */
-:root {
-  --vt-blue: var(--primary);
-  --vt-green: var(--chart-2);
-  --vt-amber: var(--chart-1);
-}
-
-.vt-root {
-  /* 颜色体系参考宿主 Coral(sand) 主题的中性表面阶梯：
-     - 只从宿主 token 混色，不写死色值；随 data-theme / data-mode 实时切换。
-     - 用同一个公式表达"对比步"：暗色把 foreground 混进 card（提亮），浅色把 foreground
-       混进 card（压深），所以 dark/light 下每一阶的视觉对比都一致。
-     - 台阶顺序：canvas(background) → surface(card，左右两栏共用) → raised(卡片)
-       → inset(内嵌槽/表单/标签轨道) → well(深槽/进度轨道)。 */
-  --vt-canvas: var(--background);
-  --vt-surface: var(--card);
-  --vt-raised: light-dark(
-    color-mix(in oklab, var(--card) 95%, var(--foreground) 5%),
-    color-mix(in oklab, var(--card) 92%, var(--foreground) 8%)
-  );
-  --vt-inset: light-dark(
-    color-mix(in oklab, var(--card) 90%, var(--foreground) 10%),
-    color-mix(in oklab, var(--card) 85%, var(--foreground) 15%)
-  );
-  --vt-well: light-dark(
-    color-mix(in oklab, var(--card) 86%, var(--foreground) 14%),
-    color-mix(in oklab, var(--card) 78%, var(--foreground) 22%)
-  );
-  /* 浮层：浅色跟随宿主 popover（白面），暗色取 raised（比纸面亮一阶）。 */
-  --vt-popover: light-dark(var(--popover), var(--vt-raised));
-  --vt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
-  --vt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
-
-  --vt-ink: var(--foreground);
-  --vt-ink-soft: color-mix(in oklab, var(--foreground) 80%, var(--card));
-  --vt-ink-faint: var(--muted-foreground);
-  --vt-line-soft: color-mix(in oklab, var(--border) 58%, transparent);
-  --vt-line: var(--border);
-  --vt-line-strong: color-mix(in oklab, var(--border) 70%, var(--foreground));
-
-  /* 主强调色完全跟随宿主主题 primary；辅助装饰色复用宿主 chart token。 */
-  --vt-accent: var(--primary);
-  --vt-accent-strong: var(--primary);
-  --vt-accent-soft: color-mix(in oklab, var(--primary) 14%, var(--card));
-  --vt-accent-ink: var(--primary);
-  --vt-accent-warm: var(--chart-1);
-  --vt-accent-pink: var(--chart-5);
-  --vt-accent-violet: var(--chart-2);
-
-  --vt-radius-tile: 4px;
-  --vt-radius-control: 6px;
-  --vt-radius-panel: 10px;
-  --vt-radius-sheet: 10px;
-
-  /* 卡片 / 纸面不使用投影；只有真正悬浮的弹层沿用宿主阴影 token。 */
-  --vt-shadow-raise: none;
-  --vt-shadow-sheet: none;
-  --vt-shadow-pop: var(--shadow-xl);
-
-  font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
-  font-size: 14px;
-  line-height: 1.55;
-  font-synthesis-weight: auto;
-  overflow-wrap: break-word;
-  word-break: normal;
-  color: var(--vt-ink);
-  background-color: var(--vt-canvas);
-}
-.vt-root img,
-.vt-root video {
-  max-width: 100%;
-}
-.vt-root details,
-.vt-root summary {
-  min-width: 0;
-}
-.vt-root label {
-  word-break: normal;
-  overflow-wrap: anywhere;
-}
-.vt-root label select,
-.vt-root label input,
-.vt-root label textarea {
-  word-break: normal;
-}
-.vt-root h1,
-.vt-root h2,
-.vt-root h3,
-.vt-root h4 {
-  font-family: inherit;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.vt-root b,
-.vt-root strong {
-  font-weight: 700;
-}
-.vt-root button {
-  font-family: inherit;
-  cursor: pointer;
-}
-.vt-root input,
-.vt-root select,
-.vt-root textarea {
-  font-family: inherit;
-}
-.vt-root .font-semibold {
-  font-weight: 700;
-}
-.vt-root .font-medium {
-  font-weight: 500;
-}
-
-/* 布局：报头 + 左侧窄栏 + 一张圆角纸面（参考 mahua StudioShell） */
-.vt-root.vt-workbench {
-  display: flex;
-  flex-direction: column;
-  background: var(--vt-canvas);
-}
-.vt-root .vt-masthead {
-  position: relative;
-  z-index: 80;
-  height: 48px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px !important;
-  background: transparent;
-  min-width: 0;
-}
-.vt-root .vt-masthead-brand {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-}
-.vt-root .vt-masthead-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-}
-.vt-root .vt-masthead-sub {
-  font-size: 11px;
-  color: var(--vt-ink-faint);
-  white-space: nowrap;
-}
-.vt-root .vt-masthead-actions {
-  margin-left: auto;
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  align-items: center;
-  gap: 3px;
-  padding-right: 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-.vt-root .vt-masthead-actions::-webkit-scrollbar {
-  display: none;
-}
-.vt-root .vt-masthead-actions button {
-  flex: 0 0 auto;
-  padding-left: 6px !important;
-  padding-right: 6px !important;
-}
-.vt-root .vt-masthead-actions button:not(.vt-pill) {
-  border-color: transparent !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: var(--vt-ink-soft);
-  border-radius: var(--vt-radius-control) !important;
-}
-.vt-root .vt-masthead-actions button:not(.vt-pill) svg {
-  color: currentColor !important;
-}
-.vt-root .vt-masthead-actions button:not(.vt-pill):hover:not(:disabled) {
-  background: var(--vt-wash) !important;
-  color: var(--vt-ink);
-}
-.vt-root .vt-masthead-actions button[data-variant="primary"] {
-  background: var(--vt-accent-soft) !important;
-  color: var(--vt-accent-strong) !important;
-}
-.vt-root .vt-masthead-actions button[data-variant="primary"]:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
-}
-
-/* 左侧配置栏与右侧主纸面：同一纸面 token、同一圆角、同一条极淡轮廓线，不再一灰一黑。 */
-.vt-root .vt-rail-card {
-  background: var(--vt-surface) !important;
-  border: 1px solid var(--vt-line-soft) !important;
-  border-radius: var(--vt-radius-panel) !important;
-  box-shadow: none !important;
-  overflow: hidden;
-}
-.vt-root .vt-rail-card > .vt-rail-foot {
-  background: var(--vt-inset) !important;
-  box-shadow: none !important;
-}
-.vt-root .vt-sheet {
-  background: var(--vt-surface);
-  border: 1px solid var(--vt-line-soft);
-  border-radius: var(--vt-radius-sheet);
-  box-shadow: none;
-  overflow: auto;
-}
-
-/* 滚动条、选中与焦点细节 */
-.vt-root * {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, currentColor 18%, transparent) transparent;
-}
-.vt-root ::selection {
-  background: color-mix(in srgb, var(--vt-accent) 26%, transparent);
-}
-.vt-root button,
-.vt-root a,
-.vt-root summary {
-  -webkit-tap-highlight-color: transparent;
-}
-.vt-root button:focus-visible,
-.vt-root a:focus-visible,
-.vt-root input:focus-visible,
-.vt-root select:focus-visible,
-.vt-root textarea:focus-visible,
-.vt-root summary:focus-visible {
-  outline: 1px solid var(--vt-line-strong);
-  outline-offset: 1px;
-}
-.vt-root button:not(:disabled),
-.vt-root summary,
-.vt-root a {
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
-}
-.vt-root ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-.vt-root ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 999px;
-}
-.vt-root ::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-/* ==========================================================================
-   卡片：无边框 + 圆角 + 纯底色分层；不使用投影、分割线与描边
-   ========================================================================== */
-.vt-root [class~="rounded-3xl"],
-.vt-root [class~="rounded-2xl"],
-.vt-root [class~="rounded-xl"] {
-  border-radius: var(--vt-radius-panel) !important;
-}
-.vt-root [class~="rounded-lg"],
-.vt-root [class~="rounded-md"] {
-  border-radius: var(--vt-radius-control) !important;
-}
-.vt-root [class~="rounded"] {
-  border-radius: var(--vt-radius-tile) !important;
-}
-.vt-root .vt-pill {
-  border-radius: 999px !important;
-  padding-left: 14px;
-  padding-right: 14px;
-}
-/* 卡片：比纸面亮/深一阶（--vt-raised），无边框、无投影；文字层级由底色 + 间距承担。 */
-.vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea):not(label) {
-  background: var(--vt-raised) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-.vt-root article[class~="bg-card"] {
-  transition: background-color 160ms ease;
-}
-.vt-root article[class~="bg-card"]:hover {
-  background: color-mix(in oklab, var(--vt-raised) 88%, var(--foreground) 12%) !important;
-}
-/* 分段槽 / 标签轨道：凹进一阶的 --vt-inset；选中项回到纸面本色 + 强调色文字，
-   在暗色（轨道亮、选中深）与浅色（轨道深、选中浅）下都一眼可辨。 */
-.vt-root .vt-tabs {
-  background: var(--vt-inset) !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  padding: 3px !important;
-}
-.vt-root .vt-tabs [role="tab"][aria-selected="true"],
-.vt-root .vt-tabs button[aria-pressed="true"] {
-  background: var(--vt-surface) !important;
-  color: var(--vt-accent-ink) !important;
-  border: 0 !important;
-  box-shadow: inset 0 0 0 1px var(--vt-line-soft) !important;
-  font-weight: 700;
-}
-.vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]),
-.vt-root .vt-tabs button[aria-pressed="false"] {
-  color: var(--vt-ink-faint);
-}
-.vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]):hover,
-.vt-root .vt-tabs button[aria-pressed="false"]:hover {
-  background: var(--vt-wash) !important;
-  color: var(--vt-ink) !important;
-}
-.vt-root .vt-kpi {
-  background: var(--vt-raised) !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-.vt-root .vt-field-label {
-  display: block;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--vt-ink-soft);
-}
-.vt-root .vt-platform-stat {
-  background: var(--vt-inset);
-  border-radius: var(--vt-radius-panel);
-  border: 0;
-  box-shadow: none !important;
-  transition: background-color 140ms ease;
-}
-.vt-root .vt-platform-stat:hover {
-  background: var(--vt-raised);
-}
-.vt-root .vt-platform-stat[data-active="true"] {
-  background: color-mix(in oklab, var(--vt-accent) 12%, var(--vt-raised));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vt-accent) 45%, transparent) !important;
-}
-.vt-root .vt-platform-stat[data-active="true"] .vt-platform-stat-value {
-  color: var(--vt-accent-strong);
-}
-.vt-root [class~="border-border"],
-.vt-root [class*="border-border/"] {
-  border-color: var(--vt-line-soft);
-}
-.vt-root [class~="divide-y"] > :not([hidden]) ~ :not([hidden]) {
-  border-top-color: var(--vt-line-soft);
-}
-.vt-root [class~="divide-x"] > :not([hidden]) ~ :not([hidden]) {
-  border-left-color: var(--vt-line-soft);
-}
-.vt-root details[class~="bg-card"] {
-  background: var(--vt-inset) !important;
-  box-shadow: none;
-}
-.vt-root summary {
-  color: var(--vt-ink-faint);
-}
-
-/* 表单：内嵌槽 + 透明边，hover 才显出细线，focus 强调色边 + 柔和光晕（见 design.md §3） */
-.vt-root .vt-field {
-  border: 1px solid transparent !important;
-  border-radius: var(--vt-radius-control) !important;
-  background: var(--vt-inset) !important;
-  box-shadow: none !important;
-  color: var(--vt-ink);
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
-}
-.vt-root .vt-field::placeholder {
-  color: var(--vt-ink-faint);
-  opacity: 1;
-}
-.vt-root .vt-field:hover {
-  border-color: var(--vt-line) !important;
-}
-.vt-root .vt-field:focus {
-  border-color: var(--vt-accent) !important;
-  background: var(--vt-surface) !important;
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 18%, transparent) !important;
-}
-.vt-root input.vt-field.border-0,
-.vt-root textarea.vt-field.border-0 {
-  background: transparent !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
-}
-
-/* 按钮：扁平纸面按钮，主按钮使用宿主强调色；不做渐变与毛玻璃 */
-.vt-root button[data-variant="primary"]:not(.vt-pill) {
-  border-color: transparent;
-  background: var(--vt-accent-strong);
-  color: var(--primary-foreground);
-  box-shadow: none;
-}
-.vt-root button[data-variant="primary"]:not(.vt-pill):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
-}
-.vt-root button[data-variant="secondary"]:not(.vt-pill) {
-  border-color: transparent;
-  background: var(--vt-inset);
-  box-shadow: none;
-}
-.vt-root button[data-variant="secondary"]:not(.vt-pill):hover:not(:disabled) {
-  background: var(--vt-inset);
-}
-.vt-root button[data-variant="ghost"]:not(.vt-pill):hover:not(:disabled) {
-  background: var(--vt-wash);
-}
-.vt-root button[data-variant="soft"]:not(.vt-pill) {
-  border-color: transparent;
-  background: var(--vt-accent-soft);
-  color: var(--vt-accent-ink);
-}
-.vt-root button[data-variant="soft"]:not(.vt-pill):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--vt-accent) 20%, transparent);
-}
-.vt-root .vt-pill[data-variant="soft"] {
-  background: var(--vt-accent-strong) !important;
-  color: var(--primary-foreground) !important;
-  border-color: transparent !important;
-}
-
-/* 工作台内部盒子与页面节奏 */
-.vt-root .vt-workbench-body {
-  display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
-  min-width: 0;
-  gap: 6px;
-  padding: 4px 8px 8px 8px;
-}
-/* 活动栏 tab：顶栏与主体统一 8px 左右外边距，两者左边缘对齐。 */
-.vt-root.vt-workbench.vt-compact .vt-masthead {
-  padding-left: 8px !important;
-  padding-right: 8px !important;
-}
-.vt-root.vt-workbench.vt-compact .vt-workbench-body {
-  padding: 4px 8px 8px 8px !important;
-}
-.vt-root .vt-workbench-body > .vt-rail-card {
-  flex-shrink: 0;
-}
-
-@keyframes vt-pulse-dot {
-  0%, 100% { opacity: 0.45; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.15); }
-}
-.vt-flow-card {
-  position: relative;
-  overflow: hidden;
-  border: 0;
-  border-radius: var(--vt-radius-panel);
-  background: color-mix(in oklab, var(--vt-accent) 8%, var(--vt-surface));
-  box-shadow: none;
-}
-.vt-flow-bar {
-  background: var(--vt-accent-strong);
-}
-.vt-flow-dot {
-  background: var(--vt-accent-strong);
-  animation: vt-pulse-dot 1.1s ease-in-out infinite;
-}
-
-/* 模型弹窗：文本 / 图片 / 视频统一扁平行 + 同一套字段触发器 */
-.vt-root .vt-model-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--vt-ink);
-}
-.vt-root .vt-model-hint {
-  font-size: 11px;
-  color: var(--vt-ink-faint);
-  overflow-wrap: anywhere;
-}
-.vt-root .vt-model-control,
-.vt-root .vt-model-control input {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  height: 32px !important;
-  border-radius: var(--vt-radius-control) !important;
-  font-size: 12px !important;
-  text-overflow: ellipsis;
-}
-
-/* 使用教程：mock 动画流程图 */
-.vt-root .vt-tut-flow {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
-  padding: 10px;
-  border-radius: var(--vt-radius-panel);
-  background: var(--vt-well);
-  overflow: hidden;
-}
-.vt-root .vt-tut-track {
-  position: absolute;
-  z-index: 3;
-  left: calc(10% + 18px);
-  right: calc(10% + 18px);
-  top: 30px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--vt-line-soft);
-  overflow: hidden;
-  pointer-events: none;
-}
-.vt-root .vt-tut-track::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: 200%;
-  background-image: repeating-linear-gradient(
-    90deg,
-    var(--vt-accent) 0 8px,
-    transparent 8px 20px
-  );
-  animation: vt-tut-run 1.5s linear infinite;
-}
-.vt-root .vt-tut-node {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 10px 5px 9px;
-  border-radius: var(--vt-radius-control);
-  background: var(--vt-raised);
-  text-align: center;
-  overflow-wrap: anywhere;
-  animation: vt-tut-pop 3.2s ease-in-out infinite;
-}
-.vt-root .vt-tut-node > * {
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  position: relative;
-  z-index: 4;
-}
-.vt-root .vt-tut-icon {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--vt-radius-panel);
-  background: var(--vt-inset);
-}
-@media (max-width: 700px) {
-  .vt-root .vt-tut-flow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* 自定义规则必须与 Tailwind 工具类位于同一 utilities 层：
+   important 声明在更内层子层里优先级更高，unlayered 的覆盖会被同文件的 .bg-card/.rounded-xl 工具类反向压掉。 */
+@layer utilities {
+  :root {
+    --vt-blue: var(--primary);
+    --vt-green: var(--chart-2);
+    --vt-amber: var(--chart-1);
   }
-  .vt-root .vt-tut-track {
+
+  .vt-root {
+    /* 颜色体系参考宿主 Coral(sand) 主题的中性表面阶梯：
+       - 只从宿主 token 混色，不写死色值；随 data-theme / data-mode 实时切换。
+       - 用同一个公式表达"对比步"：暗色把 foreground 混进 card（提亮），浅色把 foreground
+         混进 card（压深），所以 dark/light 下每一阶的视觉对比都一致。
+       - 台阶顺序：canvas(background) → surface(card，左右两栏共用) → raised(卡片)
+         → inset(内嵌槽/表单/标签轨道) → well(深槽/进度轨道)。 */
+    --vt-canvas: var(--background);
+    --vt-surface: var(--card);
+    --vt-raised: light-dark(
+      color-mix(in oklab, var(--card) 95%, var(--foreground) 5%),
+      color-mix(in oklab, var(--card) 92%, var(--foreground) 8%)
+    );
+    --vt-inset: light-dark(
+      color-mix(in oklab, var(--card) 90%, var(--foreground) 10%),
+      color-mix(in oklab, var(--card) 85%, var(--foreground) 15%)
+    );
+    --vt-well: light-dark(
+      color-mix(in oklab, var(--card) 86%, var(--foreground) 14%),
+      color-mix(in oklab, var(--card) 78%, var(--foreground) 22%)
+    );
+    /* 浮层：浅色跟随宿主 popover（白面），暗色取 raised（比纸面亮一阶）。 */
+    --vt-popover: light-dark(var(--popover), var(--vt-raised));
+    --vt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
+    --vt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
+
+    --vt-ink: var(--foreground);
+    --vt-ink-soft: color-mix(in oklab, var(--foreground) 80%, var(--card));
+    --vt-ink-faint: var(--muted-foreground);
+    --vt-line-soft: color-mix(in oklab, var(--border) 58%, transparent);
+    --vt-line: var(--border);
+    --vt-line-strong: color-mix(in oklab, var(--border) 70%, var(--foreground));
+
+    /* 主强调色完全跟随宿主主题 primary；辅助装饰色复用宿主 chart token。 */
+    --vt-accent: var(--primary);
+    --vt-accent-strong: var(--primary);
+    --vt-accent-soft: color-mix(in oklab, var(--primary) 14%, var(--card));
+    --vt-accent-ink: var(--primary);
+    --vt-accent-warm: var(--chart-1);
+    --vt-accent-pink: var(--chart-5);
+    --vt-accent-violet: var(--chart-2);
+
+    --vt-radius-tile: 4px;
+    --vt-radius-control: 6px;
+    --vt-radius-panel: 10px;
+    --vt-radius-sheet: 10px;
+
+    /* 卡片 / 纸面不使用投影；只有真正悬浮的弹层沿用宿主阴影 token。 */
+    --vt-shadow-raise: none;
+    --vt-shadow-sheet: none;
+    --vt-shadow-pop: var(--shadow-xl);
+
+    font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
+    font-size: 14px;
+    line-height: 1.55;
+    font-synthesis-weight: auto;
+    overflow-wrap: break-word;
+    word-break: normal;
+    color: var(--vt-ink);
+    background-color: var(--vt-canvas);
+  }
+  .vt-root img,
+  .vt-root video {
+    max-width: 100%;
+  }
+  .vt-root details,
+  .vt-root summary {
+    min-width: 0;
+  }
+  .vt-root label {
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+  .vt-root label select,
+  .vt-root label input,
+  .vt-root label textarea {
+    word-break: normal;
+  }
+  .vt-root h1,
+  .vt-root h2,
+  .vt-root h3,
+  .vt-root h4 {
+    font-family: inherit;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .vt-root b,
+  .vt-root strong {
+    font-weight: 700;
+  }
+  .vt-root button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .vt-root input,
+  .vt-root select,
+  .vt-root textarea {
+    font-family: inherit;
+  }
+  .vt-root .font-semibold {
+    font-weight: 700;
+  }
+  .vt-root .font-medium {
+    font-weight: 500;
+  }
+
+  /* 布局：报头 + 左侧窄栏 + 一张圆角纸面（参考 mahua StudioShell） */
+  .vt-root.vt-workbench {
+    display: flex;
+    flex-direction: column;
+    background: var(--vt-canvas);
+  }
+  .vt-root .vt-masthead {
+    position: relative;
+    z-index: 80;
+    height: 48px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px !important;
+    background: transparent;
+    min-width: 0;
+  }
+  .vt-root .vt-masthead-brand {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+  }
+  .vt-root .vt-masthead-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .vt-root .vt-masthead-sub {
+    font-size: 11px;
+    color: var(--vt-ink-faint);
+    white-space: nowrap;
+  }
+  .vt-root .vt-masthead-actions {
+    margin-left: auto;
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 3px;
+    padding-right: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .vt-root .vt-masthead-actions::-webkit-scrollbar {
     display: none;
   }
-}
-@keyframes vt-tut-run {
-  0% { transform: translateX(-20px); }
-  100% { transform: translateX(0); }
-}
-@keyframes vt-tut-pop {
-  0%, 72%, 100% { transform: translateY(0); }
-  80% { transform: translateY(-3px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .vt-root .vt-tut-track::after,
-  .vt-root .vt-tut-node {
-    animation: none !important;
+  .vt-root .vt-masthead-actions button {
+    flex: 0 0 auto;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
   }
-}
+  .vt-root .vt-masthead-actions button:not(.vt-pill) {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--vt-ink-soft);
+    border-radius: var(--vt-radius-control) !important;
+  }
+  .vt-root .vt-masthead-actions button:not(.vt-pill) svg {
+    color: currentColor !important;
+  }
+  .vt-root .vt-masthead-actions button:not(.vt-pill):hover:not(:disabled) {
+    background: var(--vt-wash) !important;
+    color: var(--vt-ink);
+  }
+  .vt-root .vt-masthead-actions button[data-variant="primary"] {
+    background: var(--vt-accent-soft) !important;
+    color: var(--vt-accent-strong) !important;
+  }
+  .vt-root .vt-masthead-actions button[data-variant="primary"]:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
+  }
 
-/* 画布配图生成中的流光占位（被选中的图片块不再是静态占位） */
-.vt-root .vt-canvas-gen {
-  background-color: var(--vt-inset);
-  background-image: linear-gradient(110deg, transparent 18%, color-mix(in oklab, var(--primary) 28%, transparent) 45%, transparent 72%);
-  background-size: 220% 100%;
-  animation: vt-canvas-shimmer 1.8s linear infinite;
-}
-@keyframes vt-canvas-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .vt-root .vt-canvas-gen { animation: none !important; }
-}
+  /* 左侧配置栏与右侧主纸面：同一纸面 token、同一圆角、同一条极淡轮廓线，不再一灰一黑。 */
+  .vt-root .vt-rail-card {
+    background: var(--vt-surface) !important;
+    border: 1px solid var(--vt-line-soft) !important;
+    border-radius: var(--vt-radius-panel) !important;
+    box-shadow: none !important;
+    overflow: hidden;
+  }
+  .vt-root .vt-rail-card > .vt-rail-foot {
+    background: var(--vt-inset) !important;
+    box-shadow: none !important;
+  }
+  .vt-root .vt-sheet {
+    background: var(--vt-surface);
+    border: 1px solid var(--vt-line-soft);
+    border-radius: var(--vt-radius-sheet);
+    box-shadow: none;
+    overflow: auto;
+  }
+
+  /* 滚动条、选中与焦点细节 */
+  .vt-root * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, currentColor 18%, transparent) transparent;
+  }
+  .vt-root ::selection {
+    background: color-mix(in srgb, var(--vt-accent) 26%, transparent);
+  }
+  .vt-root button,
+  .vt-root a,
+  .vt-root summary {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .vt-root button:focus-visible,
+  .vt-root a:focus-visible,
+  .vt-root input:focus-visible,
+  .vt-root select:focus-visible,
+  .vt-root textarea:focus-visible,
+  .vt-root summary:focus-visible {
+    outline: 1px solid var(--vt-line-strong);
+    outline-offset: 1px;
+  }
+  .vt-root button:not(:disabled),
+  .vt-root summary,
+  .vt-root a {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+  .vt-root ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .vt-root ::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, currentColor 18%, transparent);
+    border-radius: 999px;
+  }
+  .vt-root ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* ==========================================================================
+     卡片：无边框 + 圆角 + 纯底色分层；不使用投影、分割线与描边
+     ========================================================================== */
+  .vt-root [class~="rounded-3xl"],
+  .vt-root [class~="rounded-2xl"],
+  .vt-root [class~="rounded-xl"] {
+    border-radius: var(--vt-radius-panel) !important;
+  }
+  .vt-root [class~="rounded-lg"],
+  .vt-root [class~="rounded-md"] {
+    border-radius: var(--vt-radius-control) !important;
+  }
+  .vt-root [class~="rounded"] {
+    border-radius: var(--vt-radius-tile) !important;
+  }
+  .vt-root .vt-pill {
+    border-radius: 999px !important;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  /* 卡片：比纸面亮/深一阶（--vt-raised），无边框、无投影；文字层级由底色 + 间距承担。 */
+  .vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea):not(label) {
+    background: var(--vt-raised) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .vt-root article[class~="bg-card"] {
+    transition: background-color 160ms ease;
+  }
+  .vt-root article[class~="bg-card"]:hover {
+    background: color-mix(in oklab, var(--vt-raised) 88%, var(--foreground) 12%) !important;
+  }
+  /* 分段槽 / 标签轨道：凹进一阶的 --vt-inset；选中项回到纸面本色 + 强调色文字，
+     在暗色（轨道亮、选中深）与浅色（轨道深、选中浅）下都一眼可辨。 */
+  .vt-root .vt-tabs {
+    background: var(--vt-inset) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 3px !important;
+  }
+  .vt-root .vt-tabs [role="tab"][aria-selected="true"],
+  .vt-root .vt-tabs button[aria-pressed="true"] {
+    background: var(--vt-surface) !important;
+    color: var(--vt-accent-ink) !important;
+    border: 0 !important;
+    box-shadow: inset 0 0 0 1px var(--vt-line-soft) !important;
+    font-weight: 700;
+  }
+  .vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]),
+  .vt-root .vt-tabs button[aria-pressed="false"] {
+    color: var(--vt-ink-faint);
+  }
+  .vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]):hover,
+  .vt-root .vt-tabs button[aria-pressed="false"]:hover {
+    background: var(--vt-wash) !important;
+    color: var(--vt-ink) !important;
+  }
+  .vt-root .vt-kpi {
+    background: var(--vt-raised) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .vt-root .vt-field-label {
+    display: block;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--vt-ink-soft);
+  }
+  .vt-root .vt-platform-stat {
+    background: var(--vt-inset);
+    border-radius: var(--vt-radius-panel);
+    border: 0;
+    box-shadow: none !important;
+    transition: background-color 140ms ease;
+  }
+  .vt-root .vt-platform-stat:hover {
+    background: var(--vt-raised);
+  }
+  .vt-root .vt-platform-stat[data-active="true"] {
+    background: color-mix(in oklab, var(--vt-accent) 12%, var(--vt-raised));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vt-accent) 45%, transparent) !important;
+  }
+  .vt-root .vt-platform-stat[data-active="true"] .vt-platform-stat-value {
+    color: var(--vt-accent-strong);
+  }
+  .vt-root [class~="border-border"],
+  .vt-root [class*="border-border/"] {
+    border-color: var(--vt-line-soft) !important;
+  }
+  .vt-root [class~="divide-y"] > :not([hidden]) ~ :not([hidden]) {
+    border-top-color: var(--vt-line-soft);
+  }
+  .vt-root [class~="divide-x"] > :not([hidden]) ~ :not([hidden]) {
+    border-left-color: var(--vt-line-soft);
+  }
+  .vt-root details[class~="bg-card"] {
+    background: var(--vt-inset) !important;
+    box-shadow: none;
+  }
+  .vt-root summary {
+    color: var(--vt-ink-faint);
+  }
+
+  /* 表单：内嵌槽 + 透明边，hover 才显出细线，focus 强调色边 + 柔和光晕（见 design.md §3） */
+  .vt-root .vt-field {
+    border: 1px solid transparent !important;
+    border-radius: var(--vt-radius-control) !important;
+    background: var(--vt-inset) !important;
+    box-shadow: none !important;
+    color: var(--vt-ink);
+    transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+  }
+  .vt-root .vt-field::placeholder {
+    color: var(--vt-ink-faint);
+    opacity: 1;
+  }
+  .vt-root .vt-field:hover {
+    border-color: var(--vt-line) !important;
+  }
+  .vt-root .vt-field:focus {
+    border-color: var(--vt-accent) !important;
+    background: var(--vt-surface) !important;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 18%, transparent) !important;
+  }
+  .vt-root input.vt-field.border-0,
+  .vt-root textarea.vt-field.border-0 {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* 按钮：扁平纸面按钮，主按钮使用宿主强调色；不做渐变与毛玻璃 */
+  .vt-root button[data-variant="primary"]:not(.vt-pill) {
+    border-color: transparent;
+    background: var(--vt-accent-strong);
+    color: var(--primary-foreground);
+    box-shadow: none;
+  }
+  .vt-root button[data-variant="primary"]:not(.vt-pill):hover:not(:disabled) {
+    background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
+  }
+  .vt-root button[data-variant="secondary"]:not(.vt-pill) {
+    border-color: transparent;
+    background: var(--vt-inset);
+    box-shadow: none;
+  }
+  .vt-root button[data-variant="secondary"]:not(.vt-pill):hover:not(:disabled) {
+    background: var(--vt-accent) !important;
+  }
+  .vt-root button[data-variant="ghost"]:not(.vt-pill):hover:not(:disabled) {
+    background: var(--vt-wash);
+  }
+  .vt-root button[data-variant="soft"]:not(.vt-pill) {
+    border-color: transparent;
+    background: var(--vt-accent-soft);
+    color: var(--vt-accent-ink);
+  }
+  .vt-root button[data-variant="soft"]:not(.vt-pill):hover:not(:disabled) {
+    background: color-mix(in oklab, var(--vt-accent) 20%, transparent);
+  }
+  .vt-root .vt-pill[data-variant="soft"] {
+    background: var(--vt-accent-strong) !important;
+    color: var(--primary-foreground) !important;
+    border-color: transparent !important;
+  }
+
+  /* 工作台内部盒子与页面节奏 */
+  .vt-root .vt-workbench-body {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    gap: 6px;
+    padding: 4px 8px 8px 8px;
+  }
+  /* 活动栏 tab：顶栏与主体统一 8px 左右外边距，两者左边缘对齐。 */
+  .vt-root.vt-workbench.vt-compact .vt-masthead {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .vt-root.vt-workbench.vt-compact .vt-workbench-body {
+    padding: 4px 8px 8px 8px !important;
+  }
+  .vt-root .vt-workbench-body > .vt-rail-card {
+    flex-shrink: 0;
+  }
+
+  @keyframes vt-pulse-dot {
+    0%, 100% { opacity: 0.45; transform: scale(0.9); }
+    50% { opacity: 1; transform: scale(1.15); }
+  }
+  .vt-flow-card {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--vt-radius-panel);
+    background: color-mix(in oklab, var(--vt-accent) 8%, var(--vt-surface));
+    box-shadow: none;
+  }
+  .vt-flow-bar {
+    background: var(--vt-accent-strong);
+  }
+  .vt-flow-dot {
+    background: var(--vt-accent-strong);
+    animation: vt-pulse-dot 1.1s ease-in-out infinite;
+  }
+
+  /* 模型弹窗：文本 / 图片 / 视频统一扁平行 + 同一套字段触发器 */
+  .vt-root .vt-model-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--vt-ink);
+  }
+  .vt-root .vt-model-hint {
+    font-size: 11px;
+    color: var(--vt-ink-faint);
+    overflow-wrap: anywhere;
+  }
+  .vt-root .vt-model-control,
+  .vt-root .vt-model-control input {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 32px !important;
+    border-radius: var(--vt-radius-control) !important;
+    font-size: 12px !important;
+    text-overflow: ellipsis;
+  }
+
+  /* 使用教程：mock 动画流程图 */
+  .vt-root .vt-tut-flow {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    padding: 10px;
+    border-radius: var(--vt-radius-panel);
+    background: var(--vt-well);
+    overflow: hidden;
+  }
+  .vt-root .vt-tut-track {
+    position: absolute;
+    z-index: 3;
+    left: calc(10% + 18px);
+    right: calc(10% + 18px);
+    top: 30px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--vt-line-soft);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .vt-root .vt-tut-track::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 200%;
+    background-image: repeating-linear-gradient(
+      90deg,
+      var(--vt-accent) 0 8px,
+      transparent 8px 20px
+    );
+    animation: vt-tut-run 1.5s linear infinite;
+  }
+  .vt-root .vt-tut-node {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 5px 9px;
+    border-radius: var(--vt-radius-control);
+    background: var(--vt-raised);
+    text-align: center;
+    overflow-wrap: anywhere;
+    animation: vt-tut-pop 3.2s ease-in-out infinite;
+  }
+  .vt-root .vt-tut-node > * {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    position: relative;
+    z-index: 4;
+  }
+  .vt-root .vt-tut-icon {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--vt-radius-panel);
+    background: var(--vt-inset);
+  }
+  @media (max-width: 700px) {
+    .vt-root .vt-tut-flow {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vt-root .vt-tut-track {
+      display: none;
+    }
+  }
+  @keyframes vt-tut-run {
+    0% { transform: translateX(-20px); }
+    100% { transform: translateX(0); }
+  }
+  @keyframes vt-tut-pop {
+    0%, 72%, 100% { transform: translateY(0); }
+    80% { transform: translateY(-3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vt-root .vt-tut-track::after,
+    .vt-root .vt-tut-node {
+      animation: none !important;
+    }
+  }
+
+  /* 画布配图生成中的流光占位（被选中的图片块不再是静态占位） */
+  .vt-root .vt-canvas-gen {
+    background-color: var(--vt-inset);
+    background-image: linear-gradient(110deg, transparent 18%, color-mix(in oklab, var(--primary) 28%, transparent) 45%, transparent 72%);
+    background-size: 220% 100%;
+    animation: vt-canvas-shimmer 1.8s linear infinite;
+  }
+  @keyframes vt-canvas-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vt-root .vt-canvas-gen { animation: none !important; }
+  }
 
 
-/* 模型设置弹窗：单面板 + 扁平列表，不复用嵌套圆角卡片 */
-.vt-root .vt-model-dialog {
-  /* 宿主对 [data-slot="dialog-content"] 有 24rem 的宽度兜底；这里要压过它。 */
-  width: min(460px, calc(100vw - 24px)) !important;
-  max-width: none !important;
-  max-height: min(78vh, 720px);
-  /* 模型选择面板由宿主 Popover 挂到本弹窗（data-slot="dialog-content"）里，
-     弹窗不能裁切溢出内容，否则浮层会被圆角容器切掉。滚动交给内部列表。 */
-  overflow: visible;
-  border: 0;
-  border-radius: var(--vt-radius-panel);
-  background: var(--vt-popover);
-  box-shadow: var(--vt-shadow-pop);
-}
-.vt-root .vt-model-row {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 0;
-  border-radius: var(--vt-radius-panel);
-  background: var(--vt-inset);
-}
-.vt-root .vt-model-row + .vt-model-row {
-  margin-top: 8px;
-}
-.vt-root .vt-model-trigger {
-  display: flex;
-  height: 32px;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  border: 1px solid transparent;
-  border-radius: var(--vt-radius-control);
-  background: var(--vt-surface);
-  padding: 0 10px;
-  color: var(--vt-ink);
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-.vt-root .vt-model-trigger:hover {
-  border-color: var(--vt-line-soft);
-  background: var(--vt-raised);
-}
-.vt-root .vt-model-trigger[aria-expanded="true"] {
-  border-color: var(--vt-primary, var(--primary));
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent);
-}
-/* 宿主 ModelPicker 的 field 触发器（className=vt-model-control）：压掉宿主的 bg-muted，
-   改为与自定义触发器同一套纸面/悬停/展开态。 */
-.vt-root .vt-model-control {
-  background: var(--vt-surface) !important;
-  border: 1px solid transparent !important;
-  color: var(--vt-ink) !important;
-  box-shadow: none !important;
-}
-.vt-root .vt-model-control:hover,
-.vt-root .vt-model-control[data-state="open"] {
-  background: var(--vt-raised) !important;
-  border-color: var(--vt-line-soft) !important;
-}
-.vt-root .vt-model-control[data-state="open"] {
-  border-color: var(--vt-accent) !important;
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent) !important;
-}
-.vt-root .vt-model-menu {
-  position: fixed;
-  overflow-y: auto;
-  border: 0;
-  border-radius: var(--vt-radius-panel);
-  background: var(--vt-popover);
-  padding: 4px;
-  box-shadow: var(--vt-shadow-pop);
-  z-index: 2147000001;
-}
-.vt-root .vt-model-option {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 6px;
-  border-radius: var(--vt-radius-control);
-  padding: 6px 8px;
-  color: var(--vt-ink);
-  font-size: 12px;
-  text-align: left;
-}
-.vt-root .vt-model-option:hover {
-  background: var(--vt-wash);
-}
-.vt-root .vt-model-option[aria-selected="true"] {
-  background: var(--vt-accent-soft);
-  color: var(--vt-accent-ink);
-  font-weight: 600;
-}
+  /* 模型设置弹窗：单面板 + 扁平列表，不复用嵌套圆角卡片 */
+  .vt-root .vt-model-dialog {
+    /* 宿主对 [data-slot="dialog-content"] 有 24rem 的宽度兜底；这里要压过它。 */
+    width: min(460px, calc(100vw - 24px)) !important;
+    max-width: none !important;
+    max-height: min(78vh, 720px);
+    /* 模型选择面板由宿主 Popover 挂到本弹窗（data-slot="dialog-content"）里，
+       弹窗不能裁切溢出内容，否则浮层会被圆角容器切掉。滚动交给内部列表。 */
+    overflow: visible;
+    border: 0;
+    border-radius: var(--vt-radius-panel);
+    background: var(--vt-popover);
+    box-shadow: var(--vt-shadow-pop);
+  }
+  .vt-root .vt-model-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border: 0;
+    border-radius: var(--vt-radius-panel);
+    background: var(--vt-inset);
+  }
+  .vt-root summary:hover {
+    color: var(--vt-ink);
+  }
+  .vt-root [role="switch"]:not(:disabled):hover {
+    filter: brightness(1.08);
+  }
+  .vt-root .vt-film-item:not([aria-current="true"]):hover {
+    background: var(--vt-wash) !important;
+  }
+  .vt-root .vt-model-trigger {
+    display: flex;
+    height: 32px;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: var(--vt-radius-control);
+    background: var(--vt-surface);
+    padding: 0 10px;
+    color: var(--vt-ink);
+    font-size: 12px;
+    font-weight: 500;
+    text-align: left;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+  .vt-root .vt-model-trigger:hover {
+    border-color: var(--vt-line-soft);
+    background: var(--vt-well);
+  }
+  .vt-root .vt-model-trigger[aria-expanded="true"] {
+    border-color: var(--vt-primary, var(--primary));
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent);
+  }
+  /* 宿主 ModelPicker 的 field 触发器（className=vt-model-control）：压掉宿主的 bg-muted，
+     改为与自定义触发器同一套纸面/悬停/展开态。 */
+  .vt-root .vt-model-control {
+    background: var(--vt-surface) !important;
+    border: 1px solid transparent !important;
+    color: var(--vt-ink) !important;
+    box-shadow: none !important;
+  }
+  .vt-root .vt-model-control:hover,
+  .vt-root .vt-model-control[data-state="open"] {
+    background: var(--vt-well) !important;
+    border-color: var(--vt-line-soft) !important;
+  }
+  .vt-root .vt-model-control[data-state="open"] {
+    border-color: var(--vt-accent) !important;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent) !important;
+  }
+  .vt-root .vt-model-menu {
+    position: fixed;
+    overflow-y: auto;
+    border: 0;
+    border-radius: var(--vt-radius-panel);
+    background: var(--vt-popover);
+    padding: 4px;
+    box-shadow: var(--vt-shadow-pop);
+    z-index: 2147000001;
+  }
+  .vt-root .vt-model-option {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 6px;
+    border-radius: var(--vt-radius-control);
+    padding: 6px 8px;
+    color: var(--vt-ink);
+    font-size: 12px;
+    text-align: left;
+  }
+  .vt-root .vt-model-option:hover {
+    background: var(--vt-wash);
+  }
+  .vt-root .vt-model-option[aria-selected="true"] {
+    background: var(--vt-accent-soft);
+    color: var(--vt-accent-ink);
+    font-weight: 600;
+  }
 
-/* 弹层 / 弹窗统一表面与投影：底色走 --vt-popover，投影走 --vt-shadow-pop。
-   不清除 border，保留语义提示（如 error / success toast）的边框。 */
-.vt-root .vt-pop,
-.vt-root [class~="bg-card"].vt-pop {
-  background: var(--vt-popover) !important;
-  box-shadow: var(--vt-shadow-pop) !important;
-}
-/* 图片灯箱等深色遮罩面板：保留深色底，只用同一层投影。 */
-.vt-root .vt-pop[data-vt-pop-dark] {
-  /* 图片灯箱与遮罩层同属深色 scrim，文字固定为白色，不随主题反色。 */
-  background: rgb(0 0 0 / 0.55) !important;
-}
-/* toast 只借投影，不改语义底色与边框。 */
-.vt-root .vt-toast {
-  box-shadow: var(--vt-shadow-pop) !important;
-}
-/* 宿主模型选择器（Popover）被 portal 进本插件的模型弹窗后落回 .vt-root 作用域：
-   去掉宿主的毛玻璃，换成同一套纸面浮层皮肤，并保证盖在弹窗内容之上。 */
-.vt-root [data-slot="popover-content"] {
-  z-index: 2147000002 !important;
-  background: var(--vt-popover) !important;
-  color: var(--vt-ink) !important;
-  border: 0 !important;
-  border-radius: var(--vt-radius-panel) !important;
-  box-shadow: var(--vt-shadow-pop) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
+  /* 弹层 / 弹窗统一表面与投影：底色走 --vt-popover，投影走 --vt-shadow-pop。
+     不清除 border，保留语义提示（如 error / success toast）的边框。 */
+  .vt-root .vt-pop,
+  .vt-root [class~="bg-card"].vt-pop {
+    background: var(--vt-popover) !important;
+    box-shadow: var(--vt-shadow-pop) !important;
+  }
+  /* 图片灯箱等深色遮罩面板：保留深色底，只用同一层投影。 */
+  .vt-root .vt-pop[data-vt-pop-dark] {
+    /* 图片灯箱与遮罩层同属深色 scrim，文字固定为白色，不随主题反色。 */
+    background: rgb(0 0 0 / 0.55) !important;
+  }
+  /* toast 只借投影，不改语义底色与边框。 */
+  .vt-root .vt-toast {
+    box-shadow: var(--vt-shadow-pop) !important;
+  }
+  /* 宿主模型选择器（Popover）被 portal 进本插件的模型弹窗后落回 .vt-root 作用域：
+     去掉宿主的毛玻璃，换成同一套纸面浮层皮肤，并保证盖在弹窗内容之上。 */
+  .vt-root [data-slot="popover-content"] {
+    z-index: 2147000002 !important;
+    background: var(--vt-popover) !important;
+    color: var(--vt-ink) !important;
+    border: 0 !important;
+    border-radius: var(--vt-radius-panel) !important;
+    box-shadow: var(--vt-shadow-pop) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 
-/* 图文画布：胶片栏选中页与整页高亮，全部走宿主 accent token */
-.vt-root .vt-film-item[aria-current="true"] {
-  background: var(--vt-accent-soft) !important;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vt-accent) 55%, transparent) !important;
-}
-.vt-root .vt-page-selected {
-  box-shadow: 0 0 0 6px color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
+  /* 图文画布：胶片栏选中页与整页高亮，全部走宿主 accent token */
+  .vt-root .vt-film-item[aria-current="true"] {
+    background: var(--vt-accent-soft) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vt-accent) 55%, transparent) !important;
+  }
+  .vt-root .vt-page-selected {
+    box-shadow: 0 0 0 6px color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
+  }
 }

@@ -80,7 +80,7 @@ export function TemplatesPane({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       <HostResultCard store={store} result={state.hostResult?.kind === "template" ? state.hostResult : null} />
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-4">
         <div className="w-full [max-width:20rem]">

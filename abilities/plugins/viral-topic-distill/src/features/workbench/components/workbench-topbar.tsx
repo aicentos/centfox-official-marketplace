@@ -366,7 +366,7 @@ export function WorkbenchTopbar({
                         <Button size="icon" variant="ghost" icon="close" title="关闭宿主模型设置" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
                       </span>
                     </div>
-                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
                       <p className="m-0 pt-3 pb-1 text-[12px] leading-relaxed break-words text-muted-foreground">
                         文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
                       </p>
@@ -375,7 +375,7 @@ export function WorkbenchTopbar({
                           <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div>
                         </div>
                       ) : null}
-                      <div className="flex flex-col">
+                      <div className="flex flex-col gap-2">
                         <div className="vt-model-row">
                           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                             <span className="vt-model-label">文本模型</span>

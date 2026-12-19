@@ -1099,12 +1099,12 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         });
                       }}
                       onDragEnd={() => { dragLayer.current = null; }}
-                      className={`flex cursor-grab items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors ${item.id === selectedId ? "bg-[var(--vt-accent-soft)]" : "bg-[var(--vt-inset)]"}`}
+                      className={`flex cursor-grab items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors ${item.id === selectedId ? "bg-[var(--vt-accent-soft)]" : "bg-[var(--vt-inset)] hover:bg-[var(--vt-well)]"}`}
                     >
-                      <button type="button" className="min-w-0 flex-1 truncate text-left text-[12px]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
-                      <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
-                      <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })}>↓</button>
-                      <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }}>×</button>
+                      <button type="button" className="min-w-0 flex-1 truncate rounded px-0.5 text-left text-[12px] hover:text-[var(--vt-accent-ink)]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
+                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
+                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })}>↓</button>
+                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-red-500" aria-label="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }}>×</button>
                     </div>
                   );
                 }) : <p className="text-[12px] text-muted-foreground">这一页还没有图层。</p>}
@@ -1198,7 +1198,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 type="button"
                 disabled={aiBusy}
                 onClick={() => setAiInstruction(chip)}
-                className={`rounded-full px-2.5 py-1 text-[12px] transition-colors ${aiInstruction === chip ? "bg-[var(--vt-accent-soft)] font-semibold text-[var(--vt-accent-ink)]" : "bg-[var(--vt-inset)] text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-full px-2.5 py-1 text-[12px] transition-colors ${aiInstruction === chip ? "bg-[var(--vt-accent-soft)] font-semibold text-[var(--vt-accent-ink)]" : "bg-[var(--vt-inset)] text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
               >
                 {chip}
               </button>
