@@ -433,19 +433,21 @@
    同时兼容插件自己订阅到的 hostSidebar，双重命中给宿主侧栏和插件侧栏之间留足间距。 */
 .vt-root.vt-workbench[data-host-sidebar="true"] .vt-workbench-body,
 [data-sidebar-visible="true"] .vt-root.vt-workbench.vt-workspace-view .vt-workbench-body {
-  padding-left: 24px !important;
+  padding-left: 2px !important;
 }
+/* 宿主页头自身有 12px 左内边距；用 -10px 偏移把工作区品牌与宿主侧栏边界收窄到 2px。 */
 [data-sidebar-visible="true"] .vt-root.vt-header-brand {
-  padding-left: 10px;
+  padding-left: 0;
+  margin-left: -10px;
 }
-/* 活动栏 tab：插件卡片与宿主对话区/面板左边界之间留边距，Logo 不再贴边线。 */
+/* 活动栏 tab：Logo 与插件侧栏卡片和左右边界仅保留 2px。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
-  padding-left: 20px;
-  padding-right: 14px;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {
-  padding-left: 20px !important;
-  padding-right: 14px !important;
+  padding-left: 2px !important;
+  padding-right: 2px !important;
   padding-bottom: 12px;
 }
 .vt-root .vt-workbench-body > .vt-rail-card {
