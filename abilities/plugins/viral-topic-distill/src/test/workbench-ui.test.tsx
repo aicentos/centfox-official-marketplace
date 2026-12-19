@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -41,6 +41,29 @@ describe("Viral Topic Workbench UI", () => {
     await waitFor(() => expect(screen.getAllByText(/比较 · 同口径并列/).length).toBeGreaterThan(0));
     await userEvent.click(screen.getAllByRole("button", { name: /用这个模板/ })[0]!);
     expect(screen.getByRole("tab", { name: "复刻" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps the host page header frame and shows a plugin expand-sidebar button when the host sidebar is collapsed", async () => {
+    const { store } = await setup();
+    const style = document.head.querySelector('style[data-vt-host-header="true"]');
+    expect(style?.textContent).toContain("h1");
+    expect(style?.textContent).not.toContain('app.pageHeader"]{display:none');
+    act(() => store.setHostSidebar({ collapsed: true, narrow: false, visible: false }));
+    expect(await screen.findByRole("button", { name: "展开宿主侧边栏" })).toBeTruthy();
+    act(() => store.setHostSidebar({ collapsed: false, narrow: false, visible: true }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "展开宿主侧边栏" })).toBeNull());
+  });
+
+  it("opens the full template guide in a modal dialog instead of inline", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await userEvent.click(await screen.findByRole("tab", { name: /模板库/ }));
+    const guideButtons = await screen.findAllByRole("button", { name: "查看完整模板规范" });
+    await userEvent.click(guideButtons[0]!);
+    const dialog = await screen.findByRole("dialog", { name: /模板规范/ });
+    expect(dialog.querySelector("pre")?.textContent?.length).toBeGreaterThan(20);
+    await userEvent.click(screen.getByRole("button", { name: "关闭模板规范" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /模板规范/ })).toBeNull());
   });
 
   it("loads the demo from the sidebar button and shows toast feedback", async () => {

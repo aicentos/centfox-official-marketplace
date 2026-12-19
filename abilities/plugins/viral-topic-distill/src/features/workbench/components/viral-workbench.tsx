@@ -60,16 +60,16 @@ export function ViralWorkbench({
     }
   }, [sidebarWidth]);
 
-  // 宿主旧版本未提供 setWorkspaceViewHeader 时，用仅在本视图挂载期间生效的页头隐藏兜底，去掉 “Astravia” 那一行。
+  // 只隐藏宿主页头的标题文字，绝不移除整条页头：页头同时承载 macOS 窗口按钮安全区、窗口拖动区与侧栏伸缩按钮。
   useEffect(() => {
     if (compact) return;
     const style = document.createElement("style");
     style.dataset.vtHostHeader = "true";
-    style.textContent = 'html.vt-hide-host-pageheader [data-theme-surface-root="app.pageHeader"]{display:none!important}';
+    style.textContent = 'html.vt-hide-host-title [data-theme-surface-root="app.pageHeader"] h1{display:none!important}';
     document.head.appendChild(style);
-    document.documentElement.classList.add("vt-hide-host-pageheader");
+    document.documentElement.classList.add("vt-hide-host-title");
     return () => {
-      document.documentElement.classList.remove("vt-hide-host-pageheader");
+      document.documentElement.classList.remove("vt-hide-host-title");
       style.remove();
     };
   }, [compact]);
@@ -184,7 +184,7 @@ export function ViralWorkbench({
       className="vt-root vt-workbench relative flex min-w-0 flex-col"
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}
     >
-      <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} />
+      <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} hostSidebarCollapsed={!compact && Boolean(state.hostSidebar?.collapsed)} onExpandHostSidebar={() => store.expandHostSidebar()} />
 
       <div
         className="vt-workbench-body min-w-0"

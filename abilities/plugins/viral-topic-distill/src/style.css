@@ -280,6 +280,15 @@
 .vt-root .vt-kpi {
   background: var(--vt-raised) !important;
 }
+.vt-root .vt-kpi:nth-child(4n + 2) {
+  background: color-mix(in oklab, var(--vt-accent-warm) 8%, var(--vt-raised)) !important;
+}
+.vt-root .vt-kpi:nth-child(4n + 3) {
+  background: color-mix(in oklab, var(--vt-accent-violet) 8%, var(--vt-raised)) !important;
+}
+.vt-root .vt-kpi:nth-child(4n) {
+  background: color-mix(in oklab, var(--vt-accent-pink) 7%, var(--vt-raised)) !important;
+}
 .vt-root .vt-field-label {
   display: block;
   min-width: 0;
@@ -495,7 +504,7 @@
   width: 35%;
   height: 100%;
   border-radius: 999px;
-  background: var(--vt-accent-strong);
+  background: var(--vt-accent-pink);
   animation: vt-tut-run 3.2s linear infinite;
 }
 .vt-root .vt-tut-node {

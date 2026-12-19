@@ -11,11 +11,15 @@ export function WorkbenchTopbar({
   state,
   compact = false,
   containerWidth = 640,
+  hostSidebarCollapsed = false,
+  onExpandHostSidebar,
 }: {
   store: WorkbenchStore;
   state: WorkbenchState;
   compact?: boolean;
   containerWidth?: number;
+  hostSidebarCollapsed?: boolean;
+  onExpandHostSidebar?: () => void;
 }): ReactElement {
   const [open, setOpen] = useState<null | "history" | "model">(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
@@ -74,6 +78,11 @@ export function WorkbenchTopbar({
     <>
     <header className="vt-masthead min-w-0 shrink-0 flex-nowrap overflow-visible" ref={box}>
       <div className="vt-masthead-brand">
+        {hostSidebarCollapsed ? (
+          <Button size="icon" variant="secondary" title="展开宿主侧边栏" aria-label="展开宿主侧边栏" onClick={onExpandHostSidebar}>
+            <SolarIcon name="sidebar" className="size-4" style={{ color: "#4f7cff" }} />
+          </Button>
+        ) : null}
         <LogoMark className="size-8 shrink-0" />
         <div className="min-w-0 leading-tight">
           <div className="vt-masthead-title truncate">爆款选题工作台</div>
