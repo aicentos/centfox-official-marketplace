@@ -48,43 +48,42 @@ function TopicRow({
   }, [previewCover]);
 
   return (
-    <div className={`rounded-[10px] px-4 py-3.5 ${favorite ? "bg-amber-500/15" : "bg-[var(--vt-inset)]"}`}>
-      <div className="flex items-start gap-3">
+    <div className={`vt-topic-row rounded-[10px] px-4 py-3.5 ${favorite ? "bg-amber-500/15" : "bg-[var(--vt-inset)]"}`}>
+      <div className="flex min-w-0 items-start gap-2">
         <span className="w-7 shrink-0 pt-0.5 font-mono text-[16px] leading-tight font-extrabold text-primary">{String(index + 1).padStart(2, "0")}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="m-0 flex flex-wrap items-center gap-2 text-[15px] leading-snug font-bold">
-            {topic.t}
+          <h3 className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-snug font-bold">
+            <span className="min-w-0 break-words">{topic.t}</span>
             {topic.fmt ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-bold text-primary dark:bg-primary/15 dark:text-primary">{topic.fmt}</span> : null}
             {favorite ? <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">★ 已收藏</span> : null}
           </h3>
-          <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted-foreground">
-            {src && meta ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-foreground/80">
-                <i className="size-2 rounded-full" style={{ background: meta.color }} />
-                {meta.label}
-              </span>
-            ) : null}
-            <span>{topic.why}</span>
-            {src ? (
-              <button type="button" className="text-[12px] font-semibold text-primary hover:underline" onClick={() => onShowEvidence(index, src, topic.why)}>
-                看依据 →
-              </button>
-            ) : null}
-          </p>
-
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-1">
-          <Button variant="ghost" icon={favorite ? "starOn" : "star"} className={favorite ? "text-amber-500" : ""} onClick={() => store.toggleFavorite(topic, index)}>
-            <span className="inline">{favorite ? "已收藏" : "收藏"}</span>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button variant="ghost" size="sm" icon={favorite ? "starOn" : "star"} className={favorite ? "text-amber-500" : ""} title={favorite ? "取消收藏" : "收藏"} aria-label={favorite ? "取消收藏" : "收藏"} onClick={() => store.toggleFavorite(topic, index)}>
+            <span className="vt-topic-action-label inline">{favorite ? "已收藏" : "收藏"}</span>
           </Button>
-          <Button variant="ghost" icon="image" aria-expanded={coverOpen} onClick={() => setCoverOpen((v) => !v)}>
-            <span className="inline">出封面</span>
+          <Button variant="ghost" size="sm" icon="image" title="出封面" aria-label="出封面" aria-expanded={coverOpen} onClick={() => setCoverOpen((v) => !v)}>
+            <span className="vt-topic-action-label inline">出封面</span>
           </Button>
-          <Button variant="ghost" icon="spark" aria-expanded={carouselOpen} busy={state.carouselBusy === "plan" && carouselOpen} onClick={() => setCarouselOpen((v) => !v)}>
-            <span className="inline">做图文</span>
+          <Button variant="ghost" size="sm" icon="spark" title="做图文" aria-label="做图文" aria-expanded={carouselOpen} busy={state.carouselBusy === "plan" && carouselOpen} onClick={() => setCarouselOpen((v) => !v)}>
+            <span className="vt-topic-action-label inline">做图文</span>
           </Button>
         </div>
       </div>
+      <p className="m-0 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 pl-9 text-[12px] text-muted-foreground">
+        {src && meta ? (
+          <span className="inline-flex items-center gap-1 font-semibold text-foreground/80">
+            <i className="size-2 rounded-full" style={{ background: meta.color }} />
+            {meta.label}
+          </span>
+        ) : null}
+        <span>{topic.why}</span>
+        {src ? (
+          <button type="button" className="text-[12px] font-semibold text-primary hover:underline" onClick={() => onShowEvidence(index, src, topic.why)}>
+            看依据 →
+          </button>
+        ) : null}
+      </p>
       {carouselOpen || coverOpen ? (
         <div className="mt-3 flex min-w-0 flex-col gap-3">
             {carouselOpen ? (

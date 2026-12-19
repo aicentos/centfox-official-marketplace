@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { list } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
@@ -15,6 +15,7 @@ function iconLabel(source: "yt" | "tt" | "rd" | "x" | "xhs" | "dy" | "wx" | "bil
 }
 
 export function SidebarForm({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement {
+  const [moreOpen, setMoreOpen] = useState(false);
   const form = state.settings.form;
   const kw = list(form.keywords).length;
   const freeJobs = kw * 2 + (form.channel.trim() ? 1 : 0) + list(form.reddit).length + (form.deep ? (kw || form.channel.trim() ? 3 + 3 : 0) : 0);
@@ -87,35 +88,55 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
       </div>
 
       <div className="vt-rail-foot min-w-0 shrink-0 px-4 py-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
-          <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
-          <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
-        </div>
-        <div className="grid min-w-0 grid-cols-2 gap-2">
-          <Button variant="primary" size="md" busy={collecting} onClick={() => void store.collect()}>
+        {state.error ? <p className="m-0 mb-2 rounded-lg bg-red-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
+        {moreOpen ? (
+          <div className="mb-2 flex flex-col gap-0.5 rounded-xl bg-[var(--vt-inset)] p-1.5">
+            <button
+              type="button"
+              disabled={!hasData || topicBusy}
+              onClick={() => { setMoreOpen(false); void store.generateTopics(); }}
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold hover:bg-[var(--vt-wash)] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <span>{topicBusy ? "出选题中…" : "出选题"}</span>
+              <span className="text-[11px] font-normal text-muted-foreground">用当前素材生成</span>
+            </button>
+            <label title="导入素材 JSON" className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
+              <span>导入素材</span>
+              <span className="text-[11px] font-normal text-muted-foreground">JSON</span>
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  setMoreOpen(false);
+                  void file.text().then((text) => store.importRunData(text, file.name.replace(/\.json$/i, "")));
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => { setMoreOpen(false); store.loadDemo(); }}
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-semibold hover:bg-[var(--vt-wash)]"
+            >
+              <span>看示例数据</span>
+              <span className="text-[11px] font-normal text-muted-foreground">无需网络</span>
+            </button>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-2.5 pt-1 pb-0.5 text-[11px] text-muted-foreground">
+              <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
+              <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
+            </div>
+          </div>
+        ) : null}
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="primary" size="md" className="min-w-0 flex-1" busy={collecting} onClick={() => void store.collect()}>
             {collecting ? "收集中…" : "开始搜集"}
           </Button>
-          <Button size="md" busy={topicBusy} disabled={!hasData || topicBusy} onClick={() => void store.generateTopics()}>
-            {topicBusy ? "出选题中…" : "出选题"}
+          <Button size="md" variant="secondary" className="shrink-0" title="更多操作" aria-label="更多操作" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+            {moreOpen ? "收起 ▴" : "更多 ▾"}
           </Button>
-        </div>
-        {state.error ? <p className="m-0 mt-2 rounded-lg bg-red-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
-        <div className="mt-2 grid grid-cols-2 gap-2 text-[12px]">
-          <label title="导入素材 JSON" className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg bg-[var(--vt-inset)] px-1.5 text-[12px] font-bold whitespace-nowrap text-muted-foreground hover:bg-[var(--vt-wash)]">
-            导入素材
-            <input
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (!file) return;
-                void file.text().then((text) => store.importRunData(text, file.name.replace(/\.json$/i, "")));
-              }}
-            />
-          </label>
-          <Button size="sm" variant="secondary" icon="spark" className="!px-1.5 text-[12px]" title="看示例数据" onClick={() => store.loadDemo()}>看示例数据</Button>
         </div>
       </div>
     </div>

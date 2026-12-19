@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { ReactElement } from "react";
+import type { CSSProperties, ReactElement } from "react";
 import type { SourceKey } from "../../../domain/types";
 import { PLATFORM_META } from "../../../domain/remake-text";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
@@ -189,11 +189,11 @@ export function ViralWorkbench({
       <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || (compact ? 360 : 640)} />
 
       <div
-        className="vt-workbench-body min-w-0"
+        className={`vt-workbench-body min-w-0${wide ? " vt-body-wide" : ""}`}
         style={
           wide
-            ? { display: "grid", gridTemplateColumns: `${sidebarWidth}px 6px minmax(0, 1fr)`, columnGap: 0, rowGap: 0, flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
-            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 2, paddingLeft: 2 }
+            ? ({ "--vt-sidebar-w": `${sidebarWidth}px` } as CSSProperties)
+            : ({ flexDirection: "column", gap: 8, overflowY: "auto" } as CSSProperties)
         }
       >
         {wide ? sidebar : null}

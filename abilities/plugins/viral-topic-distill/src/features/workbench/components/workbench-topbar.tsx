@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { ModelPicker } from "@astravia-org/plugin-sdk";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
@@ -121,9 +121,8 @@ export function WorkbenchTopbar({
   compact?: boolean;
   containerWidth?: number;
 }): ReactElement {
-  const [open, setOpen] = useState<null | "history" | "model">(null);
+  const [open, setOpen] = useState<null | "history" | "model" | "tutorial">(null);
   const [popoverStyle, setPopoverStyle] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [historyTab, setHistoryTab] = useState<"S" | "R" | "C">("S");
   const box = useRef<HTMLDivElement | null>(null);
 
@@ -147,15 +146,6 @@ export function WorkbenchTopbar({
     };
   }, [open]);
 
-  useEffect(() => {
-    if (!tutorialOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setTutorialOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [tutorialOpen]);
-
   const imageModelValue = `${state.settings.imageProvider}::${state.settings.imageModel}`;
   const videoModelValue = `${state.settings.videoProvider}::${state.settings.videoModel}`;
   const imageChoices = state.imageOptions.map((o) => ({ value: `${o.providerId}::${o.modelId ?? ""}`, label: `${o.providerName}${o.modelName ? ` · ${o.modelName}` : ""}` }));
@@ -177,7 +167,8 @@ export function WorkbenchTopbar({
     if (text) await store.importBackup(text);
   };
 
-  const togglePopover = (kind: "history" | "model", element: HTMLElement | null) => {
+  /** 顶栏弹层统一锚定在触发按钮正下方：右缘对齐按钮右缘，并夹在视口内。 */
+  const togglePopover = (kind: "history" | "model" | "tutorial", element: HTMLElement | null) => {
     if (open === kind) {
       setOpen(null);
       return;
@@ -186,9 +177,10 @@ export function WorkbenchTopbar({
       const rect = element.getBoundingClientRect();
       const viewportWidth = typeof window === "undefined" ? 1024 : window.innerWidth;
       const viewportHeight = typeof window === "undefined" ? 768 : window.innerHeight;
-      const width = Math.max(220, Math.min(kind === "model" ? 388 : 544, viewportWidth - 16));
+      const preferred = kind === "tutorial" ? 660 : kind === "model" ? 440 : 544;
+      const width = Math.max(220, Math.min(preferred, viewportWidth - 16));
       const left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
-      const top = Math.max(8, Math.min(rect.bottom + 6, viewportHeight - 180));
+      const top = Math.max(8, rect.bottom + 6);
       setPopoverStyle({ left, top, width, maxHeight: Math.max(200, viewportHeight - top - 12) });
     }
     setOpen(kind);
@@ -210,7 +202,7 @@ export function WorkbenchTopbar({
 
   const actionsNode = (
         <div className="vt-masthead-actions">
-          <Button size="sm" className="px-1.5" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { setOpen(null); setTutorialOpen(false); store.reset(); }}>
+          <Button size="sm" className="px-1.5" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { setOpen(null); store.reset(); }}>
             <SolarIcon name="home" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>首页</span> : null}
           </Button>
@@ -331,25 +323,21 @@ export function WorkbenchTopbar({
             ) : null}
           </div>
           <div className="relative">
-            <Button size="sm" className="px-1.5" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open === "model") { setOpen(null); return; } setPopoverStyle(null); setOpen("model"); void store.refreshModels(); }}>
+            <Button size="sm" className="px-1.5" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={(e) => { togglePopover("model", e.currentTarget); void store.refreshModels(); }}>
               <SolarIcon name="cpu" className="size-4 shrink-0" />
               {containerWidth >= 520 ? <span>模型</span> : null}
             </Button>
-            {open === "model" ? (
+            {open === "model" && popoverStyle ? (
               <PluginPortal>
                 <div
                   data-vt-popover
-                  className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/60 p-4"
-                  onClick={() => setOpen(null)}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="宿主模型设置"
+                  data-slot="dialog-content"
+                  className="vt-model-dialog vt-anchored-pop vt-pop flex min-w-0 flex-col"
+                  style={{ left: popoverStyle.left, top: popoverStyle.top, "--vt-pop-w": `${popoverStyle.width}px`, "--vt-pop-max-h": `${popoverStyle.maxHeight}px`, zIndex: 2147000000 } as CSSProperties}
                 >
-                  <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="宿主模型设置"
-                    data-slot="dialog-content"
-                    className="vt-model-dialog vt-pop flex min-w-0 flex-col"
-                    onClick={(event) => event.stopPropagation()}
-                  >
                     <div className="flex min-w-0 items-center gap-2 px-4 pt-4 pb-3">
                       <b className="min-w-0 truncate text-[14px] font-bold">使用宿主模型</b>
                       <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
@@ -426,11 +414,10 @@ export function WorkbenchTopbar({
                       </div>
                     </div>
                   </div>
-                </div>
               </PluginPortal>
             ) : null}
           </div>
-          <Button size="sm" className="px-1.5" variant="ghost" title="使用教程与说明" onClick={() => { setOpen(null); setTutorialOpen(true); }}>
+          <Button size="sm" className="px-1.5" variant="ghost" title="使用教程与说明" aria-haspopup="dialog" aria-expanded={open === "tutorial"} onClick={(e) => togglePopover("tutorial", e.currentTarget)}>
             <SolarIcon name="help" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>使用教程</span> : null}
           </Button>
@@ -441,17 +428,23 @@ export function WorkbenchTopbar({
         </div>
   );
 
-  const tutorialDialog = tutorialOpen ? (
+  const tutorialDialog = open === "tutorial" && popoverStyle ? (
         <PluginPortal>
-          <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
-          <div className="vt-pop flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-xl bg-card" onClick={(event) => event.stopPropagation()}>
+          <div
+            data-vt-popover
+            role="dialog"
+            aria-modal="true"
+            aria-label="使用教程"
+            className="vt-anchored-pop vt-pop flex min-w-0 flex-col rounded-xl bg-card"
+            style={{ left: popoverStyle.left, top: popoverStyle.top, "--vt-pop-w": `${popoverStyle.width}px`, "--vt-pop-max-h": `${popoverStyle.maxHeight}px`, zIndex: 2147000000 } as CSSProperties}
+          >
             <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
               <SolarIcon name="help" className="size-4" />
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-extrabold">使用教程与完整创作流程</div>
                 <div className="text-[12px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
               </div>
-              <Button size="icon" variant="ghost" icon="close" title="关闭使用教程" aria-label="关闭使用教程" onClick={() => setTutorialOpen(false)} />
+              <Button size="icon" variant="ghost" icon="close" title="关闭使用教程" aria-label="关闭使用教程" onClick={() => setOpen(null)} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 text-[12.5px] leading-relaxed">
               <div className="vt-tut-flow mb-3.5" aria-label="创作流程动画">
@@ -496,7 +489,6 @@ export function WorkbenchTopbar({
               </div>
             </div>
           </div>
-        </div>
         </PluginPortal>
       ) : null;
 

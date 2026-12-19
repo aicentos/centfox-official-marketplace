@@ -103,5 +103,11 @@ describe("host model discovery", () => {
     expect(css).toContain("--color-card: var(--vt-raised)");
     expect(css).toContain("@layer utilities {");
     expect(css).toContain('[data-slot="popover-content"]');
+    // 顶栏弹层统一锚定按钮，且模型弹窗不得被 vt-anchored-pop 的 overflow:hidden 裁掉下拉面板。
+    expect(css).toContain(".vt-anchored-pop.vt-model-dialog");
+    const workbench = readFileSync(join(root, "src", "features", "workbench", "components", "viral-workbench.tsx"), "utf8");
+    expect(workbench).toContain("vt-body-wide");
+    expect(workbench).toContain("--vt-sidebar-w");
+    expect(css).toContain(".vt-workbench-body.vt-body-wide");
   });
 });

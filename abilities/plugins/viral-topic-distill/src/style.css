@@ -441,8 +441,18 @@
     flex: 1 1 auto !important;
     min-height: 0 !important;
     min-width: 0 !important;
-    gap: 6px !important;
+    gap: 8px !important;
     padding: 4px 8px 8px 8px !important;
+  }
+  /* 宽屏左右分栏：侧栏宽度由内联 --vt-sidebar-w 提供；inline style 的 display:grid 会被上面的 !important 压掉，
+     所以 grid 必须写在样式表里并由类名切换。 */
+  .vt-root .vt-workbench-body.vt-body-wide {
+    display: grid !important;
+    grid-template-columns: var(--vt-sidebar-w, 272px) 6px minmax(0, 1fr) !important;
+    column-gap: 0 !important;
+    row-gap: 0 !important;
+    gap: 0 !important;
+    overflow: hidden !important;
   }
   /* 活动栏 tab：顶栏与主体统一 8px 左右外边距，两者左边缘对齐。 */
   .vt-root.vt-workbench.vt-compact .vt-masthead {
@@ -511,10 +521,11 @@
   }
   .vt-root .vt-tut-track {
     position: absolute !important;
-    z-index: 3 !important;
-    left: calc(10% + 18px) !important;
-    right: calc(10% + 18px) !important;
-    top: 30px !important;
+    z-index: 0 !important;
+    left: calc(10% + 4px) !important;
+    right: calc(10% + 4px) !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
     height: 2px !important;
     border-radius: 999px !important;
     background: var(--vt-line-soft) !important;
@@ -608,9 +619,9 @@
   /* 模型设置弹窗：单面板 + 扁平列表，不复用嵌套圆角卡片 */
   .vt-root .vt-model-dialog {
     /* 宿主对 [data-slot="dialog-content"] 有 24rem 的宽度兜底；这里要压过它。 */
-    width: min(460px, calc(100vw - 24px)) !important;
+    width: var(--vt-pop-w, min(460px, calc(100vw - 24px))) !important;
     max-width: none !important;
-    max-height: min(78vh, 720px) !important;
+    max-height: var(--vt-pop-max-h, min(78vh, 720px)) !important;
     /* 模型选择面板由宿主 Popover 挂到本弹窗（data-slot="dialog-content"）里，
        弹窗不能裁切溢出内容，否则浮层会被圆角容器切掉。滚动交给内部列表。 */
     overflow: visible !important;
@@ -745,5 +756,33 @@
   }
   .vt-root .vt-page-selected {
     box-shadow: 0 0 0 6px color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
+  }
+
+  /* 顶栏弹层统一锚定在触发按钮正下方（history / model / tutorial 共用） */
+  .vt-root .vt-anchored-pop {
+    position: fixed !important;
+    z-index: 2147000000 !important;
+    width: var(--vt-pop-w, 460px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: var(--vt-pop-max-h, 70vh) !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-radius: var(--vt-radius-panel) !important;
+    box-shadow: var(--vt-shadow-pop) !important;
+  }
+  /* 模型弹窗内的宿主 ModelPicker 把选择面板 portal 回本弹窗，弹窗必须放开裁剪，
+     否则下拉面板会被 vt-anchored-pop 的 overflow:hidden 切掉（0.2.60 回归修复）。 */
+  .vt-root .vt-anchored-pop.vt-model-dialog {
+    overflow: visible !important;
+  }
+
+  /* 选题卡：右侧操作固定在卡片顶部一行；窄宽度下自动收成图标按钮，避免标题被挤成竖列 */
+  .vt-root .vt-topic-row {
+    container-type: inline-size !important;
+  }
+  @container (max-width: 520px) {
+    .vt-root .vt-topic-row .vt-topic-action-label {
+      display: none !important;
+    }
   }
 }

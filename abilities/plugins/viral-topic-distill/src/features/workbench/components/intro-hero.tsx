@@ -38,11 +38,11 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
     <div className="w-full min-w-0 max-w-none px-5 py-4">
       {state.error ? <div className="mb-4 rounded-xl bg-red-500/10 px-3.5 py-2.5 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div> : null}
       <div className="relative mb-4 overflow-hidden rounded-[10px] bg-[var(--vt-inset)]">
-        <img src={heroBanner} alt="把爆款拆成选题，把灵感变成作品" className="h-36 w-full object-cover object-center sm:h-44 md:h-48" />
+        <img src={heroBanner} alt="把爆款拆成选题，把灵感变成作品" className="absolute inset-0 size-full object-cover object-center" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(4,7,18,0.92)_0%,rgba(5,9,24,0.72)_38%,rgba(5,9,24,0.18)_72%,rgba(5,9,24,0)_100%)]" />
-        <div className="absolute inset-0 flex flex-col justify-end gap-2 p-5 text-white sm:p-7">
+        <div className="relative flex min-h-[176px] flex-col justify-end gap-2 p-5 text-white sm:min-h-[196px] sm:p-6 md:min-h-[208px] md:p-7">
           <span className="w-fit rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold tracking-wide">数据 × 灵感 × 宿主模型</span>
-          <h2 className="m-0 max-w-[34rem] text-[clamp(20px,2.4vw,32px)] leading-[1.15] font-extrabold tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
+          <h2 className="m-0 max-w-[34rem] text-[clamp(19px,2.2vw,30px)] leading-[1.15] font-extrabold tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
             把爆款拆成选题，<br className="sm:hidden" />把灵感变成作品
           </h2>
           <p className="m-0 max-w-[36rem] text-[12.5px] leading-relaxed text-white/78 sm:text-[13.5px]">

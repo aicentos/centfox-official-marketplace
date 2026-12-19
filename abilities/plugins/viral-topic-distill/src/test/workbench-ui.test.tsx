@@ -92,6 +92,7 @@ describe("Viral Topic Workbench UI", () => {
 
   it("loads the demo from the sidebar button and shows toast feedback", async () => {
     const { store } = await setup();
+    await userEvent.click(screen.getByRole("button", { name: "更多操作" }));
     await userEvent.click(screen.getByRole("button", { name: /看示例数据/ }));
     await waitFor(() => expect(store.getState().demo).toBe(true));
     expect(store.getState().topics).toHaveLength(10);
