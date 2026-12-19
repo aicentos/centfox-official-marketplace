@@ -188,7 +188,8 @@ export function ViralWorkbench({
   return (
     <div
       ref={rootRef}
-      className="vt-root vt-workbench relative flex min-w-0 flex-col"
+      className={`vt-root vt-workbench relative flex min-w-0 flex-col${compact ? " vt-compact" : ""}`}
+      data-host-sidebar={!compact && Boolean(state.hostSidebar?.visible) ? "true" : "false"}
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden", flex: "1 1 auto" }}
     >
       {headerInHost && setWorkspaceHeader ? <WorkspaceHeaderBridge store={store} setHeader={setWorkspaceHeader} /> : null}

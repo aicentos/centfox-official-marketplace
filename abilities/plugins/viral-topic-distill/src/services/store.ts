@@ -156,6 +156,7 @@ export interface WorkbenchState {
   mediaProviderCount: number;
   hostTask: HostTaskState | null;
   hostResult: HostResultState | null;
+  hostSidebar: { collapsed: boolean; narrow: boolean; visible: boolean } | null;
   toast: { id: number; message: string; tone: "info" | "success" | "error" } | null;
 }
 
@@ -232,6 +233,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     mediaProviderCount: 0,
     hostTask: null,
     hostResult: null,
+    hostSidebar: null,
     toast: null,
   };
 }
@@ -1380,6 +1382,10 @@ export class WorkbenchStore {
     if (event.type === "turn-end") {
       if (task.status === "running" && !task.awaitingStart) void this.finalizeHostTask();
     }
+  }
+
+  setHostSidebar(state: { collapsed: boolean; narrow: boolean; visible: boolean } | null): void {
+    this.set({ hostSidebar: state });
   }
 
   clearHostResult(): void {

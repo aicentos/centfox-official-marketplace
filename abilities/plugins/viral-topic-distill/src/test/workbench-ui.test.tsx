@@ -63,6 +63,22 @@ describe("Viral Topic Workbench UI", () => {
     await userEvent.click(screen.getByRole("button", { name: "关闭使用教程" }));
   });
 
+  it("marks workspace spacing when the host sidebar is visible and uses compact tab spacing", async () => {
+    const fake = createFakeDeps();
+    const store = new WorkbenchStore(fake.deps);
+    await store.load();
+    store.setHostSidebar({ collapsed: false, narrow: false, visible: true });
+    const view = render(<ViralWorkbench store={store} />);
+    const root = view.container.querySelector(".vt-workbench") as HTMLElement;
+    expect(root.getAttribute("data-host-sidebar")).toBe("true");
+    expect(root.className).not.toContain("vt-compact");
+    view.unmount();
+    const tab = render(<ViralWorkbench store={store} compact />);
+    const tabRoot = tab.container.querySelector(".vt-workbench") as HTMLElement;
+    expect(tabRoot.className).toContain("vt-compact");
+    expect(tabRoot.getAttribute("data-host-sidebar")).toBe("false");
+  });
+
   it("publishes header content to the host and keeps it interactive with no-drag", async () => {
     const fake = createFakeDeps();
     const store = new WorkbenchStore(fake.deps);

@@ -37,6 +37,11 @@ export default definePlugin({
     const disposables: Disposable[] = [];
     const stopConversationEvents = deps.onConversationEvent?.((event) => store.handleConversationEvent(event));
     if (stopConversationEvents) disposables.push({ dispose: stopConversationEvents });
+    if (deps.sidebar) {
+      store.setHostSidebar(deps.sidebar.get());
+      const stopSidebar = deps.sidebar.subscribe((state) => store.setHostSidebar(state));
+      disposables.push({ dispose: stopSidebar });
+    }
     const step = (label: string, run: () => void) => {
       try {
         run();
