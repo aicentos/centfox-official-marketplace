@@ -141,7 +141,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 10px 0 12px;
+  padding: 0 12px;
   background: transparent;
   min-width: 0;
 }
