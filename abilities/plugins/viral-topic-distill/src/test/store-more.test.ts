@@ -45,7 +45,10 @@ describe("carousel and video studio store flows", () => {
     const updated = store.getState().carousel;
     const image = updated?.pages[0]?.blocks.find((b) => b.type === "image");
     expect(image && image.type === "image" ? image.src : "").toContain("https://cdn.example/");
-    expect(fake.state.mediaJobs).toBe(1);
+    // 图文创建时已自动为两页生成真实配图（2 次），手动再生成封面（1 次）
+    const page2Image = updated?.pages[1]?.blocks.find((b) => b.type === "image");
+    expect(page2Image && page2Image.type === "image" ? page2Image.src : "").toContain("https://cdn.example/");
+    expect(fake.state.mediaJobs).toBe(3);
   });
 
   it("creates a template draft without AI and saves the carousel", async () => {

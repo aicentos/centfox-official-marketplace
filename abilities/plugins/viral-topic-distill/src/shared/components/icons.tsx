@@ -36,7 +36,12 @@ export type IconName =
   | "check"
   | "spark"
   | "play"
-  | "home";
+  | "home"
+  | "plus"
+  | "duplicate"
+  | "arrowUp"
+  | "arrowDown"
+  | "trash";
 
 const PATHS: Record<IconName, ReactElement> = {
   history: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></>,
@@ -56,6 +61,11 @@ const PATHS: Record<IconName, ReactElement> = {
   spark: <><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8Z" /></>,
   play: <path d="m8 5 11 7-11 7V5Z" />,
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M9 21v-6h6v6" /></>,
+  plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
+  duplicate: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /><path d="M14 11v6" /><path d="M11 14h6" /></>,
+  arrowUp: <><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>,
+  arrowDown: <><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></>,
+  trash: <><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></>,
 };
 
 export function Icon({ name, className = "size-4" }: { name: IconName; className?: string }): ReactElement {

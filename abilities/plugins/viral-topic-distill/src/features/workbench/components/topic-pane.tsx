@@ -1,10 +1,13 @@
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import type { Topic } from "../../../domain/types";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { COVER_RATIOS, PLATFORM_META, coverDef, coverPrompt, sourceOf } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea } from "../../../shared/components/field";
 import { FlowProgress } from "./flow-progress";
+import { SmartImage } from "../../../shared/components/smart-image";
+import { coverFor } from "../../../assets/covers";
+import { Icon } from "../../../shared/components/icons";
 
 function TopicRow({
   store,
@@ -25,11 +28,21 @@ function TopicRow({
   const [pageCount, setPageCount] = useState(8);
   const [prompt, setPrompt] = useState(coverPrompt(topic.t));
   const [ratio, setRatio] = useState(coverDef(topic.fmt));
+  const [previewCover, setPreviewCover] = useState<{ url: string; ratio: string } | null>(null);
   const covers = state.covers[index] ?? [];
   const busy = Boolean(state.coverBusy[index]);
   const favorite = store.isFavorite(index);
   const src = sourceOf(topic.why, state.data);
   const meta = PLATFORM_META[src];
+
+  useEffect(() => {
+    if (!previewCover) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPreviewCover(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewCover]);
 
   return (
     <div className={`border-t border-border px-4 py-3.5 first:border-t-0 px-4 ${favorite ? "bg-amber-500/[0.03]" : ""}`}>
@@ -95,43 +108,73 @@ function TopicRow({
           ) : null}
 
           {coverOpen ? (
-            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
-              <TextArea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={2} aria-label="封面画面描述" />
-              <div className="flex flex-wrap items-center gap-2">
-                <SelectInput value={ratio} onChange={(e) => setRatio(e.target.value)} aria-label="封面尺寸" className="w-52">
-                  {Object.entries(COVER_RATIOS).map(([key, value]) => (
-                    <option key={key} value={key}>{key} · {value.label}</option>
-                  ))}
-                </SelectInput>
-                <Button variant="primary" icon="image" busy={busy} onClick={() => void store.generateCover(index, ratio, prompt)}>
-                  {busy ? "生成中…" : "生成封面（宿主图片模型）"}
-                </Button>
-                <span className="text-[11px] text-muted-foreground">使用右上角「模型」里选中的图片模型。</span>
-              </div>
-              {busy || state.coverJobs[index]?.status === "error" || state.coverJobs[index]?.status === "queued" ? (
-                <FlowProgress
-                  label={`封面 #${String(index + 1).padStart(2, "0")} · ${topic.t.slice(0, 20)}`}
-                  phase={state.coverJobs[index]?.phase}
-                  progress={state.coverJobs[index]?.progress ?? 0.05}
-                  startedAt={state.coverJobs[index]?.startedAt}
-                  error={state.coverJobs[index]?.status === "error" ? (state.coverJobs[index]?.error ?? "生成失败") : null}
-                  onRetry={() => void store.generateCover(index, ratio, prompt)}
-                />
-              ) : null}
-              {covers.length ? (
-                <div className="flex flex-wrap gap-2">
-                  {covers.map((cover, i) => (
-                    <div key={i} className="w-40 overflow-hidden rounded-lg border border-border bg-card">
-                      <a href={cover.url} target="_blank" rel="noopener noreferrer" className="block" style={{ aspectRatio: cover.ratio.replace(":", "/") }}>
-                        <img src={cover.url} alt={`选题 ${index + 1} 的封面`} className="size-full object-cover" />
-                      </a>
-                      <a href={cover.url} target="_blank" rel="noopener noreferrer" download={`封面-${index + 1}-${cover.ratio.replace(":", "x")}.png`} className="block px-2 py-1 text-[11px] text-[#1638ff] hover:underline">
-                        打开 / 下载
-                      </a>
-                    </div>
-                  ))}
+            <div className="mt-3 grid min-w-0 gap-3 rounded-2xl border border-border bg-muted/25 p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))]">
+              <div className="flex min-w-0 flex-col gap-2">
+                <div className="flex items-center gap-2 text-[11.5px] font-bold text-muted-foreground">
+                  <Icon name="image" className="size-3.5 text-[#2f55ff]" />
+                  封面描述与尺寸
                 </div>
-              ) : null}
+                <TextArea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={4} aria-label="封面画面描述" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <SelectInput value={ratio} onChange={(e) => setRatio(e.target.value)} aria-label="封面尺寸" className="w-52">
+                    {Object.entries(COVER_RATIOS).map(([key, value]) => (
+                      <option key={key} value={key}>{key} · {value.label}</option>
+                    ))}
+                  </SelectInput>
+                  <Button variant="primary" icon="image" busy={busy} onClick={() => void store.generateCover(index, ratio, prompt)}>
+                    {busy ? "生成中…" : "生成封面（宿主图片模型）"}
+                  </Button>
+                </div>
+                <span className="text-[11px] leading-relaxed text-muted-foreground">使用右上角「模型」里选中的图片模型；生成后点击缩略图即可放大预览与下载。</span>
+                {busy || state.coverJobs[index]?.status === "error" || state.coverJobs[index]?.status === "queued" ? (
+                  <FlowProgress
+                    label={`封面 #${String(index + 1).padStart(2, "0")} · ${topic.t.slice(0, 20)}`}
+                    phase={state.coverJobs[index]?.phase}
+                    progress={state.coverJobs[index]?.progress ?? 0.05}
+                    startedAt={state.coverJobs[index]?.startedAt}
+                    error={state.coverJobs[index]?.status === "error" ? (state.coverJobs[index]?.error ?? "生成失败") : null}
+                    onRetry={() => void store.generateCover(index, ratio, prompt)}
+                  />
+                ) : null}
+              </div>
+              <div className="flex min-h-[176px] min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/60 p-3">
+                <div className="flex items-center gap-2 text-[11.5px] font-bold">
+                  <span>生成的封面</span>
+                  <span className="font-mono text-[11px] font-normal text-muted-foreground">{covers.length} 张</span>
+                  <span className="flex-1" />
+                  {covers.length ? <span className="text-[10.5px] font-normal text-muted-foreground">点击图片预览</span> : null}
+                </div>
+                {covers.length ? (
+                  <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fill,minmax(132px,1fr))]">
+                    {covers.map((cover, i) => (
+                      <div key={i} className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-transform hover:-translate-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewCover({ url: cover.url, ratio: cover.ratio })}
+                          aria-label={`预览选题 ${index + 1} 的封面 ${i + 1}`}
+                          className="relative block w-full cursor-zoom-in overflow-hidden bg-black/30"
+                          style={{ aspectRatio: cover.ratio.replace(":", "/") }}
+                        >
+                          <SmartImage store={store} src={cover.url} fallbackSrc={coverFor(topic.t, src)} alt={`选题 ${index + 1} 的封面 ${i + 1}`} className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+                          <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded-md bg-black/65 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">点击放大</span>
+                        </button>
+                        <div className="flex items-center justify-between gap-1 px-2 py-1">
+                          <span className="font-mono text-[10px] text-muted-foreground">{cover.ratio.replace(":", "×")}</span>
+                          <div className="flex items-center gap-1">
+                            <button type="button" className="text-[10.5px] font-semibold text-[#2f55ff] hover:underline" onClick={() => setPreviewCover({ url: cover.url, ratio: cover.ratio })}>预览</button>
+                            <a href={cover.url} target="_blank" rel="noopener noreferrer" download={`封面-${index + 1}-${cover.ratio.replace(":", "x")}.png`} className="text-[10.5px] font-semibold text-muted-foreground hover:text-foreground">下载</a>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-5 text-center">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-[#2f55ff]/10 text-[#2f55ff]"><Icon name="image" className="size-5" /></span>
+                    <span className="text-[12px] leading-relaxed text-muted-foreground">还没有生成封面。左侧描述越具体，出图越准；生成后的图片会并排收在这里，点击即可全屏预览。</span>
+                  </div>
+                )}
+              </div>
             </div>
           ) : null}
         </div>
@@ -147,6 +190,33 @@ function TopicRow({
           </Button>
         </div>
       </div>
+      {previewCover ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="封面预览"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 p-4 backdrop-blur-md"
+          onClick={() => setPreviewCover(null)}
+        >
+          <div className="relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-2xl border border-white/15 bg-black/55 p-3 shadow-2xl backdrop-blur-xl" onClick={(event) => event.stopPropagation()}>
+            <button
+              type="button"
+              aria-label="关闭封面预览"
+              onClick={() => setPreviewCover(null)}
+              className="absolute top-2.5 right-2.5 z-10 flex size-8 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/80"
+            >
+              <Icon name="close" className="size-4" />
+            </button>
+            <img src={previewCover.url} alt={`选题 ${index + 1} 的封面大图`} className="max-h-[76vh] max-w-[min(86vw,980px)] rounded-xl object-contain" />
+            <div className="flex flex-wrap items-center gap-2 px-1 pb-0.5 text-white">
+              <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">{topic.t}</span>
+              <span className="rounded-md bg-white/12 px-2 py-0.5 font-mono text-[11px]">{previewCover.ratio}</span>
+              <a href={previewCover.url} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-1 text-[11.5px] font-semibold hover:bg-white/20">在新标签打开原图</a>
+              <a href={previewCover.url} target="_blank" rel="noopener noreferrer" download={`封面-${index + 1}-${previewCover.ratio.replace(":", "x")}.png`} className="rounded-lg bg-white px-2.5 py-1 text-[11.5px] font-bold text-black hover:bg-white/90">下载封面</a>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

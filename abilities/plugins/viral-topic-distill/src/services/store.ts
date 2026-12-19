@@ -1457,7 +1457,9 @@ export class WorkbenchStore {
     const fallbackDoc = carouselFromPages(this.fallbackPlanFromSource({ title: input.title, topic: input.topic, plan: input.plan }), { title: input.title, ratio, template: input.template });
     if (input.useAi === false) {
       this.openCarousel(fallbackDoc);
-      this.showToast(`已生成 ${fallbackDoc.pages.length} 页快速草稿，可逐页改字并生成配图`, "success");
+      await this.saveCarousel(fallbackDoc);
+      await this.autoGenerateCarouselImages();
+      this.showToast(`已生成 ${fallbackDoc.pages.length} 页可编辑图文，可逐页改字并生成配图`, "success");
       return;
     }
     // 先立即打开可编辑草稿，避免点击后等待模型生成造成“没有反应/卡顿”；AI 结果返回且用户未改动时再无缝替换为完整内容。
@@ -1488,7 +1490,7 @@ export class WorkbenchStore {
     const current = this.state.carousel;
     if (doc && current?.id === fallbackDoc.id && JSON.stringify(current.pages) === provisionalRaw) {
       await this.saveCarousel(doc);
-      this.showToast(`AI 已生成 ${doc.pages.length} 页可编辑图文，可逐页改字并生成配图`, "success");
+      await this.autoGenerateCarouselImages();
     } else if (doc) {
       this.showToast("AI 结果已生成，但你已开始编辑当前草稿，已保留你的修改", "info");
     } else if (current?.id === fallbackDoc.id) {
@@ -1552,6 +1554,61 @@ export class WorkbenchStore {
     }
   }
 
+  private hasImageModel(): boolean {
+    return this.state.imageOptions.length > 0;
+  }
+
+  /** 为当前画布中「有提示词但还没有真实图片」的图片块自动调用宿主图片模型生成。 */
+  private async autoGenerateCarouselImages(): Promise<void> {
+    const doc = this.state.carousel;
+    if (!doc || this.state.carouselBusy === "image") return;
+    const missing = doc.pages.filter((page) => page.blocks.some((b) => b.type === "image" && !b.src && (b.prompt || "").trim()));
+    if (!missing.length) return;
+    if (!this.hasImageModel()) {
+      this.showToast("宿主里没有可用的图片模型，已保留图片占位与提示词；配置图片模型后可在画布里一键生成。", "info");
+      return;
+    }
+    this.set({ carouselBusy: "image", error: null, cancelRequested: false });
+    let generated = 0;
+    try {
+      for (let i = 0; i < doc.pages.length; i += 1) {
+        if (this.state.cancelRequested) break;
+        const latest = this.state.carousel;
+        const page = latest?.pages[i];
+        if (!page) continue;
+        const target = page.blocks.find((b) => b.type === "image" && !b.src && (b.prompt || "").trim());
+        if (!target) continue;
+        await this.generateCarouselPageImage(i, target.type === "image" ? target.prompt : undefined, target.id);
+        if (this.state.error) break;
+        generated += 1;
+      }
+    } finally {
+      this.set({ carouselBusy: null, cancelRequested: false });
+    }
+    if (generated) this.showToast(`已自动生成 ${generated} 张真实配图，可在画布中逐页调整`, "success");
+  }
+
+  private newImageBlockForPage(doc: CarouselDoc, pageIndex: number, prompt: string): import("../domain/carousel").ImageBlock {
+    const page = doc.pages[pageIndex]!;
+    const pad = Math.round(doc.width * 0.066);
+    const existingImages = page.blocks.filter((b) => b.type === "image");
+    const top = Math.round(doc.height * 0.58);
+    const bottomLimit = doc.height - pad - 56;
+    const height = Math.max(140, Math.min(Math.round(doc.height * 0.26), bottomLimit - top));
+    return {
+      id: `img-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      type: "image",
+      x: pad,
+      y: existingImages.length ? Math.min(bottomLimit - height, Math.max(top, Math.max(...existingImages.map((b) => b.y + b.height)) + 16)) : top,
+      width: doc.width - pad * 2,
+      height,
+      src: "",
+      fit: "cover",
+      radius: 20,
+      prompt,
+    };
+  }
+
   private async completeForCarousel(prompt: string, maxTokens = 1400): Promise<string> {
     const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
     const result = await this.deps.ai.complete({
@@ -1570,9 +1627,23 @@ export class WorkbenchStore {
     if (!doc || !page || !block) return { ok: false, error: "找不到要修改的元素，请重新选择。" };
     const need = instruction.trim();
     if (!need) return { ok: false, error: "请先写想怎么改这个元素。" };
+    const wantsImage = /(插入|添加|加|放|配|补).{0,4}(图片|配图|图)|插图|来张图|换.{0,3}图|重新生成.{0,3}图/.test(need);
+    if (block.type === "text" && wantsImage) {
+      const promptText = `${doc.title} · ${block.text.slice(0, 40)} · ${need}`;
+      const newBlock = this.newImageBlockForPage(doc, pageIndex, promptText);
+      const pages0 = doc.pages.map((p, pi) => (pi === pageIndex ? { ...p, blocks: [...p.blocks, newBlock] } : p));
+      await this.saveCarousel({ ...doc, pages: pages0 });
+      if (this.hasImageModel()) {
+        await this.generateCarouselPageImage(pageIndex, promptText, newBlock.id);
+        this.showToast("已插入图片并用宿主图片模型生成真实配图", "success");
+      } else {
+        this.showToast("已插入图片占位；宿主未配置图片模型，配置后可生成真实图片", "info");
+      }
+      return { ok: true };
+    }
     const allowed = block.type === "text"
       ? ["text", "fontSize", "fontWeight", "fontFamily", "color", "align", "lineHeight", "letterSpacing", "background", "radius", "padding", "opacity", "x", "y", "width", "height"]
-      : ["src", "prompt", "alt", "fit", "focalX", "focalY", "zoom", "filter", "radius", "opacity", "x", "y", "width", "height"];
+      : ["prompt", "alt", "fit", "focalX", "focalY", "zoom", "filter", "radius", "opacity", "x", "y", "width", "height"];
     const prompt = `你是资深社媒视觉设计师与文案编辑，请对图文画布中的一个元素做精确修改。
 页面主题：${doc.title}；画幅：${doc.width}×${doc.height}；当前页码：${pageIndex + 1}
 页面背景：${page.background}
@@ -1609,7 +1680,18 @@ ${JSON.stringify(block)}
       if (!latest) return { ok: false, error: "画布已关闭。" };
       const pages = latest.pages.map((p, pi) => (pi === pageIndex ? { ...p, blocks: p.blocks.map((b) => (b.id === blockId ? ({ ...b, ...patch } as typeof b) : b)) } : p));
       await this.saveCarousel({ ...latest, pages });
-      this.showToast("宿主 AI 已按你的要求修改该元素", "success");
+      const shouldGenerateImage = block.type === "image" && (Boolean(patch.prompt) || wantsImage);
+      if (shouldGenerateImage) {
+        const promptText = String(patch.prompt ?? block.prompt ?? `${doc.title} ${need}`);
+        if (this.hasImageModel()) {
+          await this.generateCarouselPageImage(pageIndex, promptText, blockId);
+          this.showToast("宿主 AI 已改写图片描述并生成真实配图", "success");
+        } else {
+          this.showToast("已修改图片提示词；宿主未配置图片模型，暂无法生成真实图片", "info");
+        }
+      } else {
+        this.showToast("宿主 AI 已按你的要求修改该元素", "success");
+      }
       return { ok: true };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1630,12 +1712,13 @@ ${JSON.stringify(block)}
 ${JSON.stringify({ background: page.background, blocks: page.blocks })}
 用户修改要求：${need}
 要求：排版有编辑设计感、层次清晰、配色克制高级；文字适配手机阅读；文字与图片分别保持可编辑；不要编造数据。
-只输出完整页面 JSON（不要解释）：{"background":"#hex","blocks":[{"id":"保留或新 id","type":"text","x":0,"y":0,"width":900,"height":120,"text":"...","fontSize":52,"fontWeight":800,"fontFamily":"system","color":"#111","align":"left","lineHeight":1.3}]}`;
+重要：需要配图/插入图片时，必须输出 type="image" 的图片元素并给出具体画面 prompt，不要用文字块描述图片；图片的真实生成由插件调用宿主图片模型完成，所以 image 元素不要编造 src。
+只输出完整页面 JSON（不要解释）：{"background":"#hex","blocks":[{"id":"保留或新 id","type":"text","x":0,"y":0,"width":900,"height":120,"text":"...","fontSize":52,"fontWeight":800,"fontFamily":"system","color":"#111","align":"left","lineHeight":1.3},{"id":"img-1","type":"image","x":0,"y":320,"width":900,"height":420,"prompt":"画面提示词"}]}`;
     try {
       const text = await this.completeForCarousel(prompt, 2400);
       const parsed = this.parseAiJson(text) as { background?: unknown; blocks?: unknown } | null;
       if (!parsed || !Array.isArray(parsed.blocks) || !parsed.blocks.length) return { ok: false, error: "模型没有返回有效的页面 JSON。" };
-      const blocks = parsed.blocks
+      const blocks: Array<import("../domain/carousel").CarouselBlock> = parsed.blocks
         .filter((b): b is Record<string, unknown> => Boolean(b) && typeof b === "object")
         .slice(0, 30)
         .map((b) => {
@@ -1651,7 +1734,7 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
             radius: b.radius != null ? Math.max(0, Number(b.radius)) : undefined,
           };
           if (type === "image") {
-            return { ...baseBlock, type: "image" as const, src: String(b.src ?? ""), fit: b.fit === "contain" ? "contain" as const : "cover" as const, prompt: b.prompt != null ? String(b.prompt) : undefined, focalX: b.focalX != null ? Number(b.focalX) : undefined, focalY: b.focalY != null ? Number(b.focalY) : undefined, zoom: b.zoom != null ? Math.min(3, Math.max(1, Number(b.zoom))) : undefined, filter: b.filter != null ? String(b.filter) : undefined };
+            return { ...baseBlock, type: "image" as const, src: "", fit: b.fit === "contain" ? "contain" as const : "cover" as const, prompt: b.prompt != null ? String(b.prompt) : undefined, focalX: b.focalX != null ? Number(b.focalX) : undefined, focalY: b.focalY != null ? Number(b.focalY) : undefined, zoom: b.zoom != null ? Math.min(3, Math.max(1, Number(b.zoom))) : undefined, filter: b.filter != null ? String(b.filter) : undefined };
           }
           return {
             ...baseBlock,
@@ -1670,9 +1753,33 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
       const latest = this.state.carousel;
       if (!latest) return { ok: false, error: "画布已关闭。" };
       const background = typeof parsed.background === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(parsed.background) ? parsed.background : page.background;
+      const wantsImage = /(插入|添加|加|放|配|补).{0,4}(图片|配图|图)|插图|来张图|换.{0,3}图/.test(need);
+      if (wantsImage && !blocks.some((b) => b.type === "image")) {
+        const headingBlock = blocks.find((b): b is import("../domain/carousel").TextBlock => b.type === "text");
+        const heading = String(headingBlock?.text ?? doc.title);
+        const inserted = this.newImageBlockForPage({ ...latest, pages: latest.pages.map((p, pi) => (pi === pageIndex ? { ...p, blocks } : p)) }, pageIndex, `${doc.title} · ${heading} · ${need}`);
+        blocks.push(inserted);
+      }
+      for (const b of blocks) {
+        if (b.type === "image" && !(b.prompt || "").trim()) b.prompt = `${doc.title} · 页面配图`;
+      }
       const pages = latest.pages.map((p, pi) => (pi === pageIndex ? { ...p, background, blocks } : p));
       await this.saveCarousel({ ...latest, pages });
-      this.showToast("宿主 AI 已重排当前页", "success");
+      const imageBlocks = blocks.filter((b): b is import("../domain/carousel").ImageBlock => b.type === "image");
+      if (imageBlocks.length && this.hasImageModel()) {
+        let made = 0;
+        for (const img of imageBlocks) {
+          if (this.state.cancelRequested) break;
+          await this.generateCarouselPageImage(pageIndex, img.prompt, img.id);
+          if (this.state.error) break;
+          made += 1;
+        }
+        this.showToast(made ? `宿主 AI 已重排当前页，并生成 ${made} 张真实配图` : "宿主 AI 已重排当前页", made ? "success" : "info");
+      } else if (imageBlocks.length) {
+        this.showToast("页面已重排并插入图片位；宿主未配置图片模型，暂无法生成真实图片", "info");
+      } else {
+        this.showToast("宿主 AI 已重排当前页", "success");
+      }
       return { ok: true };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1733,7 +1840,8 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
       });
       const jobs = { ...this.state.carouselPageJobs };
       delete jobs[page.id];
-      this.set({ carousel: { ...latest, pages, updatedAt: Date.now() }, carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+      this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+      await this.saveCarousel({ ...latest, pages, updatedAt: Date.now() });
     } catch (error) {
       const jobs = { ...this.state.carouselPageJobs };
       delete jobs[page.id];

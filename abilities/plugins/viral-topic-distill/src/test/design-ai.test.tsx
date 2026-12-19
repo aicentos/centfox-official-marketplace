@@ -58,7 +58,27 @@ describe("host AI secondary edit", () => {
     expect(afterPage.background).toBe("#f4efe6");
     expect(afterPage.blocks).toHaveLength(2);
     expect(afterPage.blocks[0]).toMatchObject({ type: "text", text: "重排后的标题" });
+    const newImg = afterPage.blocks.find((b) => b.type === "image");
+    expect(newImg && newImg.type === "image" ? newImg.src : "").toContain("https://cdn.example/");
     expect(fake.state.completeRequests.some((r) => r.prompt.includes("用户修改要求：整体配色更高级并重排"))).toBe(true);
+  });
+
+  it("inserts a real generated image block when AI is asked to add an image locally", async () => {
+    const fake = createFakeDeps();
+    const store = new WorkbenchStore(fake.deps);
+    store.setTemplateCatalog([]);
+    await store.load();
+    store.loadDemo();
+    await store.createCarouselFromTemplate({ id: "x", platform: "generic", name: "测试", summary: "", useWhen: "", instructions: "", output: "", previews: [], goals: [] }, false);
+    const doc = store.getState().carousel!;
+    const textBlock = doc.pages[0]!.blocks.find((b) => b.type === "text")!;
+    const before = fake.state.mediaJobs;
+    const result = await store.aiEditCarouselBlock(0, textBlock.id, "帮我在这里插入一张图片");
+    expect(result.ok).toBe(true);
+    const after = store.getState().carousel!.pages[0]!.blocks;
+    const inserted = after.filter((b) => b.type === "image").at(-1);
+    expect(inserted && inserted.type === "image" ? inserted.src : "").toContain("https://cdn.example/");
+    expect(fake.state.mediaJobs).toBe(before + 1);
   });
 
   it("shows the local placeholder immediately while the remote image is still loading", () => {

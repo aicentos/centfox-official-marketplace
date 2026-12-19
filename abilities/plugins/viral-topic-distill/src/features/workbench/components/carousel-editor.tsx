@@ -5,7 +5,7 @@ import type { WorkbenchStore } from "../../../services/store";
 import { exportCarousel, downloadBlob, buildHtmlExport } from "../../../services/exporter";
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
-import { Icon } from "../../../shared/components/icons";
+import { Icon, type IconName } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
 import { coverFor } from "../../../assets/covers";
 import { FlowProgress } from "./flow-progress";
@@ -55,11 +55,118 @@ function blockCss(block: CarouselBlock): CSSProperties {
   };
 }
 
+interface PageAction {
+  key: string;
+  label: string;
+  icon: IconName;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}
+
+/** 胶片栏底部操作条：纯图标单行；宽度不够时用三个粗圆点自适应收纳到菜单。 */
+function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(128);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth || el.getBoundingClientRect().width || 128);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  const size = 30;
+  const gap = 4;
+  const more = 30;
+  const allFit = actions.length * size + Math.max(0, actions.length - 1) * gap <= width;
+  const visibleCount = allFit ? actions.length : Math.max(0, Math.floor((width - more - gap) / (size + gap)));
+  const visible = actions.slice(0, visibleCount);
+  const hidden = actions.slice(visibleCount);
+  return (
+    <div ref={ref} className="relative flex w-full min-w-0 items-center justify-center gap-1">
+      {visible.map((action) => (
+        <button
+          key={action.key}
+          type="button"
+          title={action.label}
+          aria-label={action.label}
+          disabled={action.disabled}
+          onClick={action.onClick}
+          className={`vt-btn flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "hover:!border-red-500/50 hover:!text-red-500" : "hover:bg-muted/70"}`}
+        >
+          <Icon name={action.icon} className="size-4" />
+        </button>
+      ))}
+      {hidden.length ? (
+        <>
+          <button
+            type="button"
+            title="更多页面操作"
+            aria-label="更多页面操作"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className={`vt-btn flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground ${open ? "bg-muted/70" : ""}`}
+          >
+            <span className="flex items-center gap-[3px]" aria-hidden="true">
+              <i className="block size-[4.5px] rounded-full bg-current" />
+              <i className="block size-[4.5px] rounded-full bg-current" />
+              <i className="block size-[4.5px] rounded-full bg-current" />
+            </span>
+          </button>
+          {open ? (
+            <div role="menu" className="absolute bottom-full left-0 z-[70] mb-1.5 flex min-w-[132px] flex-col gap-0.5 rounded-xl border border-border bg-card p-1 shadow-2xl backdrop-blur-xl">
+              {hidden.map((action) => (
+                <button
+                  key={action.key}
+                  type="button"
+                  role="menuitem"
+                  disabled={action.disabled}
+                  onClick={() => {
+                    action.onClick();
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11.5px] font-semibold whitespace-nowrap hover:bg-muted/70 disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "text-red-500" : "text-foreground"}`}
+                >
+                  <Icon name={action.icon} className="size-3.5 shrink-0" />
+                  {action.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
 export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: CarouselDoc }): ReactElement {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [draft, setDraft] = useState<CarouselDoc>(() => clone(doc));
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [pageSelected, setPageSelected] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelTab>("text");
   const [scale, setScale] = useState(0.42);
@@ -258,10 +365,21 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       if (event.key === "Escape") {
         setEditingId(null);
         setSelectedId(null);
+        setPageSelected(false);
+        setAiOpen(false);
         return;
       }
       if (typing) return;
       const meta = event.metaKey || event.ctrlKey;
+      if (meta && event.key.toLowerCase() === "a") {
+        event.preventDefault();
+        setEditingId(null);
+        setSelectedId(null);
+        setPageSelected(true);
+        setAiError("");
+        setAiOpen(true);
+        return;
+      }
       if (meta && event.key.toLowerCase() === "z") {
         event.preventDefault();
         if (event.shiftKey) redo();
@@ -301,6 +419,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     event.stopPropagation();
     event.preventDefault();
     setSelectedId(block.id);
+    setPageSelected(false);
     drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, mode, moved: false };
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
   };
@@ -401,6 +520,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     });
     mutatePage((p) => ({ ...p, blocks: [...p.blocks, block] }));
     setSelectedId(block.id);
+    setPageSelected(false);
     setPanel("text");
   };
 
@@ -416,6 +536,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     });
     mutatePage((p) => ({ ...p, blocks: [...p.blocks, block] }));
     setSelectedId(block.id);
+    setPageSelected(false);
     setPanel("image");
   };
 
@@ -546,6 +667,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <FlowProgress label="宿主 AI 正在生成完整图文内容" phase="当前先展示可编辑草稿，生成完成后自动替换；你现在也可以直接开始编辑" progress={0.45} startedAt={state.carouselPlanStartedAt ?? undefined} compact />
         </div>
       ) : null}
+      {state.carouselBusy === "image" ? (
+        <div className="absolute left-1/2 top-14 z-[70] w-[min(92%,460px)] -translate-x-1/2">
+          <FlowProgress
+            label="正在用宿主图片模型生成真实配图"
+            phase={Object.values(state.carouselPageJobs).find((j) => j)?.phase ?? `完成 ${Object.keys(state.carouselPageJobs).length} 个任务中`}
+            progress={0.5}
+            onCancel={() => store.cancelBatch()}
+            compact
+          />
+        </div>
+      ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* filmstrip */}
@@ -556,7 +688,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               <button
                 key={p.id}
                 type="button"
-                onClick={() => { setPageIndex(i); setSelectedId(null); setEditingId(null); }}
+                onClick={() => { setPageIndex(i); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }}
                 className={`group flex w-full flex-col gap-1 rounded-lg border-2 p-1 text-left transition-colors ${i === pageIndex ? "border-[#1638ff] bg-[#eef1ff]/60 dark:bg-[#161d45]/70" : "border-transparent hover:bg-muted/40"}`}
                 title={`${i + 1}. ${heading}`}
               >
@@ -568,31 +700,47 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               </button>
             );
           })}
-          <div className="flex flex-col gap-1">
-            <Button size="sm" variant="secondary" onClick={() => addPage(pageIndex)}>+ 新页</Button>
-            <Button size="sm" variant="ghost" onClick={() => duplicatePage(pageIndex)}>复制页</Button>
-            <div className="flex gap-1">
-              <Button size="sm" variant="ghost" className="flex-1" disabled={pageIndex === 0} onClick={() => movePage(pageIndex, -1)}>↑</Button>
-              <Button size="sm" variant="ghost" className="flex-1" disabled={pageIndex === draft.pages.length - 1} onClick={() => movePage(pageIndex, 1)}>↓</Button>
-            </div>
-            <Button size="sm" variant="ghost" onClick={() => deletePage(pageIndex)}>删除页</Button>
+          <div className="mt-1 border-t border-border pt-2">
+            <PageActionBar
+              actions={[
+                { key: "add", label: "新增页面", icon: "plus", onClick: () => addPage(pageIndex) },
+                { key: "duplicate", label: "复制当前页", icon: "duplicate", onClick: () => duplicatePage(pageIndex) },
+                { key: "up", label: "上移当前页", icon: "arrowUp", disabled: pageIndex === 0, onClick: () => movePage(pageIndex, -1) },
+                { key: "down", label: "下移当前页", icon: "arrowDown", disabled: pageIndex === draft.pages.length - 1, onClick: () => movePage(pageIndex, 1) },
+                { key: "delete", label: "删除当前页", icon: "trash", danger: true, onClick: () => deletePage(pageIndex) },
+              ]}
+            />
           </div>
         </aside>
 
         {/* stage */}
-        <div ref={stageRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setEditingId(null); setAiOpen(false); } }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
-          <div className="relative mx-auto shadow-xl" style={{ width: draft.width * scale, height: draft.height * scale }}>
+        <div ref={stageRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
+          <div
+            className="relative mx-auto shadow-xl"
+            style={{
+              width: draft.width * scale,
+              height: draft.height * scale,
+              outline: pageSelected ? "3px solid #2f55ff" : "3px solid transparent",
+              outlineOffset: 4,
+              borderRadius: 2,
+              boxShadow: pageSelected ? "0 0 0 7px rgba(47,85,255,0.18), 0 24px 60px -20px rgba(0,0,0,0.6)" : undefined,
+              transition: "outline-color 140ms ease, box-shadow 140ms ease",
+            }}
+          >
+            {pageSelected ? (
+              <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-[#2f55ff] px-2 py-0.5 text-[11px] font-bold text-white shadow-lg">已选中整页 · 可用 AI 重排</span>
+            ) : null}
             <div
               style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
               data-carousel-page
               onPointerDown={(event) => {
-                if (event.target === event.currentTarget) {
-                  event.stopPropagation();
-                  setSelectedId(null);
-                  setEditingId(null);
-                  setAiError("");
-                  setAiOpen(true);
-                }
+                if ((event.target as HTMLElement).closest?.("[data-block-id]")) return;
+                event.stopPropagation();
+                setSelectedId(null);
+                setPageSelected(true);
+                setEditingId(null);
+                setAiError("");
+                setAiOpen(true);
               }}
             >
               {snapGuides.x !== null ? <span style={{ position: "absolute", left: snapGuides.x, top: 0, bottom: 0, width: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}
@@ -979,7 +1127,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   ? selected.type === "text"
                     ? `正在修改文字块：「${selected.text.slice(0, 30) || "空白"}」`
                     : `正在修改图片块：「${selected.alt || selected.prompt || "图片"}」`
-                  : `正在修改整页（第 ${pageIndex + 1} 页）`}
+                  : `正在修改整页（第 ${pageIndex + 1} 页）· 点击空白处或按 ⌘/Ctrl+A 选中整页`}
               </p>
             </div>
             <Button size="sm" variant="ghost" icon="close" onClick={() => { setAiOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
@@ -1012,7 +1160,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           />
           {aiError ? <p className="mt-1.5 text-[11.5px] text-red-500">{aiError}</p> : null}
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground">点击画布上的任意元素或空白处即可修改；拖动不会弹窗。</span>
+            <span className="text-[11px] text-muted-foreground">点击元素=局部修改；点击空白处/⌘Ctrl+A=选中整页重排；拖动不会弹窗。</span>
             <div className="flex shrink-0 gap-1.5">
               <Button size="sm" variant="ghost" onClick={() => setAiOpen(false)}>取消</Button>
               <Button size="sm" variant="primary" icon="spark" busy={aiBusy} disabled={!aiInstruction.trim() || aiBusy} onClick={() => void submitAiEdit()}>让宿主 AI 修改</Button>

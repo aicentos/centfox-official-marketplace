@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { ViralWorkbench } from "../features/workbench/components/viral-workbench";
@@ -43,6 +43,25 @@ describe("Viral Topic Workbench UI", () => {
     await userEvent.click(screen.getByRole("button", { name: /看示例数据/ }));
     await waitFor(() => expect(store.getState().demo).toBe(true));
     expect(store.getState().topics).toHaveLength(10);
+  });
+
+  it("selects the whole page when blank canvas is clicked and shows page AI editor", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarouselFromTopic(0, false);
+    const page = await waitFor(() => {
+      const el = document.querySelector("[data-carousel-page]");
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.pointerDown(page);
+    await waitFor(() => expect(screen.getByText(/已选中整页/)).toBeTruthy());
+    expect(screen.getByText(/正在修改整页/)).toBeTruthy();
+    expect(page.parentElement?.style.outline).toContain("3px solid");
+    expect(screen.getByRole("button", { name: "新增页面" })).toBeTruthy();
+    const more = screen.getByRole("button", { name: "更多页面操作" });
+    await userEvent.click(more);
+    expect(screen.getByRole("menuitem", { name: "删除当前页" })).toBeTruthy();
   });
 
   it("opens the remake pane and validates an empty link", async () => {
