@@ -655,7 +655,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const pageGenerating = state.carouselBusy === "plan" || state.carouselBusy === "image" || Boolean(pageJob) || Boolean(state.carouselPageBusy[page.id]);
 
   return (
-    <div className="vt-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
+    <div className="vt-carousel-root vt-root absolute inset-0 z-[120] flex min-w-0 flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
         <span className="shrink-0 rounded-md bg-[var(--vt-accent-soft)] px-2 py-1 text-[11px] font-bold text-[var(--vt-accent-ink)]">图文画布</span>
@@ -663,8 +663,14 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           value={draft.title}
           onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
           aria-label="图文画布标题"
-          className="h-8 w-40 min-w-0 shrink px-2 text-[13px] font-semibold"
+          className="vt-editor-title h-8 w-40 min-w-0 shrink px-2 text-[13px] font-semibold"
         />
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button size="icon" variant="ghost" icon="arrowUp" title="上一页" aria-label="上一页" disabled={pageIndex <= 0} onClick={() => { setPageIndex((i) => Math.max(0, i - 1)); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }} className="rotate-[-90deg]" />
+          <span className="min-w-8 text-center font-mono text-[11px] text-muted-foreground">{pageIndex + 1}/{draft.pages.length}</span>
+          <Button size="icon" variant="ghost" icon="arrowDown" title="下一页" aria-label="下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => { setPageIndex((i) => Math.min(draft.pages.length - 1, i + 1)); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }} className="rotate-[-90deg]" />
+          <Button size="icon" variant="ghost" icon="plus" title="添加新页面" aria-label="添加新页面" onClick={() => addPage(pageIndex)} />
+        </div>
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" icon="history" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
           <Button size="icon" variant="ghost" icon="refresh" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
@@ -672,7 +678,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="w-24">
           {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
         </SelectInput>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           <Button size="icon" variant="ghost" title="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} aria-label="缩小">−</Button>
           <span className="w-10 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
           <Button size="icon" variant="ghost" title="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} aria-label="放大">＋</Button>
@@ -681,26 +687,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </div>
       </header>
 
-      {state.carouselBusy === "plan" ? (
-        <div className="pointer-events-none absolute left-1/2 top-14 z-[70] w-[min(92%,420px)] -translate-x-1/2">
-          <FlowProgress label="宿主 AI 正在生成完整图文内容" phase="当前先展示可编辑草稿，生成完成后自动替换；你现在也可以直接开始编辑" progress={0.45} startedAt={state.carouselPlanStartedAt ?? undefined} compact />
-        </div>
-      ) : null}
-      {state.carouselBusy === "image" ? (
-        <div className="absolute left-1/2 top-14 z-[70] w-[min(92%,460px)] -translate-x-1/2">
-          <FlowProgress
-            label="正在用宿主图片模型生成真实配图"
-            phase={Object.values(state.carouselPageJobs).find((j) => j)?.phase ?? `完成 ${Object.keys(state.carouselPageJobs).length} 个任务中`}
-            progress={0.5}
-            onCancel={() => store.cancelBatch()}
-            compact
-          />
-        </div>
-      ) : null}
-
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* filmstrip */}
-        <aside className="flex w-36 shrink-0 flex-col gap-2 overflow-y-auto bg-card p-2">
+        <aside className="vt-editor-film flex w-32 shrink-0 flex-col gap-2 overflow-y-auto bg-card p-2">
           {draft.pages.map((p, i) => {
             const heading = (p.blocks.find((b) => b.type === "text") as TextBlock | undefined)?.text ?? "";
             return (
@@ -713,7 +702,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 title={`${i + 1}. ${heading}`}
               >
                 <div className="relative">
-                  <PageMiniPreview doc={draft} page={p} width={120} />
+                  <PageMiniPreview doc={draft} page={p} width={96} />
                   <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 font-mono text-[11px] font-bold text-white">{i + 1}</span>
                 </div>
                 <span className="w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">{heading || `第 ${i + 1} 页`}</span>
@@ -733,16 +722,22 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           </div>
         </aside>
 
-        {/* stage */}
+        {/* stage + AI panel（限定在舞台列内，避免盖到胶片栏 / 属性栏） */}
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           ref={stageRef}
-          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-well)] p-6"
+          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-well)] p-4 sm:p-6"
           onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
         >
-          {pageJob || state.carouselBusy === "image" ? (
-            <div className="pointer-events-auto absolute left-1/2 top-4 z-30 w-[min(88%,430px)] -translate-x-1/2" onPointerDown={(event) => event.stopPropagation()}>
+          {state.carouselBusy === "plan" ? (
+            <div className="pointer-events-none absolute left-1/2 top-4 z-30 w-[min(92%,420px)] -translate-x-1/2">
+              <FlowProgress label="宿主 AI 正在生成完整图文内容" phase="当前先展示可编辑草稿，生成完成后自动替换" progress={0.45} startedAt={state.carouselPlanStartedAt ?? undefined} compact />
+            </div>
+          ) : null}
+          {(pageJob || state.carouselBusy === "image") ? (
+            <div className="pointer-events-auto absolute left-1/2 top-4 z-30 w-[min(92%,430px)] -translate-x-1/2" onPointerDown={(event) => event.stopPropagation()}>
               <FlowProgress
                 label={`第 ${pageIndex + 1} 页正在用宿主图片模型生成配图`}
                 phase={pageJob?.phase ?? Object.values(state.carouselPageJobs).find((j) => j)?.phase ?? "模型生成中…"}
@@ -873,17 +868,71 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           </div>
         </div>
 
+                {aiOpen ? (
+        <div className="vt-pop absolute bottom-3 left-1/2 z-[60] max-h-[calc(100%-24px)] w-[min(calc(100%-24px),620px)] -translate-x-1/2 overflow-y-auto rounded-xl bg-card p-4" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[13px] font-bold"><Icon name="spark" className="size-4 text-primary" />让宿主 AI 二次修改</div>
+              <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                {selected
+                  ? selected.type === "text"
+                    ? `正在修改文字块：「${selected.text.slice(0, 30) || "空白"}」`
+                    : `正在修改图片块：「${selected.alt || selected.prompt || "图片"}」`
+                  : `正在修改整页（第 ${pageIndex + 1} 页）· 点击空白处或按 ⌘/Ctrl+A 选中整页`}
+              </p>
+            </div>
+            <Button size="sm" variant="ghost" icon="close" title="关闭 AI 修改" onClick={() => { setAiOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(selected?.type === "image"
+              ? ["换成更贴合的配图", "黑白/复古滤镜", "主体居中并调亮", "重写画面提示词"]
+              : selected?.type === "text"
+                ? ["更短更有冲击力", "字号放大更醒目", "换成强调色底", "优化对齐与留白", "中文表达更自然"]
+                : ["整体配色更高级", "重排本页布局", "精简本页文字", "换一种版式"]
+            ).map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={aiBusy}
+                onClick={() => setAiInstruction(chip)}
+                className={`rounded-full px-2.5 py-1 text-[12px] transition-colors ${aiInstruction === chip ? "bg-[var(--vt-accent-soft)] font-semibold text-[var(--vt-accent-ink)]" : "bg-[var(--vt-inset)] text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+          <TextArea
+            value={aiInstruction}
+            onChange={(e) => setAiInstruction(e.target.value)}
+            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submitAiEdit(); if (e.key === "Escape") setAiOpen(false); }}
+            rows={2}
+            aria-label="AI 修改说明"
+            placeholder={selected ? "告诉宿主 AI 怎么改这一处，例如：标题更短更有冲击力，换成深色描边…" : "告诉宿主 AI 怎么重排这一页，例如：做成杂志感，左侧大图右侧导语…"}
+            className="mt-2 min-h-0 resize-none py-2 text-[12.5px] leading-relaxed"
+          />
+          {aiError ? <p className="mt-1.5 text-[12px] text-red-500">{aiError}</p> : null}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 flex-1 basis-[220px] text-[11px] leading-snug text-muted-foreground">点击元素=局部修改；点击空白处/⌘Ctrl+A=选中整页重排；拖动不会弹窗。</span>
+            <div className="flex shrink-0 gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setAiOpen(false)}>取消</Button>
+              <Button size="sm" variant="primary" icon="spark" busy={aiBusy} disabled={!aiInstruction.trim() || aiBusy} onClick={() => void submitAiEdit()}>让宿主 AI 修改</Button>
+            </div>
+          </div>
+        </div>
+        ) : null}
+        </div>
+
         {/* inspector */}
-        <aside className="flex w-64 shrink-0 flex-col bg-card">
-          <div role="tablist" aria-label="属性面板" className="vt-tabs mx-2 mt-2 flex shrink-0 gap-0.5 rounded-lg p-1">
+        <aside className="vt-editor-inspector flex w-60 shrink-0 flex-col bg-card">
+          <div role="tablist" aria-label="属性面板" className="vt-tabs mx-2 mt-2 flex min-w-0 shrink-0 gap-0.5 rounded-lg p-1">
             {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`flex-1 rounded-md px-1.5 py-1.5 text-[12px] font-semibold transition-colors ${panel === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`min-w-0 flex-1 rounded-md px-1 py-1.5 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${panel === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {panel === "text" ? (
               <div className="flex flex-col gap-2.5">
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(64px,1fr))]">
                   <Button variant="secondary" onClick={() => addText("heading")}>+ 大标题</Button>
                   <Button variant="secondary" onClick={() => addText("subheading")}>+ 小标题</Button>
                   <Button variant="secondary" onClick={() => addText("body")}>+ 正文</Button>
@@ -1171,58 +1220,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           {notice ? <p className="m-0 shrink-0 border-t border-border px-3 py-2 text-[12px] text-muted-foreground">{notice}</p> : null}
         </aside>
       </div>
-      {aiOpen ? (
-        <div className="vt-pop absolute bottom-4 left-1/2 z-[60] w-[min(92%,620px)] -translate-x-1/2 rounded-xl bg-card p-4" onPointerDown={(event) => event.stopPropagation()}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[13px] font-bold"><Icon name="spark" className="size-4 text-primary" />让宿主 AI 二次修改</div>
-              <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-                {selected
-                  ? selected.type === "text"
-                    ? `正在修改文字块：「${selected.text.slice(0, 30) || "空白"}」`
-                    : `正在修改图片块：「${selected.alt || selected.prompt || "图片"}」`
-                  : `正在修改整页（第 ${pageIndex + 1} 页）· 点击空白处或按 ⌘/Ctrl+A 选中整页`}
-              </p>
-            </div>
-            <Button size="sm" variant="ghost" icon="close" title="关闭 AI 修改" onClick={() => { setAiOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
-          </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {(selected?.type === "image"
-              ? ["换成更贴合的配图", "黑白/复古滤镜", "主体居中并调亮", "重写画面提示词"]
-              : selected?.type === "text"
-                ? ["更短更有冲击力", "字号放大更醒目", "换成强调色底", "优化对齐与留白", "中文表达更自然"]
-                : ["整体配色更高级", "重排本页布局", "精简本页文字", "换一种版式"]
-            ).map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                disabled={aiBusy}
-                onClick={() => setAiInstruction(chip)}
-                className={`rounded-full px-2.5 py-1 text-[12px] transition-colors ${aiInstruction === chip ? "bg-[var(--vt-accent-soft)] font-semibold text-[var(--vt-accent-ink)]" : "bg-[var(--vt-inset)] text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-          <TextArea
-            value={aiInstruction}
-            onChange={(e) => setAiInstruction(e.target.value)}
-            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submitAiEdit(); if (e.key === "Escape") setAiOpen(false); }}
-            rows={2}
-            aria-label="AI 修改说明"
-            placeholder={selected ? "告诉宿主 AI 怎么改这一处，例如：标题更短更有冲击力，换成深色描边…" : "告诉宿主 AI 怎么重排这一页，例如：做成杂志感，左侧大图右侧导语…"}
-            className="mt-2 min-h-0 resize-none py-2 text-[12.5px] leading-relaxed"
-          />
-          {aiError ? <p className="mt-1.5 text-[12px] text-red-500">{aiError}</p> : null}
-          <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground">点击元素=局部修改；点击空白处/⌘Ctrl+A=选中整页重排；拖动不会弹窗。</span>
-            <div className="flex shrink-0 gap-1.5">
-              <Button size="sm" variant="ghost" onClick={() => setAiOpen(false)}>取消</Button>
-              <Button size="sm" variant="primary" icon="spark" busy={aiBusy} disabled={!aiInstruction.trim() || aiBusy} onClick={() => void submitAiEdit()}>让宿主 AI 修改</Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

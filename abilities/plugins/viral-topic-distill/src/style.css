@@ -785,4 +785,36 @@
       display: none !important;
     }
   }
+
+  /* 图文画布：按编辑器容器宽度自适应；窄宽隐藏胶片栏，改用顶栏翻页按钮 */
+  .vt-root .vt-carousel-root {
+    container-type: inline-size !important;
+  }
+  @container (max-width: 1040px) {
+    .vt-root .vt-editor-film {
+      width: 112px !important;
+    }
+    .vt-root .vt-editor-inspector {
+      width: 224px !important;
+    }
+    .vt-root .vt-editor-title {
+      width: 120px !important;
+    }
+  }
+  @container (max-width: 860px) {
+    .vt-root .vt-editor-film {
+      display: none !important;
+    }
+    .vt-root .vt-editor-inspector {
+      width: 204px !important;
+    }
+    .vt-root .vt-editor-title {
+      width: 104px !important;
+    }
+  }
+  @container (max-width: 620px) {
+    .vt-root .vt-editor-inspector {
+      width: 184px !important;
+    }
+  }
 }
