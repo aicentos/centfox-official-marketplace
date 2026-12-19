@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type React from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -50,13 +51,38 @@ describe("Viral Topic Workbench UI", () => {
     expect(screen.getByRole("button", { name: /使用教程/ })).toBeTruthy();
   });
 
-  it("renders the tutorial dialog in a body portal so host chrome cannot mix into it", async () => {
+  it("renders the tutorial dialog in a scoped body portal so host chrome cannot mix into it", async () => {
     const { container } = await setup();
     await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
     const dialog = await screen.findByRole("dialog", { name: "使用教程" });
     expect(container.contains(dialog)).toBe(false);
     expect(document.body.contains(dialog)).toBe(true);
+    const scopeRoot = dialog.closest("[data-astravia-plugin-root]");
+    expect(scopeRoot).toBeTruthy();
+    expect(scopeRoot?.querySelector(".vt-root")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "关闭使用教程" }));
+  });
+
+  it("publishes header content to the host and keeps it interactive with no-drag", async () => {
+    const fake = createFakeDeps();
+    const store = new WorkbenchStore(fake.deps);
+    await store.load();
+    type CapturedHeader = { hideTitle?: boolean; left?: React.ReactNode; right?: React.ReactNode };
+    const captured: { current: CapturedHeader | null } = { current: null };
+    const setHeader = (next: CapturedHeader | null) => { captured.current = next; };
+    render(<ViralWorkbench store={store} headerInHost setWorkspaceHeader={setHeader} />);
+    const header = captured.current;
+    expect(header?.hideTitle).toBe(true);
+    expect(header?.left).toBeTruthy();
+    expect(header?.right).toBeTruthy();
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    render(<>{header?.right}</>, { container: host });
+    const headerRoot = host.firstElementChild as HTMLElement;
+    expect(headerRoot.className).toContain("vt-header-slot");
+    expect(headerRoot.className).toContain("no-drag");
+    await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
+    expect(await screen.findByRole("dialog", { name: "使用教程" })).toBeTruthy();
   });
 
   it("omits the inline masthead when the workspace header is rendered in the host page header", async () => {

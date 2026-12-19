@@ -2,6 +2,7 @@ import { definePlugin, type Disposable, type PluginContext } from "@astravia-org
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { ViralWorkbench } from "./features/workbench/components/viral-workbench";
 import { PanelBoundary } from "./features/workbench/components/panel-boundary";
+import type { WorkspaceHostHeader } from "./features/workbench/components/workspace-header";
 import { LogoMark } from "./shared/components/icons";
 import { ACTIVITY_TAB_ID, PLUGIN_ID, WORKSPACE_VIEW_ID } from "./plugin-ids";
 import { createAppDeps } from "./services/plugin-deps";
@@ -48,6 +49,10 @@ export default definePlugin({
     // 顶部操作栏由插件自己渲染在 .vt-root 内，保证在任何宿主版本里都能显示、可点击、
     // 并使用插件自己的作用域样式；宿主页头只隐藏标题，不把插件 React 节点塞进宿主页头。
     step("workspace view", () => {
+      const setHostHeader =
+        typeof ctx.ui.setWorkspaceViewHeader === "function"
+          ? (header: WorkspaceHostHeader | null) => ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, header)
+          : undefined;
       disposables.push(
         ctx.ui.registerWorkspaceView({
           id: WORKSPACE_VIEW_ID,
@@ -57,14 +62,14 @@ export default definePlugin({
           iconTint: false,
           component: () => (
             <PanelBoundary>
-              <ViralWorkbench store={store} />
+              <ViralWorkbench store={store} headerInHost={Boolean(setHostHeader)} setWorkspaceHeader={setHostHeader} />
             </PanelBoundary>
           ),
         }),
       );
-      if (typeof ctx.ui.setWorkspaceViewHeader === "function") {
-        ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, { hideTitle: true });
-        disposables.push({ dispose: () => ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, null) });
+      if (setHostHeader) {
+        setHostHeader({ hideTitle: true });
+        disposables.push({ dispose: () => setHostHeader(null) });
       }
     });
 

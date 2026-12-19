@@ -9,8 +9,10 @@ import { PLUGIN_ID } from "../../plugin-ids";
 export function PluginPortal({ children }: { children: ReactNode }): ReactElement {
   if (typeof document === "undefined") return <>{children}</>;
   return createPortal(
-    <div className="vt-root" data-astravia-plugin-root={PLUGIN_ID} style={{ display: "contents" }}>
-      {children}
+    <div data-astravia-plugin-root={PLUGIN_ID} style={{ display: "contents" }}>
+      <div className="vt-root" style={{ display: "contents" }}>
+        {children}
+      </div>
     </div>,
     document.body,
   );

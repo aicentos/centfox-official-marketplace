@@ -612,14 +612,26 @@
 
 /* 工作区视图：品牌与顶部操作注册进宿主页头后的插槽样式（单行、与红绿灯/侧栏按钮同排） */
 .vt-root.vt-header-slot {
+  -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
   gap: 8px;
+  height: 100%;
   min-width: 0;
   background: transparent !important;
   color: var(--vt-ink);
   font-size: 13px;
   overflow: visible;
+}
+.vt-root.vt-header-slot .vt-masthead-actions {
+  overflow: visible;
+}
+.vt-root.vt-header-slot button,
+.vt-root.vt-header-slot a,
+.vt-root.vt-header-slot input,
+.vt-root.vt-header-slot select,
+.vt-root.vt-header-slot label {
+  -webkit-app-region: no-drag;
 }
 .vt-root.vt-header-slot .vt-masthead-brand {
   flex: 0 1 auto;

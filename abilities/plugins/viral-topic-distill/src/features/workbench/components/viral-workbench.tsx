@@ -8,6 +8,7 @@ import { channelInsights, groupComments } from "../../../domain/insights";
 import { fmt } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
 import { WorkbenchTopbar } from "./workbench-topbar";
+import { WorkspaceHeaderBridge, type WorkspaceHostHeader } from "./workspace-header";
 import { SidebarForm } from "./sidebar-form";
 import { IntroHero } from "./intro-hero";
 import { TopicPane } from "./topic-pane";
@@ -29,12 +30,15 @@ export function ViralWorkbench({
   store,
   compact = false,
   headerInHost = false,
+  setWorkspaceHeader,
 }: {
   store: WorkbenchStore;
   /** 活动栏 tab 嵌入时用紧凑顶部，不隐藏任何功能。 */
   compact?: boolean;
   /** 工作区视图已把品牌与顶部操作注册进宿主页头，内容区不再重复渲染报头。 */
   headerInHost?: boolean;
+  /** 工作区视图把页头节点注册进宿主页头；组件挂载期间生效，卸载自动撤销。 */
+  setWorkspaceHeader?: (header: WorkspaceHostHeader | null) => void;
 }): ReactElement {
   const state = useWorkbenchState(store);
   const [source, setSource] = useState<SourceKey>("yt");
@@ -185,8 +189,9 @@ export function ViralWorkbench({
     <div
       ref={rootRef}
       className="vt-root vt-workbench relative flex min-w-0 flex-col"
-      style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}
+      style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden", flex: "1 1 auto" }}
     >
+      {headerInHost && setWorkspaceHeader ? <WorkspaceHeaderBridge store={store} setHeader={setWorkspaceHeader} /> : null}
       {compact || !headerInHost ? <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || (compact ? 360 : 640)} /> : null}
 
       <div

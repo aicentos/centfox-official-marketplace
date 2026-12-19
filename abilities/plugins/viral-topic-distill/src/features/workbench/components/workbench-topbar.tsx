@@ -12,11 +12,14 @@ export function WorkbenchTopbar({
   state,
   compact = false,
   containerWidth = 640,
+  slot,
 }: {
   store: WorkbenchStore;
   state: WorkbenchState;
   compact?: boolean;
   containerWidth?: number;
+  /** 工作区视图：把品牌/操作注册进宿主页头左右插槽（左插槽在宿主侧栏按钮之后）。 */
+  slot?: "left" | "right";
 }): ReactElement {
   const [open, setOpen] = useState<null | "history" | "model">(null);
   const [popoverStyle, setPopoverStyle] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
@@ -329,13 +332,7 @@ export function WorkbenchTopbar({
         </div>
   );
 
-  return (
-    <>
-      <header className="vt-masthead min-w-0 shrink-0 flex-nowrap overflow-visible" ref={box}>
-        {brandNode}
-        {actionsNode}
-      </header>
-      {tutorialOpen ? (
+  const tutorialDialog = tutorialOpen ? (
         <PluginPortal>
           <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
           <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[10px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
@@ -392,7 +389,26 @@ export function WorkbenchTopbar({
           </div>
         </div>
         </PluginPortal>
-      ) : null}
+      ) : null;
+
+  if (slot === "left") {
+    return <div ref={box} className="vt-root vt-header-slot no-drag">{brandNode}</div>;
+  }
+  if (slot === "right") {
+    return (
+      <div ref={box} className="vt-root vt-header-slot no-drag">
+        {actionsNode}
+        {tutorialDialog}
+      </div>
+    );
+  }
+  return (
+    <>
+      <header className="vt-masthead min-w-0 shrink-0 flex-nowrap overflow-visible" ref={box}>
+        {brandNode}
+        {actionsNode}
+      </header>
+      {tutorialDialog}
     </>
   );
 }
