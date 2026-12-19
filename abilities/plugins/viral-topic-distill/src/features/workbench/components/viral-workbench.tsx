@@ -145,7 +145,7 @@ export function ViralWorkbench({
               <IntroHero store={store} state={state} />
             </div>
           ) : (
-            <div className="w-full min-w-0 max-w-none px-3 py-4 px-5 py-4">
+            <div className="w-full min-w-0 max-w-none px-5 py-4">
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
                   <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">
@@ -154,7 +154,7 @@ export function ViralWorkbench({
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
                   <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[11.5px] whitespace-nowrap text-muted-foreground">
                     <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
-                    <span className="inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span>
+                    {containerWidth >= 640 ? <span className="inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span> : null}
                     {state.lastCarousel && !state.carousel ? <Button size="sm" variant="soft" icon="spark" onClick={() => state.lastCarousel && store.openCarousel(state.lastCarousel)}>继续上次图文</Button> : null}
                     {state.runId ? <Button size="sm" variant="ghost" onClick={() => store.reset()}>回首页</Button> : null}
                   </div>

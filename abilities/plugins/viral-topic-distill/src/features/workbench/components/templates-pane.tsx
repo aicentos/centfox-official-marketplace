@@ -72,11 +72,11 @@ export function TemplatesPane({
               )}
               <div className="flex flex-1 flex-col gap-1.5 p-3">
                 <div className="flex items-start gap-2">
-                  <h3 className="m-0 flex-1 text-[13.5px] leading-snug font-semibold">{t.name}</h3>
+                  <h3 className="m-0 min-w-0 flex-1 text-[13.5px] leading-snug font-bold break-words">{t.name}</h3>
                   <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{PLATFORM_LABELS[t.platform] ?? t.platform}</span>
                 </div>
                 {t.nameEn && t.nameEn !== t.id ? <div className="text-[11px] text-muted-foreground">{t.nameEn}</div> : null}
-                <p className="m-0 text-[12px] leading-relaxed text-foreground/80">{t.summary}</p>
+                <p className="m-0 text-[12px] leading-relaxed break-words text-foreground/80">{t.summary}</p>
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>适用：</b>{t.useWhen}</p>
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>产出：</b>{t.output}</p>
                 <div className="mt-auto grid gap-1.5 pt-1.5">

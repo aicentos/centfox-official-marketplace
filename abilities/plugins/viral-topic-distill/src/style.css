@@ -18,6 +18,16 @@
   font-size: 14px;
   line-height: 1.55;
   font-synthesis-weight: auto;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.vt-root img,
+.vt-root video {
+  max-width: 100%;
+}
+.vt-root details,
+.vt-root summary {
+  min-width: 0;
 }
 .vt-root h1,
 .vt-root h2,

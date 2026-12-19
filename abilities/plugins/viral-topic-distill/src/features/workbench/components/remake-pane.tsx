@@ -5,7 +5,7 @@ import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/r
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
-import { buildCapCutDraft, buildSrt, buildStoryboardMarkdown, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
+import { buildCapCutDraft, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
 import { useState } from "react";
 
@@ -43,8 +43,8 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
             <b className="text-foreground">{post.author?.name}</b> {post.author?.handle ? `@${String(post.author.handle).replace(/^@/, "")}` : ""}
           </div>
         ) : null}
-        {post.title ? <h3 className="m-0 text-[15px] leading-snug font-bold">{post.title}</h3> : null}
-        {post.text ? <p className="m-0 max-h-52 overflow-y-auto text-[12.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">{post.text}</p> : null}
+        {post.title ? <h3 className="m-0 text-[15px] leading-snug font-bold break-words">{post.title}</h3> : null}
+        {post.text ? <p className="m-0 max-h-52 overflow-y-auto text-[12.5px] leading-relaxed whitespace-pre-wrap break-words text-foreground/85">{post.text}</p> : null}
         {stats.length ? (
           <div className="mt-auto flex flex-wrap gap-2">
             {stats.map(([k, v]) => (
@@ -83,7 +83,7 @@ export function RemakePane({
       const result = await renderStoryboardVideo(plan, r.assets, {
         width: 1080,
         height: /9:16|TikTok|抖音|Shorts/.test(`${r.targetPlatform} ${r.post?.platform ?? ""}`) ? 1920 : 1440,
-        audio: { voiceover: r.voiceover, music: r.music, musicVolume: r.musicVolume },
+        audio: { voiceover: r.voiceover, music: r.music, musicVolume: r.musicVolume, subtitleStyle: r.subtitleStyle },
         onProgress: (done, total) => setRendering(`合成中 ${Math.round(done)}/${total}s`),
       });
       const title = (plan.title || r.post?.title || "复刻预览").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
@@ -120,6 +120,7 @@ export function RemakePane({
       { name: "subtitles.srt", data: buildSrt(plan.shots ?? []) },
       { name: "timeline.json", data: tl },
       { name: "capcut-draft.json", data: capcut },
+      { name: "delivery-checklist.md", data: buildDeliveryChecklist(plan, assets, { continuity: r.continuity, hasVoiceover: Boolean(r.voiceover), hasMusic: Boolean(r.music), targetPlatform: r.targetPlatform }) },
       { name: "project.json", data: JSON.stringify({ title, post: r.post, plan, assets: r.assets, audio: { voiceover: r.voiceover?.name, music: r.music?.name, musicVolume: r.musicVolume } }, null, 2) },
     ];
     for (let i = 0; i < r.assets.length; i += 1) {
@@ -213,6 +214,10 @@ export function RemakePane({
             </label>
           </div>
         </div>
+        <label className="mt-3 flex flex-col gap-1">
+          <span className="text-[11.5px] font-semibold text-muted-foreground">全片连贯性设定（人物 / 服装 / 场景 / 道具，生成每个镜头时会自动带上）</span>
+          <TextArea value={r.continuity} onChange={(e) => store.updateRemake({ continuity: e.target.value })} rows={2} placeholder="例：女主小雨，米色针织衫；老街茶庄，木质门头；所有镜头同一只青瓷茶杯" />
+        </label>
       </section>
 
       {r.post ? (
@@ -279,9 +284,9 @@ export function RemakePane({
                   {plan.shots.map((shot, i) => {
                     const shotAssets = r.assets.filter((a) => a.shot === shot.no || (a.shot == null && a.prompt === shot.visualPrompt));
                     return (
-                      <div key={i} className="grid gap-2 px-3 py-3 text-[12px] [grid-template-columns:auto_minmax(0,1fr)]">
-                        <div className="font-mono font-bold text-[#1638ff]">
-                          {String(shot.no).padStart(2, "0")}
+                      <div key={i} className="flex min-w-0 flex-col gap-2 px-3 py-3 text-[12px]">
+                        <div className="flex flex-wrap items-center gap-2 font-mono font-bold text-[#1638ff]">
+                          <span>{String(shot.no).padStart(2, "0")}</span>
                           <input
                             type="number"
                             aria-label={`第 ${shot.no} 镜秒数`}
@@ -289,7 +294,7 @@ export function RemakePane({
                             min={1}
                             max={60}
                             onChange={(e) => store.updateShot(i, { seconds: Math.max(1, Number(e.target.value) || 3) })}
-                            className="mt-1 h-6 w-12 rounded border border-border bg-card px-1 text-[10.5px] font-normal text-foreground"
+                            className="h-6 w-12 rounded border border-border bg-card px-1 text-[10.5px] font-normal text-foreground"
                           />
                           <span className="text-[10px] font-normal text-muted-foreground">s</span>
                         </div>
@@ -300,6 +305,13 @@ export function RemakePane({
                             <label className="block text-[10.5px] text-muted-foreground">台词<TextInput value={shot.dialogue ?? ""} onChange={(e) => store.updateShot(i, { dialogue: e.target.value })} className="h-7 text-[11.5px]" /></label>
                             <label className="block text-[10.5px] text-muted-foreground">字幕<TextInput value={shot.subtitle ?? ""} onChange={(e) => store.updateShot(i, { subtitle: e.target.value })} className="h-7 text-[11.5px]" /></label>
                             <label className="block text-[10.5px] text-muted-foreground">声音<TextInput value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} className="h-7 text-[11.5px]" /></label>
+                            <label className="block text-[10.5px] text-muted-foreground">镜头运动
+                              <SelectInput value={shot.motion ?? "push-in"} onChange={(e) => store.updateShot(i, { motion: e.target.value })} className="h-7 text-[11.5px]">
+                                <option value="push-in">推近</option>
+                                <option value="pull-out">拉远</option>
+                                <option value="static">静止</option>
+                              </SelectInput>
+                            </label>
                           </div>
                           {shotAssets.length ? (
                             <div className="flex flex-wrap gap-2">
@@ -312,14 +324,14 @@ export function RemakePane({
                             </div>
                           ) : null}
                         </div>
-                        <div className="flex flex-col items-stretch gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <Button size="sm" icon="image" busy={r.busy === "shots"} onClick={() => void store.generateShotImage(i)}>生成此镜图</Button>
                           <Button size="sm" icon="video" busy={r.busy === "video"} onClick={() => void store.generateShotVideo(i)}>生成此镜视频</Button>
                           <Button size="sm" variant="secondary" icon="spark" busy={r.busy === "plan"} onClick={() => void store.rewriteShotPrompt(i)}>AI 重写本镜</Button>
                           <div className="flex gap-1">
-                            <Button size="sm" variant="ghost" className="flex-1" disabled={i === 0} onClick={() => store.moveShot(i, -1)}>↑</Button>
-                            <Button size="sm" variant="ghost" className="flex-1" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)}>↓</Button>
-                            <Button size="sm" variant="ghost" className="flex-1" onClick={() => store.removeShot(i)}>删</Button>
+                            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => store.moveShot(i, -1)}>上移</Button>
+                            <Button size="sm" variant="ghost" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)}>下移</Button>
+                            <Button size="sm" variant="ghost" onClick={() => store.removeShot(i)}>删除</Button>
                           </div>
                         </div>
                       </div>
@@ -375,6 +387,21 @@ export function RemakePane({
                     <Button size="sm" variant="ghost" onClick={() => store.setRemakeAudio({ music: null })}>移除配乐</Button>
                   </>
                 ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11.5px] font-bold text-muted-foreground">字幕样式</span>
+                <SelectInput value={r.subtitleStyle.position} onChange={(e) => store.setSubtitleStyle({ position: e.target.value as "bottom" | "top" })} aria-label="字幕位置" className="w-24">
+                  <option value="bottom">底部</option>
+                  <option value="top">顶部</option>
+                </SelectInput>
+                <SelectInput value={r.subtitleStyle.size} onChange={(e) => store.setSubtitleStyle({ size: e.target.value as "small" | "medium" | "large" })} aria-label="字幕大小" className="w-24">
+                  <option value="small">小</option>
+                  <option value="medium">中</option>
+                  <option value="large">大</option>
+                </SelectInput>
+                <label className="flex items-center gap-1 text-[11.5px] text-muted-foreground">背景不透明度
+                  <input type="range" min={0} max={1} step={0.05} value={r.subtitleStyle.bgOpacity} onChange={(e) => store.setSubtitleStyle({ bgOpacity: Number(e.target.value) })} className="w-20 accent-[#1638ff]" />
+                </label>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">

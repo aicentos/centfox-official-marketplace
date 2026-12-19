@@ -11,6 +11,7 @@ export interface RenderAudioOptions {
   voiceover?: { name: string; dataUrl: string } | null;
   music?: { name: string; dataUrl: string } | null;
   musicVolume?: number;
+  subtitleStyle?: { position?: "bottom" | "top"; size?: "small" | "medium" | "large"; bgOpacity?: number };
 }
 
 function loadImage(url: string, fetchAsBlob = false): Promise<HTMLImageElement | null> {
@@ -236,7 +237,9 @@ export async function renderStoryboardVideo(
         /* 视频帧未就绪时保持底色 */
       }
     } else if (current?.type === "image") {
-      drawCover(ctx, current.el, current.el.naturalWidth, current.el.naturalHeight, width, height, 1 + local * 0.04);
+      const motion = shot.motion ?? "push-in";
+      const zoom = motion === "pull-out" ? 1.08 - local * 0.06 : motion === "static" ? 1 : 1 + local * 0.04;
+      drawCover(ctx, current.el, current.el.naturalWidth, current.el.naturalHeight, width, height, zoom);
     } else {
       ctx.fillStyle = "#1c2330";
       ctx.fillRect(0, 0, width, height);
@@ -247,15 +250,18 @@ export async function renderStoryboardVideo(
     }
     const subtitle = (shot.subtitle || shot.dialogue || "").trim();
     if (subtitle) {
-      ctx.font = `700 ${Math.round(width * 0.045)}px 'PingFang SC', 'Microsoft YaHei', sans-serif`;
+      const style = options.audio?.subtitleStyle ?? {};
+      const sizeFactor = style.size === "small" ? 0.036 : style.size === "large" ? 0.055 : 0.045;
+      ctx.font = `700 ${Math.round(width * sizeFactor)}px 'PingFang SC', 'Microsoft YaHei', sans-serif`;
       const lines = wrap(ctx, subtitle, width * 0.82);
-      const lineH = Math.round(width * 0.062);
+      const lineH = Math.round(width * sizeFactor * 1.35);
       const boxH = lines.length * lineH + 40;
-      ctx.fillStyle = "rgba(0,0,0,0.62)";
-      ctx.fillRect(width * 0.06, height - boxH - height * 0.09, width * 0.88, boxH);
+      const top = style.position === "top" ? height * 0.08 : height - boxH - height * 0.09;
+      ctx.fillStyle = `rgba(0,0,0,${Math.min(1, Math.max(0, style.bgOpacity ?? 0.62))})`;
+      ctx.fillRect(width * 0.06, top, width * 0.88, boxH);
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
-      lines.forEach((line, i) => ctx.fillText(line, width / 2, height - boxH - height * 0.09 + 28 + i * lineH));
+      lines.forEach((line, i) => ctx.fillText(line, width / 2, top + 28 + i * lineH));
       ctx.textAlign = "left";
     }
     ctx.font = `600 ${Math.round(width * 0.026)}px ui-monospace, monospace`;

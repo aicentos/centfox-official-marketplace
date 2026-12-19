@@ -15,7 +15,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] px-4">
+      <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
         <section className="min-w-0 space-y-2.5">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>搜什么</span>
@@ -67,7 +67,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         </section>
       </div>
 
-      <div className="min-w-0 shrink-0 border-t border-border bg-card px-4 py-3 px-4">
+      <div className="min-w-0 shrink-0 border-t border-border bg-card px-4 py-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
           <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
           <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
@@ -81,7 +81,23 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           </Button>
         </div>
         {state.error ? <p className="m-0 mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
-        <p className="m-0 mt-2 text-center text-[11px] text-muted-foreground">数据来自可公开访问的网页；AI 生成使用宿主已配置的国内 / 国外模型</p>
+        <div className="mt-2 flex items-center justify-center gap-2 text-[11px]">
+          <label className="cursor-pointer rounded-md border border-border bg-card px-2 py-1 font-semibold text-muted-foreground hover:bg-muted/70">
+            导入素材 JSON
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                void file.text().then((text) => store.importRunData(text, file.name.replace(/\.json$/i, "")));
+              }}
+            />
+          </label>
+          <button type="button" className="text-muted-foreground underline-offset-2 hover:underline" onClick={() => store.loadDemo()}>看示例数据</button>
+        </div>
+        <p className="m-0 mt-2 text-center text-[11px] text-muted-foreground">数据来自可公开访问的网页；公开页被风控时可导入素材 JSON 或先用示例体验；AI 生成使用宿主已配置的国内 / 国外模型</p>
       </div>
     </div>
   );

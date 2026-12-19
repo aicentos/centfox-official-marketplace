@@ -377,6 +377,41 @@ export function buildStoryboardMarkdown(plan: RemakePlan, title: string): string
   return lines.join("\n");
 }
 
+export function buildDeliveryChecklist(
+  plan: RemakePlan,
+  assets: Array<{ kind: "image" | "video"; url: string; prompt: string; shot?: number }>,
+  meta: { continuity?: string; hasVoiceover?: boolean; hasMusic?: boolean; targetPlatform?: string },
+): string {
+  const shots = plan.shots ?? [];
+  const missingImg = shots.filter((s) => !assets.some((a) => a.kind === "image" && (a.shot === s.no || a.prompt.includes(s.visualPrompt))));
+  const missingVideo = shots.filter((s) => !assets.some((a) => a.kind === "video" && (a.shot === s.no || a.prompt.includes(s.visualPrompt))));
+  const noSubtitle = shots.filter((s) => !(s.subtitle || s.dialogue));
+  return [
+    `# 交付自检清单 — ${plan.title ?? ""}`,
+    "",
+    `- 目标平台：${meta.targetPlatform ?? "同原平台"}`,
+    `- 镜头数：${shots.length}；估时：${shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒`,
+    `- 连贯性设定：${meta.continuity?.trim() || "未填写"}`,
+    "",
+    "## 素材",
+    `- 缺少分镜图的镜头：${missingImg.length ? missingImg.map((s) => `#${s.no}`).join("、") : "无"}`,
+    `- 缺少视频片段的镜头：${missingVideo.length ? missingVideo.map((s) => `#${s.no}`).join("、") : "无（可使用分镜图合成预览）"}`,
+    `- 缺少台词/字幕的镜头：${noSubtitle.length ? noSubtitle.map((s) => `#${s.no}`).join("、") : "无"}`,
+    `- 配音音频：${meta.hasVoiceover ? "已提供" : "未提供（成片将只有画面/模型原生声音）"}`,
+    `- 背景音乐：${meta.hasMusic ? "已提供" : "未提供"}`,
+    "",
+    "## 发布前检查",
+    "- [ ] 成片比例与目标平台一致，关键文字在安全区内",
+    "- [ ] 人物、产品、场景在镜头间保持一致（对照连贯性设定）",
+    "- [ ] 字幕无错字、无遮挡主体，时长与口播对齐",
+    "- [ ] 音乐/配音音量平衡，无爆音与突然截断",
+    "- [ ] 发布文案、话题标签与封面标题已确认",
+    "",
+    "## 镜头清单",
+    ...shots.map((s) => `- 镜 ${s.no}（${s.seconds ?? 3}s）：${s.visualPrompt}${s.motion ? ` · ${s.motion}` : ""}`),
+  ].join("\n");
+}
+
 export function buildCapCutDraft(
   plan: RemakePlan,
   title: string,

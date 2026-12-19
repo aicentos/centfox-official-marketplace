@@ -114,6 +114,8 @@ export interface RemakeShot {
   dialogue?: string;
   subtitle?: string;
   sound?: string;
+  /** 镜头运动预设：static / push-in / pull-out / pan-left / pan-right */
+  motion?: string;
 }
 
 export interface RemakePlan {

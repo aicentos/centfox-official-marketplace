@@ -52,6 +52,8 @@ export interface RemakeState {
   voiceover: { name: string; dataUrl: string } | null;
   music: { name: string; dataUrl: string } | null;
   musicVolume: number;
+  continuity: string;
+  subtitleStyle: { position: "bottom" | "top"; size: "small" | "medium" | "large"; bgOpacity: number };
 }
 
 export interface FavoriteTopic {
@@ -121,6 +123,8 @@ function emptyRemake(): RemakeState {
     voiceover: null,
     music: null,
     musicVolume: 0.25,
+    continuity: "",
+    subtitleStyle: { position: "bottom", size: "medium", bgOpacity: 0.62 },
   };
 }
 
@@ -412,6 +416,51 @@ export class WorkbenchStore {
     }
   }
 
+  async importRunData(raw: string, title = "导入的素材"): Promise<boolean> {
+    try {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      const source = (parsed.data && typeof parsed.data === "object" ? parsed.data : parsed) as Record<string, unknown>;
+      const normalize = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+      const data: RunData = {
+        yt: normalize(source.yt) as RunData["yt"],
+        tt: normalize(source.tt) as RunData["tt"],
+        ch: normalize(source.ch) as RunData["ch"],
+        cm: normalize(source.cm) as RunData["cm"],
+        rd: normalize(source.rd) as RunData["rd"],
+        x: normalize(source.x) as RunData["x"],
+        xhs: normalize(source.xhs) as RunData["xhs"],
+        dy: normalize(source.dy) as RunData["dy"],
+        runs: Array.isArray(source.runs) ? (source.runs as RunsLog[]) : [],
+      };
+      const total = Object.values(data).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0);
+      if (!total) {
+        this.set({ error: "导入的 JSON 里没有可识别的素材数组（yt / tt / ch / rd / x / xhs / dy）。" });
+        return false;
+      }
+      const id = nowId("run");
+      const form = this.state.settings.form;
+      const stored: StoredRun = { id, ts: Date.now(), title, form, data, topics: [] };
+      this.set({
+        busy: null,
+        error: null,
+        demo: false,
+        data,
+        logs: data.runs,
+        topics: [],
+        covers: {},
+        runId: id,
+        activeTab: "T",
+        history: [stored, ...this.state.history].slice(0, 20),
+      });
+      await this.persistHistory();
+      this.notify(`已导入 ${total} 条素材`);
+      return true;
+    } catch (error) {
+      this.set({ error: `导入失败：${error instanceof Error ? error.message : String(error)}` });
+      return false;
+    }
+  }
+
   loadDemo(): void {
     const form = sampleSettingsForm();
     const sample = SAMPLE_DATA as unknown as { topics?: Topic[] };
@@ -676,6 +725,10 @@ export class WorkbenchStore {
     this.setRemake({ ...patch, error: null, message: null });
   }
 
+  setSubtitleStyle(patch: Partial<RemakeState["subtitleStyle"]>): void {
+    this.setRemake({ subtitleStyle: { ...this.state.remake.subtitleStyle, ...patch } });
+  }
+
   updateRemake(form: Partial<RemakeState>): void {
     const patch = { ...form };
     if ("templateId" in form) {
@@ -764,7 +817,8 @@ export class WorkbenchStore {
       this.setRemake({ error: "先解析原帖或生成复刻方案。" });
       return;
     }
-    const basePrompt = prompt?.trim() || r.plan?.mediaPrompt || r.plan?.shots?.[0]?.visualPrompt || r.plan?.instruction || r.brief;
+    const rawPrompt = prompt?.trim() || r.plan?.mediaPrompt || r.plan?.shots?.[0]?.visualPrompt || r.plan?.instruction || r.brief;
+    const basePrompt = rawPrompt && r.continuity.trim() ? `${rawPrompt}\n连贯性设定（全片保持一致）：${r.continuity.trim()}` : rawPrompt;
     if (!basePrompt) {
       this.setRemake({ error: "先生成复刻方案，或填写你的内容描述。" });
       return;
@@ -820,8 +874,9 @@ export class WorkbenchStore {
     try {
       const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
       if (!option) throw new Error("宿主里没有可用的图片模型，请先在 Astravia 设置里配置。");
+      const prompt = r.continuity.trim() ? `${shot.visualPrompt}\n连贯性设定（全片保持一致）：${r.continuity.trim()}` : shot.visualPrompt;
       const result = await generateImage(this.deps, {
-        prompt: shot.visualPrompt,
+        prompt,
         options: this.state.imageOptions,
         providerId: option.providerId,
         modelId: option.modelId,
@@ -830,7 +885,7 @@ export class WorkbenchStore {
       this.setRemake({
         busy: null,
         message: `第 ${shot.no} 镜图片已生成`,
-        assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: shot.visualPrompt }, ...r.assets],
+        assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: prompt }, ...r.assets],
       });
     } catch (error) {
       this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
