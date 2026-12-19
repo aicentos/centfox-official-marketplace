@@ -7,6 +7,7 @@ import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
+import { coverFor } from "../../../assets/covers";
 import { FlowProgress } from "./flow-progress";
 import { PageMiniPreview } from "./page-mini-preview";
 
@@ -68,7 +69,11 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [snapGuides, setSnapGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const past = useRef<CarouselDoc[]>([]);
   const future = useRef<CarouselDoc[]>([]);
-  const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize" } | null>(null);
+  const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize"; moved: boolean } | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiInstruction, setAiInstruction] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const styleClipboard = useRef<Partial<TextBlock> | null>(null);
@@ -268,7 +273,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     event.stopPropagation();
     event.preventDefault();
     setSelectedId(block.id);
-    drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, mode };
+    drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, mode, moved: false };
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
   };
 
@@ -279,6 +284,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     if (!block) return;
     const dx = (event.clientX - d.startX) / scale;
     const dy = (event.clientY - d.startY) / scale;
+    if (Math.abs(event.clientX - d.startX) > 3 || Math.abs(event.clientY - d.startY) > 3) d.moved = true;
     if (d.mode === "move") {
       let nx = Math.round(Math.max(0, Math.min(draft.width - 40, d.x + dx)));
       let ny = Math.round(Math.max(0, Math.min(draft.height - 40, d.y + dy)));
@@ -309,12 +315,48 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   };
 
   const endDrag = () => {
-    if (drag.current) {
-      past.current.push(clone(draftRef.current));
-      future.current = [];
+    const d = drag.current;
+    if (d) {
+      if (d.moved) {
+        past.current.push(clone(draftRef.current));
+        future.current = [];
+      } else if (d.mode === "move") {
+        setAiError("");
+        setAiOpen(true);
+      }
       drag.current = null;
     }
     setSnapGuides({ x: null, y: null });
+  };
+
+  const submitAiEdit = async () => {
+    const instruction = aiInstruction.trim();
+    if (!instruction || aiBusy) return;
+    setAiBusy(true);
+    setAiError("");
+    try {
+      const result = selected
+        ? await store.aiEditCarouselBlock(pageIndex, selected.id, instruction)
+        : await store.aiEditCarouselPage(pageIndex, instruction);
+      if (!result.ok) {
+        setAiError(result.error ?? "AI 修改失败，请重试。");
+        return;
+      }
+      const latest = store.getState().carousel;
+      if (latest && latest.id === draft.id) {
+        past.current.push(clone(draftRef.current));
+        future.current = [];
+        setDraft(clone(latest));
+        draftRef.current = clone(latest);
+      }
+      setAiInstruction("");
+      setAiOpen(false);
+      setNotice("宿主 AI 已完成二次修改");
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   const addText = (kind: "heading" | "subheading" | "body") => {
@@ -453,7 +495,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           value={draft.title}
           onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
           aria-label="图文标题"
-          className="h-8 w-32 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-[#1638ff] w-48"
+          className="h-8 w-40 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-[#1638ff]"
         />
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" icon="history" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
@@ -504,9 +546,21 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </aside>
 
         {/* stage */}
-        <div ref={stageRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={() => { setSelectedId(null); setEditingId(null); }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
+        <div ref={stageRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setEditingId(null); setAiOpen(false); } }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
           <div className="relative mx-auto shadow-xl" style={{ width: draft.width * scale, height: draft.height * scale }}>
-            <div style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden" }} data-carousel-page>
+            <div
+              style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
+              data-carousel-page
+              onPointerDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  event.stopPropagation();
+                  setSelectedId(null);
+                  setEditingId(null);
+                  setAiError("");
+                  setAiOpen(true);
+                }
+              }}
+            >
               {snapGuides.x !== null ? <span style={{ position: "absolute", left: snapGuides.x, top: 0, bottom: 0, width: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}
               {snapGuides.y !== null ? <span style={{ position: "absolute", top: snapGuides.y, left: 0, right: 0, height: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}
               {page.blocks.map((block) => {
@@ -537,6 +591,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         <SmartImage
                           store={store}
                           src={block.src}
+                          fallbackSrc={coverFor(block.alt || block.prompt || draft.title)}
                           alt={block.alt ?? ""}
                           draggable={false}
                           style={{
@@ -574,8 +629,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <span
                         role="presentation"
                         onPointerDown={(event) => startDrag(event, block, "resize")}
-                        onPointerMove={onPointerMove}
-                        onPointerUp={endDrag}
                         style={{ position: "absolute", right: -8, bottom: -8, width: 18, height: 18, borderRadius: 4, background: "#1638ff", border: "2px solid white", cursor: "nwse-resize", opacity: 0.9 }}
                       />
                     ) : null}
@@ -882,6 +935,57 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           {notice ? <p className="m-0 shrink-0 border-t border-border px-3 py-2 text-[11.5px] text-muted-foreground">{notice}</p> : null}
         </aside>
       </div>
+      {aiOpen ? (
+        <div className="absolute bottom-4 left-1/2 z-[60] w-[min(92%,620px)] -translate-x-1/2 rounded-2xl border border-border bg-card p-3.5 shadow-2xl" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[13px] font-bold"><Icon name="spark" className="size-4 text-[#1638ff]" />让宿主 AI 二次修改</div>
+              <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
+                {selected
+                  ? selected.type === "text"
+                    ? `正在修改文字块：「${selected.text.slice(0, 30) || "空白"}」`
+                    : `正在修改图片块：「${selected.alt || selected.prompt || "图片"}」`
+                  : `正在修改整页（第 ${pageIndex + 1} 页）`}
+              </p>
+            </div>
+            <Button size="sm" variant="ghost" icon="close" onClick={() => { setAiOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {(selected?.type === "image"
+              ? ["换成更贴合的配图", "黑白/复古滤镜", "主体居中并调亮", "重写画面提示词"]
+              : selected?.type === "text"
+                ? ["更短更有冲击力", "字号放大更醒目", "换成强调色底", "优化对齐与留白", "中文表达更自然"]
+                : ["整体配色更高级", "重排本页布局", "精简本页文字", "换一种版式"]
+            ).map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={aiBusy}
+                onClick={() => setAiInstruction(chip)}
+                className={`rounded-full border px-2.5 py-1 text-[11.5px] transition-colors ${aiInstruction === chip ? "border-[#1638ff] bg-[#eef1ff] text-[#1638ff] dark:bg-[#161d45]" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={aiInstruction}
+            onChange={(e) => setAiInstruction(e.target.value)}
+            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submitAiEdit(); if (e.key === "Escape") setAiOpen(false); }}
+            rows={2}
+            placeholder={selected ? "告诉宿主 AI 怎么改这一处，例如：标题更短更有冲击力，换成深色描边…" : "告诉宿主 AI 怎么重排这一页，例如：做成杂志感，左侧大图右侧导语…"}
+            className="mt-2 w-full resize-none rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12.5px] leading-relaxed outline-none focus:border-[#1638ff]"
+          />
+          {aiError ? <p className="mt-1.5 text-[11.5px] text-red-500">{aiError}</p> : null}
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="text-[11px] text-muted-foreground">点击画布上的任意元素或空白处即可修改；拖动不会弹窗。</span>
+            <div className="flex shrink-0 gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setAiOpen(false)}>取消</Button>
+              <Button size="sm" variant="primary" icon="spark" busy={aiBusy} disabled={!aiInstruction.trim() || aiBusy} onClick={() => void submitAiEdit()}>让宿主 AI 修改</Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

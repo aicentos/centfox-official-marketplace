@@ -526,6 +526,8 @@ export class WorkbenchStore {
         logs: data.runs,
         topics: [],
         covers: {},
+        coverJobs: {},
+        coverBusy: {},
         runId: id,
         activeTab: "T",
         history: [stored, ...this.state.history].slice(0, 20),
@@ -554,6 +556,9 @@ export class WorkbenchStore {
       error: null,
       logs: [],
       runId: null,
+      covers: {},
+      coverJobs: {},
+      coverBusy: {},
     });
     this.showToast("已加载示例数据：AI 视频赛道（可体验出选题、封面、图文与复刻）", "success");
   }
@@ -1391,6 +1396,147 @@ export class WorkbenchStore {
 
   async createCarouselFromTemplate(template: TemplateEntry, useAi = false): Promise<void> {
     await this.createCarousel({ title: template.name, template, ratio: template.platform === "tiktok" ? "9:16" : template.platform === "instagram" ? "4:5" : "3:4", sourceText: `${template.summary}\n${template.useWhen}\n${template.instructions}`, useAi });
+  }
+
+  private parseAiJson(raw: string): unknown | null {
+    const text = String(raw ?? "").trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+    if (start < 0 || end <= start) return null;
+    try {
+      return JSON.parse(text.slice(start, end + 1));
+    } catch {
+      return null;
+    }
+  }
+
+  private async completeForCarousel(prompt: string, maxTokens = 1400): Promise<string> {
+    const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+    const result = await this.deps.ai.complete({
+      ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
+      prompt,
+      temperature: 0.45,
+      maxTokens,
+    });
+    return result.text;
+  }
+
+  async aiEditCarouselBlock(pageIndex: number, blockId: string, instruction: string): Promise<{ ok: boolean; error?: string }> {
+    const doc = this.state.carousel;
+    const page = doc?.pages[pageIndex];
+    const block = page?.blocks.find((b) => b.id === blockId);
+    if (!doc || !page || !block) return { ok: false, error: "找不到要修改的元素，请重新选择。" };
+    const need = instruction.trim();
+    if (!need) return { ok: false, error: "请先写想怎么改这个元素。" };
+    const allowed = block.type === "text"
+      ? ["text", "fontSize", "fontWeight", "fontFamily", "color", "align", "lineHeight", "letterSpacing", "background", "radius", "padding", "opacity", "x", "y", "width", "height"]
+      : ["src", "prompt", "alt", "fit", "focalX", "focalY", "zoom", "filter", "radius", "opacity", "x", "y", "width", "height"];
+    const prompt = `你是资深社媒视觉设计师与文案编辑，请对图文画布中的一个元素做精确修改。
+页面主题：${doc.title}；画幅：${doc.width}×${doc.height}；当前页码：${pageIndex + 1}
+页面背景：${page.background}
+选中元素 JSON：
+${JSON.stringify(block)}
+用户修改要求：${need}
+设计准则：排版与配色克制、有编辑设计感，避免廉价 AI 模板味；保持与同页其他元素协调；文字精炼，标题有冲击力但不冗长。
+只输出 JSON patch（只包含需要修改的字段，不要改 id/type，不要解释）：
+可修改字段：${allowed.join("、")}
+例如文字：{"text":"...","fontSize":64,"fontWeight":900,"color":"#..."}；图片：{"prompt":"...","filter":"grayscale(1)"}`;
+    try {
+      const text = await this.completeForCarousel(prompt, 1200);
+      const parsed = this.parseAiJson(text) as Record<string, unknown> | null;
+      if (!parsed || typeof parsed !== "object") return { ok: false, error: "模型没有返回可用的 JSON 修改。" };
+      const patch: Record<string, unknown> = {};
+      for (const key of allowed) {
+        if (!(key in parsed)) continue;
+        const value = parsed[key];
+        if (value === undefined || value === null) continue;
+        if (["x", "y", "width", "height", "fontSize", "fontWeight", "radius", "padding", "opacity", "zoom", "focalX", "focalY", "lineHeight", "letterSpacing"].includes(key)) {
+          const num = Number(value);
+          if (!Number.isFinite(num)) continue;
+          if (key === "opacity") patch[key] = Math.min(1, Math.max(0.05, num));
+          else if (key === "zoom") patch[key] = Math.min(3, Math.max(1, num));
+          else if (key === "focalX" || key === "focalY") patch[key] = Math.min(1, Math.max(0, num));
+          else if (key === "width" || key === "height" || key === "x" || key === "y") patch[key] = Math.round(Math.max(0, num));
+          else patch[key] = num;
+        } else if (typeof value === "string" || typeof value === "boolean") {
+          patch[key] = value;
+        }
+      }
+      if (!Object.keys(patch).length) return { ok: false, error: "模型返回的修改没有命中可修改字段，请换一种说法。" };
+      const latest = this.state.carousel;
+      if (!latest) return { ok: false, error: "画布已关闭。" };
+      const pages = latest.pages.map((p, pi) => (pi === pageIndex ? { ...p, blocks: p.blocks.map((b) => (b.id === blockId ? ({ ...b, ...patch } as typeof b) : b)) } : p));
+      await this.saveCarousel({ ...latest, pages });
+      this.showToast("宿主 AI 已按你的要求修改该元素", "success");
+      return { ok: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.showToast(`AI 修改失败：${message}`, "error");
+      return { ok: false, error: message };
+    }
+  }
+
+  async aiEditCarouselPage(pageIndex: number, instruction: string): Promise<{ ok: boolean; error?: string }> {
+    const doc = this.state.carousel;
+    const page = doc?.pages[pageIndex];
+    if (!doc || !page) return { ok: false, error: "找不到当前页面。" };
+    const need = instruction.trim();
+    if (!need) return { ok: false, error: "请先写想让 AI 怎么改这一页。" };
+    const prompt = `你是资深社媒视觉设计师，请重新设计这一页图文画布的内容与排版。
+主题：${doc.title}；画幅：${doc.width}×${doc.height}；页码：${pageIndex + 1}
+当前页面 JSON：
+${JSON.stringify({ background: page.background, blocks: page.blocks })}
+用户修改要求：${need}
+要求：排版有编辑设计感、层次清晰、配色克制高级；文字适配手机阅读；文字与图片分别保持可编辑；不要编造数据。
+只输出完整页面 JSON（不要解释）：{"background":"#hex","blocks":[{"id":"保留或新 id","type":"text","x":0,"y":0,"width":900,"height":120,"text":"...","fontSize":52,"fontWeight":800,"fontFamily":"system","color":"#111","align":"left","lineHeight":1.3}]}`;
+    try {
+      const text = await this.completeForCarousel(prompt, 2400);
+      const parsed = this.parseAiJson(text) as { background?: unknown; blocks?: unknown } | null;
+      if (!parsed || !Array.isArray(parsed.blocks) || !parsed.blocks.length) return { ok: false, error: "模型没有返回有效的页面 JSON。" };
+      const blocks = parsed.blocks
+        .filter((b): b is Record<string, unknown> => Boolean(b) && typeof b === "object")
+        .slice(0, 30)
+        .map((b) => {
+          const type = b.type === "image" ? "image" : "text";
+          const baseBlock = {
+            id: typeof b.id === "string" && b.id ? b.id : `b-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            type,
+            x: Math.max(0, Math.round(Number(b.x) || 0)),
+            y: Math.max(0, Math.round(Number(b.y) || 0)),
+            width: Math.max(40, Math.round(Number(b.width) || 400)),
+            height: Math.max(24, Math.round(Number(b.height) || 80)),
+            opacity: b.opacity != null ? Math.min(1, Math.max(0.05, Number(b.opacity))) : undefined,
+            radius: b.radius != null ? Math.max(0, Number(b.radius)) : undefined,
+          };
+          if (type === "image") {
+            return { ...baseBlock, type: "image" as const, src: String(b.src ?? ""), fit: b.fit === "contain" ? "contain" as const : "cover" as const, prompt: b.prompt != null ? String(b.prompt) : undefined, focalX: b.focalX != null ? Number(b.focalX) : undefined, focalY: b.focalY != null ? Number(b.focalY) : undefined, zoom: b.zoom != null ? Math.min(3, Math.max(1, Number(b.zoom))) : undefined, filter: b.filter != null ? String(b.filter) : undefined };
+          }
+          return {
+            ...baseBlock,
+            type: "text" as const,
+            text: String(b.text ?? ""),
+            fontSize: Math.max(12, Number(b.fontSize) || 32),
+            fontWeight: Number(b.fontWeight) || 600,
+            fontFamily: String(b.fontFamily ?? "system"),
+            color: String(b.color ?? "#11141a"),
+            align: b.align === "center" ? "center" as const : b.align === "right" ? "right" as const : "left" as const,
+            lineHeight: Math.max(0.9, Number(b.lineHeight) || 1.35),
+            background: b.background != null ? String(b.background) : undefined,
+            padding: b.padding != null ? Math.max(0, Number(b.padding)) : undefined,
+          };
+        });
+      const latest = this.state.carousel;
+      if (!latest) return { ok: false, error: "画布已关闭。" };
+      const background = typeof parsed.background === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(parsed.background) ? parsed.background : page.background;
+      const pages = latest.pages.map((p, pi) => (pi === pageIndex ? { ...p, background, blocks } : p));
+      await this.saveCarousel({ ...latest, pages });
+      this.showToast("宿主 AI 已重排当前页", "success");
+      return { ok: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.showToast(`AI 修改页面失败：${message}`, "error");
+      return { ok: false, error: message };
+    }
   }
 
   updateCarouselBlock(pageIndex: number, blockId: string, patch: Partial<import("../domain/carousel").CarouselBlock>): void {

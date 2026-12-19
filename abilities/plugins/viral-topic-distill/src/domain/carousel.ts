@@ -114,16 +114,29 @@ export function newCarouselDoc(title: string, ratio: CarouselRatio = "3:4", temp
   };
 }
 
-const PALETTES: Array<{ bg: string; ink: string; accent: string; soft: string; card: string }> = [
-  { bg: "#f4efe7", ink: "#1d1b18", accent: "#b94a2c", soft: "#e9dfd2", card: "#fffaf3" },
-  { bg: "#101a28", ink: "#f3f6fb", accent: "#6ea8ff", soft: "#1b2a3f", card: "#162336" },
-  { bg: "#f3f5f2", ink: "#262a27", accent: "#5c8a63", soft: "#e6efe7", card: "#ffffff" },
-  { bg: "#fdf0f3", ink: "#2a141b", accent: "#d3456a", soft: "#f7dbe3", card: "#ffffff" },
-  { bg: "#f7f3ff", ink: "#211a33", accent: "#6b4eff", soft: "#e7defc", card: "#ffffff" },
-  { bg: "#0f1b1f", ink: "#eef7f6", accent: "#4fd1c5", soft: "#173037", card: "#14262b" },
+interface Theme {
+  bg: string;
+  ink: string;
+  accent: string;
+  accent2: string;
+  soft: string;
+  card: string;
+  display: "serif" | "system";
+}
+
+/** 8 套编辑设计主题：高对比、克制用色、衬线/无衬线成对，避免稚嫩的默认配色。 */
+const PALETTES: Theme[] = [
+  { bg: "#f1ece3", ink: "#171513", accent: "#d9482b", accent2: "#1f3a5f", soft: "#e4dbcd", card: "#fbf8f2", display: "serif" },
+  { bg: "#0c1424", ink: "#f4f6fb", accent: "#9be15d", accent2: "#6ea8ff", soft: "#17243c", card: "#131e32", display: "system" },
+  { bg: "#f7f7f5", ink: "#131313", accent: "#e5482d", accent2: "#1f2937", soft: "#ecece7", card: "#ffffff", display: "serif" },
+  { bg: "#e9efe6", ink: "#1f2a22", accent: "#c05a3a", accent2: "#496b52", soft: "#d9e4d8", card: "#f8faf6", display: "serif" },
+  { bg: "#eef2ff", ink: "#111827", accent: "#1d4ed8", accent2: "#f59e0b", soft: "#dbe4ff", card: "#ffffff", display: "system" },
+  { bg: "#16171a", ink: "#f5f1e8", accent: "#ff6b4a", accent2: "#f2c14e", soft: "#24262b", card: "#1e2025", display: "system" },
+  { bg: "#fbf0f2", ink: "#2a1720", accent: "#9d2a54", accent2: "#f2a65a", soft: "#f2dbe1", card: "#fff8fa", display: "serif" },
+  { bg: "#efe3d0", ink: "#182233", accent: "#1f3a5f", accent2: "#c4552d", soft: "#e3d3bb", card: "#f7efe3", display: "serif" },
 ];
 
-export function paletteFor(seed: string): (typeof PALETTES)[number] {
+export function paletteFor(seed: string): Theme {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
   return PALETTES[hash % PALETTES.length]!;
@@ -173,130 +186,232 @@ export function imageBlock(patch: Partial<ImageBlock> & { x: number; y: number; 
   };
 }
 
-function addPageBlocks(page: CarouselPage, blocks: CarouselBlock[]): CarouselPage {
-  return { ...page, blocks: [...page.blocks, ...blocks] };
+const KICKERS: Record<string, string> = {
+  cover: "FEATURE · 专题",
+  statement: "FIELD NOTES · 笔记",
+  list: "CHECKLIST · 清单",
+  steps: "PLAYBOOK · 方法",
+  comparison: "SIDE BY SIDE · 对比",
+  quote: "PERSPECTIVE · 观点",
+  closing: "TAKEAWAY · 行动",
+  photo: "STORY · 记录",
+};
+
+function kickerBlock(kicker: string, palette: Theme, x: number, y: number, width: number): TextBlock {
+  return textBlock({ text: kicker, x, y, width, height: 30, fontSize: 20, fontWeight: 800, fontFamily: "system", color: palette.accent, lineHeight: 1.2, letterSpacing: 2.4 });
 }
 
-/** 根据页面计划生成一页可编辑版式（五类通用结构 + 默认封面/正文）。 */
-export function buildPageFromPlan(plan: CarouselPagePlan, index: number, size: { width: number; height: number }, palette = PALETTES[0]!, template?: TemplateEntry): CarouselPage {
+function ruleBlock(palette: Theme, x: number, y: number, width = 56, height = 5): TextBlock {
+  return textBlock({ text: "", x, y, width, height, fontSize: 1, color: palette.accent, background: palette.accent, lineHeight: 1 });
+}
+
+function footerBlock(palette: Theme, W: number, H: number, index: number, pad: number, label = ""): TextBlock {
+  const n = String(index + 1).padStart(2, "0");
+  return textBlock({
+    text: `${n}${label ? ` · ${label}` : ""}`,
+    x: pad,
+    y: H - pad - 22,
+    width: W - pad * 2,
+    height: 28,
+    fontSize: 20,
+    fontWeight: 700,
+    fontFamily: "system",
+    color: palette.ink,
+    opacity: 0.5,
+    letterSpacing: 1.4,
+    lineHeight: 1.2,
+  });
+}
+
+/** 根据页面计划生成一页可编辑版式：统一页边距、字阶与强调色，避免大块空白与模板腔。 */
+export function buildPageFromPlan(plan: CarouselPagePlan, index: number, size: { width: number; height: number }, palette: Theme = PALETTES[0]!, template?: TemplateEntry): CarouselPage {
   const W = size.width;
   const H = size.height;
-  const pad = Math.round(W * 0.07);
-  const layout = index === 0 && !plan.layout ? "cover" : layoutKindFor(template, plan);
+  const pad = Math.round(W * 0.066);
+  const innerW = W - pad * 2;
+  const displayFont = palette.display;
+  const bodyFont = "system";
+  const layout = index === 0 && (!plan.layout || plan.layout === "cover") ? "cover" : layoutKindFor(template, plan);
   const blocks: CarouselBlock[] = [];
-  const base = { fontFamily: "system", color: palette!.ink };
+  const base = { fontFamily: bodyFont, color: palette.ink };
   const title = plan.heading || `第 ${index + 1} 页`;
-  const body = plan.body ?? "";
+  const body = (plan.body ?? "").trim();
   const bullets = plan.bullets ?? [];
+  const bulletText = bullets.length ? bullets.map((b) => `• ${b.replace(/^[•·\-\d.、)\s]+/, "")}`).join("\n") : "";
+  const bodyOrBullets = body || bulletText;
+  const hasImage = Boolean(plan.imagePrompt);
+  const footer = footerBlock(palette, W, H, index, pad, template?.name ? "" : "爆款选题工作台");
 
-  if (index === 0 && (!plan.layout || plan.layout === "cover")) {
+  if (layout === "cover") {
     blocks.push(
-      textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.16), width: W - pad * 2, height: Math.round(H * 0.26), fontSize: Math.round(W * 0.072), fontWeight: 800, lineHeight: 1.18, align: "left" }),
-      textBlock({ ...base, text: plan.body || (bullets.join(" · ") || "点击编辑这段说明"), x: pad, y: Math.round(H * 0.48), width: W - pad * 2, height: Math.round(H * 0.16), fontSize: Math.round(W * 0.032), fontWeight: 500, color: palette!.ink, opacity: 0.78, align: "left" }),
-      imageBlock({ x: pad, y: Math.round(H * 0.68), width: W - pad * 2, height: Math.round(H * 0.22), prompt: plan.imagePrompt, radius: 28, alt: "封面图" }),
-      textBlock({ ...base, text: `${String(index + 1).padStart(2, "0")} / —`, x: pad, y: H - Math.round(H * 0.065), width: 300, height: 40, fontSize: Math.round(W * 0.022), fontWeight: 600, color: palette!.accent }),
+      kickerBlock(`SPECIAL ISSUE · ${String(index + 1).padStart(2, "0")}`, palette, pad, pad, innerW),
+      textBlock({ ...base, text: body || (bullets.join(" · ") || "把这一页换成你的主题与核心收益"), x: pad, y: Math.round(H * 0.455), width: Math.round(innerW * 0.88), height: Math.round(H * 0.11), fontSize: Math.round(W * 0.032), fontWeight: 500, lineHeight: 1.55, opacity: 0.78 }),
+      ruleBlock(palette, pad, Math.round(H * 0.445)),
+      footer,
     );
-    return { ...emptyPage(palette!.bg), blocks };
+    blocks.splice(1, 0, textBlock({ ...base, text: title, x: pad, y: pad + 62, width: innerW, height: Math.round(H * 0.30), fontSize: Math.round(W * 0.08), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.06, letterSpacing: -1.2 }));
+    blocks.push(imageBlock({ x: pad, y: Math.round(H * 0.59), width: innerW, height: H - Math.round(H * 0.59) - pad - 56, prompt: plan.imagePrompt, radius: 28, alt: "封面图" }));
+    return { ...emptyPage(palette.bg), blocks };
+  }
+
+  if (layout === "steps") {
+    const steps = (bullets.length ? bullets : body.split(/\n/)).map((x) => x.replace(/^\d+[.、)]\s*/, "").trim()).filter(Boolean).slice(0, 5);
+    const top = Math.round(H * 0.24);
+    const avail = H - top - pad - 56;
+    const gap = 16;
+    const rowH = Math.max(92, Math.min(176, Math.floor((avail - gap * Math.max(0, steps.length - 1)) / Math.max(1, steps.length))));
+    blocks.push(
+      kickerBlock(KICKERS.steps, palette, pad, pad, innerW),
+      textBlock({ ...base, text: title, x: pad, y: pad + 46, width: innerW, height: Math.round(H * 0.12), fontSize: Math.round(W * 0.056), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.1 }),
+    );
+    steps.forEach((step, i) => {
+      const y = top + i * (rowH + gap);
+      const badge = Math.min(74, Math.round(rowH * 0.52));
+      blocks.push(
+        textBlock({ ...base, text: String(i + 1), x: pad, y: y + Math.round((rowH - badge) / 2), width: badge, height: badge, fontSize: Math.round(badge * 0.46), fontWeight: 900, color: "#ffffff", background: i === 0 ? palette.accent : palette.accent2, radius: Math.round(badge / 2), align: "center", lineHeight: 1 }),
+        textBlock({ ...base, text: step, x: pad + badge + 22, y, width: innerW - badge - 22, height: rowH, fontSize: Math.round(W * 0.03), fontWeight: 600, lineHeight: 1.4, background: palette.card, radius: 20, padding: 22 }),
+      );
+    });
+    blocks.push(footer);
+    return { ...emptyPage(palette.bg), blocks };
+  }
+
+  if (layout === "list") {
+    const rows = (bullets.length ? bullets : body.split(/\n|；|;/)).map((x) => x.replace(/^\d+[.、)]\s*/, "").trim()).filter(Boolean).slice(0, 6);
+    const top = Math.round(H * 0.24);
+    const avail = H - top - pad - 56;
+    const gap = 14;
+    const rowH = Math.max(86, Math.min(150, Math.floor((avail - gap * Math.max(0, rows.length - 1)) / Math.max(1, rows.length))));
+    blocks.push(
+      kickerBlock(KICKERS.list, palette, pad, pad, innerW),
+      textBlock({ ...base, text: title, x: pad, y: pad + 46, width: innerW, height: Math.round(H * 0.11), fontSize: Math.round(W * 0.056), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.1 }),
+    );
+    rows.forEach((row, i) => {
+      const y = top + i * (rowH + gap);
+      blocks.push(
+        textBlock({ ...base, text: row, x: pad, y, width: innerW, height: rowH, fontSize: Math.round(W * 0.032), fontWeight: 600, lineHeight: 1.38, background: i % 2 === 0 ? palette.card : palette.soft, radius: 18, padding: 24 }),
+      );
+    });
+    blocks.push(footer);
+    return { ...emptyPage(palette.bg), blocks };
   }
 
   if (layout === "comparison") {
     const items = (bullets.length ? bullets : body.split(/[\n；;]/).filter(Boolean)).slice(0, 2);
+    const colW = Math.round((innerW - 24) / 2);
     blocks.push(
-      textBlock({ ...base, text: title, x: pad, y: pad + 20, width: W - pad * 2, height: 170, fontSize: Math.round(W * 0.058), fontWeight: 800, lineHeight: 1.2 }),
+      kickerBlock(KICKERS.comparison, palette, pad, pad, innerW),
+      textBlock({ ...base, text: title, x: pad, y: pad + 46, width: innerW, height: Math.round(H * 0.12), fontSize: Math.round(W * 0.056), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.1 }),
     );
-    const colW = Math.round((W - pad * 2 - 28) / 2);
     items.forEach((item, i) => {
-      const x = pad + i * (colW + 28);
+      const x = pad + i * (colW + 24);
       blocks.push(
-        textBlock({ ...base, text: `0${i + 1}`, x: x + 26, y: Math.round(H * 0.31), width: colW - 52, height: 80, fontSize: Math.round(W * 0.055), fontWeight: 800, color: palette!.accent }),
-        textBlock({ ...base, text: item.replace(/^[A-Za-z0-9\s]+[:：]/, "").trim(), x: x + 26, y: Math.round(H * 0.4), width: colW - 52, height: Math.round(H * 0.36), fontSize: Math.round(W * 0.034), fontWeight: 600, lineHeight: 1.45 }),
+        textBlock({ ...base, text: i === 0 ? "A" : "B", x: x + 24, y: Math.round(H * 0.25), width: 54, height: 54, fontSize: 28, fontWeight: 900, color: "#ffffff", background: i === 0 ? palette.accent : palette.accent2, radius: 12, align: "center", lineHeight: 1.2 }),
+        textBlock({ ...base, text: item.replace(/^[A-Za-z0-9\s]+[:：]/, "").trim(), x: x + 24, y: Math.round(H * 0.25) + 74, width: colW - 48, height: Math.round(H * 0.37), fontSize: Math.round(W * 0.031), fontWeight: 600, lineHeight: 1.45 }),
       );
     });
-    blocks.push(textBlock({ ...base, text: body || "结论：什么条件下更匹配谁", x: pad, y: Math.round(H * 0.79), width: W - pad * 2, height: 130, fontSize: Math.round(W * 0.028), fontWeight: 600, color: palette!.accent, background: palette!.soft, radius: 22, padding: 24 }));
-    return { ...emptyPage(palette!.bg), blocks };
-  }
-
-  if (layout === "steps") {
-    blocks.push(textBlock({ ...base, text: title, x: pad, y: pad + 20, width: W - pad * 2, height: 160, fontSize: Math.round(W * 0.058), fontWeight: 800, lineHeight: 1.2 }));
-    const steps = bullets.length ? bullets : body.split(/\n/).filter(Boolean);
-    const top = Math.round(H * 0.27);
-    const stepH = Math.min(190, Math.floor((H * 0.62) / Math.max(steps.length, 1)) - 18);
-    steps.slice(0, 5).forEach((step, i) => {
-      const y = top + i * (stepH + 18);
-      blocks.push(
-        textBlock({ ...base, text: String(i + 1), x: pad, y, width: stepH, height: stepH, fontSize: Math.round(stepH * 0.42), fontWeight: 800, color: "#ffffff", background: palette!.accent, radius: Math.round(stepH / 2), align: "center" } as Partial<TextBlock> & { text: string }),
-        textBlock({ ...base, text: step.replace(/^\d+[.、)]\s*/, ""), x: pad + stepH + 22, y: y + 12, width: W - pad * 2 - stepH - 22, height: stepH - 24, fontSize: Math.round(W * 0.032), fontWeight: 600, lineHeight: 1.4, background: palette!.card, radius: 22, padding: 22 }),
-      );
-    });
-    return { ...emptyPage(palette!.bg), blocks };
-  }
-
-  if (layout === "list") {
-    blocks.push(textBlock({ ...base, text: title, x: pad, y: pad + 20, width: W - pad * 2, height: 160, fontSize: Math.round(W * 0.058), fontWeight: 800, lineHeight: 1.2 }));
-    const rows = bullets.length ? bullets : body.split(/\n|；|;/).filter(Boolean);
-    const top = Math.round(H * 0.28);
-    const rowH = Math.min(150, Math.floor((H * 0.62) / Math.max(rows.length, 1)) - 14);
-    rows.slice(0, 6).forEach((row, i) => {
-      const y = top + i * (rowH + 14);
-      blocks.push(
-        textBlock({ ...base, text: row.replace(/^\d+[.、)]\s*/, ""), x: pad, y, width: W - pad * 2, height: rowH, fontSize: Math.round(W * 0.034), fontWeight: 600, lineHeight: 1.35, background: palette!.card, radius: 20, padding: 22, background2: undefined } as Partial<TextBlock> & { text: string }),
-      );
-    });
-    return { ...emptyPage(palette!.bg), blocks };
+    blocks.push(
+      textBlock({ ...base, text: body || "结论：在什么条件下更匹配谁", x: pad, y: Math.round(H * 0.72), width: innerW, height: Math.round(H * 0.15), fontSize: Math.round(W * 0.03), fontWeight: 700, lineHeight: 1.45, color: palette.ink, background: palette.soft, radius: 22, padding: 28 }),
+      footer,
+    );
+    return { ...emptyPage(palette.bg), blocks };
   }
 
   if (layout === "quote") {
     blocks.push(
-      textBlock({ ...base, text: "“", x: pad, y: Math.round(H * 0.1), width: 160, height: 160, fontSize: Math.round(W * 0.15), fontWeight: 800, color: palette!.accent }),
-      textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.23), width: W - pad * 2, height: Math.round(H * 0.34), fontSize: Math.round(W * 0.056), fontWeight: 800, lineHeight: 1.3 }),
-      textBlock({ ...base, text: bullets.length ? bullets.join("\n") : body, x: pad, y: Math.round(H * 0.6), width: W - pad * 2, height: Math.round(H * 0.26), fontSize: Math.round(W * 0.032), fontWeight: 500, lineHeight: 1.55, background: palette!.soft, radius: 24, padding: 28 }),
+      kickerBlock(KICKERS.quote, palette, pad, pad, innerW),
+      textBlock({ ...base, text: "“", x: pad, y: pad + 34, width: 150, height: 130, fontSize: Math.round(W * 0.14), fontWeight: 900, fontFamily: "serif", color: palette.accent, lineHeight: 1 }),
+      textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.22), width: innerW, height: Math.round(H * 0.27), fontSize: Math.round(W * 0.055), fontWeight: 800, fontFamily: displayFont, lineHeight: 1.25 }),
+      textBlock({ ...base, text: bodyOrBullets || "在这里写一句站得住的判断，再用事实支撑它。", x: pad, y: Math.round(H * 0.53), width: innerW, height: Math.round(H * 0.29), fontSize: Math.round(W * 0.031), fontWeight: 500, lineHeight: 1.55, background: palette.soft, radius: 24, padding: 32 }),
+      footer,
     );
-    return { ...emptyPage(palette!.bg), blocks };
+    return { ...emptyPage(palette.bg), blocks };
   }
 
   if (layout === "magazine") {
+    const imgW = Math.round(innerW * 0.55);
+    const contentY = Math.round(H * 0.24);
+    const contentH = Math.round(H * 0.46);
     blocks.push(
-      textBlock({ ...base, text: title, x: pad, y: pad + 10, width: W - pad * 2, height: Math.round(H * 0.18), fontSize: Math.round(W * 0.06), fontWeight: 800, lineHeight: 1.18 }),
-      textBlock({ ...base, text: `ISSUE ${String(index + 1).padStart(2, "0")} · ${plan.imagePrompt ? "FEATURE" : "STORY"}`, x: pad, y: pad, width: W - pad * 2, height: 36, fontSize: Math.round(W * 0.018), fontWeight: 700, color: palette!.accent, letterSpacing: 2 }),
-      imageBlock({ x: pad, y: Math.round(H * 0.24), width: Math.round(W * 0.56), height: Math.round(H * 0.42), prompt: plan.imagePrompt, radius: 18, alt: "主图" }),
-      textBlock({ ...base, text: bullets.length ? bullets.join("\n\n") : body, x: pad + Math.round(W * 0.6), y: Math.round(H * 0.24), width: Math.round(W * 0.4 - pad), height: Math.round(H * 0.42), fontSize: Math.round(W * 0.024), fontWeight: 500, lineHeight: 1.55, background: palette!.soft, radius: 18, padding: 22 }),
-      textBlock({ ...base, text: body || "一段导语 / 结论", x: pad, y: Math.round(H * 0.71), width: W - pad * 2, height: Math.round(H * 0.2), fontSize: Math.round(W * 0.028), fontWeight: 600, lineHeight: 1.45 }),
+      kickerBlock(`ISSUE ${String(index + 1).padStart(2, "0")} · FIELD NOTES`, palette, pad, pad, innerW),
+      textBlock({ ...base, text: title, x: pad, y: pad + 44, width: innerW, height: Math.round(H * 0.15), fontSize: Math.round(W * 0.06), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.1 }),
+      imageBlock({ x: pad, y: contentY, width: imgW, height: contentH, prompt: plan.imagePrompt, radius: 20, alt: "主图" }),
+      textBlock({ ...base, text: bodyOrBullets || "一段导语或结论", x: pad + imgW + 20, y: contentY, width: innerW - imgW - 20, height: contentH, fontSize: Math.round(W * 0.024), fontWeight: 500, lineHeight: 1.55, background: palette.card, radius: 20, padding: 22 }),
+      textBlock({ ...base, text: body || plan.imagePrompt || "留白与图像共同完成这一页的叙事。", x: pad, y: Math.round(H * 0.73), width: innerW, height: Math.round(H * 0.12), fontSize: Math.round(W * 0.028), fontWeight: 600, lineHeight: 1.45 }),
+      footer,
     );
-    return { ...emptyPage(palette!.bg), blocks };
+    return { ...emptyPage(palette.bg), blocks };
   }
   if (layout === "news") {
     blocks.push(
-      textBlock({ ...base, text: title, x: pad, y: pad + 34, width: W - pad * 2, height: Math.round(H * 0.2), fontSize: Math.round(W * 0.064), fontWeight: 900, lineHeight: 1.15 }),
-      textBlock({ ...base, text: `DAILY BRIEF · ${new Date().toLocaleDateString("zh-CN")}`, x: pad, y: pad, width: W - pad * 2, height: 34, fontSize: Math.round(W * 0.02), fontWeight: 700, color: palette!.accent }),
-      imageBlock({ x: pad, y: Math.round(H * 0.27), width: W - pad * 2, height: Math.round(H * 0.25), prompt: plan.imagePrompt, radius: 16, alt: "新闻图" }),
-      textBlock({ ...base, text: bullets.length ? bullets.slice(0, 3).map((b) => `— ${b}`).join("\n") : body, x: pad, y: Math.round(H * 0.56), width: W - pad * 2, height: Math.round(H * 0.34), fontSize: Math.round(W * 0.032), fontWeight: 600, lineHeight: 1.55, background: palette!.card, radius: 16, padding: 24 }),
+      kickerBlock(`DAILY BRIEF · ${new Date().toLocaleDateString("zh-CN")}`, palette, pad, pad, innerW),
+      textBlock({ ...base, text: title, x: pad, y: pad + 44, width: innerW, height: Math.round(H * 0.17), fontSize: Math.round(W * 0.062), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.08 }),
+      imageBlock({ x: pad, y: Math.round(H * 0.25), width: innerW, height: Math.round(H * 0.30), prompt: plan.imagePrompt, radius: 18, alt: "新闻图" }),
+      textBlock({ ...base, text: bullets.length ? bullets.slice(0, 3).map((b) => `— ${b}`).join("\n\n") : body, x: pad, y: Math.round(H * 0.58), width: innerW, height: Math.round(H * 0.30), fontSize: Math.round(W * 0.03), fontWeight: 600, lineHeight: 1.55, background: palette.card, radius: 18, padding: 26 }),
+      footer,
     );
-    return { ...emptyPage(palette!.bg), blocks };
+    return { ...emptyPage(palette.bg), blocks };
   }
   if (layout === "photo") {
     blocks.push(
-      imageBlock({ x: 0, y: 0, width: W, height: Math.round(H * 0.58), prompt: plan.imagePrompt, alt: "主图", focalY: 0.35 }),
-      textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.62), width: W - pad * 2, height: Math.round(H * 0.12), fontSize: Math.round(W * 0.055), fontWeight: 800, lineHeight: 1.25 }),
-      textBlock({ ...base, text: bullets.length ? bullets.map((b) => `· ${b}`).join("\n") : body, x: pad, y: Math.round(H * 0.76), width: W - pad * 2, height: Math.round(H * 0.17), fontSize: Math.round(W * 0.03), fontWeight: 500, lineHeight: 1.5 }),
+      imageBlock({ x: 0, y: 0, width: W, height: Math.round(H * 0.56), prompt: plan.imagePrompt, alt: "主图", focalY: 0.35, radius: 0 }),
+      kickerBlock(KICKERS.photo, palette, pad, Math.round(H * 0.58), innerW),
+      textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.58) + 38, width: innerW, height: Math.round(H * 0.13), fontSize: Math.round(W * 0.052), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.1 }),
+      textBlock({ ...base, text: bodyOrBullets, x: pad, y: Math.round(H * 0.79), width: innerW, height: Math.round(H * 0.15), fontSize: Math.round(W * 0.03), fontWeight: 500, lineHeight: 1.5 }),
+      footerBlock(palette, W, H, index, pad, "STORY"),
     );
-    return { ...emptyPage(palette!.bg), blocks };
+    return { ...emptyPage(palette.bg), blocks };
   }
 
-  // statement / closing
+  if (layout === "closing") {
+    blocks.push(
+      kickerBlock(KICKERS.closing, palette, pad, pad, innerW),
+      textBlock({ ...base, text: title, x: pad, y: pad + 48, width: innerW, height: Math.round(H * 0.19), fontSize: Math.round(W * 0.064), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.08 }),
+      textBlock({ ...base, text: bodyOrBullets, x: pad, y: Math.round(H * 0.40), width: innerW, height: Math.round(H * 0.36), fontSize: Math.round(W * 0.033), fontWeight: 600, lineHeight: 1.55, color: palette.bg, background: palette.accent, radius: 26, padding: 34 }),
+      hasImage ? imageBlock({ x: pad, y: Math.round(H * 0.79), width: innerW, height: Math.round(H * 0.09), prompt: plan.imagePrompt, radius: 18, alt: "" }) : footer,
+    );
+    if (hasImage) blocks.push(footer);
+    return { ...emptyPage(palette.bg), blocks };
+  }
+
+  // statement
+  const bodyY = Math.round(H * 0.35);
+  const bodyH = hasImage ? Math.round(H * 0.32) : Math.round(H * 0.40);
   blocks.push(
-    textBlock({ ...base, text: `0${index + 1}`, x: pad, y: pad + 10, width: 200, height: 60, fontSize: Math.round(W * 0.03), fontWeight: 700, color: palette!.accent }),
-    textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.18), width: W - pad * 2, height: Math.round(H * 0.26), fontSize: Math.round(W * 0.056), fontWeight: 800, lineHeight: 1.2 }),
-    textBlock({ ...base, text: bullets.length ? bullets.map((b) => `• ${b}`).join("\n") : body, x: pad, y: Math.round(H * 0.47), width: W - pad * 2, height: Math.round(H * 0.32), fontSize: Math.round(W * 0.034), fontWeight: 500, lineHeight: 1.55, opacity: 0.85 }),
-    imageBlock({ x: pad, y: Math.round(H * 0.77), width: W - pad * 2, height: Math.round(H * 0.15), prompt: plan.imagePrompt, radius: 24, opacity: 0.95 }),
+    kickerBlock(KICKERS.statement, palette, pad, pad, innerW),
+    textBlock({ ...base, text: title, x: pad, y: pad + 46, width: innerW, height: Math.round(H * 0.15), fontSize: Math.round(W * 0.058), fontWeight: 900, fontFamily: displayFont, lineHeight: 1.1 }),
+    ruleBlock(palette, pad, Math.round(H * 0.315)),
+    textBlock({ ...base, text: bodyOrBullets || "把这一页的核心信息写在这里。", x: pad, y: bodyY, width: innerW, height: bodyH, fontSize: Math.round(W * 0.032), fontWeight: 500, lineHeight: 1.6, background: palette.card, radius: 24, padding: 30 }),
   );
-  return { ...emptyPage(palette!.bg), blocks };
+  if (hasImage) blocks.push(imageBlock({ x: pad, y: Math.round(H * 0.71), width: innerW, height: Math.round(H * 0.17), prompt: plan.imagePrompt, radius: 20, alt: "配图" }));
+  blocks.push(footer);
+  return { ...emptyPage(palette.bg), blocks };
 }
 
 export function carouselFromPages(pages: CarouselPagePlan[], opts: { title: string; ratio?: CarouselRatio; template?: TemplateEntry }): CarouselDoc {
   const ratio = opts.ratio ?? "3:4";
   const size = RATIO_SIZES[ratio];
   const palette = typeof opts.template?.palette === "number" ? PALETTES[opts.template.palette % PALETTES.length]! : paletteFor(opts.template?.id ?? opts.title);
-  const built = (pages.length ? pages : [{ heading: opts.title, body: "点击编辑页面内容" }] as CarouselPagePlan[]).map((page, i) => buildPageFromPlan(page, i, size, palette, opts.template));
+  const source = pages.length ? pages : ([{ heading: opts.title, body: "点击编辑页面内容" }] as CarouselPagePlan[]);
+  const rotation: Array<NonNullable<CarouselPagePlan["layout"]>> = ["statement", "steps", "list", "comparison", "quote", "photo", "magazine", "statement"];
+  let previous = "";
+  const normalized = source.map((page, i) => {
+    let layout = page.layout;
+    if (i === 0 && (!layout || layout === "statement")) layout = "cover";
+    if (i === source.length - 1 && source.length > 2 && (!layout || layout === "statement")) layout = "closing";
+    if (!layout) {
+      if ((page.bullets?.length ?? 0) >= 3) layout = i % 2 === 0 ? "steps" : "list";
+      else if (page.imagePrompt && !page.body) layout = "photo";
+      else layout = rotation[i % rotation.length]!;
+    }
+    // 避免连续两页使用同一种结构（显式要求的模板版式除外只在缺省时调整）
+    if (!page.layout && layout === previous) {
+      layout = rotation[(rotation.indexOf(layout as NonNullable<CarouselPagePlan["layout"]>) + 1) % rotation.length]!;
+    }
+    previous = layout;
+    return { ...page, layout };
+  });
+  const built = normalized.map((page, i) => buildPageFromPlan(page, i, size, palette, opts.template));
   return {
     id: blockId("doc"),
     title: opts.title,
@@ -326,7 +441,8 @@ ${input.profile ? `创作者定位：${input.profile}\n` : ""}${input.style ? `�
 2. 至少 1 页引用抓到的真实数据/案例/热评（写出具体平台、数字或原话）；没有数据就用具体场景/步骤代替，不编造数字。
 3. 每页给出适合手机阅读的精炼正文或 2-4 条要点；不要长篇论文、不要重复口水话。
 4. imagePrompt 写可直接用于文生图的画面描述：主体、构图、光线、色调、文字留白方向，具体可拍可画，避免抽象形容词。
-5. layout 在 cover|statement|list|comparison|steps|quote|closing|magazine|news|photo 中按内容选择并保持节奏变化。
+5. layout 在 cover|statement|list|comparison|steps|quote|closing|magazine|news|photo 中按内容选择并保持节奏变化：第 1 页 cover、最后 1 页 closing，中间交替使用 steps/list/comparison/quote/statement，有强视觉画面时用 magazine/news/photo；相邻两页不要同一版式。每个版式控制好信息量：steps 2-5 步、list 3-6 条、comparison 恰好 2 个对比项、quote 一句金句 + 支撑解释。
+6. 编辑设计准则：标题短而有力（封面 ≤14 字，内页标题 ≤18 字），正文适合手机一屏读完；每页只保留一个视觉焦点；配色与字体由画布主题统一控制，文案要像成熟专栏作者，避免「震惊/必看/干货满满/一文读懂」等廉价 AI 模板腔与空洞排比；数据只引用素材中的真实数字。
 只输出 JSON，不要 markdown：{"title":"标题","subtitle":"副标题","caption":"发布文案","hashtags":["#话题"],"pages":[{"heading":"页标题","body":"正文","bullets":["要点"],"imagePrompt":"配图画面提示词","layout":"cover"}]}`;
 }
 
