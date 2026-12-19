@@ -188,7 +188,7 @@ export function WorkbenchTopbar({
 
   const brandNode = (
         <div className="vt-masthead-brand">
-          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[4px]">
+          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[var(--vt-radius-tile)]">
             <LogoMark className="size-6" />
           </span>
           {containerWidth < 380 ? null : (
@@ -291,7 +291,7 @@ export function WorkbenchTopbar({
                   )}
                 </div>
                 {state.favorites.length ? (
-                  <div className="mt-1 rounded-b-[8px] bg-[var(--vt-inset)] p-3">
+                  <div className="mt-1 rounded-b-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-3">
                     <div className="mb-1 flex items-center gap-2 text-[12px]">
                       <b>★ 收藏的选题</b>
                       <span className="text-muted-foreground">{state.favorites.length}</span>
@@ -359,7 +359,7 @@ export function WorkbenchTopbar({
                         文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
                       </p>
                       {state.modelErrors.media ? (
-                        <div className="mt-2 mb-1 rounded-[6px] bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive">
+                        <div className="mt-2 mb-1 rounded-[var(--vt-radius-control)] bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive">
                           <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div>
                         </div>
                       ) : null}

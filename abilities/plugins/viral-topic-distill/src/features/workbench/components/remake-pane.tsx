@@ -3,7 +3,7 @@ import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import type { TemplateEntry } from "../../../domain/types";
 import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
-import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
+import { Field, SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
 import { FlowProgress } from "./flow-progress";
@@ -346,9 +346,9 @@ export function RemakePane({
             ) : null}
 
             {plan.shots?.length ? (
-              <div className="overflow-hidden rounded-xl">
-                <div className="flex flex-wrap items-center gap-2 rounded-t-[8px] bg-[var(--vt-inset)] px-3.5 py-2.5 text-[12px] font-bold text-muted-foreground">
-                  逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒
+              <div className="flex min-w-0 flex-col gap-3 rounded-xl bg-[var(--vt-surface)] p-3">
+                <div className="flex flex-wrap items-center gap-2 text-[12px] font-bold text-muted-foreground">
+                  <span>逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒</span>
                   <span className="flex-1" />
                   <Button size="sm" variant="secondary" onClick={() => store.addShot()}>+ 添加镜头</Button>
                   <Button size="sm" variant="secondary" onClick={() => store.autoTimeShots()}>按台词自动配时</Button>
@@ -356,39 +356,60 @@ export function RemakePane({
                   <Button size="sm" icon="video" busy={r.busy === "video" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
                   {busy && r.message?.includes("镜") ? <Button size="sm" variant="ghost" onClick={() => store.cancelBatch()}>取消批量</Button> : null}
                 </div>
-                <div className="flex flex-col gap-2 p-2">
+                <div className="flex flex-col gap-2">
                   {plan.shots.map((shot, i) => {
                     const shotAssets = r.assets.filter((a) => a.shot === shot.no || (a.shot == null && a.prompt === shot.visualPrompt));
                     return (
-                      <div key={i} className="flex min-w-0 flex-col gap-3 rounded-lg bg-[var(--vt-inset)] px-3.5 py-3 text-[12px]">
-                        <div className="flex flex-wrap items-center gap-2 font-mono font-bold text-primary">
-                          <span>{String(shot.no).padStart(2, "0")}</span>
-                          <TextInput
-                            type="number"
-                            aria-label={`第 ${shot.no} 镜秒数`}
-                            value={shot.seconds ?? 3}
-                            min={1}
-                            max={60}
-                            onChange={(e) => store.updateShot(i, { seconds: Math.max(1, Number(e.target.value) || 3) })}
-                            className="h-6 w-12 px-1 text-center text-[11px] font-normal"
-                          />
-                          <span className="text-[11px] font-normal text-muted-foreground">s</span>
+                      <div key={i} className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-3.5 text-[12px]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex h-7 shrink-0 items-center rounded-[var(--vt-radius-tile)] bg-[var(--vt-accent-soft)] px-2 font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">第 {String(shot.no).padStart(2, "0")} 镜</span>
+                          <label className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+                            <span className="whitespace-nowrap">时长</span>
+                            <TextInput
+                              type="number"
+                              aria-label={`第 ${shot.no} 镜秒数（秒）`}
+                              value={shot.seconds ?? 3}
+                              min={1}
+                              max={60}
+                              onChange={(e) => store.updateShot(i, { seconds: Math.max(1, Number(e.target.value) || 3) })}
+                              className="h-7 w-14 px-1.5 text-center text-[12px]"
+                            />
+                            <span className="whitespace-nowrap">秒</span>
+                          </label>
+                          <span className="flex-1" />
+                          <div className="flex shrink-0 items-center gap-0.5">
+                            <Button size="sm" variant="ghost" title="上移此镜" aria-label="上移此镜" disabled={i === 0} onClick={() => store.moveShot(i, -1)}>上移</Button>
+                            <Button size="sm" variant="ghost" title="下移此镜" aria-label="下移此镜" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)}>下移</Button>
+                            <Button size="sm" variant="ghost" title="删除此镜" aria-label="删除此镜" className="text-red-600 dark:text-red-400" onClick={() => store.removeShot(i)}>删除</Button>
+                          </div>
                         </div>
-                        <div className="min-w-0 space-y-1.5">
-                          <label className="block text-[11px] text-muted-foreground">画面提示词<TextArea value={shot.visualPrompt} onChange={(e) => store.updateShot(i, { visualPrompt: e.target.value })} rows={2} className="min-h-12 py-1 text-[12px]" /></label>
-                          <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))]">
-                            <label className="block text-[11px] text-muted-foreground">运镜<TextInput value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} className="h-7 text-[12px]" /></label>
-                            <label className="block text-[11px] text-muted-foreground">台词<TextInput value={shot.dialogue ?? ""} onChange={(e) => store.updateShot(i, { dialogue: e.target.value })} className="h-7 text-[12px]" /></label>
-                            <label className="block text-[11px] text-muted-foreground">字幕<TextInput value={shot.subtitle ?? ""} onChange={(e) => store.updateShot(i, { subtitle: e.target.value })} className="h-7 text-[12px]" /></label>
-                            <label className="block text-[11px] text-muted-foreground">声音<TextInput value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} className="h-7 text-[12px]" /></label>
-                            <label className="block text-[11px] text-muted-foreground">镜头运动
-                              <SelectInput value={shot.motion ?? "push-in"} onChange={(e) => store.updateShot(i, { motion: e.target.value })} className="h-7 text-[12px]">
+                        <div className="min-w-0 space-y-2.5">
+                          <Field label="画面提示词">
+                            <TextArea value={shot.visualPrompt} onChange={(e) => store.updateShot(i, { visualPrompt: e.target.value })} rows={2} className="min-h-14 py-1.5 leading-relaxed" />
+                          </Field>
+                          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
+                            <Field label="运镜">
+                              <TextInput value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} />
+                            </Field>
+                            <Field label="镜头运动">
+                              <SelectInput value={shot.motion ?? "push-in"} onChange={(e) => store.updateShot(i, { motion: e.target.value })}>
                                 <option value="push-in">推近</option>
                                 <option value="pull-out">拉远</option>
                                 <option value="static">静止</option>
                               </SelectInput>
-                            </label>
+                            </Field>
                           </div>
+                          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+                            <Field label="台词">
+                              <TextArea value={shot.dialogue ?? ""} onChange={(e) => store.updateShot(i, { dialogue: e.target.value })} rows={2} className="min-h-14 py-1.5 leading-relaxed" />
+                            </Field>
+                            <Field label="字幕">
+                              <TextArea value={shot.subtitle ?? ""} onChange={(e) => store.updateShot(i, { subtitle: e.target.value })} rows={2} className="min-h-14 py-1.5 leading-relaxed" />
+                            </Field>
+                          </div>
+                          <Field label="声音">
+                            <TextInput value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} />
+                          </Field>
                           {shotAssets.length ? (
                             <div className="flex flex-wrap gap-2">
                               {shotAssets.map((asset, idx) => (
@@ -404,11 +425,6 @@ export function RemakePane({
                           <Button size="sm" icon="image" busy={r.busy === "shots"} onClick={() => void store.generateShotImage(i)}>生成此镜图</Button>
                           <Button size="sm" icon="video" busy={r.busy === "video"} onClick={() => void store.generateShotVideo(i)}>生成此镜视频</Button>
                           <Button size="sm" variant="secondary" icon="spark" busy={r.busy === "plan"} onClick={() => void store.rewriteShotPrompt(i)}>AI 重写本镜</Button>
-                          <div className="flex gap-1">
-                            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => store.moveShot(i, -1)}>上移</Button>
-                            <Button size="sm" variant="ghost" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)}>下移</Button>
-                            <Button size="sm" variant="ghost" onClick={() => store.removeShot(i)}>删除</Button>
-                          </div>
                         </div>
                       </div>
                     );
@@ -439,7 +455,7 @@ export function RemakePane({
               <TextArea value={plan.instruction} onChange={(e) => store.editInstruction(e.target.value)} rows={9} aria-label="复刻指令" className="font-mono text-[12px] leading-relaxed" />
             </label>
 
-            <div className="flex flex-col gap-2 rounded-xl bg-[var(--vt-inset)] px-3 py-2">
+            <div className="flex flex-col gap-2 rounded-xl bg-[var(--vt-surface)] px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[12px] font-bold text-muted-foreground">配音与配乐（可选）</span>
                 <label className="inline-flex cursor-pointer items-center rounded-md bg-[var(--vt-inset)] px-2.5 py-1 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
@@ -488,7 +504,7 @@ export function RemakePane({
                 </label>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--vt-inset)] px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--vt-surface)] px-3 py-2">
               <span className="text-[12px] font-bold text-muted-foreground">交付导出</span>
               <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>字幕 SRT</Button>
               <label className="inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--vt-inset)] px-2.5 text-[12.5px] font-bold whitespace-nowrap hover:bg-[var(--vt-wash)]">

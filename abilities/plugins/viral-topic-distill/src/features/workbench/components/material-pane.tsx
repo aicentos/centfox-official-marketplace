@@ -334,7 +334,7 @@ export function MaterialPane({
                     {item.url && /^https?:\/\//i.test(item.url) ? (
                       <div className="grid grid-cols-2 gap-1.5">
                         <Button variant="soft" icon="copy" onClick={() => onRemake(item.url!)}>复刻同款</Button>
-                        <button type="button" onClick={() => store.openExternal(item.url!)} className="inline-flex h-7 items-center justify-center gap-1 rounded-lg bg-[var(--vt-inset)] px-2 text-[12px] font-bold whitespace-nowrap hover:bg-[var(--vt-wash)]">打开原帖</button>
+                        <Button variant="secondary" onClick={() => store.openExternal(item.url!)}>打开原帖</Button>
                       </div>
                     ) : null}
                     <Button size="sm" variant="ghost" icon="copy" onClick={() => void store.copyText(`${item.title}\n${item.url ?? ""}`)}>复制标题与链接</Button>

@@ -465,6 +465,13 @@
   .vt-root .vt-workbench-body > .vt-rail-card {
     flex-shrink: 0 !important;
   }
+  /* 窄宽度纵向堆叠（宽度 < 860px）：布局写在样式表里，不用内联 flexDirection。 */
+  .vt-root .vt-workbench-body.vt-workbench-stack {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    overflow-y: auto !important;
+  }
 
   @keyframes vt-pulse-dot {
     0%, 100% { opacity: 0.45; transform: scale(0.9); }
@@ -756,6 +763,15 @@
   }
   .vt-root .vt-page-selected {
     box-shadow: 0 0 0 6px color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
+  }
+  .vt-root .vt-page-frame {
+    border-radius: 2px !important;
+    outline: 3px solid transparent !important;
+    outline-offset: 4px !important;
+    transition: outline-color 140ms ease !important;
+  }
+  .vt-root .vt-page-frame[data-selected="true"] {
+    outline-color: var(--vt-accent) !important;
   }
 
   /* 顶栏弹层统一锚定在触发按钮正下方（history / model / tutorial 共用） */

@@ -2,14 +2,13 @@ import type { ButtonHTMLAttributes, ComponentType, ReactElement } from "react";
 import { Button as HostButton, cn } from "@astravia-org/ui";
 import { Icon, type IconName } from "./icons";
 
-type Variant = "primary" | "secondary" | "ghost" | "soft" | "dark";
+type Variant = "primary" | "secondary" | "ghost" | "soft";
 
 const HOST_VARIANT = {
   primary: "primary",
   secondary: "outline",
   ghost: "ghost",
   soft: "secondary",
-  dark: "default",
 } as const;
 
 const HOST_SIZE = {

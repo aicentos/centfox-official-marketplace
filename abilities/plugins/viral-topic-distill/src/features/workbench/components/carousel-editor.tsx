@@ -107,17 +107,17 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
   return (
     <div ref={ref} className="relative flex w-full min-w-0 items-center justify-center gap-1">
       {visible.map((action) => (
-        <button
+        <Button
           key={action.key}
-          type="button"
+          size="icon"
+          variant="ghost"
+          icon={action.icon}
           title={action.label}
           aria-label={action.label}
           disabled={action.disabled}
           onClick={action.onClick}
-          className={`flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-[var(--vt-inset)] text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "hover:!text-red-500" : "hover:bg-[var(--vt-wash)]"}`}
-        >
-          <Icon name={action.icon} className="size-4" />
-        </button>
+          className={`size-[30px] rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] shrink-0 ${action.danger ? "hover:text-red-500 dark:hover:text-red-400" : ""}`}
+        />
       ))}
       {hidden.length ? (
         <>
@@ -147,7 +147,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
                     action.onClick();
                     setOpen(false);
                   }}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] font-semibold whitespace-nowrap hover:bg-[var(--vt-wash)] disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "text-red-500" : "text-foreground"}`}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] font-semibold whitespace-nowrap hover:bg-[var(--vt-wash)] disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "text-red-500 dark:text-red-400" : "text-foreground"}`}
                 >
                   <Icon name={action.icon} className="size-3.5 shrink-0" />
                   {action.label}
@@ -686,7 +686,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             aria-label="图文画布标题"
             className="vt-editor-title-input w-full min-w-0"
           />
-          <span className="mt-0.5 w-full truncate px-1.5 text-[10.5px] leading-none text-muted-foreground">
+          <span className="mt-0.5 w-full truncate px-1.5 text-[11px] leading-none text-muted-foreground">
             {draft.pages.length} 页 · {draft.ratio} · 自动保存
           </span>
         </div>
@@ -704,7 +704,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
         </SelectInput>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <div className="flex items-center gap-0.5 rounded-[6px] bg-[var(--vt-inset)] p-0.5">
+          <div className="flex items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5">
             <Button size="icon" variant="ghost" title="缩小" aria-label="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
             <span className="w-9 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
             <Button size="icon" variant="ghost" title="放大" aria-label="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
@@ -738,9 +738,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   aria-current={active ? "true" : undefined}
                   title={`${i + 1}. ${heading}`}
                 >
-                  <div className="relative overflow-hidden rounded-[6px]">
+                  <div className="relative overflow-hidden rounded-[var(--vt-radius-control)]">
                     <PageMiniPreview doc={draft} page={p} width={104} />
-                    {active ? <span className="absolute top-1 left-1 rounded bg-primary px-1 py-0.5 font-mono text-[10px] leading-none font-bold text-white">{String(i + 1).padStart(2, "0")}</span> : null}
+                    {active ? <span className="absolute top-1 left-1 rounded bg-primary px-1 py-0.5 font-mono text-[11px] leading-none font-bold text-white">{String(i + 1).padStart(2, "0")}</span> : null}
                   </div>
                   <span className="flex w-full items-center gap-1.5 px-0.5 text-[11px] leading-tight">
                     <span className={`font-mono ${active ? "text-[var(--vt-accent-ink)]" : "text-muted-foreground"}`}>{String(i + 1).padStart(2, "0")}</span>
@@ -789,7 +789,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             </div>
           ) : null}
           {!aiOpen ? (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-[6px] border border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-2.5 py-1.5 text-[11px] leading-none text-muted-foreground">
+            <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-[var(--vt-radius-control)] border border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-2.5 py-1.5 text-[11px] leading-none text-muted-foreground">
               <span className="font-mono">{Math.round(scale * 100)}%</span>
               <span className="opacity-40">|</span>
               <span className="font-mono">{draft.width} × {draft.height}</span>
@@ -806,15 +806,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             </div>
           ) : null}
           <div
-            className={`relative mx-auto overflow-hidden rounded-[10px] ${pageSelected ? "vt-page-selected" : ""}`}
-            style={{
-              width: draft.width * scale,
-              height: draft.height * scale,
-              outline: pageSelected ? "3px solid var(--primary)" : "3px solid transparent",
-              outlineOffset: 4,
-              borderRadius: 2,
-              transition: "outline-color 140ms ease",
-            }}
+            className={`vt-page-frame relative mx-auto overflow-hidden ${pageSelected ? "vt-page-selected" : ""}`}
+            data-selected={pageSelected ? "true" : undefined}
+            style={{ width: draft.width * scale, height: draft.height * scale }}
           >
             {pageSelected ? (
               <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-white">已选中整页 · 可用 AI 重排</span>
@@ -973,7 +967,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             placeholder={selected ? "告诉宿主 AI 怎么改这一处，例如：标题更短更有冲击力，换成深色描边…" : "告诉宿主 AI 怎么重排这一页，例如：做成杂志感，左侧大图右侧导语…"}
             className="mt-2 min-h-0 resize-none py-2 text-[12.5px] leading-relaxed"
           />
-          {aiError ? <p className="mt-1.5 text-[12px] text-red-500">{aiError}</p> : null}
+          {aiError ? <p className="mt-1.5 text-[12px] text-red-500 dark:text-red-400">{aiError}</p> : null}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 flex-1 basis-[220px] text-[11px] leading-snug text-muted-foreground">点击元素=局部修改；点击空白处/⌘Ctrl+A=选中整页重排；拖动不会弹窗。</span>
             <div className="flex shrink-0 gap-1.5">
@@ -1003,7 +997,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   : "未选择元素 · 点击舞台中的文字或图片"}
             </span>
             {selected ? (
-              <span className="shrink-0 rounded-[4px] bg-[var(--vt-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--vt-accent-ink)]">{selected.type === "text" ? "文字" : "图片"}</span>
+              <span className="shrink-0 rounded-[var(--vt-radius-tile)] bg-[var(--vt-accent-soft)] px-1.5 py-0.5 text-[11px] font-bold text-[var(--vt-accent-ink)]">{selected.type === "text" ? "文字" : "图片"}</span>
             ) : null}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -1039,8 +1033,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       </label>
                     </div>
                     <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">文字色 <input type="color" value={selected.color.startsWith("#") ? selected.color : "#11141a"} onChange={(e) => updateBlock(selected.id, { color: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[4px] border-0 bg-transparent" /></label>
-                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">底色 <input type="color" value={selected.background?.startsWith("#") ? selected.background : "#ffffff"} onChange={(e) => updateBlock(selected.id, { background: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[4px] border-0 bg-transparent" /></label>
+                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">文字色 <input type="color" value={selected.color.startsWith("#") ? selected.color : "#11141a"} onChange={(e) => updateBlock(selected.id, { color: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
+                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">底色 <input type="color" value={selected.background?.startsWith("#") ? selected.background : "#ffffff"} onChange={(e) => updateBlock(selected.id, { background: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
                     </div>
                     <div className="flex gap-1">
                       {(["left", "center", "right"] as const).map((a) => (
@@ -1166,7 +1160,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     compact
                   />
                 ) : null}
-                <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded-[4px] border-0 bg-transparent" /></label>
+                <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
                 <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">画幅比例<SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])}>{Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}</SelectInput></label>
                 <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">画布 {draft.width}×{draft.height} · 共 {draft.pages.length} 页</p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -1230,7 +1224,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <button type="button" className="min-w-0 flex-1 truncate rounded px-0.5 text-left text-[12px] hover:text-[var(--vt-accent-ink)]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
                       <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
                       <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })}>↓</button>
-                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-red-500" aria-label="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }}>×</button>
+                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-red-500 dark:hover:text-red-400" aria-label="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }}>×</button>
                     </div>
                   );
                 }) : <p className="text-[12px] text-muted-foreground">这一页还没有图层。</p>}

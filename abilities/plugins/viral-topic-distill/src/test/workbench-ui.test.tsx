@@ -110,7 +110,8 @@ describe("Viral Topic Workbench UI", () => {
     fireEvent.pointerDown(page);
     await waitFor(() => expect(screen.getByText(/已选中整页/)).toBeTruthy());
     expect(screen.getByText(/正在修改整页/)).toBeTruthy();
-    expect(page.parentElement?.style.outline).toContain("3px solid");
+    expect(page.parentElement?.className).toContain("vt-page-selected");
+    expect(page.parentElement?.getAttribute("data-selected")).toBe("true");
     expect(screen.getByRole("button", { name: "新增页面" })).toBeTruthy();
     const more = screen.getByRole("button", { name: "更多页面操作" });
     await userEvent.click(more);
@@ -148,5 +149,43 @@ describe("Viral Topic Workbench UI", () => {
     store.setActiveTab("R");
     await userEvent.click(await screen.findByRole("button", { name: "解析原帖" }));
     await waitFor(() => expect(screen.getByText(/粘贴一条帖子链接或分享文案/)).toBeTruthy());
+  });
+
+  it("renders each remake shot on its own card surface with wrapped fields", async () => {
+    const { store } = await setup();
+    store.updateRemake({
+      url: "https://v.douyin.com/test",
+      plan: {
+        analysis: {},
+        keep: [],
+        swap: [],
+        instruction: "",
+        shots: [
+          {
+            no: 5,
+            seconds: 3,
+            visualPrompt: "竖版结尾互动卡片，夜晚台灯下的桌面",
+            camera: "静态中近景，居中构图",
+            dialogue: "无对白（图文默认无对白；如需口播请填写）",
+            subtitle: "今天，有什么瞬间让你觉得还不错？",
+            sound: "静音 / 纯配乐 / 旁白",
+            motion: "push-in",
+          },
+        ],
+      },
+    });
+    store.setActiveTab("R");
+    const dialogue = await screen.findByLabelText("台词");
+    const subtitle = screen.getByLabelText("字幕");
+    expect(dialogue.tagName).toBe("TEXTAREA");
+    expect(subtitle.tagName).toBe("TEXTAREA");
+    expect(screen.getByLabelText("镜头运动").tagName).toBe("SELECT");
+    const seconds = screen.getByLabelText("第 5 镜秒数（秒）");
+    const card = seconds.closest("div.bg-card");
+    expect(card).toBeTruthy();
+    expect(card?.className).not.toContain("bg-[var(--vt-inset)]");
+    expect(card?.querySelector(".vt-field")).toBeTruthy();
+    const remove = screen.getByRole("button", { name: "删除此镜" });
+    expect(remove.className).toContain("text-red-600");
   });
 });

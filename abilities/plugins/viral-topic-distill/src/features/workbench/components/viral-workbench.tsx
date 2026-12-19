@@ -189,12 +189,8 @@ export function ViralWorkbench({
       <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || (compact ? 360 : 640)} />
 
       <div
-        className={`vt-workbench-body min-w-0${wide ? " vt-body-wide" : ""}`}
-        style={
-          wide
-            ? ({ "--vt-sidebar-w": `${sidebarWidth}px` } as CSSProperties)
-            : ({ flexDirection: "column", gap: 8, overflowY: "auto" } as CSSProperties)
-        }
+        className={`vt-workbench-body min-w-0${wide ? " vt-body-wide" : " vt-workbench-stack"}`}
+        style={wide ? ({ "--vt-sidebar-w": `${sidebarWidth}px` } as CSSProperties) : undefined}
       >
         {wide ? sidebar : null}
         {wide ? (
@@ -282,10 +278,10 @@ export function ViralWorkbench({
                 {state.logs.length ? (
                   <details className="rounded-xl bg-card" open={state.busy === "collect" ? true : undefined}>
                     <summary className="cursor-pointer list-none px-3.5 py-2.5 text-[12px] font-semibold text-muted-foreground">调用记录 · {state.logs.length} 次{failed ? `，${failed} 次失败` : ""}</summary>
-                    <div className="max-h-44 overflow-y-auto rounded-b-[8px] bg-[var(--vt-inset)] px-3.5 py-2.5 font-mono text-[12px] leading-relaxed">
+                    <div className="max-h-44 overflow-y-auto rounded-b-[var(--vt-radius-control)] bg-[var(--vt-inset)] px-3.5 py-2.5 font-mono text-[12px] leading-relaxed">
                       {state.logs.map((log, i) => (
                         <div key={i} className="flex items-center gap-2">
-                          <span className={log.ok ? "text-emerald-600" : "text-red-600"}>{log.ok ? "✓" : "✗"}</span>
+                          <span className={log.ok ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>{log.ok ? "✓" : "✗"}</span>
                           <span className="min-w-0 flex-1 truncate">{log.label}</span>
                           <span className="text-muted-foreground">{log.ok ? `${log.count ?? 0} 条` : (log.err ?? "失败").slice(0, 48)}</span>
                         </div>
@@ -349,7 +345,7 @@ export function ViralWorkbench({
           }`}
         >
           <span className="min-w-0 break-words">{state.toast.message}</span>
-          <button type="button" aria-label="关闭提示" className="shrink-0 rounded-[4px] px-1 text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" onClick={() => store.dismissToast()}>×</button>
+          <button type="button" aria-label="关闭提示" className="shrink-0 rounded-[var(--vt-radius-tile)] px-1 text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" onClick={() => store.dismissToast()}>×</button>
         </div>
       ) : null}
     </div>
