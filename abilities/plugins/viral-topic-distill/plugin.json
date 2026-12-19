@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -26,7 +26,8 @@
     "storage.write",
     "fs.read",
     "fs.write",
-    "shell.openExternal"
+    "shell.openExternal",
+    "ai.models.list"
   ],
   "network": {
     "allowedHosts": [

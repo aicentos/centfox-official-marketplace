@@ -49,6 +49,8 @@ export default definePlugin({
           id: WORKSPACE_VIEW_ID,
           label: "%view.label%",
           description: "%view.description%",
+          // 保留官方彩色图标，不跟随主题前景色做单色 mask。
+          iconTint: false,
           component: () => (
             <PanelBoundary>
               <ViralWorkbench store={store} />
@@ -78,6 +80,14 @@ export default definePlugin({
         }),
       );
     });
+
+    if (ctx.permissions.has("media.generate")) {
+      try {
+        disposables.push(ctx.media.onProvidersChanged(() => void store.refreshModels()));
+      } catch (error) {
+        log.warn("media provider subscription failed", { error });
+      }
+    }
 
     if (ctx.permissions.has("agent.tools.register")) {
       step("agent tools", () => {

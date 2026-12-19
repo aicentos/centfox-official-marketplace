@@ -15,11 +15,11 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+      <div className="min-w-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 @2xl:px-5">
         <section className="space-y-2.5">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>搜什么</span>
-            <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
+            <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
           </div>
           <Field label="我的定位（出选题时参考）">
             <TextInput value={state.settings.me} onChange={(e) => void store.updateSettings({ me: e.target.value })} placeholder="例：我做 AI 视频教程，发 X 和小红书" />
@@ -27,7 +27,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           <Field label="赛道关键词 · YouTube 和 TikTok 都搜">
             <TextInput value={form.keywords} onChange={(e) => void store.updateForm({ keywords: e.target.value })} placeholder="AI video, AI tools" />
           </Field>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2 @lg:grid-cols-2">
             <Field label="YouTube 对标频道">
               <TextInput value={form.channel} onChange={(e) => void store.updateForm({ channel: e.target.value })} placeholder="@TheoreticallyMedia" />
             </Field>
@@ -35,7 +35,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
               <TextInput value={form.reddit} onChange={(e) => void store.updateForm({ reddit: e.target.value })} placeholder="aivideo" />
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2 @lg:grid-cols-2">
             <Field label="TikTok 时间">
               <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
                 <option value="this-week">近一周</option>
@@ -53,7 +53,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         <section className="space-y-2.5 border-t border-border pt-4">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>更多平台对标</span>
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">公开网页 · 失败自动跳过</span>
+            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 · 失败自动跳过</span>
           </div>
           <Field label="X 账号">
             <TextInput value={form.xAccounts} onChange={(e) => void store.updateForm({ xAccounts: e.target.value })} placeholder="op7418, dotey" />
@@ -67,16 +67,16 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         </section>
       </div>
 
-      <div className="shrink-0 border-t border-border bg-card px-4 py-3 sm:px-5">
+      <div className="min-w-0 shrink-0 border-t border-border bg-card px-4 py-3 @2xl:px-5">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
           <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
           <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid min-w-0 grid-cols-2 gap-2">
           <Button variant="primary" size="md" busy={collecting} onClick={() => void store.collect()}>
             {collecting ? "搜集ing…" : "开始搜集"}
           </Button>
-          <Button size="md" busy={topicBusy} disabled={!hasData || !state.topics.length && false} onClick={() => void store.generateTopics()}>
+          <Button size="md" busy={topicBusy} disabled={!hasData || topicBusy} onClick={() => void store.generateTopics()}>
             {topicBusy ? "出选题中…" : "出选题"}
           </Button>
         </div>

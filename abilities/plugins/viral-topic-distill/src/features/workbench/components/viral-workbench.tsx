@@ -37,6 +37,8 @@ export function ViralWorkbench({
   const [evidence, setEvidence] = useState<{ i: number; k: SourceKey; why: string } | null>(null);
   const initialized = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [containerWidth, setContainerWidth] = useState(0);
 
   useEffect(() => {
     store.setTemplateCatalog(ALL_TEMPLATES);
@@ -44,6 +46,22 @@ export function ViralWorkbench({
     initialized.current = true;
     void store.load();
   }, [store]);
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const measure = () => setContainerWidth(el.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const wide = containerWidth >= 1024;
 
   const total = countOf(state);
   const busy = state.busy !== null;
@@ -77,46 +95,45 @@ export function ViralWorkbench({
   };
 
   const sidebar = (
-    <aside className="flex min-h-0 shrink-0 flex-col border-b border-border bg-card lg:w-[320px] lg:border-b-0 lg:border-r">
-      {compact ? (
-        <details open>
-          <summary className="cursor-pointer list-none border-b border-border px-4 py-2.5 text-[12.5px] font-semibold">搜集配置</summary>
-          <SidebarForm store={store} state={state} />
-        </details>
-      ) : (
-        <SidebarForm store={store} state={state} />
-      )}
+    <aside className={`flex min-h-0 shrink-0 flex-col bg-card ${wide ? "w-[320px] border-r border-border" : "w-full border-b border-border"}`}>
+      {!wide ? (
+        <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-[11.5px] text-muted-foreground">
+          <span className="shrink-0 font-bold text-foreground">搜集配置</span>
+          <span className="min-w-0 flex-1 truncate">{state.settings.form.keywords || state.settings.form.channel || state.settings.form.reddit || "关键词 / 对标频道 / 平台"}</span>
+        </div>
+      ) : null}
+      <SidebarForm store={store} state={state} />
     </aside>
   );
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
+    <div ref={rootRef} className="relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background text-foreground @container">
       <WorkbenchTopbar store={store} state={state} compact={compact} />
 
-      <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${compact ? "overflow-y-auto" : "overflow-hidden"}`}>
-        {compact ? null : sidebar}
-        <div ref={scrollRef} className={`min-h-0 min-w-0 flex-1 ${compact ? "" : "overflow-y-auto"}`}>
-          {compact ? sidebar : null}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @5xl:flex-row">
+        {wide ? sidebar : null}
+        <div ref={scrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+          {!wide ? sidebar : null}
           {showIntro ? (
             <IntroHero store={store} state={state} />
           ) : (
-            <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-5">
-              <div className={`${compact ? "mt-3" : ""} flex flex-col gap-3`}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="m-0 text-[18px] font-bold tracking-tight">
+            <div className="mx-auto w-full min-w-0 max-w-6xl px-3 py-4 @2xl:px-6 @2xl:py-5">
+              <div className="flex min-w-0 flex-col gap-3">
+                <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
+                  <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">
                     {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? "正在搜集…" : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
                   </h1>
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
-                  <div className="ml-auto flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
+                  <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[11.5px] whitespace-nowrap text-muted-foreground">
                     <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
-                    <span>· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span>
+                    <span className="hidden @2xl:inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span>
                     {state.lastCarousel && !state.carousel ? <Button size="sm" variant="soft" icon="spark" onClick={() => state.lastCarousel && store.openCarousel(state.lastCarousel)}>继续上次图文</Button> : null}
                     {state.runId ? <Button size="sm" variant="ghost" onClick={() => store.reset()}>回首页</Button> : null}
                   </div>
                 </div>
 
                 {total > 0 || state.topics.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="grid min-w-0 grid-cols-2 gap-2 @3xl:grid-cols-4">
                     {(() => {
                       const platformKeys = (["yt", "tt", "ch", "rd", "x", "xhs", "dy"] as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
                       const topKey = platformKeys.sort((a, b) => (state.data[b] as unknown[]).length - (state.data[a] as unknown[]).length)[0];
@@ -130,8 +147,8 @@ export function ViralWorkbench({
                         { label: "评论区首要需求", value: topGroup ? topGroup.label : "—", hint: topGroup ? `${topGroup.count} 条 · ${fmt(topGroup.likes)} 赞` : "未抓取热评" },
                       ];
                     })().map((kpi) => (
-                      <div key={kpi.label} className="rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
-                        <div className="text-[11px] text-muted-foreground">{kpi.label}</div>
+                      <div key={kpi.label} className="min-w-0 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
+                        <div className="truncate text-[11px] text-muted-foreground">{kpi.label}</div>
                         <div className="mt-0.5 font-mono text-[18px] leading-none font-extrabold">{kpi.value}</div>
                         <div className="mt-1 truncate text-[10.5px] text-muted-foreground">{kpi.hint}</div>
                       </div>
@@ -164,7 +181,7 @@ export function ViralWorkbench({
                   <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.error}</div>
                 ) : null}
 
-                <div className="flex items-end gap-1 border-b border-border">
+                <div className="flex min-w-0 flex-nowrap items-end gap-1 overflow-x-auto whitespace-nowrap border-b border-border [scrollbar-width:none]">
                   {([
                     ["T", `选题 ${tabCounts.T || ""}`],
                     ["M", `爆款素材 ${tabCounts.M || ""}`],
@@ -177,7 +194,7 @@ export function ViralWorkbench({
                       role="tab"
                       aria-selected={state.activeTab === key}
                       onClick={() => store.setActiveTab(key)}
-                      className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold ${state.activeTab === key ? "border-[#1638ff] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                      className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-[13px] font-semibold whitespace-nowrap ${state.activeTab === key ? "border-[#1638ff] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
                     >
                       {label}
                     </button>

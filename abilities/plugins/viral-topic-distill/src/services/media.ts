@@ -14,32 +14,26 @@ function modesOf(cap: Cap): string[] {
 
 export function mediaOptions(providers: readonly PluginMediaProviderDescriptor[], kind: "image" | "video"): MediaOption[] {
   const out: MediaOption[] = [];
-  for (const provider of providers) {
-    for (const cap of provider.capabilities) {
+  const seen = new Set<string>();
+  for (const provider of providers ?? []) {
+    for (const cap of provider.capabilities ?? []) {
       if (!hasGenerate(cap, kind)) continue;
       if (cap.operation !== "generate") continue;
-      const models = cap.models ?? [];
-      if (models.length) {
-        for (const model of models) {
-          out.push({
-            providerId: provider.id,
-            providerName: provider.displayName ?? provider.id,
-            modelId: model.id,
-            modelName: model.displayName ?? model.id,
-            aspectRatios: [...(model.aspectRatios ?? cap.aspectRatios ?? [])],
-            resolutions: [...(model.resolutions ?? cap.resolutions ?? [])],
-            durations: [...(cap.durationsSeconds ?? [])],
-            modes: [...model.modes],
-          });
-        }
-      } else {
+      const models = Array.isArray(cap.models) && cap.models.length > 0 ? cap.models : [null];
+      for (const model of models) {
+        const modelId = model?.id ?? undefined;
+        const key = `${provider.id}::${modelId ?? ""}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
         out.push({
           providerId: provider.id,
           providerName: provider.displayName ?? provider.id,
-          aspectRatios: [...(cap.aspectRatios ?? [])],
-          resolutions: [...(cap.resolutions ?? [])],
+          ...(modelId ? { modelId } : {}),
+          ...(model?.displayName || provider.displayName ? { modelName: model?.displayName ?? provider.displayName ?? modelId } : {}),
+          aspectRatios: [...(model?.aspectRatios ?? cap.aspectRatios ?? [])],
+          resolutions: [...(model?.resolutions ?? cap.resolutions ?? [])],
           durations: [...(cap.durationsSeconds ?? [])],
-          modes: modesOf(cap),
+          modes: [...(model?.modes ?? cap.modes ?? [])],
         });
       }
     }

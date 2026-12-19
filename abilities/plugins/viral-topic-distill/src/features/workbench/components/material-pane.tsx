@@ -99,7 +99,7 @@ export function MaterialPane({
           </div>
           {state.insightsError ? <div className="mb-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.insightsError}</div> : null}
           {state.insights.length ? (
-            <div className="grid gap-2 md:grid-cols-2">
+            <div className="grid gap-2 @3xl:grid-cols-2">
               {state.insights.map((item, i) => (
                 <div key={i} className="rounded-xl border border-[#1638ff]/20 bg-[#eef1ff]/70 p-3 dark:bg-[#161d45]/70">
                   <div className="text-[12.5px] font-bold leading-snug"><span className="mr-1.5 font-mono text-[#1638ff]">{String(i + 1).padStart(2, "0")}</span>{item.h}</div>
@@ -160,7 +160,7 @@ export function MaterialPane({
             <h2 className="m-0 text-[15px] font-semibold">评论区需求归类</h2>
             <span className="text-[11.5px] text-muted-foreground">按提问 / 抱怨 / 求推荐 / 想要更多归类，带点赞与原话</span>
           </div>
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid gap-2 @3xl:grid-cols-2">
             {commentGroups.map((g) => (
               <div key={g.key} className="rounded-xl border border-border bg-muted/25 p-3">
                 <div className="mb-1.5 flex items-center gap-2 text-[12.5px] font-bold">

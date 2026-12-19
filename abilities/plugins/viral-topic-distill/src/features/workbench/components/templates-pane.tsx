@@ -46,7 +46,7 @@ export function TemplatesPane({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm">
-        <div className="w-full sm:w-72">
+        <div className="w-full @2xl:w-72">
           <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索模板：观点解读 / 对比 / 带货 / 教程…" aria-label="搜索模板" />
         </div>
         <SelectInput value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label="模板平台" className="w-40">

@@ -89,6 +89,8 @@ export interface WorkbenchState {
   insights: Array<{ h: string; p: string }>;
   insightsBusy: boolean;
   insightsError: string | null;
+  modelErrors: { ai: string | null; media: string | null };
+  modelBusy: boolean;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -143,11 +145,17 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     insights: [],
     insightsBusy: false,
     insightsError: null,
+    modelErrors: { ai: null, media: null },
+    modelBusy: false,
   };
 }
 
 function nowId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : typeof error === "string" ? error : String(error);
 }
 
 function safeJson(text: string): unknown {
@@ -259,32 +267,56 @@ export class WorkbenchStore {
   }
 
   async refreshModels(): Promise<void> {
-    const [models, providers] = await Promise.all([
-      this.deps.ai.listModels().catch(() => null),
-      this.deps.media.listProviders().catch(() => []),
-    ]);
+    this.set({ modelBusy: true });
+    const [aiResult, mediaResult] = await Promise.allSettled([this.deps.ai.listModels(), this.deps.media.listProviders()]);
+    const models = aiResult.status === "fulfilled" ? aiResult.value : null;
+    const providers = mediaResult.status === "fulfilled" ? mediaResult.value : [];
+    const aiError = aiResult.status === "rejected" ? errorText(aiResult.reason) : null;
+    const mediaError = mediaResult.status === "rejected" ? errorText(mediaResult.reason) : null;
     const imageOptions = mediaOptions(providers, "image");
     const videoOptions = mediaOptions(providers, "video");
     const settings = this.state.settings;
     const patch: Partial<WorkbenchSettings> = {};
-    if (!settings.textModel && models) {
-      const resolved = resolveTextModel(models, settings.textModel);
-      if (resolved.modelKey) patch.textModel = resolved.modelKey;
-    }
-    if (!settings.imageProvider && imageOptions[0]) {
+    const resolved = resolveTextModel(models, settings.textModel);
+    if (resolved.modelKey && resolved.modelKey !== settings.textModel) patch.textModel = resolved.modelKey;
+    const hasImage = (providerId: string, modelId: string) => imageOptions.some((o) => o.providerId === providerId && (!o.modelId || !modelId || o.modelId === modelId));
+    if (imageOptions[0] && (!settings.imageProvider || !hasImage(settings.imageProvider, settings.imageModel))) {
       patch.imageProvider = imageOptions[0].providerId;
       patch.imageModel = imageOptions[0].modelId ?? "";
     }
-    if (!settings.videoProvider && videoOptions[0]) {
+    const hasVideo = (providerId: string, modelId: string) => videoOptions.some((o) => o.providerId === providerId && (!o.modelId || !modelId || o.modelId === modelId));
+    if (videoOptions[0] && (!settings.videoProvider || !hasVideo(settings.videoProvider, settings.videoModel))) {
       patch.videoProvider = videoOptions[0].providerId;
       patch.videoModel = videoOptions[0].modelId ?? "";
     }
-    if (Object.keys(patch).length) {
-      const next = { ...settings, ...patch };
-      this.set({ settings: next, models, imageOptions, videoOptions });
-      await this.persistSettings();
-    } else {
-      this.set({ models, imageOptions, videoOptions });
+    const next = { ...settings, ...patch };
+    this.set({
+      settings: next,
+      models,
+      imageOptions,
+      videoOptions,
+      modelErrors: { ai: aiError, media: mediaError },
+      modelBusy: false,
+    });
+    if (Object.keys(patch).length) await this.persistSettings();
+    const missing = !models?.models?.length || !imageOptions.length || !videoOptions.length;
+    if (missing && (aiError || mediaError || !this.retryStarted)) {
+      this.scheduleModelRetries();
+    }
+  }
+
+  private retryStarted = false;
+
+  private scheduleModelRetries(): void {
+    if (this.retryStarted) return;
+    this.retryStarted = true;
+    for (const delay of [500, 1500, 3500, 7000]) {
+      setTimeout(() => {
+        const s = this.state;
+        const complete = Boolean(s.models?.models?.length && s.imageOptions.length && s.videoOptions.length);
+        if (complete) return;
+        void this.refreshModels();
+      }, delay);
     }
   }
 
@@ -853,6 +885,19 @@ export class WorkbenchStore {
         await this.persistRemakes();
       }
     }
+  }
+
+  async generateAllCarouselImages(): Promise<void> {
+    const doc = this.state.carousel;
+    if (!doc || this.state.carouselBusy === "image") return;
+    this.set({ carouselBusy: "image", error: null });
+    const missing = doc.pages.map((page, i) => ({ page, i })).filter(({ page }) => page.blocks.some((b) => b.type === "image" && !b.src));
+    const targets = missing.length ? missing : doc.pages.map((page, i) => ({ page, i }));
+    for (const { page, i } of targets) {
+      await this.generateCarouselPageImage(i);
+      if (this.state.error) break;
+    }
+    this.set({ carouselBusy: null });
   }
 
   // ---------- 图文画布 / 轮播 ----------

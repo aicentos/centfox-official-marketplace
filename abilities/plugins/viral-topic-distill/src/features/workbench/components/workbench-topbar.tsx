@@ -54,22 +54,22 @@ export function WorkbenchTopbar({
   };
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-3 sm:px-5" ref={box}>
-      <div className="flex min-w-0 items-center gap-2.5">
+    <header className="flex h-14 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-visible border-b border-border bg-card px-3 @2xl:gap-3 @2xl:px-5" ref={box}>
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <LogoMark className="size-8 shrink-0" />
         <div className="min-w-0 leading-tight">
-          <div className="truncate text-[15px] font-extrabold tracking-tight">爆款选题工作台</div>
-          {compact ? null : <div className="hidden truncate text-[11.5px] text-muted-foreground sm:block">搜集各平台爆款，一键出选题 · 复刻同款</div>}
+          <div className="truncate text-[15px] font-extrabold tracking-tight whitespace-nowrap">爆款选题工作台</div>
+          {compact ? null : <div className="hidden truncate text-[11.5px] text-muted-foreground @2xl:block">搜集各平台爆款，一键出选题 · 复刻同款</div>}
         </div>
       </div>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         <div className="relative">
           <Button size="sm" variant="secondary" icon="history" onClick={() => setOpen(open === "history" ? null : "history")} aria-expanded={open === "history"}>
-            <span className="hidden sm:inline">历史记录</span>
+            <span className="hidden @lg:inline">历史记录</span>
             <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
           </Button>
           {open === "history" ? (
-            <div className="absolute right-0 top-full z-40 mt-2 w-[min(92vw,34rem)] rounded-2xl border border-border bg-card p-0 shadow-2xl">
+            <div className="absolute right-0 top-full z-40 mt-2 w-[min(92cqw,34rem)] rounded-2xl border border-border bg-card p-0 shadow-2xl">
               <div className="flex items-center gap-2 border-b border-border px-4 py-3">
                 <b className="text-[13px]">历史记录</b>
                 <span className="text-[11.5px] text-muted-foreground">存在插件存储里</span>
@@ -140,7 +140,7 @@ export function WorkbenchTopbar({
                     <div key={f.id} className="flex items-center gap-2 py-0.5 text-[12px]">
                       <span className="text-amber-500">★</span>
                       <span className="min-w-0 flex-1 truncate font-medium">{f.t}</span>
-                      <span className="hidden max-w-32 truncate text-muted-foreground sm:inline">{f.title}</span>
+                      <span className="hidden max-w-32 truncate text-muted-foreground @2xl:inline">{f.title}</span>
                       <Button size="sm" variant="ghost" onClick={() => void store.removeFavorite(f.id)}>取消</Button>
                     </div>
                   ))}
@@ -151,10 +151,10 @@ export function WorkbenchTopbar({
         </div>
         <div className="relative">
           <Button size="sm" variant="secondary" icon="settings" onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }} aria-expanded={open === "model"}>
-            <span className="hidden md:inline">模型</span>
+            <span className="hidden @lg:inline">模型</span>
           </Button>
           {open === "model" ? (
-            <div className="absolute right-0 top-full z-40 mt-2 w-[min(92vw,23rem)] rounded-2xl border border-border bg-card p-4 shadow-2xl">
+            <div className="absolute right-0 top-full z-40 mt-2 w-[min(92cqw,23rem)] rounded-2xl border border-border bg-card p-4 shadow-2xl">
               <div className="mb-1 flex items-center gap-2">
                 <b className="text-[13px]">使用宿主模型</b>
                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
@@ -162,19 +162,24 @@ export function WorkbenchTopbar({
               <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">
                 AI 文本与图片/视频都走 Astravia 已经配置好的国内外模型，插件不保存任何密钥。
               </p>
+              {state.modelErrors.ai || state.modelErrors.media ? (
+                <div className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-red-600 dark:text-red-400">
+                  {state.modelErrors.ai ? <div>文本模型读取失败：{state.modelErrors.ai}{/permission|权限/i.test(state.modelErrors.ai) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div> : null}
+                  {state.modelErrors.media ? <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div> : null}
+                </div>
+              ) : null}
               <div className="flex flex-col gap-2.5">
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11.5px] text-muted-foreground">文本模型（出选题 / 复刻方案）</span>
+                  <span className="text-[11.5px] text-muted-foreground">文本模型（出选题 / 复刻方案 / 洞察）{models.length ? ` · 已读取 ${models.length} 个` : ""}</span>
                   <SelectInput
                     value={state.settings.textModel}
                     onChange={(e) => void store.updateSettings({ textModel: e.target.value })}
                   >
-                    <option value="">宿主默认模型</option>
-                    {models.map((m) => <option key={m.modelKey} value={m.modelKey}>{m.name} · {m.provider}</option>)}
+                    {models.length ? models.map((m) => <option key={m.modelKey} value={m.modelKey}>{m.name} · {m.provider}</option>) : <option value={state.settings.textModel}>{state.settings.textModel ? `上次选择：${state.settings.textModel}` : "未读取到宿主文本模型"}</option>}
                   </SelectInput>
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11.5px] text-muted-foreground">图片模型（封面 / 分镜图）</span>
+                  <span className="text-[11.5px] text-muted-foreground">图片模型（封面 / 分镜图）{imageChoices.length ? ` · 已读取 ${imageChoices.length} 个` : ""}</span>
                   <SelectInput
                     value={imageModelValue}
                     onChange={(e) => {
@@ -182,11 +187,11 @@ export function WorkbenchTopbar({
                       void store.updateSettings({ imageProvider: providerId, imageModel: modelId });
                     }}
                   >
-                    {imageChoices.length ? imageChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value="::">没有可用的图片模型</option>}
+                    {imageChoices.length ? imageChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value={imageModelValue}>{state.settings.imageProvider ? `上次选择：${state.settings.imageProvider}${state.settings.imageModel ? ` / ${state.settings.imageModel}` : ""}` : "未读取到宿主图片模型"}</option>}
                   </SelectInput>
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="text-[11.5px] text-muted-foreground">视频模型（复刻视频）</span>
+                  <span className="text-[11.5px] text-muted-foreground">视频模型（复刻视频）{videoChoices.length ? ` · 已读取 ${videoChoices.length} 个` : ""}</span>
                   <SelectInput
                     value={videoModelValue}
                     onChange={(e) => {
@@ -194,18 +199,18 @@ export function WorkbenchTopbar({
                       void store.updateSettings({ videoProvider: providerId, videoModel: modelId });
                     }}
                   >
-                    {videoChoices.length ? videoChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value="::">没有可用的视频模型</option>}
+                    {videoChoices.length ? videoChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value={videoModelValue}>{state.settings.videoProvider ? `上次选择：${state.settings.videoProvider}${state.settings.videoModel ? ` / ${state.settings.videoModel}` : ""}` : "未读取到宿主视频模型"}</option>}
                   </SelectInput>
                 </label>
               </div>
               <div className="mt-3 flex justify-end">
-                <Button size="sm" variant="secondary" icon="refresh" onClick={() => void store.refreshModels()}>重新读取宿主模型</Button>
+                <Button size="sm" variant="secondary" icon="refresh" busy={state.modelBusy} onClick={() => void store.refreshModels()}>{state.modelBusy ? "读取中…" : "重新读取宿主模型"}</Button>
               </div>
             </div>
           ) : null}
         </div>
         <Button size="sm" variant={state.activeTab === "L" ? "primary" : "secondary"} icon="spark" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
-          <span className="hidden sm:inline">模板库</span>
+          <span className="hidden @lg:inline">模板库</span>
         </Button>
       </div>
     </header>

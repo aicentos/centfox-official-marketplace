@@ -31,16 +31,16 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
-      <h1 className="m-0 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-extrabold tracking-tight">
+    <div className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 @2xl:px-8 @2xl:py-10">
+      <h1 className="m-0 text-[clamp(24px,4cqw,38px)] leading-[1.15] font-extrabold tracking-tight">
         今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
       </h1>
       <p className="mt-3 mb-5 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
         一次搜完 YouTube、TikTok、Reddit 上你这个赛道的爆款，再一键出 10 个带数据依据的选题；也可以粘贴任意爆款链接，直接拆解并复刻同款。所有 AI 生成走宿主已经配置好的模型，不需要额外填 Key。
       </p>
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="mb-5 flex min-w-0 flex-nowrap gap-2 overflow-x-auto pb-1 whitespace-nowrap [scrollbar-width:none]">
         {PLATFORMS.map(([name, color, tag]) => (
-          <span key={name} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11.5px] font-semibold">
+          <span key={name} className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11.5px] font-semibold whitespace-nowrap">
             <i className="size-2 rounded-full" style={{ background: color }} />
             {name}
             <span className="text-[10px] font-normal text-muted-foreground">{tag}</span>
@@ -48,7 +48,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         ))}
       </div>
 
-      <form onSubmit={submit} className="mb-2 flex flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm sm:flex-row sm:items-center">
+      <form onSubmit={submit} className="mb-2 flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm @2xl:flex-row @2xl:items-center">
         <span className="pl-2 text-[12px] font-bold">复刻爆款</span>
         <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" className="h-10 flex-1 border-0 bg-transparent text-[13.5px]" />
         <Button variant="primary" size="md" type="submit">复刻同款</Button>
