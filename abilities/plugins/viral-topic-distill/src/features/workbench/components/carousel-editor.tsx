@@ -114,7 +114,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
           aria-label={action.label}
           disabled={action.disabled}
           onClick={action.onClick}
-          className={`flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "hover:!border-red-500/50 hover:!text-red-500" : "hover:bg-muted/70"}`}
+          className={`flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-[var(--vt-inset)] text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "hover:!text-red-500" : "hover:bg-[var(--vt-wash)]"}`}
         >
           <Icon name={action.icon} className="size-4" />
         </button>
@@ -127,7 +127,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
             aria-label="更多页面操作"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className={`flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground ${open ? "bg-muted/70" : ""}`}
+            className={`flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-[var(--vt-inset)] text-foreground transition-colors hover:bg-[var(--vt-wash)] ${open ? "bg-[var(--vt-wash)]" : ""}`}
           >
             <span className="flex items-center gap-[3px]" aria-hidden="true">
               <i className="block size-[4.5px] rounded-full bg-current" />
@@ -136,7 +136,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
             </span>
           </button>
           {open ? (
-            <div role="menu" className="absolute bottom-full left-0 z-[70] mb-1.5 flex min-w-[132px] flex-col gap-0.5 rounded-xl border border-border bg-card p-1 shadow-2xl">
+            <div role="menu" className="vt-pop absolute bottom-full left-0 z-[70] mb-1.5 flex min-w-[132px] flex-col gap-0.5 rounded-xl bg-card p-1">
               {hidden.map((action) => (
                 <button
                   key={action.key}
@@ -147,7 +147,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
                     action.onClick();
                     setOpen(false);
                   }}
-                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] font-semibold whitespace-nowrap hover:bg-muted/70 disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "text-red-500" : "text-foreground"}`}
+                  className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] font-semibold whitespace-nowrap hover:bg-[var(--vt-wash)] disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "text-red-500" : "text-foreground"}`}
                 >
                   <Icon name={action.icon} className="size-3.5 shrink-0" />
                   {action.label}
@@ -654,23 +654,23 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
         <span className="shrink-0 rounded-md bg-[var(--vt-accent-soft)] px-2 py-1 text-[11px] font-bold text-[var(--vt-accent-ink)]">图文画布</span>
-        <input
+        <TextInput
           value={draft.title}
           onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
           aria-label="图文画布标题"
-          className="h-8 w-40 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-primary"
+          className="h-8 w-40 min-w-0 shrink px-2 text-[13px] font-semibold"
         />
         <div className="flex items-center gap-1">
-          <Button size="icon" variant="ghost" icon="history" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
-          <Button size="icon" variant="ghost" icon="refresh" aria-label="重做" disabled={!future.current.length} onClick={redo} />
+          <Button size="icon" variant="ghost" icon="history" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
+          <Button size="icon" variant="ghost" icon="refresh" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
         </div>
         <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="w-24">
           {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
         </SelectInput>
         <div className="ml-auto flex items-center gap-1">
-          <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} aria-label="缩小">−</Button>
+          <Button size="icon" variant="ghost" title="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} aria-label="缩小">−</Button>
           <span className="w-10 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
-          <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} aria-label="放大">＋</Button>
+          <Button size="icon" variant="ghost" title="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} aria-label="放大">＋</Button>
           <Button size="icon" variant="ghost" onClick={fitScale} title="适应画布" aria-label="适应画布">⤢</Button>
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
@@ -695,7 +695,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
 
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* filmstrip */}
-        <aside className="flex w-36 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card p-2">
+        <aside className="flex w-36 shrink-0 flex-col gap-2 overflow-y-auto bg-card p-2">
           {draft.pages.map((p, i) => {
             const heading = (p.blocks.find((b) => b.type === "text") as TextBlock | undefined)?.text ?? "";
             return (
@@ -703,7 +703,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 key={p.id}
                 type="button"
                 onClick={() => { setPageIndex(i); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }}
-                className={`group flex w-full flex-col gap-1 rounded-lg border-2 p-1 text-left transition-colors ${i === pageIndex ? "border-primary bg-primary/10 dark:bg-primary/15" : "border-transparent hover:bg-muted/40"}`}
+                className="vt-film-item group flex w-full flex-col gap-1 rounded-lg p-1 text-left transition-colors hover:bg-[var(--vt-wash)]"
+                aria-current={i === pageIndex ? "true" : undefined}
                 title={`${i + 1}. ${heading}`}
               >
                 <div className="relative">
@@ -714,7 +715,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               </button>
             );
           })}
-          <div className="mt-1 border-t border-border pt-2">
+          <div className="mt-1 pt-1">
             <PageActionBar
               actions={[
                 { key: "add", label: "新增页面", icon: "plus", onClick: () => addPage(pageIndex) },
@@ -730,7 +731,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         {/* stage */}
         <div
           ref={stageRef}
-          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]"
+          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-well)] p-6"
           onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -748,14 +749,13 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             </div>
           ) : null}
           <div
-            className="relative mx-auto shadow-xl"
+            className={`relative mx-auto ${pageSelected ? "vt-page-selected" : ""}`}
             style={{
               width: draft.width * scale,
               height: draft.height * scale,
               outline: pageSelected ? "3px solid var(--primary)" : "3px solid transparent",
               outlineOffset: 4,
               borderRadius: 2,
-              boxShadow: pageSelected ? "0 0 0 7px rgba(47,85,255,0.18), 0 24px 60px -20px rgba(0,0,0,0.6)" : undefined,
               transition: "outline-color 140ms ease, box-shadow 140ms ease",
             }}
           >
@@ -833,9 +833,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                             </span>
                           </div>
                         ) : (
-                          <div className="flex size-full flex-col items-center justify-center gap-4 bg-[#1a1d28] px-8 text-center text-muted-foreground">
-                            <Icon name="image" className="size-16 opacity-70" />
-                            <span className="line-clamp-3 max-w-[85%] text-[28px] leading-snug font-bold text-white/75">{block.prompt || "点击右侧「AI 生成配图」或上传图片"}</span>
+                          <div className="flex size-full flex-col items-center justify-center gap-4 bg-[var(--vt-well)] px-8 text-center text-muted-foreground">
+                            <Icon name="image" className="size-16 opacity-60" />
+                            <span className="line-clamp-3 max-w-[85%] text-[28px] leading-snug font-bold text-foreground/70">{block.prompt || "点击右侧「AI 生成配图」或上传图片"}</span>
                             <span className="text-[20px] opacity-70">选中后在右侧「图片」面板生成或上传</span>
                           </div>
                         )
@@ -869,10 +869,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </div>
 
         {/* inspector */}
-        <aside className="flex w-64 shrink-0 flex-col border-l border-border bg-card">
-          <div className="flex shrink-0 gap-0.5 border-b border-border px-2 pt-2">
+        <aside className="flex w-64 shrink-0 flex-col bg-card">
+          <div role="tablist" aria-label="属性面板" className="vt-tabs mx-2 mt-2 flex shrink-0 gap-0.5 rounded-lg p-1">
             {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
-              <button key={key} type="button" onClick={() => setPanel(key)} className={`rounded-t-md px-2.5 py-2 text-[12px] font-semibold ${panel === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`flex-1 rounded-md px-1.5 py-1.5 text-[12px] font-semibold transition-colors ${panel === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -908,8 +908,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       </label>
                     </div>
                     <div className="flex items-center gap-2">
-                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">文字色 <input type="color" value={selected.color.startsWith("#") ? selected.color : "#11141a"} onChange={(e) => updateBlock(selected.id, { color: e.target.value })} className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent" /></label>
-                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">底色 <input type="color" value={selected.background?.startsWith("#") ? selected.background : "#ffffff"} onChange={(e) => updateBlock(selected.id, { background: e.target.value })} className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent" /></label>
+                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">文字色 <input type="color" value={selected.color.startsWith("#") ? selected.color : "#11141a"} onChange={(e) => updateBlock(selected.id, { color: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[4px] border-0 bg-transparent" /></label>
+                      <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">底色 <input type="color" value={selected.background?.startsWith("#") ? selected.background : "#ffffff"} onChange={(e) => updateBlock(selected.id, { background: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[4px] border-0 bg-transparent" /></label>
                     </div>
                     <div className="flex gap-1">
                       {(["left", "center", "right"] as const).map((a) => (
@@ -957,7 +957,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 {selected?.type === "image" ? (
                   <>
                     <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">图片地址（https / data URL）<TextInput value={selected.src} onChange={(e) => updateBlock(selected.id, { src: e.target.value })} placeholder="https://… 或上传" /></label>
-                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1.5 text-[12px] font-semibold hover:bg-muted/70">
+                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-[var(--vt-inset)] px-2.5 py-1.5 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                       本地上传图片<input type="file" accept="image/*" className="hidden" onChange={(e) => uploadImage(e.target.files?.[0])} />
                     </label>
                     <div className="grid grid-cols-2 gap-2">
@@ -988,7 +988,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                               type="button"
                               aria-label={`裁剪焦点 ${label}`}
                               onClick={() => updateBlock(selected.id, { focalX: fx, focalY: fy })}
-                              className={`h-6 rounded border text-[11px] ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "border-primary bg-primary/10 text-primary dark:bg-primary/15" : "border-border bg-card text-muted-foreground"}`}
+                              className={`h-6 rounded bg-[var(--vt-inset)] text-[11px] transition-colors ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "bg-[var(--vt-accent-soft)] font-bold text-[var(--vt-accent-ink)]" : "text-muted-foreground hover:text-foreground"}`}
                             >
                               {label}
                             </button>
@@ -1035,7 +1035,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     compact
                   />
                 ) : null}
-                <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent" /></label>
+                <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded-[4px] border-0 bg-transparent" /></label>
                 <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">画幅比例<SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])}>{Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}</SelectInput></label>
                 <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">画布 {draft.width}×{draft.height} · 共 {draft.pages.length} 页</p>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -1067,7 +1067,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   批量生成全部缺图页面
                 </Button>
                 <Button variant="ghost" onClick={() => deletePage(pageIndex)}>删除当前页</Button>
-                <div className="mt-2 rounded-xl border border-border bg-muted/30 p-2.5 text-[12px] leading-relaxed text-muted-foreground">
+                <div className="mt-2 rounded-xl bg-[var(--vt-inset)] p-2.5 text-[12px] leading-relaxed text-muted-foreground">
                   快捷键：Ctrl/Cmd+Z 撤销，Ctrl/Cmd+D 复制选中块，方向键微调，Shift+方向键 10px，Delete 删除，Esc 取消选择。
                 </div>
               </div>
@@ -1094,7 +1094,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         });
                       }}
                       onDragEnd={() => { dragLayer.current = null; }}
-                      className={`flex cursor-grab items-center gap-1.5 rounded-lg border px-2 py-1.5 ${item.id === selectedId ? "border-primary bg-primary/10 dark:bg-primary/15" : "border-border"}`}
+                      className={`flex cursor-grab items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors ${item.id === selectedId ? "bg-[var(--vt-accent-soft)]" : "bg-[var(--vt-inset)]"}`}
                     >
                       <button type="button" className="min-w-0 flex-1 truncate text-left text-[12px]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
                       <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
@@ -1117,7 +1117,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 <Button variant="secondary" icon="download" onClick={exportProjectJson}>导出工程 JSON</Button>
                 <Button variant="secondary" icon="download" onClick={exportSeriesPlan}>系列计划 JSON</Button>
                 <Button variant="secondary" icon="download" onClick={exportChecklist}>交付自检 MD</Button>
-                <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1.5 text-[12px] font-semibold hover:bg-muted/70">
+                <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-[var(--vt-inset)] px-2.5 py-1.5 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                   导入工程 JSON
                   <input
                     type="file"
@@ -1167,7 +1167,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </aside>
       </div>
       {aiOpen ? (
-        <div className="absolute bottom-4 left-1/2 z-[60] w-[min(92%,620px)] -translate-x-1/2 rounded-2xl border border-border bg-card p-3.5 shadow-2xl" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="vt-pop absolute bottom-4 left-1/2 z-[60] w-[min(92%,620px)] -translate-x-1/2 rounded-xl bg-card p-4" onPointerDown={(event) => event.stopPropagation()}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[13px] font-bold"><Icon name="spark" className="size-4 text-primary" />让宿主 AI 二次修改</div>
@@ -1179,7 +1179,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   : `正在修改整页（第 ${pageIndex + 1} 页）· 点击空白处或按 ⌘/Ctrl+A 选中整页`}
               </p>
             </div>
-            <Button size="sm" variant="ghost" icon="close" onClick={() => { setAiOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
+            <Button size="sm" variant="ghost" icon="close" title="关闭 AI 修改" onClick={() => { setAiOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {(selected?.type === "image"
@@ -1193,19 +1193,20 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 type="button"
                 disabled={aiBusy}
                 onClick={() => setAiInstruction(chip)}
-                className={`rounded-full border px-2.5 py-1 text-[12px] transition-colors ${aiInstruction === chip ? "border-primary bg-primary/10 text-primary dark:bg-primary/15" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-full px-2.5 py-1 text-[12px] transition-colors ${aiInstruction === chip ? "bg-[var(--vt-accent-soft)] font-semibold text-[var(--vt-accent-ink)]" : "bg-[var(--vt-inset)] text-muted-foreground hover:text-foreground"}`}
               >
                 {chip}
               </button>
             ))}
           </div>
-          <textarea
+          <TextArea
             value={aiInstruction}
             onChange={(e) => setAiInstruction(e.target.value)}
             onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submitAiEdit(); if (e.key === "Escape") setAiOpen(false); }}
             rows={2}
+            aria-label="AI 修改说明"
             placeholder={selected ? "告诉宿主 AI 怎么改这一处，例如：标题更短更有冲击力，换成深色描边…" : "告诉宿主 AI 怎么重排这一页，例如：做成杂志感，左侧大图右侧导语…"}
-            className="mt-2 w-full resize-none rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12.5px] leading-relaxed outline-none focus:border-primary"
+            className="mt-2 min-h-0 resize-none py-2 text-[12.5px] leading-relaxed"
           />
           {aiError ? <p className="mt-1.5 text-[12px] text-red-500">{aiError}</p> : null}
           <div className="mt-2 flex items-center justify-between gap-2">

@@ -9,7 +9,7 @@ export function HostTaskBanner({ store, task }: { store: WorkbenchStore; task: H
   if (!task) return null;
   if (task.status === "error") {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[8px] bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">
         <span className="min-w-0 flex-1">宿主 AI「{task.label}」失败：{task.error || "未返回结果"}。可在对应面板改用「插件内生成」直接完成。</span>
         <Button size="sm" variant="secondary" onClick={() => store.dismissHostTask()}>关闭</Button>
       </div>
@@ -35,14 +35,14 @@ export function HostResultCard({ store, result }: { store: WorkbenchStore; resul
   if (!result) return null;
   const items = result.items ?? [];
   return (
-    <section className="mb-3 rounded-2xl border border-[var(--vt-accent)]/25 bg-card p-4 shadow-sm">
+    <section className="mb-3 rounded-xl bg-card p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-[var(--vt-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--vt-accent-ink)]">宿主 AI 结果</span>
-        <b className="text-[13.5px]">{result.label}</b>
+        <b className="text-[14px] font-bold">{result.label}</b>
         <span className="text-[11px] text-muted-foreground">来自宿主对话，已自动渲染到插件面板</span>
         <span className="ml-auto flex items-center gap-1.5">
           <Button size="sm" variant="ghost" icon="copy" onClick={() => void store.copyText(result.text)}>复制全文</Button>
-          <Button size="icon" variant="ghost" icon="close" aria-label="关闭宿主 AI 结果" onClick={() => store.clearHostResult()} />
+          <Button size="icon" variant="ghost" icon="close" title="关闭宿主 AI 结果" aria-label="关闭宿主 AI 结果" onClick={() => store.clearHostResult()} />
         </span>
       </div>
       {items.length ? (

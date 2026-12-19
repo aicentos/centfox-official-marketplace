@@ -167,7 +167,7 @@ export function ViralWorkbench({
           type="button"
           onClick={() => setConfigOpen((v) => !v)}
           aria-expanded={configOpen}
-          className="flex w-full items-center gap-2 border-b border-border px-4 py-2.5 text-left text-[12px] hover:bg-muted/50"
+          className="flex w-full items-center gap-2 rounded-[8px] bg-card px-4 py-2.5 text-left text-[12px] hover:bg-[var(--vt-wash)]"
         >
           <span className="shrink-0 font-bold text-foreground">搜集配置</span>
           <span className="min-w-0 flex-1 truncate text-muted-foreground">{state.settings.form.keywords || state.settings.form.channel || state.settings.form.reddit || "关键词 / 对标频道 / 平台"}</span>
@@ -214,7 +214,7 @@ export function ViralWorkbench({
         >
           {!wide ? sidebar : null}
           {state.hostTask ? (
-            <div className="px-6 pt-4">
+            <div className="px-5 pt-4">
               <HostTaskBanner store={store} task={state.hostTask} />
             </div>
           ) : null}
@@ -223,10 +223,10 @@ export function ViralWorkbench({
               <IntroHero store={store} state={state} />
             </div>
           ) : (
-            <div className="w-full min-w-0 max-w-none px-6 py-5">
-              <div className="flex min-w-0 flex-col gap-3">
+            <div className="w-full min-w-0 max-w-none px-5 py-4">
+              <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
-                  <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">
+                  <h1 className="m-0 min-w-0 truncate text-[20px] leading-tight font-extrabold tracking-tight whitespace-nowrap">
                     {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? `正在搜集…（已返回 ${state.logs.length} 项）` : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
                   </h1>
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
@@ -253,10 +253,10 @@ export function ViralWorkbench({
                         { label: "评论区首要需求", value: topGroup ? topGroup.label : "—", hint: topGroup ? `${topGroup.count} 条 · ${fmt(topGroup.likes)} 赞` : "未抓取热评" },
                       ];
                     })().map((kpi) => (
-                      <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl border border-border bg-card px-3 py-2.5 shadow-sm">
-                        <div className="truncate text-[11px] text-muted-foreground">{kpi.label}</div>
-                        <div className="mt-0.5 font-mono text-[18px] leading-none font-extrabold">{kpi.value}</div>
-                        <div className="mt-1 truncate text-[11px] text-muted-foreground">{kpi.hint}</div>
+                      <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl bg-card px-3.5 py-3">
+                        <div className="truncate text-[11px] font-medium text-muted-foreground">{kpi.label}</div>
+                        <div className="mt-1 font-mono text-[20px] leading-none font-extrabold">{kpi.value}</div>
+                        <div className="mt-1.5 truncate text-[11px] text-muted-foreground">{kpi.hint}</div>
                       </div>
                     ))}
                   </div>
@@ -268,19 +268,19 @@ export function ViralWorkbench({
                   </div>
                 ) : null}
 
-                {state.error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</div> : null}
+                {state.error ? <div className="rounded-[8px] bg-red-500/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</div> : null}
 
                 {!busy && state.logs.length && total === 0 && state.activeTab === "T" ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-400">
+                  <div className="flex flex-wrap items-center gap-2 rounded-[8px] bg-amber-500/10 px-3.5 py-2.5 text-[12px] text-amber-700 dark:text-amber-400">
                     <span className="min-w-0 flex-1">本次没有取到任何内容：请展开下面的调用记录查看每个平台的具体失败原因（常见为网络无法直连、页面被风控或需要登录）。</span>
                     <Button size="sm" variant="secondary" onClick={() => void store.collect()}>重新搜集</Button>
                   </div>
                 ) : null}
 
                 {state.logs.length ? (
-                  <details className="rounded-xl border border-border bg-card" open={state.busy === "collect" ? true : undefined}>
-                    <summary className="cursor-pointer list-none px-3 py-2 text-[12px] text-muted-foreground">调用记录 · {state.logs.length} 次{failed ? `，${failed} 次失败` : ""}</summary>
-                    <div className="max-h-44 overflow-y-auto border-t border-border px-3 py-2 font-mono text-[12px] leading-relaxed">
+                  <details className="rounded-xl bg-card" open={state.busy === "collect" ? true : undefined}>
+                    <summary className="cursor-pointer list-none px-3.5 py-2.5 text-[12px] font-semibold text-muted-foreground">调用记录 · {state.logs.length} 次{failed ? `，${failed} 次失败` : ""}</summary>
+                    <div className="max-h-44 overflow-y-auto rounded-b-[8px] bg-[var(--vt-inset)] px-3.5 py-2.5 font-mono text-[12px] leading-relaxed">
                       {state.logs.map((log, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <span className={log.ok ? "text-emerald-600" : "text-red-600"}>{log.ok ? "✓" : "✗"}</span>
@@ -292,10 +292,10 @@ export function ViralWorkbench({
                   </details>
                 ) : null}
 
-                <div className="vt-tabs flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 whitespace-nowrap rounded-lg [scrollbar-width:none]">
+                <div role="tablist" aria-label="工作台分区" className="vt-tabs flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 whitespace-nowrap rounded-lg [scrollbar-width:none]">
                   {([
-                    ["T", `选题 ${tabCounts.T || ""}`],
-                    ["M", `爆款素材 ${tabCounts.M || ""}`],
+                    ["T", `选题${tabCounts.T ? ` ${tabCounts.T}` : ""}`],
+                    ["M", `爆款素材${tabCounts.M ? ` ${tabCounts.M}` : ""}`],
                     ["R", "复刻"],
                     ["L", `模板库 ${tabCounts.L}`],
                   ] as const).map(([key, label]) => (
@@ -338,16 +338,16 @@ export function ViralWorkbench({
       {state.toast ? (
         <div
           role="status"
-          className={`pointer-events-auto absolute bottom-4 left-1/2 z-[80] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl border px-3.5 py-2 text-[12.5px] font-semibold shadow-2xl ${
+          className={`pointer-events-auto absolute bottom-4 left-1/2 z-[80] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[12.5px] font-semibold shadow-2xl ${
             state.toast.tone === "error"
-              ? "border-red-500/40 bg-red-950/95 text-red-100"
+              ? "border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
               : state.toast.tone === "success"
-                ? "border-emerald-500/40 bg-emerald-950/95 text-emerald-100"
-                : "border-border bg-card text-foreground"
+                ? "border border-emerald-500/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                : "bg-card text-foreground"
           }`}
         >
           <span className="min-w-0 break-words">{state.toast.message}</span>
-          <button type="button" aria-label="关闭提示" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => store.dismissToast()}>×</button>
+          <button type="button" aria-label="关闭提示" className="shrink-0 rounded-[4px] px-1 text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" onClick={() => store.dismissToast()}>×</button>
         </div>
       ) : null}
     </div>

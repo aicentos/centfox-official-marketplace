@@ -48,11 +48,11 @@ function TopicRow({
   }, [previewCover]);
 
   return (
-    <div className={`rounded-xl px-4 py-3.5 ${favorite ? "bg-amber-500/[0.04]" : "bg-muted/15"}`}>
+    <div className={`rounded-xl px-4 py-3.5 ${favorite ? "bg-amber-500/15" : "bg-[var(--vt-inset)]"}`}>
       <div className="flex items-start gap-3">
         <span className="w-7 shrink-0 pt-0.5 font-mono text-[16px] leading-tight font-extrabold text-primary">{String(index + 1).padStart(2, "0")}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="m-0 flex flex-wrap items-center gap-2 text-[14.5px] leading-snug font-semibold">
+          <h3 className="m-0 flex flex-wrap items-center gap-2 text-[15px] leading-snug font-bold">
             {topic.t}
             {topic.fmt ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-bold text-primary dark:bg-primary/15 dark:text-primary">{topic.fmt}</span> : null}
             {favorite ? <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">★ 已收藏</span> : null}
@@ -88,7 +88,7 @@ function TopicRow({
       {carouselOpen || coverOpen ? (
         <div className="mt-3 flex min-w-0 flex-col gap-3">
             {carouselOpen ? (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
+              <div className="mt-3 flex flex-col gap-2 rounded-xl bg-[var(--vt-inset)] p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] font-bold text-muted-foreground">AI 生成可编辑图文</span>
                   <SelectInput value={carouselStyle} onChange={(e) => setCarouselStyle(e.target.value)} aria-label="图文风格" className="w-40">
@@ -126,7 +126,7 @@ function TopicRow({
             ) : null}
 
             {coverOpen ? (
-              <div className="grid min-w-0 gap-3 rounded-xl border border-border bg-muted/25 p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
+              <div className="grid min-w-0 gap-3 rounded-xl bg-[var(--vt-inset)] p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
                 <div className="flex min-w-0 flex-col gap-2">
                   <div className="flex items-center gap-2 text-[12px] font-bold text-muted-foreground">
                     <Icon name="image" className="size-3.5 text-primary" />
@@ -157,7 +157,7 @@ function TopicRow({
                     />
                   ) : null}
                 </div>
-                <div className="flex min-h-[176px] min-w-0 flex-col gap-2 rounded-xl border border-border bg-card/60 p-3">
+                <div className="flex min-h-[176px] min-w-0 flex-col gap-2 rounded-xl bg-card p-3">
                   <div className="flex items-center gap-2 text-[12px] font-bold">
                     <span>生成的封面</span>
                     <span className="font-mono text-[11px] font-normal text-muted-foreground">{covers.length} 张</span>
@@ -167,7 +167,7 @@ function TopicRow({
                   {covers.length ? (
                     <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fill,minmax(132px,1fr))]">
                       {covers.map((cover, i) => (
-                        <div key={i} className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-transform hover:-translate-y-0.5">
+                        <div key={i} className="group overflow-hidden rounded-xl bg-card transition-transform hover:-translate-y-0.5">
                           <button
                             type="button"
                             onClick={() => setPreviewCover({ url: cover.url, ratio: cover.ratio })}
@@ -189,7 +189,7 @@ function TopicRow({
                       ))}
                     </div>
                   ) : (
-                    <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-5 text-center">
+                    <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg bg-[var(--vt-inset)] px-4 py-5 text-center">
                       <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon name="image" className="size-5" /></span>
                       <span className="text-[12px] leading-relaxed text-muted-foreground">还没有生成封面。左侧描述越具体，出图越准；生成后的图片会并排收在这里，点击即可全屏预览。</span>
                     </div>
@@ -209,7 +209,7 @@ function TopicRow({
           className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/72 p-4"
           onClick={() => setPreviewCover(null)}
         >
-          <div className="relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-2xl border border-white/15 bg-black/55 p-3 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="vt-pop relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-xl bg-black/55 p-3" onClick={(event) => event.stopPropagation()}>
             <button
               type="button"
               aria-label="关闭封面预览"
@@ -275,7 +275,7 @@ export function TopicPane({
         </div>
       ) : null}
       {state.taskQueue.length ? (
-        <div className="rounded-2xl border border-border bg-card p-3 shadow-sm">
+        <div className="rounded-xl bg-card p-4">
           {(() => {
             const total = state.taskQueue.length;
             const done = state.taskQueue.filter((t) => t.status === "done").length;
@@ -286,7 +286,7 @@ export function TopicPane({
             return (
               <>
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
-                  <b>封面任务队列</b>
+                  <b className="text-[13px]">封面任务队列</b>
                   <span className="text-muted-foreground">完成 {done}/{total} · 排队 {queued}{failed ? ` · 失败 ${failed}` : ""}</span>
                   <span className="ml-auto flex flex-wrap gap-1.5">
                     {state.queueRunning ? <Button size="sm" variant="ghost" onClick={() => void store.cancelTaskQueue()}>取消排队</Button> : null}
@@ -304,9 +304,9 @@ export function TopicPane({
         </div>
       ) : null}
       {favoritesOpen ? (
-        <div className="rounded-2xl border border-border bg-card p-3 shadow-sm">
+        <div className="rounded-xl bg-card p-4">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <b className="text-[13px]">★ 我的选题收藏</b>
+            <b className="text-[14px]">★ 我的选题收藏</b>
             <span className="text-[12px] text-muted-foreground">{state.favorites.length} 条 · 点击收藏按钮后汇总在这里</span>
             <span className="ml-auto flex gap-1.5">
               {state.favorites.length ? (
@@ -318,7 +318,7 @@ export function TopicPane({
           {state.favorites.length ? (
             <div className="flex flex-col gap-1.5">
               {state.favorites.map((f) => (
-                <div key={f.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
+                <div key={f.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg bg-[var(--vt-inset)] px-3 py-2">
                   <span className="text-amber-500">★</span>
                   <div className="min-w-0 flex-1">
                     <div className="text-[12.5px] leading-snug font-bold break-words">{f.t}{f.fmt ? <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-bold text-primary dark:bg-primary/15 dark:text-primary">{f.fmt}</span> : null}</div>
@@ -331,7 +331,7 @@ export function TopicPane({
               ))}
             </div>
           ) : (
-            <p className="m-0 rounded-xl border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">还没有收藏。点击选题右边的「收藏」按钮，之后在这里做图文、复制或取消收藏。</p>
+            <p className="m-0 rounded-lg bg-[var(--vt-inset)] px-3 py-4 text-center text-[12px] text-muted-foreground">还没有收藏。点击选题右边的「收藏」按钮，之后在这里做图文、复制或取消收藏。</p>
           )}
         </div>
       ) : null}

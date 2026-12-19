@@ -82,7 +82,7 @@ export function TemplatesPane({
   return (
     <div className="flex flex-col gap-3">
       <HostResultCard store={store} result={state.hostResult?.kind === "template" ? state.hostResult : null} />
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-4">
         <div className="w-full [max-width:20rem]">
           <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索模板：观点解读 / 对比 / 带货 / 教程…" aria-label="搜索模板" />
         </div>
@@ -100,22 +100,22 @@ export function TemplatesPane({
       {filtered.length ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3">
           {filtered.slice(0, visible).map((t) => (
-            <article key={t.id} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+            <article key={t.id} className="flex flex-col overflow-hidden rounded-xl bg-card">
               <TemplateCover template={t} store={store} />
               <div className="flex flex-1 flex-col gap-1.5 p-3">
                 <div className="flex items-start gap-2">
-                  <h3 className="m-0 min-w-0 flex-1 text-[13.5px] leading-snug font-bold break-words">{t.name}</h3>
+                  <h3 className="m-0 min-w-0 flex-1 text-[14px] leading-snug font-bold break-words">{t.name}</h3>
                   <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{PLATFORM_LABELS[t.platform] ?? t.platform}</span>
                 </div>
                 {t.nameEn && t.nameEn !== t.id ? <div className="text-[11px] text-muted-foreground">{t.nameEn}</div> : null}
                 <p className="m-0 text-[12px] leading-relaxed break-words text-foreground/80">{t.summary}</p>
                 <p className="m-0 text-[12px] leading-relaxed text-muted-foreground"><b>适用：</b>{t.useWhen}</p>
                 <p className="m-0 text-[12px] leading-relaxed text-muted-foreground"><b>产出：</b>{t.output}</p>
-                <div className="mt-auto grid gap-1.5 pt-1.5">
-                  <Button variant="soft" className="vt-pill w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
+                <div className="mt-auto grid gap-1.5 pt-2">
+                  <Button variant="soft" className="w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
                   <Button
                     variant="primary"
-                    className="vt-pill w-full"
+                    className="w-full"
                     icon="spark"
                     busy={hostGeneratingId === t.id}
                     onClick={async () => {
@@ -132,7 +132,7 @@ export function TemplatesPane({
                   </Button>
                   <Button
                     variant="secondary"
-                    className="vt-pill w-full"
+                    className="w-full"
                     icon="spark"
                     busy={generatingId === t.id}
                     title="在插件全屏「图文画布」编辑器中生成并打开：可拖拽排版、改字换图、AI 修改与导出"
@@ -148,11 +148,11 @@ export function TemplatesPane({
                   >
                     {generatingId === t.id ? "正在插件内生成并打开图文画布…" : "插件内生成可编辑图文（图文画布）"}
                   </Button>
-                  <Button variant="ghost" className="vt-pill w-full" disabled={Boolean(generatingId)} onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
+                  <Button variant="ghost" className="w-full" disabled={Boolean(generatingId)} onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
                   {GENERIC_TEMPLATE_HTML[t.id] ? (
                     <Button
                       variant="ghost"
-                      className="vt-pill w-full"
+                      className="w-full"
                       icon="external"
                       busy={previewOpening === t.id}
                       onClick={async () => {
@@ -173,16 +173,16 @@ export function TemplatesPane({
                     </Button>
                   ) : null}
                   {t.guide ? (
-                    <Button variant="ghost" className="vt-pill w-full" onClick={() => setGuideTemplate(t)}>查看完整模板规范</Button>
+                    <Button variant="ghost" className="w-full" onClick={() => setGuideTemplate(t)}>查看完整模板规范</Button>
                   ) : null}
-                  <p className="m-0 px-1 text-center text-[11px] leading-relaxed text-muted-foreground">生成后打开全屏「图文画布」编辑器：可拖拽排版、改字换图、AI 修改与导出。</p>
+                  <p className="m-0 px-1 text-center text-[11px] leading-relaxed text-muted-foreground">生成后在「图文画布」里可拖拽排版、改字换图与导出。</p>
                 </div>
               </div>
             </article>
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-border bg-muted/25 px-4 py-10 text-center text-[12.5px] text-muted-foreground">没有匹配的模板，换个关键词试试。</div>
+        <div className="rounded-xl bg-[var(--vt-inset)] px-4 py-10 text-center text-[12.5px] text-muted-foreground">没有匹配的模板，换个关键词试试。</div>
       )}
       {filtered.length > visible ? (
         <div className="flex justify-center">
@@ -198,16 +198,16 @@ export function TemplatesPane({
           className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/75 p-4"
           onClick={() => setGuideTemplate(null)}
         >
-          <div className="flex max-h-[88vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[8px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="vt-pop flex max-h-[88vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[8px] bg-card" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2 px-5 pt-4 pb-3">
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-extrabold">完整模板规范 · {guideTemplate.name}</div>
+                <div className="truncate text-[15px] font-bold">完整模板规范 · {guideTemplate.name}</div>
                 <div className="mt-0.5 text-[12px] text-muted-foreground">{PLATFORM_LABELS[guideTemplate.platform] ?? guideTemplate.platform} · {guideTemplate.nameEn ?? guideTemplate.id}</div>
               </div>
-              <Button size="icon" variant="ghost" icon="close" aria-label="关闭模板规范" onClick={() => setGuideTemplate(null)} />
+              <Button size="icon" variant="ghost" icon="close" title="关闭模板规范" aria-label="关闭模板规范" onClick={() => setGuideTemplate(null)} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
-              <pre className="m-0 rounded-2xl bg-[var(--vt-inset)] p-4 font-sans text-[12px] leading-relaxed whitespace-pre-wrap break-words">{guideTemplate.guide || "该模板暂无完整规范。"}</pre>
+              <pre className="m-0 rounded-xl bg-[var(--vt-inset)] p-4 font-sans text-[12px] leading-relaxed whitespace-pre-wrap break-words">{guideTemplate.guide || "该模板暂无完整规范。"}</pre>
             </div>
           </div>
         </div>

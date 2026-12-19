@@ -22,7 +22,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
   const fallbackCover = coverFor(post.title || post.text || "原帖", post.platform === "视频号" ? "wx" : undefined);
   const cover = post.images[0]?.url || fallbackCover;
   return (
-    <div className="grid gap-4 rounded-xl border border-border bg-muted/30 p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+    <div className="grid gap-4 rounded-xl bg-[var(--vt-inset)] p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
       <div className="flex flex-col gap-2">
         <div className="relative flex max-h-[26rem] items-center justify-center overflow-hidden rounded-lg bg-black/90">
           {post.videoUrl ? (
@@ -56,7 +56,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
         {stats.length ? (
           <div className="mt-auto flex flex-wrap gap-2">
             {stats.map(([k, v]) => (
-              <div key={k} className="rounded-lg border border-border bg-card px-2.5 py-1.5">
+              <div key={k} className="rounded-lg bg-card px-2.5 py-1.5">
                 <b className="block font-mono text-[13.5px]">{Number(v).toLocaleString()}</b>
                 <span className="text-[11px] text-muted-foreground">{label[k] ?? k}</span>
               </div>
@@ -187,9 +187,9 @@ export function RemakePane({
   const emptyCatalog = templates.length === 0;
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
+      <section className="rounded-xl bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15"><Icon name="copy" className="size-4" /></span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] text-[var(--vt-accent-ink)]"><Icon name="copy" className="size-3.5" /></span>
           <div>
             <h2 className="m-0 text-[15px] font-bold">粘贴任意链接复刻</h2>
             <p className="m-0 text-[12px] text-muted-foreground">抖音、小红书、X、TikTok、YouTube、B 站等链接都行；没有链接也可以直接在第 1 步填写你的内容描述，再点「生成复刻方案」由宿主模型直接出方案。</p>
@@ -211,13 +211,13 @@ export function RemakePane({
             {r.busy === "plan" ? "生成中…" : "生成复刻方案"}
           </Button>
         </div>
-        {r.error ? <div className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{r.error}</div> : null}
+        {r.error ? <div className="mt-3 rounded-[8px] bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">{r.error}</div> : null}
         {r.message ? <p className="mt-2 mb-0 text-[12px] text-emerald-600 dark:text-emerald-400">{r.message}</p> : null}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
+      <section className="rounded-xl bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">1</span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">1</span>
           <h3 className="m-0 text-[14px] font-bold">我的内容与目标</h3>
           <span className="text-[12px] text-muted-foreground">写清楚主题、人物或产品；比例、时长和交付物会跟着目标平台走</span>
         </div>
@@ -269,9 +269,9 @@ export function RemakePane({
       </section>
 
       {r.post ? (
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
+        <section className="rounded-xl bg-card p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">2</span>
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">2</span>
             <h3 className="m-0 text-[14px] font-bold">原帖解析预览</h3>
             <span className="flex-1" />
             <Button size="sm" icon="star" onClick={() => void store.saveRemakeInspiration()}>保存到我的灵感</Button>
@@ -280,9 +280,9 @@ export function RemakePane({
         </section>
       ) : null}
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
+      <section className="rounded-xl bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">3</span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">3</span>
           <h3 className="m-0 text-[14px] font-bold">复刻方案与生成</h3>
           <span className="text-[12px] text-muted-foreground">交给 AI（首选）会在宿主对话中完成并把结果自动渲染回本面板；也可选「插件内生成」直接在本面板完成</span>
           <span className="flex-1" />
@@ -303,7 +303,7 @@ export function RemakePane({
         ) : null}
 
         {r.aiResult ? (
-          <div className="mb-4 flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3 dark:bg-primary/15">
+          <div className="mb-4 flex flex-col gap-2 rounded-xl bg-primary/10 p-3 dark:bg-primary/15">
             <div className="flex flex-wrap items-center gap-2">
               <b className="text-[12.5px]">复刻生成结果</b>
               <span className="text-[11px] text-muted-foreground">来自宿主 AI 对话或插件内直接生成，已渲染到本面板</span>
@@ -311,7 +311,7 @@ export function RemakePane({
               <Button size="sm" icon="copy" onClick={() => void store.copyText(r.aiResult ?? "")}>复制结果</Button>
               <Button size="sm" variant="ghost" icon="close" aria-label="关闭 AI 结果" onClick={() => store.updateRemake({ aiResult: null })} />
             </div>
-            <pre className="m-0 max-h-80 overflow-auto rounded-lg border border-border bg-card p-3 font-sans text-[12px] leading-relaxed whitespace-pre-wrap break-words">{r.aiResult}</pre>
+            <pre className="m-0 max-h-80 overflow-auto rounded-lg bg-[var(--vt-inset)] p-3 font-sans text-[12px] leading-relaxed whitespace-pre-wrap break-words">{r.aiResult}</pre>
           </div>
         ) : null}
 
@@ -319,7 +319,7 @@ export function RemakePane({
           <div className="flex flex-col gap-4">
             {plan.analysis && Object.values(plan.analysis).some((v) => (Array.isArray(v) ? v.length : Boolean(v))) ? (
               <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
-                <div className="rounded-xl border border-border bg-muted/25 p-3">
+                <div className="rounded-xl bg-[var(--vt-inset)] p-3">
                   <h4 className="m-0 mb-1.5 text-[12px] font-bold tracking-wide text-muted-foreground">拆解 · 第一印象与钩子</h4>
                   {plan.analysis.firstImpression ? <p className="m-0 text-[12.5px] leading-relaxed">{plan.analysis.firstImpression}</p> : null}
                   {plan.analysis.hook ? <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>钩子：</b>{plan.analysis.hook}</p> : null}
@@ -327,14 +327,14 @@ export function RemakePane({
                   <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>可以照着用的：</b>{(plan.analysis.reusable ?? []).join("；") || "—"}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
+                  <div className="rounded-xl bg-emerald-500/12 p-3">
                     <h4 className="m-0 mb-1.5 text-[12px] font-bold text-emerald-600 dark:text-emerald-400">保留</h4>
                     <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[12px]">
                       {(plan.keep ?? []).map((x, i) => <li key={i}>{x}</li>)}
                       {!plan.keep?.length ? <li className="list-none text-muted-foreground">—</li> : null}
                     </ul>
                   </div>
-                  <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3">
+                  <div className="rounded-xl bg-amber-500/15 p-3">
                     <h4 className="m-0 mb-1.5 text-[12px] font-bold text-amber-700 dark:text-amber-400">换掉</h4>
                     <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[12px]">
                       {(plan.swap ?? []).map((x, i) => <li key={i}>{x}</li>)}
@@ -346,8 +346,8 @@ export function RemakePane({
             ) : null}
 
             {plan.shots?.length ? (
-              <div className="overflow-hidden rounded-xl border border-border">
-                <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-[12px] font-bold text-muted-foreground">
+              <div className="overflow-hidden rounded-xl">
+                <div className="flex flex-wrap items-center gap-2 rounded-t-[8px] bg-[var(--vt-inset)] px-3.5 py-2.5 text-[12px] font-bold text-muted-foreground">
                   逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒
                   <span className="flex-1" />
                   <Button size="sm" variant="secondary" onClick={() => store.addShot()}>+ 添加镜头</Button>
@@ -356,21 +356,21 @@ export function RemakePane({
                   <Button size="sm" icon="video" busy={r.busy === "video" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
                   {busy && r.message?.includes("镜") ? <Button size="sm" variant="ghost" onClick={() => store.cancelBatch()}>取消批量</Button> : null}
                 </div>
-                <div className="divide-y divide-border">
+                <div className="flex flex-col gap-2 p-2">
                   {plan.shots.map((shot, i) => {
                     const shotAssets = r.assets.filter((a) => a.shot === shot.no || (a.shot == null && a.prompt === shot.visualPrompt));
                     return (
-                      <div key={i} className="flex min-w-0 flex-col gap-2 px-3 py-3 text-[12px]">
+                      <div key={i} className="flex min-w-0 flex-col gap-3 rounded-lg bg-[var(--vt-inset)] px-3.5 py-3 text-[12px]">
                         <div className="flex flex-wrap items-center gap-2 font-mono font-bold text-primary">
                           <span>{String(shot.no).padStart(2, "0")}</span>
-                          <input
+                          <TextInput
                             type="number"
                             aria-label={`第 ${shot.no} 镜秒数`}
                             value={shot.seconds ?? 3}
                             min={1}
                             max={60}
                             onChange={(e) => store.updateShot(i, { seconds: Math.max(1, Number(e.target.value) || 3) })}
-                            className="h-6 w-12 rounded border border-border bg-card px-1 text-[11px] font-normal text-foreground"
+                            className="h-6 w-12 px-1 text-center text-[11px] font-normal"
                           />
                           <span className="text-[11px] font-normal text-muted-foreground">s</span>
                         </div>
@@ -392,7 +392,7 @@ export function RemakePane({
                           {shotAssets.length ? (
                             <div className="flex flex-wrap gap-2">
                               {shotAssets.map((asset, idx) => (
-                                <div key={idx} className="w-28 overflow-hidden rounded-lg border border-border bg-muted/30">
+                                <div key={idx} className="w-28 overflow-hidden rounded-lg bg-[var(--vt-inset)]">
                                   {asset.kind === "video" ? <video src={asset.url} controls playsInline className="aspect-video w-full bg-black object-contain" /> : <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="" className="aspect-video w-full object-cover" />}
                                   <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="block truncate px-1.5 py-0.5 text-[11px] text-primary hover:underline">打开 / 下载</a>
                                 </div>
@@ -439,10 +439,10 @@ export function RemakePane({
               <TextArea value={plan.instruction} onChange={(e) => store.editInstruction(e.target.value)} rows={9} aria-label="复刻指令" className="font-mono text-[12px] leading-relaxed" />
             </label>
 
-            <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">
+            <div className="flex flex-col gap-2 rounded-xl bg-[var(--vt-inset)] px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[12px] font-bold text-muted-foreground">配音与配乐（可选）</span>
-                <label className="inline-flex cursor-pointer items-center rounded-md border border-border bg-card px-2 py-1 text-[12px] font-semibold hover:bg-muted/70">
+                <label className="inline-flex cursor-pointer items-center rounded-md bg-[var(--vt-inset)] px-2.5 py-1 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                   {r.voiceover ? `配音：${r.voiceover.name}` : "上传配音 / 口播音频"}
                   <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -453,7 +453,7 @@ export function RemakePane({
                   }} />
                 </label>
                 {r.voiceover ? <Button size="sm" variant="ghost" onClick={() => store.setRemakeAudio({ voiceover: null })}>移除配音</Button> : null}
-                <label className="inline-flex cursor-pointer items-center rounded-md border border-border bg-card px-2 py-1 text-[12px] font-semibold hover:bg-muted/70">
+                <label className="inline-flex cursor-pointer items-center rounded-md bg-[var(--vt-inset)] px-2.5 py-1 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                   {r.music ? `配乐：${r.music.name}` : "上传背景音乐"}
                   <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -488,10 +488,10 @@ export function RemakePane({
                 </label>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--vt-inset)] px-3 py-2">
               <span className="text-[12px] font-bold text-muted-foreground">交付导出</span>
               <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>字幕 SRT</Button>
-              <label className="inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-[12.5px] font-bold whitespace-nowrap hover:bg-muted/70">
+              <label className="inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--vt-inset)] px-2.5 text-[12.5px] font-bold whitespace-nowrap hover:bg-[var(--vt-wash)]">
                 导入字幕 SRT
                 <input
                   type="file"
@@ -527,7 +527,7 @@ export function RemakePane({
                   {r.assets.map((asset, i) => {
                     const promptText = /^\s*[{[]/.test(asset.prompt || "") ? "由宿主模型生成的画面" : (asset.prompt || "").replace(/\s+/g, " ").trim();
                     return (
-                      <div key={i} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card">
+                      <div key={i} className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-card">
                         {asset.kind === "video" ? (
                           <video src={asset.url} controls playsInline preload="metadata" className="block max-h-[440px] w-full bg-black object-contain" />
                         ) : (
@@ -547,7 +547,7 @@ export function RemakePane({
             ) : null}
           </div>
         ) : (
-          <p className="m-0 rounded-xl border border-dashed border-border bg-muted/25 px-3 py-8 text-center text-[12.5px] text-muted-foreground">
+          <p className="m-0 rounded-xl bg-[var(--vt-inset)] px-3 py-8 text-center text-[12.5px] text-muted-foreground">
             粘贴链接并点「解析原帖」，再点「生成复刻方案」；也可以直接点「生成复刻方案」由 AI 按模板先出方案。
           </p>
         )}

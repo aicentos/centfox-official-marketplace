@@ -23,7 +23,7 @@ function EntityModelSelect({
   ariaLabel: string;
 }): ReactElement {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuStyle, setMenuStyle] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
+  const [menuStyle, setMenuStyle] = useState<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const current = choices.find((choice) => choice.value === value);
 
@@ -58,8 +58,9 @@ function EntityModelSelect({
       const below = viewportHeight - rect.bottom - 8;
       const above = rect.top - 8;
       const openUp = below < 180 && above > below;
-      const maxHeight = Math.max(140, Math.min(260, openUp ? above : below));
-      setMenuStyle({ left, top: openUp ? Math.max(8, rect.top - maxHeight - 4) : rect.bottom + 4, width, maxHeight });
+      const maxHeight = openUp ? Math.max(60, Math.min(260, above - 4)) : Math.max(120, Math.min(260, below));
+      // 向上展开时锚定触发器上沿（bottom），内容不足 maxHeight 时不会悬浮在半空。
+      setMenuStyle(openUp ? { left, bottom: Math.max(8, viewportHeight - rect.top + 4), width, maxHeight } : { left, top: rect.bottom + 4, width, maxHeight });
     }
     setMenuOpen(true);
   };
@@ -85,7 +86,7 @@ function EntityModelSelect({
             role="listbox"
             aria-label={ariaLabel}
             className="vt-model-menu"
-            style={{ left: menuStyle.left, top: menuStyle.top, width: menuStyle.width, maxHeight: menuStyle.maxHeight }}
+            style={{ left: menuStyle.left, top: menuStyle.top, bottom: menuStyle.bottom, width: menuStyle.width, maxHeight: menuStyle.maxHeight }}
           >
             {choices.length ? choices.map((choice) => (
               <button
@@ -231,26 +232,26 @@ export function WorkbenchTopbar({
             </Button>
             {open === "history" && popoverStyle ? (
               <PluginPortal>
-              <div data-vt-popover role="dialog" aria-label="历史记录" className="overflow-y-auto rounded-xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ position: "fixed", left: popoverStyle.left, top: popoverStyle.top, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 2147000000 }}>
-                <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
-                  <b className="text-[13px]">历史记录</b>
+              <div data-vt-popover role="dialog" aria-modal="true" aria-label="历史记录" className="vt-pop overflow-y-auto rounded-xl bg-card p-0 whitespace-normal" style={{ position: "fixed", left: popoverStyle.left, top: popoverStyle.top, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 2147000000 }}>
+                <div className="flex flex-wrap items-center gap-2 px-4 pt-3 pb-2">
+                  <b className="text-[14px] font-bold">历史记录</b>
                   <span className="text-[12px] text-muted-foreground">存在插件存储里</span>
                   <span className="flex-1" />
-                  <Button size="icon" variant="ghost" icon="close" aria-label="关闭历史记录" onClick={() => setOpen(null)} />
+                  <Button size="icon" variant="ghost" icon="close" title="关闭历史记录" aria-label="关闭历史记录" onClick={() => setOpen(null)} />
                   <Button size="sm" variant="secondary" onClick={() => void exportBackup()}>导出备份</Button>
-                  <label className="inline-flex cursor-pointer items-center rounded-lg border border-border bg-card px-2 py-1 text-[12px] font-semibold hover:bg-muted/70">
+                  <label className="inline-flex cursor-pointer items-center rounded-lg bg-[var(--vt-inset)] px-2.5 py-1 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                     导入
                     <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => void importBackup(e.target.files?.[0])} />
                   </label>
                 </div>
-                <div className="flex items-center gap-1 border-b border-border px-4 pt-2">
+                <div role="tablist" aria-label="历史记录分类" className="vt-tabs mx-4 mb-2 flex items-center gap-1 rounded-lg p-1">
                   {([["S", `搜集 ${state.history.length}`], ["R", `复刻 ${state.remakeHistory.length}`], ["C", `图文 ${state.carouselLibrary.length}`]] as const).map(([k, label]) => (
-                    <button key={k} type="button" onClick={() => setHistoryTab(k)} className={`border-b-2 px-2.5 py-2 text-[12.5px] ${historyTab === k ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground"}`}>
+                    <button key={k} type="button" role="tab" aria-selected={historyTab === k} onClick={() => setHistoryTab(k)} className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${historyTab === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
                       {label}
                     </button>
                   ))}
                 </div>
-                <div className="max-h-80 overflow-y-auto p-2">
+                <div className="flex max-h-80 flex-col gap-1 overflow-y-auto px-2 pb-2">
                   {historyTab === "S" ? (
                     state.history.length ? (
                       state.history.map((run) => (
@@ -298,7 +299,7 @@ export function WorkbenchTopbar({
                   )}
                 </div>
                 {state.favorites.length ? (
-                  <div className="border-t border-border bg-muted/30 p-3">
+                  <div className="mt-1 rounded-b-[8px] bg-[var(--vt-inset)] p-3">
                     <div className="mb-1 flex items-center gap-2 text-[12px]">
                       <b>★ 收藏的选题</b>
                       <span className="text-muted-foreground">{state.favorites.length}</span>
@@ -345,11 +346,11 @@ export function WorkbenchTopbar({
                     role="dialog"
                     aria-modal="true"
                     aria-label="宿主模型设置"
-                    className="vt-model-dialog flex min-w-0 flex-col"
+                    className="vt-model-dialog vt-pop flex min-w-0 flex-col"
                     onClick={(event) => event.stopPropagation()}
                   >
-                    <div className="flex min-w-0 items-center gap-2 border-b border-border px-4 pt-3.5 pb-3">
-                      <b className="min-w-0 truncate text-[13px] font-bold">使用宿主模型</b>
+                    <div className="flex min-w-0 items-center gap-2 px-4 pt-4 pb-3">
+                      <b className="min-w-0 truncate text-[14px] font-bold">使用宿主模型</b>
                       <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
                       <span className="ml-auto flex shrink-0 items-center gap-1">
                         <Button
@@ -361,7 +362,7 @@ export function WorkbenchTopbar({
                           title="重新获取宿主模型"
                           onClick={() => void store.refreshModels()}
                         />
-                        <Button size="icon" variant="ghost" icon="close" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
+                        <Button size="icon" variant="ghost" icon="close" title="关闭宿主模型设置" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
                       </span>
                     </div>
                     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
@@ -369,7 +370,7 @@ export function WorkbenchTopbar({
                         文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
                       </p>
                       {state.modelErrors.media ? (
-                        <div className="mb-1 mt-2 rounded-[6px] border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive">
+                        <div className="mt-2 mb-1 rounded-[6px] bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive">
                           <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div>
                         </div>
                       ) : null}
@@ -443,14 +444,14 @@ export function WorkbenchTopbar({
   const tutorialDialog = tutorialOpen ? (
         <PluginPortal>
           <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
-          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[8px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="vt-pop flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[8px] bg-card" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
               <SolarIcon name="help" className="size-4" />
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-extrabold">使用教程与完整创作流程</div>
                 <div className="text-[12px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
               </div>
-              <Button size="icon" variant="ghost" icon="close" aria-label="关闭使用教程" onClick={() => setTutorialOpen(false)} />
+              <Button size="icon" variant="ghost" icon="close" title="关闭使用教程" aria-label="关闭使用教程" onClick={() => setTutorialOpen(false)} />
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 text-[12.5px] leading-relaxed">
               <div className="vt-tut-flow mb-3.5" aria-label="创作流程动画">
@@ -469,27 +470,27 @@ export function WorkbenchTopbar({
                   </div>
                 ))}
               </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3">
                 <b className="block text-[13px]">1. 搜集对标素材</b>
                 <p className="m-0 mt-1 text-muted-foreground">左侧填写我的定位、赛道关键词、YouTube 对标频道、Reddit 社区；「更多平台对标」可填 X 账号、小红书 / 抖音 / 微信视频号关键词。点「开始搜集」抓取公开网页；没有网络数据时点「示例数据」或「导入素材」也能体验。左侧栏右边缘可拖动调宽并在本地记忆，最小宽度下不换行遮挡。</p>
               </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3">
                 <b className="block text-[13px]">2. 出选题与交给宿主 AI</b>
                 <p className="m-0 mt-1 text-muted-foreground">在「选题」页点「交给 AI 出选题（首选）」会把任务发送到宿主对话，由宿主已配置的模型完成；完成后结果自动解析并渲染回「选题」面板（若是列表文字也会以结果卡片展示）。也可点「插件内直接生成」不经过对话，直接调用宿主文本模型在面板内出选题。可收藏、复制 Markdown、下载数据。</p>
               </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3">
                 <b className="block text-[13px]">3. 封面生成</b>
                 <p className="m-0 mt-1 text-muted-foreground">点选题右侧「出封面」展开全宽面板：左侧写画面描述与比例，点「生成封面（宿主图片模型）」；使用右上角「模型」里选中的图片模型。生成中可「停止生成」，失败可重试；批量队列支持排队、取消与清除已完成。生成后的封面并排在图库，点击缩略图全屏预览并下载。</p>
               </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3">
                 <b className="block text-[13px]">4. 什么是「图文画布」</b>
                 <p className="m-0 mt-1 text-muted-foreground">「图文画布」就是点「做图文」或「插件内生成可编辑图文（图文画布）」后打开的全屏编辑器：左侧是页面胶片栏（可新增 / 复制 / 上下移 / 删除页，底部图标放不下时收进三个点菜单）；中间是可拖拽、缩放、裁剪、滤镜、对齐与吸附的画布；右侧可改文字/图片/页面/图层，或点元素、点空白处（或 ⌘/Ctrl+A 选整页）让宿主 AI 二次修改并生成真实配图。支持导出 PNG/JPG/SVG/HTML/PDF/ZIP、工程 JSON、系列计划 JSON、交付自检 MD，并可导入工程 JSON。</p>
               </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3">
                 <b className="block text-[13px]">5. 复刻同款</b>
                 <p className="m-0 mt-1 text-muted-foreground">粘贴抖音、小红书、视频号、X、TikTok、YouTube、B 站等链接解析原帖；没有链接可在第 1 步填写内容描述直接生成方案。方案生成后可「交给 AI（首选）」让宿主对话继续执行，结果自动渲染回本面板；或点「插件内生成」直接由宿主文本模型完成。支持逐镜生图/生视频、字幕样式、导入/导出 SRT、配音配乐、浏览器合成视频与剪映草稿/分镜脚本/ZIP 导出。</p>
               </div>
-              <div className="rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <div className="rounded-xl bg-[var(--vt-inset)] p-3">
                 <b className="block text-[13px]">6. 模型、模板库与数据说明</b>
                 <p className="m-0 mt-1 text-muted-foreground">右上角「模型」弹窗中文本 / 图片 / 视频统一为卡片样式；头部右侧图标按钮可「重新获取宿主模型」，hover 显示文字。所有生成复用 Astravia 已配置的国内外模型，不需要插件 Key；无模型时入口会提示配置路径。模板库支持搜索、平台、分类筛选；点「查看完整模板规范」弹窗阅读；点「在外部浏览器预览原版 HTML」会用响应式缩放修复文字溢出；点「交给宿主 AI 生成图文」会在对话完成后打开图文画布，也可插件内直接生成。素材来自公开网页，失败会在调用记录写明原因，不编造数据。</p>
               </div>

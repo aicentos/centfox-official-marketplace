@@ -99,9 +99,9 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
             {topicBusy ? "出选题中…" : "出选题"}
           </Button>
         </div>
-        {state.error ? <p className="m-0 mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
+        {state.error ? <p className="m-0 mt-2 rounded-lg bg-red-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
         <div className="mt-2 grid grid-cols-2 gap-2 text-[12px]">
-          <label title="导入素材 JSON" className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-1.5 text-[12px] font-bold whitespace-nowrap text-muted-foreground hover:bg-muted/70">
+          <label title="导入素材 JSON" className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg bg-[var(--vt-inset)] px-1.5 text-[12px] font-bold whitespace-nowrap text-muted-foreground hover:bg-[var(--vt-wash)]">
             导入素材
             <input
               type="file"

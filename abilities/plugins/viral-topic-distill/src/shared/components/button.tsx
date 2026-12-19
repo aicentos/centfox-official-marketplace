@@ -45,10 +45,11 @@ export function Button({
       data-variant={variant}
       {...props}
       disabled={props.disabled || busy}
+      aria-busy={busy || undefined}
       className={cn(
-        "vt-btn !text-[12.5px] !font-bold whitespace-nowrap",
-        size === "md" && "!h-10 !px-4 !text-[13.5px]",
-        size === "icon" && "!size-7 !p-0",
+        "vt-btn text-[12.5px] font-bold whitespace-nowrap",
+        size === "md" && "h-10 px-4 text-[13.5px]",
+        size === "icon" && "size-7 p-0",
         className,
       )}
     >
