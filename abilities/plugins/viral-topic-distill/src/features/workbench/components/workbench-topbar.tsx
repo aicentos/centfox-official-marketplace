@@ -339,7 +339,7 @@ export function WorkbenchTopbar({
               <PluginPortal>
                 <div
                   data-vt-popover
-                  className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/60 p-4"
+                  className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 p-4"
                   onClick={() => setOpen(null)}
                 >
                   <div
@@ -388,7 +388,7 @@ export function WorkbenchTopbar({
                             ariaLabel="文本模型"
                             variant="field"
                             className="vt-model-control w-full"
-                            menuClassName="z-[2147000001]"
+                            menuClassName="z-[200]"
                           />
                         </div>
                         <div className="vt-model-row">

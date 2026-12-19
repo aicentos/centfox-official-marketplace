@@ -26,16 +26,24 @@
   --vt-surface: var(--card);
   /* 只从宿主 token 混色：明暗与主题切换由宿主变量自己完成，不使用 light-dark() 自造色板。
      层级靠底色明度差而不是阴影：canvas(background) → surface(card) → raised(卡片) → inset/well(内嵌槽)。 */
-  --vt-raised: color-mix(in oklab, var(--card) 90%, var(--foreground) 10%);
-  --vt-inset: color-mix(in oklab, var(--card) 84%, var(--background));
-  --vt-well: color-mix(in oklab, var(--card) 88%, var(--background));
+  /* 明暗分别取台阶：暗色抬亮卡片、压暗内嵌槽；浅色卡片保持白面、内嵌槽略收灰。 */
+  --vt-raised: light-dark(var(--popover), color-mix(in oklab, var(--card) 80%, var(--foreground) 20%));
+  --vt-inset: light-dark(
+    color-mix(in oklab, var(--card) 92%, var(--foreground) 8%),
+    color-mix(in oklab, #000000 30%, var(--background))
+  );
+  --vt-well: light-dark(
+    color-mix(in oklab, var(--card) 86%, var(--foreground) 14%),
+    color-mix(in oklab, #000000 16%, var(--card))
+  );
+  --vt-shadow-color: light-dark(rgba(15, 23, 42, 0.12), rgba(0, 0, 0, 0.55));
   --vt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
   --vt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
 
   --vt-ink: var(--foreground);
   --vt-ink-soft: color-mix(in oklab, var(--foreground) 78%, var(--card));
   --vt-ink-faint: var(--muted-foreground);
-  --vt-line-soft: color-mix(in oklab, var(--border) 82%, transparent);
+  --vt-line-soft: color-mix(in oklab, var(--border) 90%, transparent);
   --vt-line: var(--border);
   --vt-line-strong: color-mix(in oklab, var(--border) 70%, var(--foreground));
 
@@ -54,9 +62,9 @@
   --vt-radius-sheet: 10px;
 
   /* 卡片 / 纸面不再使用投影；只有真正悬浮的弹层保留一层柔和投影。 */
-  --vt-shadow-raise: none;
-  --vt-shadow-sheet: none;
-  --vt-shadow-pop: 0 14px 36px -18px color-mix(in oklab, var(--foreground) 34%, transparent);
+  --vt-shadow-raise: 0 1px 2px var(--vt-shadow-color);
+  --vt-shadow-sheet: 0 6px 18px -18px var(--vt-shadow-color);
+  --vt-shadow-pop: 0 16px 38px -16px var(--vt-shadow-color);
 
   font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
   font-size: 14px;
@@ -192,7 +200,7 @@
 
 .vt-root .vt-rail-card {
   background: var(--vt-raised) !important;
-  border: 0 !important;
+  border: 1px solid var(--vt-line) !important;
   border-radius: var(--vt-radius-panel) !important;
   box-shadow: var(--vt-shadow-raise) !important;
   overflow: hidden;
@@ -203,7 +211,7 @@
 }
 .vt-root .vt-sheet {
   background: var(--vt-surface);
-  border: 0;
+  border: 1px solid var(--vt-line);
   border-radius: var(--vt-radius-sheet);
   box-shadow: var(--vt-shadow-sheet);
   overflow: auto;
@@ -270,8 +278,8 @@
 }
 .vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea):not(label) {
   background: var(--vt-raised) !important;
-  border-color: transparent !important;
-  box-shadow: none !important;
+  border-color: var(--vt-line) !important;
+  box-shadow: var(--vt-shadow-raise) !important;
 }
 .vt-root article[class~="bg-card"] {
   transition: background-color 160ms ease;
@@ -281,16 +289,23 @@
 }
 .vt-root .vt-tabs {
   background: var(--vt-well) !important;
+  border: 1px solid var(--vt-line-soft) !important;
   box-shadow: none !important;
 }
 .vt-root .vt-tabs [role="tab"][aria-selected="true"] {
-  color: var(--vt-accent-strong);
-  box-shadow: none !important;
+  background: var(--vt-raised) !important;
+  color: var(--vt-ink) !important;
+  border: 1px solid var(--vt-line) !important;
+  box-shadow: 0 1px 2px var(--vt-shadow-color) !important;
+}
+.vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]):hover {
+  background: var(--vt-wash) !important;
+  color: var(--vt-ink) !important;
 }
 .vt-root .vt-kpi {
   background: var(--vt-raised) !important;
-  border: 0 !important;
-  box-shadow: none !important;
+  border: 1px solid var(--vt-line-soft) !important;
+  box-shadow: var(--vt-shadow-raise) !important;
 }
 .vt-root .vt-field-label {
   display: block;
@@ -335,7 +350,7 @@
 
 /* 表单：内嵌槽 + 透明边，hover 才显出细线，focus 强调色边 + 柔和光晕（见 design.md §3） */
 .vt-root .vt-field {
-  border: 1px solid transparent !important;
+  border: 1px solid var(--vt-line-soft) !important;
   border-radius: var(--vt-radius-control) !important;
   background: var(--vt-inset) !important;
   box-shadow: none !important;
@@ -581,6 +596,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
+  border: 1px solid var(--vt-line-soft);
   border-radius: var(--vt-radius-panel);
   background: var(--vt-inset);
 }
