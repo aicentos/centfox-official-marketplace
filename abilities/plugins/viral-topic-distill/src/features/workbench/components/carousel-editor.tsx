@@ -60,6 +60,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [scale, setScale] = useState(0.42);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [snapGuides, setSnapGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const past = useRef<CarouselDoc[]>([]);
   const future = useRef<CarouselDoc[]>([]);
   const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize" } | null>(null);
@@ -144,6 +145,47 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     setSelectedId(copy.id);
   }, [mutatePage, selected]);
 
+  const alignSelected = useCallback(
+    (mode: "left" | "center-x" | "right" | "top" | "center-y" | "bottom") => {
+      if (!selectedId) return;
+      const block = page.blocks.find((b) => b.id === selectedId);
+      if (!block) return;
+      const patch: Partial<CarouselBlock> =
+        mode === "left" ? { x: 0 } :
+        mode === "center-x" ? { x: Math.round((draft.width - block.width) / 2) } :
+        mode === "right" ? { x: draft.width - block.width } :
+        mode === "top" ? { y: 0 } :
+        mode === "center-y" ? { y: Math.round((draft.height - block.height) / 2) } :
+        { y: draft.height - block.height };
+      updateBlock(selectedId, patch);
+    },
+    [draft.height, draft.width, page.blocks, selectedId, updateBlock],
+  );
+
+  const distributeBlocks = useCallback(
+    (axis: "x" | "y") => {
+      const blocks = [...page.blocks];
+      if (blocks.length < 3) return;
+      const sorted = [...blocks].sort((a, b) => (axis === "x" ? a.x - b.x : a.y - b.y));
+      const pad = 40;
+      const total = sorted.reduce((sum, b) => sum + (axis === "x" ? b.width : b.height), 0);
+      const available = (axis === "x" ? draft.width : draft.height) - pad * 2;
+      const gap = (available - total) / (sorted.length - 1);
+      if (!Number.isFinite(gap) || gap < 0) return;
+      let cursor = pad;
+      const positions = new Map<string, number>();
+      for (const b of sorted) {
+        positions.set(b.id, Math.round(cursor));
+        cursor += (axis === "x" ? b.width : b.height) + gap;
+      }
+      mutatePage((p) => ({
+        ...p,
+        blocks: p.blocks.map((b) => (positions.has(b.id) ? { ...b, ...(axis === "x" ? { x: positions.get(b.id)! } : { y: positions.get(b.id)! }) } : b)),
+      }));
+    },
+    [draft.height, draft.width, mutatePage, page.blocks],
+  );
+
   const nudge = useCallback(
     (dx: number, dy: number) => {
       if (!selectedId) return;
@@ -216,7 +258,29 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     const dx = (event.clientX - d.startX) / scale;
     const dy = (event.clientY - d.startY) / scale;
     if (d.mode === "move") {
-      updateBlock(d.id, { x: Math.round(Math.max(0, Math.min(draft.width - 40, d.x + dx))), y: Math.round(Math.max(0, Math.min(draft.height - 40, d.y + dy))) }, false);
+      let nx = Math.round(Math.max(0, Math.min(draft.width - 40, d.x + dx)));
+      let ny = Math.round(Math.max(0, Math.min(draft.height - 40, d.y + dy)));
+      let guideX: number | null = null;
+      let guideY: number | null = null;
+      const snap = 8;
+      const targetsX = [0, Math.round((draft.width - block.width) / 2), draft.width - block.width];
+      const targetsY = [0, Math.round((draft.height - block.height) / 2), draft.height - block.height];
+      for (const target of targetsX) {
+        if (Math.abs(nx - target) <= snap) {
+          nx = target;
+          guideX = target === 0 ? 0 : target + block.width / 2;
+          break;
+        }
+      }
+      for (const target of targetsY) {
+        if (Math.abs(ny - target) <= snap) {
+          ny = target;
+          guideY = target === 0 ? 0 : target + block.height / 2;
+          break;
+        }
+      }
+      setSnapGuides({ x: guideX, y: guideY });
+      updateBlock(d.id, { x: nx, y: ny }, false);
     } else {
       updateBlock(d.id, { width: Math.round(Math.max(60, block.width + dx)), height: Math.round(Math.max(36, block.height + dy)) }, false);
     }
@@ -228,6 +292,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       future.current = [];
       drag.current = null;
     }
+    setSnapGuides({ x: null, y: null });
   };
 
   const addText = (kind: "heading" | "subheading" | "body") => {
@@ -418,6 +483,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <div className="relative min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={() => { setSelectedId(null); setEditingId(null); }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
           <div className="relative mx-auto shadow-xl" style={{ width: draft.width * scale, height: draft.height * scale }}>
             <div style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden" }} data-carousel-page>
+              {snapGuides.x !== null ? <span style={{ position: "absolute", left: snapGuides.x, top: 0, bottom: 0, width: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}
+              {snapGuides.y !== null ? <span style={{ position: "absolute", top: snapGuides.y, left: 0, right: 0, height: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}
               {page.blocks.map((block) => {
                 const isSelected = block.id === selectedId;
                 return (
@@ -548,6 +615,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         <TextInput type="number" value={selected.radius ?? 0} onChange={(e) => updateBlock(selected.id, { radius: Math.max(0, Number(e.target.value) || 0) })} />
                       </label>
                     </div>
+                                        <div className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">
+                      对齐到页面
+                      <div className="grid grid-cols-3 gap-1">
+                        <Button size="sm" variant="secondary" onClick={() => alignSelected("left")}>左</Button>
+                        <Button size="sm" variant="secondary" onClick={() => alignSelected("center-x")}>水平居中</Button>
+                        <Button size="sm" variant="secondary" onClick={() => alignSelected("right")}>右</Button>
+                        <Button size="sm" variant="secondary" onClick={() => alignSelected("top")}>上</Button>
+                        <Button size="sm" variant="secondary" onClick={() => alignSelected("center-y")}>垂直居中</Button>
+                        <Button size="sm" variant="secondary" onClick={() => alignSelected("bottom")}>下</Button>
+                      </div>
+                    </div>
                     <div className="flex gap-1.5">
                       <Button className="flex-1" icon="copy" onClick={() => {
                         const b = selected;
@@ -613,6 +691,14 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <TextArea value={selected.prompt ?? ""} onChange={(e) => updateBlock(selected.id, { prompt: e.target.value })} rows={3} />
                     </label>
                     <Button variant="primary" icon="spark" busy={busy === "image"} onClick={() => void generatePageImage()}>用宿主图片模型生成配图</Button>
+                    <div className="grid grid-cols-3 gap-1">
+                      <Button size="sm" variant="secondary" onClick={() => alignSelected("left")}>左</Button>
+                      <Button size="sm" variant="secondary" onClick={() => alignSelected("center-x")}>水平居中</Button>
+                      <Button size="sm" variant="secondary" onClick={() => alignSelected("right")}>右</Button>
+                      <Button size="sm" variant="secondary" onClick={() => alignSelected("top")}>上</Button>
+                      <Button size="sm" variant="secondary" onClick={() => alignSelected("center-y")}>垂直居中</Button>
+                      <Button size="sm" variant="secondary" onClick={() => alignSelected("bottom")}>下</Button>
+                    </div>
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>
                 ) : (
@@ -628,6 +714,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 <div className="grid grid-cols-2 gap-1.5">
                   <Button variant="secondary" onClick={() => addPage(pageIndex)}>+ 新页</Button>
                   <Button variant="secondary" onClick={() => duplicatePage(pageIndex)}>复制当前页</Button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Button variant="secondary" onClick={() => distributeBlocks("x")}>图层水平均分</Button>
+                  <Button variant="secondary" onClick={() => distributeBlocks("y")}>图层垂直均分</Button>
                 </div>
                 <Button
                   variant="primary"

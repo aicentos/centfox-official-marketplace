@@ -31,6 +31,8 @@ export interface AppDeps {
   insertPrompt(text: string): void;
   copyText(text: string): Promise<boolean>;
   locale(): string;
+  /** 可选：通过宿主浏览器渲染页面后读取文本（public 页被 JS/风控挡住时的回退）。 */
+  browserText?: (url: string, hosts: readonly string[]) => Promise<string>;
 }
 
 export async function fetchJson<T>(deps: AppDeps, url: string, headers?: Record<string, string>): Promise<T> {

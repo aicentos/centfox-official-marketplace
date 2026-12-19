@@ -350,6 +350,43 @@ export function parseXiaohongshuHtml(html: string, keyword: string): VideoItem[]
   return dedupeBy(out, (x) => x.url);
 }
 
+/** 从宿主浏览器快照/文本里按平台 URL 形态提取可见条目（渲染后页面的兜底）。 */
+export function parseBrowserText(content: string, platform: "tt" | "xhs" | "dy" | "yt" | "x", keyword: string): VideoItem[] {
+  const out: VideoItem[] = [];
+  const lines = String(content ?? "").split(/\r?\n/);
+  const patterns: Record<string, RegExp> = {
+    yt: /https?:\/\/(?:www\.)?youtube\.com\/watch\?v=([\w-]+)/i,
+    tt: /https?:\/\/(?:www\.)?tiktok\.com\/@([\w.-]+)\/video\/(\d+)/i,
+    xhs: /https?:\/\/(?:www\.)?xiaohongshu\.com\/explore\/([\w]+)/i,
+    dy: /https?:\/\/(?:www\.)?douyin\.com\/video\/(\d+)/i,
+    x: /https?:\/\/(?:www\.|x\.)?(?:x\.com|twitter\.com)\/([\w]+)\/status\/(\d+)/i,
+  };
+  const re = patterns[platform];
+  if (!re) return [];
+  for (const line of lines) {
+    const urlMatch = line.match(/https?:\/\/[^\s)"'>]+/);
+    if (!urlMatch) continue;
+    const url = urlMatch[0];
+    const m = re.exec(url);
+    if (!m) continue;
+    const title = line
+      .replace(url, "")
+      .replace(/^[-*•\s\d.]+/, "")
+      .replace(/\[(?:ref|link|text|title|button)[^\]]*\]/gi, "")
+      .replace(/["'`<>]/g, "")
+      .trim()
+      .slice(0, 120) || keyword;
+    out.push({
+      id: m[m.length - 1],
+      title,
+      ch: platform === "tt" || platform === "x" ? m[1] : undefined,
+      url,
+      q: keyword,
+    });
+  }
+  return dedupeBy(out, (x) => x.url);
+}
+
 export function parseYouTubeRss(xml: string): VideoItem[] {
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1] ?? "");
   return entries
@@ -389,6 +426,17 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     options.onLog?.(entry);
     options.onData?.({ ...data });
   };
+  const browserFallback = async (url: string, platform: "tt" | "xhs" | "dy" | "yt" | "x", keyword: string): Promise<VideoItem[]> => {
+    if (!deps.browserText) return [];
+    const hosts = ["www.youtube.com", "m.youtube.com", "www.tiktok.com", "www.xiaohongshu.com", "www.douyin.com", "x.com", "twitter.com"];
+    try {
+      const text = await deps.browserText(url, hosts);
+      return parseBrowserText(text, platform, keyword);
+    } catch {
+      return [];
+    }
+  };
+
   const track = async <T,>(label: string, source: string, work: () => Promise<T[]>): Promise<T[]> => {
     const started = Date.now();
     const run = () => work();
@@ -428,7 +476,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
         ...(await track(`YouTube 搜「${kw}」`, "yt", async () => {
           const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(kw)}&hl=zh-CN&gl=CN`;
           const res = await deps.fetchText(url, { headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" } });
-          let items = res.ok ? youtubeVideosFromHtml(res.body).map((x) => ({ ...x, q: kw })) : [];
+          let items: VideoItem[] = res.ok ? youtubeVideosFromHtml(res.body).map((x) => ({ ...x, q: kw })) : [];
           if (!items.length) {
             const mobile = await deps.fetchText(`https://m.youtube.com/results?search_query=${encodeURIComponent(kw)}&hl=zh-CN`, {
               headers: {
@@ -438,7 +486,8 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             });
             if (mobile.ok) items = youtubeVideosFromHtml(mobile.body).map((x) => ({ ...x, q: kw }));
           }
-          if (!items.length) throw new Error(res.ok ? "YouTube 搜索页没有解析到视频" : `YouTube HTTP ${res.status}`);
+          if (!items.length) items = await browserFallback(url, "yt", kw);
+          if (!items.length) throw new Error(res.ok ? "YouTube 搜索页没有解析到视频（可在设置授予 browser.read 用宿主浏览器兜底）" : `YouTube HTTP ${res.status}`);
           return items;
         })),
       );
@@ -456,6 +505,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             if (res.ok) items = parseTikTokHtml(res.body, kw).map((x) => ({ ...x, q: kw }));
             if (items.length) break;
           }
+          if (!items.length) items = await browserFallback(`https://www.tiktok.com/search?q=${encodeURIComponent(kw)}`, "tt", kw);
           if (!items.length) throw new Error("TikTok 搜索页没有返回视频（可能被风控，需登录）");
           return items;
         })),
@@ -563,7 +613,8 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             headers: { "Accept-Language": "zh-CN,zh;q=0.9" },
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const items = [...parseXiaohongshuHtml(res.body, kw), ...parseGenericCards(res.body, "xhs", kw)];
+          let items = [...parseXiaohongshuHtml(res.body, kw), ...parseGenericCards(res.body, "xhs", kw)];
+          if (!items.length) items = await browserFallback(`https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(kw)}`, "xhs", kw);
           if (!items.length) throw new Error("页面未返回笔记数据（需要登录或被风控）");
           return dedupeBy(items, (x) => x.url);
         })),
@@ -579,7 +630,8 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             headers: { "Accept-Language": "zh-CN,zh;q=0.9" },
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const items = [...parseDouyinHtml(res.body, kw), ...parseGenericCards(res.body, "dy", kw)];
+          let items = [...parseDouyinHtml(res.body, kw), ...parseGenericCards(res.body, "dy", kw)];
+          if (!items.length) items = await browserFallback(`https://www.douyin.com/search/${encodeURIComponent(kw)}`, "dy", kw);
           if (!items.length) throw new Error("页面未返回视频数据（需要登录或被风控）");
           return dedupeBy(items, (x) => x.url);
         })),

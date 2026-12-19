@@ -377,6 +377,36 @@ export function buildStoryboardMarkdown(plan: RemakePlan, title: string): string
   return lines.join("\n");
 }
 
+export function buildVoiceScript(plan: RemakePlan, title: string): string {
+  const lines = [`# 配音 / 口播稿 — ${title}`, ""];
+  let at = 0;
+  for (const shot of plan.shots ?? []) {
+    const dur = Math.max(1, shot.seconds ?? 3);
+    const text = (shot.dialogue || shot.subtitle || "").trim();
+    const mm = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+    lines.push(`## 镜 ${String(shot.no).padStart(2, "0")} · ${mm(at)}–${mm(at + dur)}（${dur}s）`, text || "（无台词，可用环境声/音乐）", "");
+    at += dur;
+  }
+  return lines.join("\n");
+}
+
+export function buildCapCutMeta(title: string, durationUs: number): string {
+  return JSON.stringify({
+    draft_id: `viral-topic-${Date.now()}`,
+    draft_name: title,
+    draft_fold_path: "",
+    draft_root_path: "",
+    draft_timeline_duration: durationUs,
+    draft_create_time: Math.floor(Date.now() / 1000),
+    draft_update_time: Math.floor(Date.now() / 1000),
+    draft_removable: false,
+    draft_timeline_materials_size: 0,
+    tm_draft_create: Date.now() * 1000,
+    tm_draft_modified: Date.now() * 1000,
+    tm_duration: durationUs,
+  }, null, 2);
+}
+
 export function buildDeliveryChecklist(
   plan: RemakePlan,
   assets: Array<{ kind: "image" | "video"; url: string; prompt: string; shot?: number }>,

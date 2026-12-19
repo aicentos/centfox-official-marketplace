@@ -92,5 +92,28 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       }
     },
     locale: () => ctx.i18n.locale,
+    ...(ctx.permissions.has("browser.read")
+      ? {
+          browserText: async (url: string, hosts: readonly string[]) => {
+            const allowedHosts = hosts.filter((host) => {
+              try {
+                return host.trim().length > 0;
+              } catch {
+                return false;
+              }
+            });
+            const session = await ctx.browser.sessions.create({ allowedHosts, headed: false });
+            try {
+              await ctx.browser.navigate(session.id, url);
+              await new Promise((resolve) => setTimeout(resolve, 1800));
+              const snapshot = await ctx.browser.snapshot(session.id).catch(() => null);
+              const text = await ctx.browser.readText(session.id, { maxChars: 20_000 }).catch(() => null);
+              return `${snapshot?.content ?? ""}\n${text?.text ?? ""}`.trim();
+            } finally {
+              await ctx.browser.sessions.close(session.id).catch(() => undefined);
+            }
+          },
+        }
+      : {}),
   };
 }

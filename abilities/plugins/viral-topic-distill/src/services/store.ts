@@ -996,6 +996,24 @@ export class WorkbenchStore {
     if (doc) this.set({ carousel: doc });
   }
 
+  async duplicateCarousel(id: string): Promise<void> {
+    const source = this.state.carouselLibrary.find((item) => item.id === id);
+    if (!source) return;
+    const copy: CarouselDoc = {
+      ...JSON.parse(JSON.stringify(source)) as CarouselDoc,
+      id: nowId("doc"),
+      title: `${source.title} 副本`,
+      updatedAt: Date.now(),
+    };
+    const library = [copy, ...this.state.carouselLibrary].slice(0, 30);
+    this.set({ carouselLibrary: library, carousel: copy, lastCarousel: copy });
+    await Promise.all([
+      this.deps.storage.write("carousels.json", JSON.stringify(library)).catch(() => {}),
+      this.deps.storage.write("last-carousel.json", JSON.stringify(copy)).catch(() => {}),
+    ]);
+    this.notify(`已复制项目：${copy.title}`);
+  }
+
   async deleteCarouselFromLibrary(id: string): Promise<void> {
     const library = this.state.carouselLibrary.filter((item) => item.id !== id);
     const last = this.state.lastCarousel?.id === id ? null : this.state.lastCarousel;

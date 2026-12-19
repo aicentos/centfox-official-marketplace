@@ -5,7 +5,7 @@ import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/r
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
-import { buildCapCutDraft, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
+import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
 import { useState } from "react";
 
@@ -93,7 +93,17 @@ export function RemakePane({
       setRendering(error instanceof Error ? error.message : String(error));
     }
   };
-  const exportFiles = async (kind: "srt" | "md" | "json" | "zip" | "capcut") => {
+  const speakScript = () => {
+    if (!plan || typeof speechSynthesis === "undefined") return;
+    speechSynthesis.cancel();
+    const text = (plan.shots ?? []).map((s) => s.dialogue || s.subtitle || "").filter(Boolean).join("。");
+    if (!text) return;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = r.language === "英文" ? "en-US" : "zh-CN";
+    utterance.rate = 1.05;
+    speechSynthesis.speak(utterance);
+  };
+  const exportFiles = async (kind: "srt" | "md" | "json" | "zip" | "capcut" | "voice") => {
     if (!plan) return;
     const title = (plan.title || r.post?.title || "复刻项目").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
     if (kind === "srt") {
@@ -104,9 +114,14 @@ export function RemakePane({
       downloadBlob(`${title}-分镜脚本.md`, new Blob([buildStoryboardMarkdown(plan, title)], { type: "text/markdown;charset=utf-8" }));
       return;
     }
+    if (kind === "voice") {
+      downloadBlob(`${title}-配音稿.md`, new Blob([buildVoiceScript(plan, title)], { type: "text/markdown;charset=utf-8" }));
+      return;
+    }
     const assets = r.assets.map((a) => ({ kind: a.kind, url: a.url, prompt: a.prompt, shot: a.shot }));
     const tl = timelineJson(plan, title, assets);
     const capcut = buildCapCutDraft(plan, title, assets, { voiceover: r.voiceover, music: r.music, musicVolume: r.musicVolume });
+    const durationUs = (plan.shots ?? []).reduce((sum, shot) => sum + Math.max(1, shot.seconds ?? 3) * 1_000_000, 0);
     if (kind === "json") {
       downloadBlob(`${title}-timeline.json`, new Blob([tl], { type: "application/json" }));
       return;
@@ -120,6 +135,10 @@ export function RemakePane({
       { name: "subtitles.srt", data: buildSrt(plan.shots ?? []) },
       { name: "timeline.json", data: tl },
       { name: "capcut-draft.json", data: capcut },
+      { name: "capcut/draft_content.json", data: capcut },
+      { name: "capcut/draft_meta_info.json", data: buildCapCutMeta(title, durationUs) },
+      { name: "capcut/README.md", data: `# 剪映草稿导入说明\n\n1. 解压素材包，把 assets/ 中的素材放到 draft 工具可访问的位置。\n2. 把 capcut/ 目录改名为剪映草稿目录名，导入 draft_content.json 与 draft_meta_info.json。\n3. 若剪映版本不接受 draft_content.json，可直接用 timeline.json + subtitles.srt 在剪映中重新拖入素材。` },
+      { name: "voiceover-script.md", data: buildVoiceScript(plan, title) },
       { name: "delivery-checklist.md", data: buildDeliveryChecklist(plan, assets, { continuity: r.continuity, hasVoiceover: Boolean(r.voiceover), hasMusic: Boolean(r.music), targetPlatform: r.targetPlatform }) },
       { name: "project.json", data: JSON.stringify({ title, post: r.post, plan, assets: r.assets, audio: { voiceover: r.voiceover?.name, music: r.music?.name, musicVolume: r.musicVolume } }, null, 2) },
     ];
@@ -407,7 +426,9 @@ export function RemakePane({
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">
               <span className="text-[11.5px] font-bold text-muted-foreground">交付导出</span>
               <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>字幕 SRT</Button>
+              <Button size="sm" icon="download" onClick={() => void exportFiles("voice")}>配音稿 MD</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("md")}>分镜脚本 MD</Button>
+              <Button size="sm" icon="play" onClick={() => speakScript()}>本地试听台词</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("json")}>时间线 JSON</Button>
               <Button size="sm" variant="primary" icon="download" onClick={() => void exportFiles("zip")}>素材包 ZIP</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("capcut")}>剪映草稿 JSON</Button>

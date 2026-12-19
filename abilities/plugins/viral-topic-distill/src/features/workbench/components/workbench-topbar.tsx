@@ -114,6 +114,7 @@ export function WorkbenchTopbar({
                           <div className="truncate text-[11px] text-muted-foreground">{new Date(doc.updatedAt).toLocaleString()} · {doc.pages.length} 页 · {doc.ratio}</div>
                         </div>
                         <Button size="sm" variant="secondary" onClick={() => { store.openCarouselById(doc.id); setOpen(null); }}>打开</Button>
+                        <Button size="sm" variant="ghost" onClick={() => void store.duplicateCarousel(doc.id)}>复制</Button>
                         <Button size="sm" variant="ghost" icon="close" aria-label="删除这份图文" onClick={() => void store.deleteCarouselFromLibrary(doc.id)} />
                       </div>
                     ))
