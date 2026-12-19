@@ -16,43 +16,45 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
 
   return (
     <div className="vt-rail-card flex h-full min-h-0 flex-col">
-      <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+      <div className="grid min-w-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-4 py-4">
         <section className="min-w-0 space-y-2.5">
-          <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>搜什么</span>
             <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
           </div>
           <Field label="我的定位（出选题时参考）">
             <TextInput value={state.settings.me} onChange={(e) => void store.updateSettings({ me: e.target.value })} placeholder="例：我做 AI 视频教程，发 X 和小红书" />
           </Field>
-          <Field label={<span className="inline-flex items-center gap-1.5">赛道关键词 · <PlatformIcon source="yt" size={14} /> YouTube 和 <PlatformIcon source="tt" size={14} /> TikTok 都搜</span>}>
+          <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">赛道关键词 · <PlatformIcon source="yt" size={14} /> YouTube 和 <PlatformIcon source="tt" size={14} /> TikTok 都搜</span>}>
             <TextInput value={form.keywords} onChange={(e) => void store.updateForm({ keywords: e.target.value })} placeholder="AI video, AI tools" />
           </Field>
-          <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))]">
-            <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="yt" size={14} /> YouTube 对标频道</span>}>
+          <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))]">
+            <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5"><PlatformIcon source="yt" size={14} /> YouTube 对标频道</span>}>
               <TextInput value={form.channel} onChange={(e) => void store.updateForm({ channel: e.target.value })} placeholder="@TheoreticallyMedia" />
             </Field>
-            <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="rd" size={14} /> Reddit 社区</span>}>
+            <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5"><PlatformIcon source="rd" size={14} /> Reddit 社区</span>}>
               <TextInput value={form.reddit} onChange={(e) => void store.updateForm({ reddit: e.target.value })} placeholder="aivideo" />
             </Field>
           </div>
-          <div className="grid min-w-0 items-end gap-2 [grid-template-columns:minmax(112px,1fr)_auto]">
-            <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="tt" size={14} /> TikTok 时间</span>}>
-              <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
-                <option value="this-week">近一周</option>
-                <option value="this-month">近一个月</option>
-                <option value="">不限</option>
-              </SelectInput>
-            </Field>
-            <div className="flex h-8 items-center gap-2 rounded-lg bg-muted/30 px-2 text-[12px] whitespace-nowrap">
+          <div className="flex min-w-0 flex-wrap items-end gap-2">
+            <div className="min-w-[132px] flex-1">
+              <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5"><PlatformIcon source="tt" size={14} /> TikTok 时间</span>}>
+                <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
+                  <option value="this-week">近一周</option>
+                  <option value="this-month">近一个月</option>
+                  <option value="">不限</option>
+                </SelectInput>
+              </Field>
+            </div>
+            <div className="flex h-8 shrink-0 items-center gap-2 rounded-lg bg-muted/30 px-2 text-[12px] whitespace-nowrap">
               <Switch checked={form.deep} onChange={(next) => void store.updateForm({ deep: next })} label="读开头字幕和热评" />
-              <span className="truncate">读开头字幕和热评</span>
+              <span>读开头字幕和热评</span>
             </div>
           </div>
         </section>
 
         <section className="min-w-0 space-y-2.5 pt-1">
-          <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>更多平台对标</span>
             <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 + B 站 / 视频号索引</span>
           </div>
@@ -68,9 +70,9 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="wx" size={14} /> 微信视频号关键词</span>}>
             <TextInput value={form.wechatKeywords} onChange={(e) => void store.updateForm({ wechatKeywords: e.target.value })} placeholder="AI视频教程（Bing 公开索引，也可直接粘贴视频号链接解析）" />
           </Field>
-          <div className="flex items-center gap-1.5 rounded-lg bg-muted/30 px-2 py-1.5 text-[11px] text-muted-foreground">
+          <div className="flex min-w-0 items-start gap-1.5 rounded-lg bg-muted/30 px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
             <PlatformIcon source="bili" size={16} />
-            <span>B 站搜索自动跟随「赛道关键词」，作为公开网页兜底数据源</span>
+            <span className="min-w-0 break-words">B 站搜索自动跟随「赛道关键词」，作为公开网页兜底数据源</span>
           </div>
         </section>
       </div>
@@ -106,7 +108,6 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           </label>
           <Button size="sm" variant="secondary" icon="spark" onClick={() => store.loadDemo()}>看示例数据</Button>
         </div>
-        <p className="m-0 mt-2 text-center text-[11px] text-muted-foreground">数据来自可公开访问的网页；公开页被风控时可导入素材 JSON 或先用示例体验；AI 生成使用宿主已配置的国内 / 国外模型</p>
       </div>
     </div>
   );

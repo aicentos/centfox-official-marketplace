@@ -4,6 +4,7 @@ import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
 import { SelectInput } from "../../../shared/components/field";
 import { LogoMark } from "../../../shared/components/icons";
+import { SolarIcon } from "../../../shared/components/solar-icons";
 
 export function WorkbenchTopbar({
   store,
@@ -17,6 +18,7 @@ export function WorkbenchTopbar({
   containerWidth?: number;
 }): ReactElement {
   const [open, setOpen] = useState<null | "history" | "model">(null);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [historyTab, setHistoryTab] = useState<"S" | "R" | "C">("S");
   const box = useRef<HTMLDivElement | null>(null);
 
@@ -33,6 +35,15 @@ export function WorkbenchTopbar({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!tutorialOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setTutorialOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tutorialOpen]);
 
   const imageModelValue = `${state.settings.imageProvider}::${state.settings.imageModel}`;
   const videoModelValue = `${state.settings.videoProvider}::${state.settings.videoModel}`;
@@ -56,6 +67,7 @@ export function WorkbenchTopbar({
   };
 
   return (
+    <>
     <header className="vt-masthead min-w-0 shrink-0 flex-nowrap overflow-visible" ref={box}>
       <div className="vt-masthead-brand">
         <LogoMark className="size-8 shrink-0" />
@@ -65,19 +77,22 @@ export function WorkbenchTopbar({
         </div>
       </div>
       <div className="vt-masthead-actions">
-        <Button size="sm" variant="ghost" icon="home" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
+        <Button size="sm" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
+          <SolarIcon name="home" className="size-4 shrink-0" style={{ color: "#4f7cff" }} />
           {containerWidth >= 620 ? <span>首页</span> : null}
         </Button>
         <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} icon={state.favoritesOpen ? "starOn" : "star"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
           {containerWidth >= 620 ? <span>收藏 {state.favorites.length || ""}</span> : null}
         </Button>
         {state.carouselLibrary.length ? (
-          <Button size="sm" variant="secondary" icon="image" title="我的图文项目" onClick={() => { setHistoryTab("C"); setOpen(open === "history" && historyTab === "C" ? null : "history"); }}>
+          <Button size="sm" variant="ghost" title="我的图文项目" onClick={() => { setHistoryTab("C"); setOpen(open === "history" && historyTab === "C" ? null : "history"); }}>
+            <SolarIcon name="gallery" className="size-4 shrink-0" style={{ color: "#a855f7" }} />
             {containerWidth >= 620 ? <span>图文</span> : null}
           </Button>
         ) : null}
         <div className="relative">
-          <Button size="sm" variant="secondary" icon="history" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
+          <Button size="sm" variant="ghost" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
+            <SolarIcon name="history" className="size-4 shrink-0" style={{ color: "#14b8a6" }} />
             {containerWidth >= 620 ? <span>历史记录</span> : null}
             <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
           </Button>
@@ -241,10 +256,52 @@ export function WorkbenchTopbar({
             </div>
           ) : null}
         </div>
-        <Button size="sm" variant={state.activeTab === "L" ? "primary" : "secondary"} icon="spark" title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
+        <Button size="sm" variant="ghost" title="使用教程与说明" onClick={() => setTutorialOpen(true)}>
+          <SolarIcon name="help" className="size-4 shrink-0" style={{ color: "#22c55e" }} />
+          {containerWidth >= 620 ? <span>使用教程</span> : null}
+        </Button>
+        <Button size="sm" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
+          <SolarIcon name="layers" className="size-4 shrink-0" style={{ color: state.activeTab === "L" ? "#ffffff" : "#ff2b83" }} />
           {containerWidth >= 520 ? <span>模板库</span> : null}
         </Button>
       </div>
     </header>
+    {tutorialOpen ? (
+      <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
+        <div className="flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
+            <SolarIcon name="help" className="size-5" style={{ color: "#22c55e" }} />
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-extrabold">使用教程与说明</div>
+              <div className="text-[11.5px] text-muted-foreground">三步跑通：搜集素材 → 出选题 → 做封面 / 图文 / 复刻同款</div>
+            </div>
+            <Button size="icon" variant="ghost" icon="close" aria-label="关闭使用教程" onClick={() => setTutorialOpen(false)} />
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 text-[12.5px] leading-relaxed">
+            <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <b className="block text-[13px]">1. 搜集对标素材</b>
+              <p className="m-0 mt-1 text-muted-foreground">左侧填写我的定位、赛道关键词、YouTube 对标频道、Reddit 社区；更多平台可填 X 账号、小红书 / 抖音 / 微信视频号关键词。点「开始搜集」抓取公开网页数据；没有网络数据时点「看示例数据」或「导入素材 JSON」也能完整体验。</p>
+            </div>
+            <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <b className="block text-[13px]">2. 生成选题与封面</b>
+              <p className="m-0 mt-1 text-muted-foreground">点「出选题」，宿主文本模型会按真实数据给出 10 个带依据的选题。可收藏选题、复制 Markdown、下载数据；点「出封面」使用右上角「模型」里选中的宿主图片模型生成封面，支持批量排队、随时取消、失败重试，点击缩略图可全屏预览和下载。</p>
+            </div>
+            <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <b className="block text-[13px]">3. 生成可编辑图文</b>
+              <p className="m-0 mt-1 text-muted-foreground">选题右侧「做图文」可生成多页可编辑画布：支持拖拽、缩放、裁剪、滤镜、模板、撤销重做、批量生成配图与导出 PNG/JPG/HTML/PDF/ZIP/SVG。点击画布元素可让宿主 AI 局部修改；点击空白处或按 ⌘/Ctrl+A 选中整页，再让 AI 重排或插入真实图片。</p>
+            </div>
+            <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <b className="block text-[13px]">4. 复刻同款</b>
+              <p className="m-0 mt-1 text-muted-foreground">粘贴抖音、小红书、视频号、X、TikTok、YouTube、B 站等链接到页面顶部搜索框或「复刻」页，解析原帖后生成拆解、保留/换掉、分镜与可编辑指令；也可以不填链接，直接填写内容描述让宿主模型出方案。支持逐镜生图/生视频、字幕样式、配音配乐与导出剪映草稿/SRT/分镜脚本。</p>
+            </div>
+            <div className="rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <b className="block text-[13px]">模型与数据说明</b>
+              <p className="m-0 mt-1 text-muted-foreground">所有文本、图片、视频生成都复用 Astravia 已配置的国内/国外模型，不需要在插件里填写任何 Key。素材来自可公开访问的网页，部分平台可能被风控或需要登录；抓取失败会在调用记录中写明原因，不会编造数据。微信视频号通过公开索引与链接解析获取。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    ) : null}
+    </>
   );
 }

@@ -20,21 +20,24 @@
 
 .vt-root {
   --vt-canvas: light-dark(
-    color-mix(in oklab, var(--card, #fafafa) 94%, var(--foreground, #000)),
-    var(--background, #14161e)
+    color-mix(in oklab, var(--card, #fafafa) 92%, var(--foreground, #000)),
+    color-mix(in oklab, var(--background, #14161e) 86%, #000000)
   );
-  --vt-surface: var(--card, #fafafa);
+  --vt-surface: light-dark(
+    var(--background, #ffffff),
+    color-mix(in oklab, var(--card, #1a1c24) 95%, var(--background, #14161e))
+  );
   --vt-raised: light-dark(
     var(--background, #ffffff),
-    color-mix(in oklab, var(--card, #1a1c24) 88%, var(--foreground, #dce0ea))
+    color-mix(in oklab, var(--card, #1a1c24) 82%, var(--foreground, #dce0ea))
   );
   --vt-inset: light-dark(
     color-mix(in oklab, var(--card, #fafafa) 93%, var(--foreground, #000)),
-    color-mix(in oklab, var(--card, #1a1c24) 84%, var(--background, #14161e))
+    color-mix(in oklab, var(--background, #14161e) 78%, var(--card, #1a1c24))
   );
   --vt-well: light-dark(
     color-mix(in oklab, var(--card, #fafafa) 96%, var(--foreground, #000)),
-    color-mix(in oklab, var(--card, #1a1c24) 96%, var(--background, #14161e))
+    color-mix(in oklab, var(--background, #14161e) 88%, var(--foreground, #dce0ea))
   );
   --vt-wash: color-mix(in oklab, var(--foreground, #000) 5%, transparent);
   --vt-wash-strong: color-mix(in oklab, var(--foreground, #000) 9%, transparent);
@@ -52,6 +55,10 @@
   --vt-accent: light-dark(#2544f5, #8fa2ff);
   --vt-accent-strong: light-dark(#1638ff, #3f5dff);
   --vt-accent-soft: color-mix(in oklab, var(--vt-accent) 14%, var(--card, #fafafa));
+  /* 取自 Popost 官方 Logo 的辅助色：珊瑚橙 → 品红 → 紫，搭配蓝色主调使用 */
+  --vt-accent-warm: light-dark(#f25a3c, #ff8766);
+  --vt-accent-pink: light-dark(#e02a7a, #ff62a4);
+  --vt-accent-violet: light-dark(#8b3df5, #b388ff);
   --vt-accent-ink: light-dark(
     color-mix(in oklab, var(--vt-accent) 86%, var(--foreground, #000)),
     color-mix(in oklab, var(--vt-accent) 72%, var(--foreground, #dce0ea))
@@ -62,9 +69,9 @@
   --vt-radius-panel: 12px;
   --vt-radius-sheet: 14px;
 
-  --vt-shadow-raise: 0 1px 2px light-dark(rgb(0 0 0 / 0.06), rgb(0 0 0 / 0.4));
-  --vt-shadow-pop: 0 10px 28px -12px light-dark(rgb(0 0 0 / 0.18), rgb(0 0 0 / 0.5));
-  --vt-shadow-sheet: 0 24px 60px -28px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.6));
+  --vt-shadow-raise: inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent), 0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.45)), 0 8px 18px -16px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.55));
+  --vt-shadow-pop: 0 14px 34px -14px light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.65));
+  --vt-shadow-sheet: inset 0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent), 0 18px 46px -30px light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.72));
 
   font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   font-size: 14px;
@@ -84,7 +91,8 @@
   min-width: 0;
 }
 .vt-root label {
-  word-break: keep-all;
+  word-break: normal;
+  overflow-wrap: anywhere;
 }
 .vt-root label select,
 .vt-root label input,
@@ -189,9 +197,12 @@
   box-shadow: none !important;
 }
 .vt-root .vt-sheet {
-  background: var(--vt-surface);
+  background:
+    radial-gradient(900px 260px at 88% -12%, color-mix(in oklab, var(--vt-accent-pink) 7%, transparent), transparent 72%),
+    radial-gradient(760px 240px at 8% -10%, color-mix(in oklab, var(--vt-accent-violet) 6%, transparent), transparent 70%),
+    var(--vt-surface);
   border-radius: var(--vt-radius-sheet);
-  box-shadow: var(--vt-shadow-raise);
+  box-shadow: var(--vt-shadow-sheet);
   overflow: auto;
 }
 
@@ -261,6 +272,51 @@
   box-shadow: var(--vt-shadow-pop);
   transform: translateY(-1px);
 }
+.vt-root .vt-tabs {
+  background: var(--vt-well) !important;
+  box-shadow: inset 0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent) !important;
+}
+.vt-root .vt-tabs [role="tab"][aria-selected="true"] {
+  color: var(--vt-accent-strong);
+  box-shadow: var(--vt-shadow-raise) !important;
+}
+.vt-root .vt-kpi {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent) 7%, var(--vt-raised)), var(--vt-raised)) !important;
+}
+.vt-root .vt-kpi:nth-child(3n + 2) {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent-warm) 8%, var(--vt-raised)), var(--vt-raised)) !important;
+}
+.vt-root .vt-kpi:nth-child(3n) {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent-violet) 8%, var(--vt-raised)), var(--vt-raised)) !important;
+}
+.vt-root .vt-field-label {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--vt-ink-soft);
+}
+.vt-root .vt-field::placeholder {
+  color: color-mix(in oklab, var(--vt-ink) 30%, transparent);
+  opacity: 1;
+}
+.vt-root .vt-platform-stat {
+  background: var(--vt-inset);
+  border-radius: var(--vt-radius-panel);
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent);
+  transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.vt-root .vt-platform-stat:hover {
+  background: var(--vt-raised);
+  box-shadow: var(--vt-shadow-raise);
+  transform: translateY(-1px);
+}
+.vt-root .vt-platform-stat[data-active="true"] {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent) 14%, var(--vt-raised)), var(--vt-raised));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vt-accent) 40%, transparent), var(--vt-shadow-raise);
+}
+.vt-root .vt-platform-stat[data-active="true"] .vt-platform-stat-value {
+  color: var(--vt-accent-strong);
+}
 .vt-root [class~="border-border"],
 .vt-root [class*="border-border/"] {
   border-color: var(--vt-line-soft);
@@ -271,8 +327,7 @@
 .vt-root [class~="divide-x"] > :not([hidden]) ~ :not([hidden]) {
   border-left-color: var(--vt-line-soft);
 }
-.vt-root details[class~="bg-card"],
-.vt-root [class~="bg-card"][class~="bg-muted/30"] {
+.vt-root details[class~="bg-card"] {
   background: var(--vt-inset) !important;
   box-shadow: none;
 }
@@ -310,12 +365,12 @@
 /* 按钮：扁平纸面按钮，主按钮使用宿主强调色；不做渐变与毛玻璃 */
 .vt-root button[data-variant="primary"]:not(.vt-pill) {
   border-color: transparent;
-  background: var(--vt-accent-strong);
+  background: linear-gradient(135deg, #2f50ff 0%, #6a46f5 56%, var(--vt-accent-pink) 100%);
   color: #ffffff;
-  box-shadow: var(--vt-shadow-raise);
+  box-shadow: 0 4px 14px -8px color-mix(in oklab, var(--vt-accent-violet) 60%, transparent);
 }
 .vt-root button[data-variant="primary"]:not(.vt-pill):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--vt-accent-strong) 88%, #000000);
+  filter: brightness(1.07);
 }
 .vt-root button[data-variant="secondary"]:not(.vt-pill) {
   border-color: var(--vt-line-soft);
@@ -337,7 +392,7 @@
   background: color-mix(in oklab, var(--vt-accent) 20%, transparent);
 }
 .vt-root .vt-pill[data-variant="soft"] {
-  background: var(--vt-accent-strong) !important;
+  background: linear-gradient(135deg, #2f50ff 0%, #6a46f5 56%, var(--vt-accent-pink) 100%) !important;
   color: #ffffff !important;
   border-color: transparent !important;
 }
@@ -375,9 +430,9 @@
   box-shadow: var(--vt-shadow-raise);
 }
 .vt-flow-bar {
-  background: var(--vt-accent);
+  background: linear-gradient(90deg, var(--vt-accent-strong), var(--vt-accent-violet), var(--vt-accent-pink));
 }
 .vt-flow-dot {
-  background: var(--vt-accent);
+  background: var(--vt-accent-pink);
   animation: vt-pulse-dot 1.1s ease-in-out infinite;
 }

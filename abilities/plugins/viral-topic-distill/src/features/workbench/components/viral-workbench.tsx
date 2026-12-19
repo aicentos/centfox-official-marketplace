@@ -40,6 +40,59 @@ export function ViralWorkbench({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const [configOpen, setConfigOpen] = useState(!compact);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("vt-sidebar-width"));
+      return Number.isFinite(saved) && saved >= 232 && saved <= 440 ? saved : 272;
+    } catch {
+      return 272;
+    }
+  });
+  const sidebarWidthRef = useRef(sidebarWidth);
+  sidebarWidthRef.current = sidebarWidth;
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("vt-sidebar-width", String(sidebarWidth));
+    } catch {
+      /* ignore */
+    }
+  }, [sidebarWidth]);
+
+  // 宿主旧版本未提供 setWorkspaceViewHeader 时，用仅在本视图挂载期间生效的页头隐藏兜底，去掉 “Astravia” 那一行。
+  useEffect(() => {
+    if (compact) return;
+    const style = document.createElement("style");
+    style.dataset.vtHostHeader = "true";
+    style.textContent = 'html.vt-hide-host-pageheader [data-theme-surface-root="app.pageHeader"]{display:none!important}';
+    document.head.appendChild(style);
+    document.documentElement.classList.add("vt-hide-host-pageheader");
+    return () => {
+      document.documentElement.classList.remove("vt-hide-host-pageheader");
+      style.remove();
+    };
+  }, [compact]);
+
+  const startSidebarResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!wide) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = sidebarWidthRef.current;
+    const maxWidth = Math.max(280, Math.min(440, (containerWidth || 1100) - 420));
+    const onMove = (moveEvent: PointerEvent) => {
+      setSidebarWidth(Math.max(232, Math.min(maxWidth, Math.round(startWidth + moveEvent.clientX - startX))));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      document.body.style.userSelect = "";
+      document.body.style.cursor = "";
+    };
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   useEffect(() => {
     store.setTemplateCatalog(ALL_TEMPLATES);
@@ -136,11 +189,23 @@ export function ViralWorkbench({
         className="vt-workbench-body min-w-0"
         style={
           wide
-            ? { display: "grid", gridTemplateColumns: "252px minmax(0, 1fr)", flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
-            : { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 12, paddingLeft: 8 }
+            ? { display: "grid", gridTemplateColumns: `${sidebarWidth}px 10px minmax(0, 1fr)`, columnGap: 0, rowGap: 0, flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
+            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 12, paddingLeft: 8 }
         }
       >
         {wide ? sidebar : null}
+        {wide ? (
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="拖动调整侧栏宽度"
+            title="拖动调整侧栏宽度"
+            onPointerDown={startSidebarResize}
+            className="group relative flex cursor-col-resize touch-none items-stretch justify-center self-stretch select-none"
+          >
+            <span className="my-2 block w-[3px] rounded-full bg-transparent transition-colors group-hover:bg-[var(--vt-line-strong)] group-active:bg-[var(--vt-accent)]" />
+          </div>
+        ) : null}
         <div
           ref={scrollRef}
           className="vt-sheet min-w-0"
@@ -168,7 +233,7 @@ export function ViralWorkbench({
                 </div>
 
                 {total > 0 || state.topics.length > 0 ? (
-                  <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]">
+                  <div className="grid min-w-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]">
                     {(() => {
                       const platformKeys = (["yt", "tt", "ch", "rd", "x", "xhs", "dy", "bili", "wx"] as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
                       const topKey = platformKeys.sort((a, b) => (state.data[b] as unknown[]).length - (state.data[a] as unknown[]).length)[0];
@@ -182,7 +247,7 @@ export function ViralWorkbench({
                         { label: "评论区首要需求", value: topGroup ? topGroup.label : "—", hint: topGroup ? `${topGroup.count} 条 · ${fmt(topGroup.likes)} 赞` : "未抓取热评" },
                       ];
                     })().map((kpi) => (
-                      <div key={kpi.label} className="min-w-0 rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
+                      <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl border border-border bg-card px-3 py-2.5 shadow-sm">
                         <div className="truncate text-[11px] text-muted-foreground">{kpi.label}</div>
                         <div className="mt-0.5 font-mono text-[18px] leading-none font-extrabold">{kpi.value}</div>
                         <div className="mt-1 truncate text-[10.5px] text-muted-foreground">{kpi.hint}</div>
@@ -221,7 +286,7 @@ export function ViralWorkbench({
                   </details>
                 ) : null}
 
-                <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 whitespace-nowrap rounded-lg bg-muted/30 [scrollbar-width:none]">
+                <div className="vt-tabs flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 whitespace-nowrap rounded-lg [scrollbar-width:none]">
                   {([
                     ["T", `选题 ${tabCounts.T || ""}`],
                     ["M", `爆款素材 ${tabCounts.M || ""}`],

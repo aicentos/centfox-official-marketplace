@@ -19,10 +19,10 @@ export function Switch({ checked, onChange, label, disabled = false }: { checked
 
 export function Field({ label, children, hint }: { label: ReactNode; children: ReactNode; hint?: string }): ReactElement {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-[11.5px] text-muted-foreground">{label}</span>
+    <label className="flex min-w-0 flex-col gap-1">
+      <span className="vt-field-label text-[11.5px] font-medium text-muted-foreground">{label}</span>
       {children}
-      {hint ? <span className="text-[10.5px] leading-snug text-muted-foreground/80">{hint}</span> : null}
+      {hint ? <span className="text-[10.5px] leading-snug text-muted-foreground/75">{hint}</span> : null}
     </label>
   );
 }

@@ -112,6 +112,7 @@ export interface WorkbenchState {
   covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
   coverBusy: Record<number, boolean>;
   coverJobs: Record<number, CoverJob>;
+  coverCancel: Record<number, boolean>;
   taskQueue: CoverTask[];
   queueRunning: boolean;
   carouselPageJobs: Record<string, { progress: number; phase: string; startedAt: number }>;
@@ -185,6 +186,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     covers: {},
     coverBusy: {},
     coverJobs: {},
+    coverCancel: {},
     taskQueue: [],
     queueRunning: false,
     carouselPageJobs: {},
@@ -549,6 +551,7 @@ export class WorkbenchStore {
         covers: {},
         coverJobs: {},
         coverBusy: {},
+        coverCancel: {},
         runId: id,
         activeTab: "T",
         history: [stored, ...this.state.history].slice(0, 20),
@@ -585,7 +588,7 @@ export class WorkbenchStore {
   }
 
   reset(): void {
-    this.set({ data: { ...EMPTY_RUN }, topics: [], covers: {}, coverJobs: {}, logs: [], activeTab: "T", runId: null, error: null, demo: false, progress: null });
+    this.set({ data: { ...EMPTY_RUN }, topics: [], covers: {}, coverJobs: {}, coverCancel: {}, logs: [], activeTab: "T", runId: null, error: null, demo: false, progress: null });
   }
 
   async generateTopics(): Promise<void> {
@@ -619,7 +622,7 @@ export class WorkbenchStore {
     if (!topic) return false;
     if (this.state.coverBusy[topicIndex]) return false;
     const startedAt = Date.now();
-    this.set({ coverBusy: { ...this.state.coverBusy, [topicIndex]: true }, error: null });
+    this.set({ coverBusy: { ...this.state.coverBusy, [topicIndex]: true }, coverCancel: { ...this.state.coverCancel, [topicIndex]: false }, error: null });
     this.setCoverJob(topicIndex, { status: "running", progress: 0.05, phase: "提交封面任务", startedAt });
     try {
       const option = this.state.imageOptions.find(
@@ -632,6 +635,7 @@ export class WorkbenchStore {
         modelId: option?.modelId,
         aspectRatio: ratio,
         dimensions: COVER_RATIOS[ratio]?.dims,
+        shouldCancel: () => Boolean(this.state.coverCancel[topicIndex]),
         onProgress: (p) => {
           this.setCoverJob(topicIndex, {
             status: p.value >= 0.95 ? "saving" : "running",
@@ -642,17 +646,29 @@ export class WorkbenchStore {
         },
       });
       const covers = { ...this.state.covers, [topicIndex]: [{ url: image.url, ratio, blobId: image.blobId }, ...(this.state.covers[topicIndex] ?? [])] };
-      this.set({ covers, coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
+      this.set({ covers, coverBusy: { ...this.state.coverBusy, [topicIndex]: false }, coverCancel: { ...this.state.coverCancel, [topicIndex]: false } });
       this.setCoverJob(topicIndex, { status: "done", progress: 1, phase: "生成完成", startedAt });
       this.showToast(`选题 ${topicIndex + 1} 封面生成完成`, "success");
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.set({ error: message, coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
-      this.setCoverJob(topicIndex, { status: "error", progress: 0, phase: "生成失败", startedAt, error: message });
-      this.showToast(`封面生成失败：${message}`, "error");
+      const cancelled = Boolean((error as { code?: string } | null)?.code === "cancelled" || this.state.coverCancel[topicIndex]);
+      this.set({ ...(cancelled ? {} : { error: message }), coverBusy: { ...this.state.coverBusy, [topicIndex]: false }, coverCancel: { ...this.state.coverCancel, [topicIndex]: false } });
+      if (cancelled) {
+        this.setCoverJob(topicIndex, { status: "cancelled", progress: 0, phase: "已取消生成", startedAt });
+        this.showToast(`已取消选题 ${topicIndex + 1} 的封面生成`, "info");
+      } else {
+        this.setCoverJob(topicIndex, { status: "error", progress: 0, phase: "生成失败", startedAt, error: message });
+        this.showToast(`封面生成失败：${message}`, "error");
+      }
       return false;
     }
+  }
+
+  cancelCover(topicIndex: number): void {
+    if (!this.state.coverBusy[topicIndex]) return;
+    this.set({ coverCancel: { ...this.state.coverCancel, [topicIndex]: true } });
+    this.setCoverJob(topicIndex, { ...(this.state.coverJobs[topicIndex] ?? { progress: 0, phase: "", startedAt: Date.now() }), status: "running", phase: "正在取消…" });
   }
 
   async enqueueAllCovers(): Promise<void> {

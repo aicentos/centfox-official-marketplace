@@ -44,6 +44,7 @@ export function MaterialPane({
   const [view, setView] = useState<"card" | "list">("card");
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
+  const [previewItem, setPreviewItem] = useState<CardItem | null>(null);
   const chInsights = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
   const commentGroups = state.data.cm.length ? groupComments(state.data.cm) : [];
   const keys = (Object.keys(PLATFORM_META) as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
@@ -193,7 +194,7 @@ export function MaterialPane({
       ) : null}
 
       {keys.length ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(100px,1fr))] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div className="flex min-w-0 flex-wrap gap-2">
           {keys.map((k) => {
             const m = PLATFORM_META[k];
             const list = state.data[k] as unknown as Array<Record<string, unknown>>;
@@ -203,16 +204,17 @@ export function MaterialPane({
               <button
                 key={k}
                 type="button"
+                data-active={on ? "true" : "false"}
                 onClick={() => { setSource(k); setExpanded(false); }}
-                className={`border-l border-border px-3 py-2.5 text-left first:border-l-0 ${on ? "bg-[#eef1ff] shadow-[inset_0_-3px_0_#1638ff] dark:bg-[#161d45]" : "hover:bg-muted/50"}`}
+                className="vt-platform-stat min-w-[132px] flex-1 basis-[132px] px-3 py-2.5 text-left"
               >
                 <span className="flex items-center gap-1.5 text-[11.5px] font-bold">
                   <PlatformIcon source={k} size={16} />
-                  <span className="truncate">{m?.label ?? k}</span>
-                  <span className="ml-auto font-mono text-[10.5px] font-medium text-muted-foreground">{list.length}</span>
+                  <span className="min-w-0 flex-1 truncate">{m?.label ?? k}</span>
+                  <span className="font-mono text-[10.5px] font-medium text-muted-foreground">{list.length}</span>
                 </span>
-                <span className="mt-1 block font-mono text-[16px] leading-none font-extrabold">{fmt(top)}</span>
-                <span className="mt-0.5 block text-[10.5px] text-muted-foreground">最高{m?.metric}</span>
+                <span className="vt-platform-stat-value mt-1 block font-mono text-[17px] leading-none font-extrabold">{fmt(top)}</span>
+                <span className="mt-1 block text-[10.5px] text-muted-foreground">最高{m?.metric}</span>
               </button>
             );
           })}
@@ -254,12 +256,15 @@ export function MaterialPane({
           ) : isListOnly || view === "list" ? (
             <div className="flex flex-col">
               {shown.map((item, i) => (
-                <div key={`${item.title}-${i}`} className="grid grid-cols-[28px_minmax(0,1fr)_74px] items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted/40">
+                <button
+                  key={`${item.title}-${i}`}
+                  type="button"
+                  onClick={() => setPreviewItem(item)}
+                  className="grid w-full cursor-pointer grid-cols-[28px_minmax(0,1fr)_74px] items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/40"
+                >
                   <span className="text-center font-mono text-[12px] text-muted-foreground">{i + 1}</span>
                   <div className="min-w-0">
-                    <div className="line-clamp-2 text-[12.5px] leading-snug">
-                      {item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:underline">{item.title}</a> : item.title}
-                    </div>
+                    <div className="line-clamp-2 text-[12.5px] leading-snug hover:underline">{item.title}</div>
                     {item.sub ? <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.sub}</div> : null}
                     <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted">
                       <i className="block h-full rounded-full" style={{ width: `${Math.max(2, (item.metric / max) * 100)}%`, background: meta?.color }} />
@@ -269,14 +274,14 @@ export function MaterialPane({
                     <b className="block font-mono text-[13.5px]">{fmt(item.metric)}</b>
                     <span className="text-[10.5px] text-muted-foreground">{item.metricLabel}</span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           ) : (
             <div className={`grid gap-3 ${active === "tt" || active === "xhs" || active === "dy" || active === "wx" ? "grid-cols-[repeat(auto-fill,minmax(170px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]"}`}>
               {shown.map((item, i) => (
                 <div key={`${item.title}-${i}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
-                  <a href={item.url} target="_blank" rel="noopener noreferrer" className="relative block aspect-video overflow-hidden bg-gradient-to-br from-[#1b2350] to-[#0d0f13]">
+                  <button type="button" onClick={() => setPreviewItem(item)} aria-label={`预览：${item.title}`} className="relative block aspect-video w-full cursor-zoom-in overflow-hidden bg-gradient-to-br from-[#1b2350] to-[#0d0f13] text-left">
                     <span className="absolute inset-0 flex flex-col justify-end gap-1 bg-gradient-to-t from-black/70 via-black/10 to-transparent p-3 text-[12px] font-bold text-white">
                       <small className="text-[10px] font-semibold opacity-70">{meta?.label}</small>
                       <span className="line-clamp-3">{item.title.slice(0, 70)}</span>
@@ -287,13 +292,13 @@ export function MaterialPane({
                       fallbackSrc={coverFor(item.title, active)}
                       alt={item.title}
                       loading="lazy"
-                      className="absolute inset-0 size-full object-cover"
+                      className="absolute inset-0 size-full object-cover transition-transform duration-200 hover:scale-[1.03]"
                     />
                     <span className="absolute top-2 left-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[11px] font-bold text-white">{i + 1}</span>
                     {item.dur ? <span className="absolute right-2 bottom-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[10.5px] text-white">{mmss(item.dur)}</span> : null}
-                  </a>
+                  </button>
                   <div className="flex flex-1 flex-col gap-1.5 p-2.5">
-                    <div className="line-clamp-2 text-[12.5px] leading-snug font-semibold">{item.title}</div>
+                    <button type="button" onClick={() => setPreviewItem(item)} className="line-clamp-2 cursor-pointer text-left text-[12.5px] leading-snug font-semibold hover:underline">{item.title}</button>
                     {item.open ? <div className="line-clamp-3 border-l-2 border-border pl-2 text-[11.5px] text-muted-foreground">{item.open}</div> : null}
                     {item.chips?.length ? (
                       <div className="flex flex-wrap gap-1">
@@ -308,7 +313,7 @@ export function MaterialPane({
                     {item.url && /^https?:\/\//i.test(item.url) ? (
                       <div className="grid grid-cols-2 gap-1.5">
                         <Button variant="soft" icon="copy" onClick={() => onRemake(item.url!)}>复刻同款</Button>
-                        <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-border bg-card px-2 text-[12px] font-bold whitespace-nowrap hover:bg-muted/70">打开原帖</a>
+                        <button type="button" onClick={() => store.openExternal(item.url!)} className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-border bg-card px-2 text-[12px] font-bold whitespace-nowrap hover:bg-muted/70">打开原帖</button>
                       </div>
                     ) : null}
                     <Button size="sm" variant="ghost" icon="copy" onClick={() => void store.copyText(`${item.title}\n${item.url ?? ""}`)}>复制标题与链接</Button>
@@ -323,6 +328,46 @@ export function MaterialPane({
               <Button onClick={() => setExpanded((v) => !v)}>{expanded ? "收起" : `展开全部 ${sorted.length} 条`}</Button>
             </div>
           ) : null}
+        </div>
+      ) : null}
+      {previewItem ? (
+        <div role="dialog" aria-modal="true" aria-label="素材预览" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4" onClick={() => setPreviewItem(null)}>
+          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                  <PlatformIcon source={active} size={16} />
+                  <span>{meta?.label ?? active}</span>
+                  {previewItem.dur ? <span>· {mmss(previewItem.dur)}</span> : null}
+                </div>
+                <h3 className="m-0 mt-1 text-[14px] leading-snug font-bold break-words">{previewItem.title}</h3>
+                {previewItem.sub ? <div className="mt-0.5 text-[11.5px] text-muted-foreground">{previewItem.sub}</div> : null}
+              </div>
+              <Button size="icon" variant="ghost" icon="close" aria-label="关闭素材预览" onClick={() => setPreviewItem(null)} />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              <div className="overflow-hidden rounded-xl bg-black/60">
+                <SmartImage store={store} src={previewItem.thumb || coverFor(previewItem.title, active)} fallbackSrc={coverFor(previewItem.title, active)} alt={previewItem.title} className="max-h-[42vh] w-full object-contain" />
+              </div>
+              {previewItem.open ? <p className="m-0 mt-3 rounded-xl bg-[var(--vt-inset)] p-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">{previewItem.open}</p> : null}
+              {previewItem.chips?.length ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {previewItem.chips.map((chip) => <span key={chip} className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">{chip}</span>)}
+                </div>
+              ) : null}
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-[12px] text-muted-foreground"><b className="font-mono text-[15px] text-foreground">{fmt(previewItem.metric)}</b> {previewItem.metricLabel}</span>
+                <span className="flex-1" />
+                {previewItem.url && /^https?:\/\//i.test(previewItem.url) ? (
+                  <>
+                    <Button variant="secondary" icon="external" onClick={() => store.openExternal(previewItem.url!)}>在原平台打开</Button>
+                    <Button variant="primary" icon="copy" onClick={() => { onRemake(previewItem.url!); setPreviewItem(null); }}>复刻同款</Button>
+                  </>
+                ) : null}
+                <Button variant="ghost" icon="copy" onClick={() => void store.copyText(`${previewItem.title}\n${previewItem.url ?? ""}`)}>复制标题与链接</Button>
+              </div>
+            </div>
+          </div>
         </div>
       ) : null}
     </div>
