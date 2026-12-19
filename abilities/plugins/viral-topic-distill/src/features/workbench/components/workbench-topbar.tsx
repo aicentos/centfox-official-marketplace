@@ -19,6 +19,7 @@ export function WorkbenchTopbar({
   containerWidth?: number;
 }): ReactElement {
   const [open, setOpen] = useState<null | "history" | "model">(null);
+  const [popoverStyle, setPopoverStyle] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
   const [historyTab, setHistoryTab] = useState<"S" | "R" | "C">("S");
   const box = useRef<HTMLDivElement | null>(null);
@@ -28,16 +29,18 @@ export function WorkbenchTopbar({
     const onDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (box.current?.contains(target as Node)) return;
-      // 宿主 ModelPicker 的选项菜单可能挂在 portal 中，点击选项时不能把模型弹窗关掉。
-      if (target?.closest?.('[role="listbox"], [role="option"], [role="menu"], [role="combobox"], [data-radix-popper-content-wrapper]')) return;
+      if (target?.closest?.('[data-vt-popover], [role="listbox"], [role="option"], [role="menu"], [role="combobox"], [data-radix-popper-content-wrapper]')) return;
       setOpen(null);
     };
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(null);
+    const onResize = () => setOpen(null);
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
@@ -71,43 +74,63 @@ export function WorkbenchTopbar({
     if (text) await store.importBackup(text);
   };
 
+  const togglePopover = (kind: "history" | "model", element: HTMLElement | null) => {
+    if (open === kind) {
+      setOpen(null);
+      return;
+    }
+    if (element) {
+      const rect = element.getBoundingClientRect();
+      const viewportWidth = typeof window === "undefined" ? 1024 : window.innerWidth;
+      const viewportHeight = typeof window === "undefined" ? 768 : window.innerHeight;
+      const width = Math.max(220, Math.min(kind === "model" ? 388 : 544, viewportWidth - 16));
+      const left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
+      const top = Math.max(8, Math.min(rect.bottom + 6, viewportHeight - 180));
+      setPopoverStyle({ left, top, width, maxHeight: Math.max(200, viewportHeight - top - 12) });
+    }
+    setOpen(kind);
+  };
+
   const brandNode = (
         <div className="vt-masthead-brand">
           <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] shadow-sm">
             <LogoMark className="size-8" />
           </span>
-          <div className="min-w-0 leading-tight">
-            <div className="vt-masthead-title truncate">爆款选题</div>
-            {compact || containerWidth < 620 ? null : <div className="vt-masthead-sub truncate">搜集各平台爆款，一键出选题 · 复刻同款</div>}
-          </div>
+          {containerWidth < 380 ? null : (
+            <div className="min-w-0 leading-tight">
+              <div className="vt-masthead-title truncate">爆款选题</div>
+              {compact || containerWidth < 620 ? null : <div className="vt-masthead-sub truncate">搜集各平台爆款，一键出选题 · 复刻同款</div>}
+            </div>
+          )}
         </div>
   );
 
   const actionsNode = (
         <div className="vt-masthead-actions">
-          <Button size="sm" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
+          <Button size="sm" className="px-1.5" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
             <SolarIcon name="home" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>首页</span> : null}
           </Button>
-          <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
+          <Button size="sm" className="px-1.5" variant={state.favoritesOpen ? "primary" : "ghost"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
             <SolarIcon name="star" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>收藏 {state.favorites.length || ""}</span> : null}
           </Button>
           {state.carouselLibrary.length ? (
-            <Button size="sm" variant="ghost" title="我的图文项目" onClick={() => { setHistoryTab("C"); setOpen(open === "history" && historyTab === "C" ? null : "history"); }}>
+            <Button size="sm" className="px-1.5" variant="ghost" title="我的图文项目" onClick={(e) => { setHistoryTab("C"); togglePopover("history", e.currentTarget); }}>
               <SolarIcon name="gallery" className="size-4 shrink-0" />
               {containerWidth >= 620 ? <span>图文</span> : null}
             </Button>
           ) : null}
           <div className="relative">
-            <Button size="sm" variant="ghost" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
+            <Button size="sm" className="px-1.5" variant="ghost" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={(e) => togglePopover("history", e.currentTarget)}>
               <SolarIcon name="history" className="size-4 shrink-0" />
               {containerWidth >= 620 ? <span>历史记录</span> : null}
               <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
             </Button>
-            {open === "history" ? (
-              <div role="dialog" aria-label="历史记录" className="absolute right-0 top-full z-[1000] mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ width: Math.min(544, Math.max(260, containerWidth - 24)) }}>
-                <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+            {open === "history" && popoverStyle ? (
+              <PluginPortal>
+              <div data-vt-popover role="dialog" aria-label="历史记录" className="overflow-y-auto rounded-xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ position: "fixed", left: popoverStyle.left, top: popoverStyle.top, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 2147000000 }}>
+                <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
                   <b className="text-[13px]">历史记录</b>
                   <span className="text-[11.5px] text-muted-foreground">存在插件存储里</span>
                   <span className="flex-1" />
@@ -129,7 +152,7 @@ export function WorkbenchTopbar({
                   {historyTab === "S" ? (
                     state.history.length ? (
                       state.history.map((run) => (
-                        <div key={run.id} className={`flex items-center gap-2 rounded-xl px-3 py-2 ${run.id === state.runId ? "bg-[#eef1ff] dark:bg-[#161d45]" : ""}`}>
+                        <div key={run.id} className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 ${run.id === state.runId ? "bg-[#eef1ff] dark:bg-[#161d45]" : ""}`}>
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-[12.5px] font-semibold">{run.title}</div>
                             <div className="truncate text-[11px] text-muted-foreground">{new Date(run.ts).toLocaleString()} · {run.topics.length} 个选题</div>
@@ -144,7 +167,7 @@ export function WorkbenchTopbar({
                   ) : historyTab === "C" ? (
                     state.carouselLibrary.length ? (
                       state.carouselLibrary.map((doc) => (
-                        <div key={doc.id} className="flex items-center gap-2 rounded-xl px-3 py-2">
+                        <div key={doc.id} className="flex flex-wrap items-center gap-2 rounded-lg px-3 py-2">
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-[12.5px] font-semibold">{doc.title}</div>
                             <div className="truncate text-[11px] text-muted-foreground">{new Date(doc.updatedAt).toLocaleString()} · {doc.pages.length} 页 · {doc.ratio}</div>
@@ -159,7 +182,7 @@ export function WorkbenchTopbar({
                     )
                   ) : state.remakeHistory.length ? (
                     state.remakeHistory.map((rec) => (
-                      <div key={rec.id} className="flex items-center gap-2 rounded-xl px-3 py-2">
+                      <div key={rec.id} className="flex flex-wrap items-center gap-2 rounded-lg px-3 py-2">
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-[12.5px] font-semibold">{rec.platform} · {rec.brief || rec.post?.title || rec.url}</div>
                           <div className="truncate text-[11px] text-muted-foreground">{new Date(rec.ts).toLocaleString()}</div>
@@ -201,17 +224,19 @@ export function WorkbenchTopbar({
                   </div>
                 ) : null}
               </div>
+              </PluginPortal>
             ) : null}
           </div>
           <div className="relative">
-            <Button size="sm" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }}>
+            <Button size="sm" className="px-1.5" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={(e) => { if (open !== "model") void store.refreshModels(); togglePopover("model", e.currentTarget); }}>
               <SolarIcon name="cpu" className="size-4 shrink-0" />
               {containerWidth >= 520 ? <span>模型</span> : null}
             </Button>
-            {open === "model" ? (
-              <div role="dialog" aria-label="宿主模型设置" className="absolute right-0 top-full z-[1000] mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(388, Math.max(260, containerWidth - 24)) }}>
-                <div className="mb-2 flex items-center gap-2">
-                  <b className="text-[13px]">使用宿主模型</b>
+            {open === "model" && popoverStyle ? (
+              <PluginPortal>
+              <div data-vt-popover role="dialog" aria-label="宿主模型设置" className="overflow-y-auto rounded-xl border border-border bg-card p-3 whitespace-normal shadow-2xl" style={{ position: "fixed", left: popoverStyle.left, top: popoverStyle.top, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 2147000000 }}>
+                <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
+                  <b className="min-w-0 text-[13px] break-words">使用宿主模型</b>
                   <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
                   <span className="group relative ml-auto inline-flex">
                     <Button
@@ -229,7 +254,7 @@ export function WorkbenchTopbar({
                   </span>
                   <Button size="icon" variant="ghost" icon="close" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
                 </div>
-                <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">
+                <p className="m-0 mb-3 text-[11.5px] leading-relaxed break-words text-muted-foreground">
                   文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
                 </p>
                 {state.modelErrors.media ? (
@@ -290,13 +315,14 @@ export function WorkbenchTopbar({
                   </div>
                 </div>
               </div>
+              </PluginPortal>
             ) : null}
           </div>
-          <Button size="sm" variant="ghost" title="使用教程与说明" onClick={() => setTutorialOpen(true)}>
+          <Button size="sm" className="px-1.5" variant="ghost" title="使用教程与说明" onClick={() => setTutorialOpen(true)}>
             <SolarIcon name="help" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>使用教程</span> : null}
           </Button>
-          <Button size="sm" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
+          <Button size="sm" className="px-1.5" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
             <SolarIcon name="layers" className="size-4 shrink-0" />
             {containerWidth >= 520 ? <span>模板库</span> : null}
           </Button>

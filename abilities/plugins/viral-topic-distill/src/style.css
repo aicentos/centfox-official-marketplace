@@ -140,9 +140,10 @@
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 20px 0 26px;
+  gap: 6px;
+  padding: 0 10px 0 12px;
   background: transparent;
+  min-width: 0;
 }
 .vt-root .vt-masthead-brand {
   display: flex;
@@ -165,9 +166,21 @@
 .vt-root .vt-masthead-actions {
   margin-left: auto;
   display: flex;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.vt-root .vt-masthead-actions::-webkit-scrollbar {
+  display: none;
+}
+.vt-root .vt-masthead-actions button {
+  flex: 0 0 auto;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
 }
 .vt-root .vt-masthead-actions button:not(.vt-pill) {
   border-color: transparent !important;
@@ -449,6 +462,21 @@
   border-radius: var(--vt-radius-panel);
   background: var(--vt-raised);
   box-shadow: var(--vt-shadow-raise);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.vt-root .vt-model-card > div {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.vt-root .vt-model-card select,
+.vt-root .vt-model-card input,
+.vt-root .vt-model-control {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100%;
+  text-overflow: ellipsis;
 }
 .vt-root .vt-model-card + .vt-model-card {
   margin-top: 0;
@@ -524,8 +552,23 @@
   flex-direction: column;
   align-items: center;
   gap: 3px;
+  min-width: 0;
+  max-width: 100%;
   text-align: center;
+  overflow-wrap: anywhere;
   animation: vt-tut-pop 3.2s ease-in-out infinite;
+}
+.vt-root .vt-tut-node > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .vt-root .vt-tut-flow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vt-root .vt-tut-track {
+    display: none;
+  }
 }
 .vt-root .vt-tut-icon {
   display: flex;

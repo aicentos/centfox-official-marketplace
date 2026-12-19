@@ -187,7 +187,7 @@ export function ViralWorkbench({
       className="vt-root vt-workbench relative flex min-w-0 flex-col"
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}
     >
-      {compact || !headerInHost ? <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} /> : null}
+      {compact || !headerInHost ? <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || (compact ? 360 : 640)} /> : null}
 
       <div
         className="vt-workbench-body min-w-0"
