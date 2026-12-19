@@ -23,7 +23,12 @@ export function buildPageHtml(page: Page, width: number, height: number): string
     .map((block) => {
       if (block.type === "image") {
         const fit = block.fit === "contain" ? "contain" : "cover";
-        const img = block.src ? `<img src="${escHtml(block.src)}" alt="${escHtml(block.alt ?? "")}" style="width:100%;height:100%;object-fit:${fit};display:block"/>` : "";
+        const fx = Math.round((block.focalX ?? 0.5) * 100);
+        const fy = Math.round((block.focalY ?? 0.5) * 100);
+        const zoom = block.zoom ?? 1;
+        const img = block.src
+          ? `<img src="${escHtml(block.src)}" alt="${escHtml(block.alt ?? "")}" style="width:100%;height:100%;object-fit:${fit};object-position:${fx}% ${fy}%;transform:scale(${zoom});display:block"/>`
+          : "";
         return `<div data-block="${escHtml(block.id)}" style="${blockStyle(block)}">${img}</div>`;
       }
       const text = escHtml(block.text).replace(/\n/g, "<br/>");
@@ -211,14 +216,30 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
-function drawImageFit(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, w: number, h: number, fit: "cover" | "contain"): void {
+function drawImageFit(
+  ctx: CanvasRenderingContext2D,
+  img: CanvasImageSource,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fit: "cover" | "contain",
+  focalX = 0.5,
+  focalY = 0.5,
+  zoom = 1,
+): void {
   const iw = Number((img as HTMLImageElement).naturalWidth ?? (img as { width?: number }).width ?? w);
   const ih = Number((img as HTMLImageElement).naturalHeight ?? (img as { height?: number }).height ?? h);
   if (!iw || !ih) return;
-  const scale = fit === "cover" ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih);
-  const dw = iw * scale;
-  const dh = ih * scale;
-  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  const safeZoom = Math.max(1, zoom);
+  const sw = iw / safeZoom;
+  const sh = ih / safeZoom;
+  const sx = (iw - sw) * Math.min(1, Math.max(0, focalX));
+  const sy = (ih - sh) * Math.min(1, Math.max(0, focalY));
+  const scale = fit === "cover" ? Math.max(w / sw, h / sh) : Math.min(w / sw, h / sh);
+  const dw = sw * scale;
+  const dh = sh * scale;
+  ctx.drawImage(img, sx, sy, sw, sh, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
 export async function renderPageToCanvas(page: Page, width: number, height: number, resolve: ImageResolver = defaultImageResolver): Promise<HTMLCanvasElement> {
@@ -237,7 +258,7 @@ export async function renderPageToCanvas(page: Page, width: number, height: numb
       roundRect(ctx, b.x, b.y, b.width, b.height, b.radius ?? 0);
       ctx.clip();
       const img = b.src ? await resolve(b.src) : null;
-      if (img) drawImageFit(ctx, img, b.x, b.y, b.width, b.height, b.fit);
+      if (img) drawImageFit(ctx, img, b.x, b.y, b.width, b.height, b.fit, b.focalX, b.focalY, b.zoom);
       else {
         ctx.fillStyle = "#d8dde6";
         ctx.fillRect(b.x, b.y, b.width, b.height);
@@ -354,6 +375,75 @@ export function buildStoryboardMarkdown(plan: RemakePlan, title: string): string
   }
   if (plan.caption || plan.hashtags?.length) lines.push("", "## 发布文案", plan.caption ?? "", ...(plan.hashtags ?? []));
   return lines.join("\n");
+}
+
+export function buildCapCutDraft(
+  plan: RemakePlan,
+  title: string,
+  assets: Array<{ kind: "image" | "video"; url: string; prompt: string; shot?: number }>,
+  audio?: { voiceover?: { name: string; dataUrl: string } | null; music?: { name: string; dataUrl: string } | null; musicVolume?: number },
+): string {
+  let at = 0;
+  const videoMaterials: Array<Record<string, unknown>> = [];
+  const textMaterials: Array<Record<string, unknown>> = [];
+  const segments: Array<Record<string, unknown>> = [];
+  const textSegments: Array<Record<string, unknown>> = [];
+  const audioMaterials: Array<Record<string, unknown>> = [];
+  const audioSegments: Array<Record<string, unknown>> = [];
+  (plan.shots ?? []).forEach((shot, i) => {
+    const durUs = Math.max(1, shot.seconds ?? 3) * 1_000_000;
+    const asset = assets.find((a) => a.shot === shot.no) ?? assets.find((a) => a.prompt === shot.visualPrompt) ?? assets[i];
+    const materialId = `material-video-${i + 1}`;
+    videoMaterials.push({
+      id: materialId,
+      type: asset?.kind === "video" ? "video" : "photo",
+      path: asset?.url ?? "",
+      duration: durUs,
+      width: 1080,
+      height: 1920,
+    });
+    segments.push({
+      id: `segment-video-${i + 1}`,
+      material_id: materialId,
+      target_timerange: { start: at, duration: durUs },
+      source_timerange: { start: 0, duration: durUs },
+      speed: 1,
+    });
+    const subtitle = (shot.subtitle || shot.dialogue || "").trim();
+    if (subtitle) {
+      const textId = `material-text-${i + 1}`;
+      textMaterials.push({ id: textId, type: "subtitle", content: subtitle });
+      textSegments.push({
+        id: `segment-text-${i + 1}`,
+        material_id: textId,
+        target_timerange: { start: at, duration: durUs },
+      });
+    }
+    at += durUs;
+  });
+  audioMaterials.push({ id: "material-audio-voice", type: "extract_music", name: audio?.voiceover?.name ?? "voiceover", path: audio?.voiceover?.dataUrl ?? "" });
+  audioMaterials.push({ id: "material-audio-music", type: "extract_music", name: audio?.music?.name ?? "bgm", path: audio?.music?.dataUrl ?? "", volume: audio?.musicVolume ?? 0.25 });
+  audioSegments.push({ id: "segment-audio-voice", material_id: "material-audio-voice", target_timerange: { start: 0, duration: at }, volume: 1 });
+  audioSegments.push({ id: "segment-audio-music", material_id: "material-audio-music", target_timerange: { start: 0, duration: at }, volume: audio?.musicVolume ?? 0.25 });
+  return JSON.stringify(
+    {
+      schemaVersion: 1,
+      platform: "jianying-capcut-draft",
+      title,
+      canvas_config: { width: 1080, height: 1920, ratio: "9:16" },
+      duration: at,
+      fps: 30,
+      materials: { videos: videoMaterials, texts: textMaterials, audios: audioMaterials },
+      tracks: [
+        { type: "video", segments },
+        { type: "text", segments: textSegments },
+        { type: "audio", segments: audioSegments },
+      ],
+      note: "素材 URL 为工作台导出时的地址；离线导入剪映时请把素材包里的文件放回对应路径。",
+    },
+    null,
+    2,
+  );
 }
 
 export function timelineJson(plan: RemakePlan, title: string, assets: Array<{ kind: "image" | "video"; url: string; prompt: string; shot?: number }>): string {

@@ -49,6 +49,9 @@ export interface RemakeState {
   busy: null | "parse" | "plan" | "image" | "video" | "shots";
   error: string | null;
   message: string | null;
+  voiceover: { name: string; dataUrl: string } | null;
+  music: { name: string; dataUrl: string } | null;
+  musicVolume: number;
 }
 
 export interface FavoriteTopic {
@@ -83,6 +86,8 @@ export interface WorkbenchState {
   coverBusy: Record<number, boolean>;
   carousel: CarouselDoc | null;
   lastCarousel: CarouselDoc | null;
+  carouselLibrary: CarouselDoc[];
+  cancelRequested: boolean;
   carouselBusy: null | "plan" | "image";
   carouselPageBusy: Record<string, boolean>;
   shotBusy: Record<number, boolean>;
@@ -112,6 +117,9 @@ function emptyRemake(): RemakeState {
     busy: null,
     error: null,
     message: null,
+    voiceover: null,
+    music: null,
+    musicVolume: 0.25,
   };
 }
 
@@ -139,6 +147,8 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     coverBusy: {},
     carousel: null,
     lastCarousel: null,
+    carouselLibrary: [],
+    cancelRequested: false,
     carouselBusy: null,
     carouselPageBusy: {},
     shotBusy: {},
@@ -232,12 +242,13 @@ export class WorkbenchStore {
   }
 
   private async loadInternal(): Promise<void> {
-    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw, carouselRaw] = await Promise.all([
+    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw, carouselRaw, carouselLibraryRaw] = await Promise.all([
       this.deps.storage.read(SETTINGS_FILE).catch(() => null),
       this.deps.storage.read(HISTORY_FILE).catch(() => null),
       this.deps.storage.read(FAVORITES_FILE).catch(() => null),
       this.deps.storage.read(REMAKES_FILE).catch(() => null),
       this.deps.storage.read("last-carousel.json").catch(() => null),
+      this.deps.storage.read("carousels.json").catch(() => null),
     ]);
     let settings = parseSettings(settingsRaw ? safeJson(settingsRaw) : null);
     const history = parseArray<StoredRun>(historyRaw).slice(0, 20);
@@ -250,6 +261,7 @@ export class WorkbenchStore {
       favorites,
       remakeHistory,
       lastCarousel: carouselRaw ? (safeJson(carouselRaw) as CarouselDoc | null) : null,
+      carouselLibrary: parseArray<CarouselDoc>(carouselLibraryRaw).slice(0, 30),
     };
     this.emit();
     await this.refreshModels();
@@ -660,6 +672,10 @@ export class WorkbenchStore {
     }
   }
 
+  setRemakeAudio(patch: Partial<Pick<RemakeState, "voiceover" | "music" | "musicVolume">>): void {
+    this.setRemake({ ...patch, error: null, message: null });
+  }
+
   updateRemake(form: Partial<RemakeState>): void {
     const patch = { ...form };
     if ("templateId" in form) {
@@ -850,7 +866,9 @@ export class WorkbenchStore {
     const r = this.state.remake;
     const shots = r.plan?.shots ?? [];
     if (!shots.length || r.busy) return;
+    this.set({ cancelRequested: false });
     for (let i = 0; i < shots.length; i += 1) {
+      if (this.state.cancelRequested) break;
       const shot = shots[i]!;
       const existing = this.state.remake.assets.find((a) => a.kind === kind && a.shot === shot.no);
       if (existing) continue;
@@ -874,7 +892,8 @@ export class WorkbenchStore {
         return;
       }
     }
-    this.setRemake({ busy: null, message: `已生成全部 ${shots.length} 镜头${kind === "image" ? "图片" : "视频"}` });
+    this.setRemake({ busy: null, message: this.state.cancelRequested ? "已取消批量生成" : `已生成全部 ${shots.length} 镜头${kind === "image" ? "图片" : "视频"}` });
+    this.set({ cancelRequested: false });
     const plan = this.state.remake.plan;
     const post = this.state.remake.post;
     if (plan && post) {
@@ -893,11 +912,13 @@ export class WorkbenchStore {
     this.set({ carouselBusy: "image", error: null });
     const missing = doc.pages.map((page, i) => ({ page, i })).filter(({ page }) => page.blocks.some((b) => b.type === "image" && !b.src));
     const targets = missing.length ? missing : doc.pages.map((page, i) => ({ page, i }));
+    this.set({ cancelRequested: false });
     for (const { page, i } of targets) {
+      if (this.state.cancelRequested) break;
       await this.generateCarouselPageImage(i);
       if (this.state.error) break;
     }
-    this.set({ carouselBusy: null });
+    this.set({ carouselBusy: null, cancelRequested: false });
   }
 
   // ---------- 图文画布 / 轮播 ----------
@@ -907,8 +928,30 @@ export class WorkbenchStore {
 
   async saveCarousel(doc: CarouselDoc): Promise<void> {
     const next = { ...doc, updatedAt: Date.now() };
-    this.set({ carousel: next, lastCarousel: next });
-    await this.deps.storage.write("last-carousel.json", JSON.stringify(next)).catch(() => {});
+    const library = [next, ...this.state.carouselLibrary.filter((item) => item.id !== next.id)].slice(0, 30);
+    this.set({ carousel: next, lastCarousel: next, carouselLibrary: library });
+    await Promise.all([
+      this.deps.storage.write("last-carousel.json", JSON.stringify(next)).catch(() => {}),
+      this.deps.storage.write("carousels.json", JSON.stringify(library)).catch(() => {}),
+    ]);
+  }
+
+  openCarouselById(id: string): void {
+    const doc = this.state.carouselLibrary.find((item) => item.id === id) ?? (this.state.lastCarousel?.id === id ? this.state.lastCarousel : null);
+    if (doc) this.set({ carousel: doc });
+  }
+
+  async deleteCarouselFromLibrary(id: string): Promise<void> {
+    const library = this.state.carouselLibrary.filter((item) => item.id !== id);
+    const last = this.state.lastCarousel?.id === id ? null : this.state.lastCarousel;
+    this.set({ carouselLibrary: library, lastCarousel: last, ...(this.state.carousel?.id === id ? { carousel: null } : {}) });
+    await this.deps.storage.write("carousels.json", JSON.stringify(library)).catch(() => {});
+    await this.deps.storage.write("last-carousel.json", JSON.stringify(last)).catch(() => {});
+  }
+
+  cancelBatch(): void {
+    this.set({ cancelRequested: true });
+    this.notify("已请求取消批量任务");
   }
 
   closeCarousel(): void {

@@ -7,15 +7,49 @@ interface AssetRef {
   prompt: string;
 }
 
-function loadImage(url: string): Promise<HTMLImageElement | null> {
+export interface RenderAudioOptions {
+  voiceover?: { name: string; dataUrl: string } | null;
+  music?: { name: string; dataUrl: string } | null;
+  musicVolume?: number;
+}
+
+function loadImage(url: string, fetchAsBlob = false): Promise<HTMLImageElement | null> {
   if (!url) return Promise.resolve(null);
   return new Promise((resolve) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (!fetchAsBlob || !/^https?:/i.test(url)) img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
     img.src = url;
   });
+}
+
+async function loadVideo(url: string): Promise<HTMLVideoElement | null> {
+  if (!url) return null;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blobUrl = URL.createObjectURL(await res.blob());
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = blobUrl;
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("video timeout")), 12_000);
+      video.onloadeddata = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      video.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("video load failed"));
+      };
+    });
+    return video;
+  } catch {
+    return null;
+  }
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -34,15 +68,48 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return lines;
 }
 
+function drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource, sw: number, sh: number, width: number, height: number, zoom = 1): void {
+  if (!sw || !sh) return;
+  const scale = Math.max(width / sw, height / sh) * zoom;
+  const dw = sw * scale;
+  const dh = sh * scale;
+  ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+}
+
+function pickMime(): string {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "video/webm";
+  const candidates = [
+    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+    "video/mp4;codecs=avc1",
+    "video/mp4",
+    "video/webm;codecs=vp9,opus",
+    "video/webm;codecs=vp8,opus",
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm",
+  ];
+  return candidates.find((mime) => MediaRecorder.isTypeSupported(mime)) ?? "video/webm";
+}
+
+export function videoMimeExtension(mime: string): "mp4" | "webm" {
+  return mime.startsWith("video/mp4") ? "mp4" : "webm";
+}
+
+export interface StoryboardVideoResult {
+  blob: Blob;
+  mime: string;
+  extension: "mp4" | "webm";
+}
+
 /**
- * 用当前浏览器把分镜图 + 字幕合成一段 WebM 预览视频。
- * 没有真实视频片段时用分镜图做底，有视频片段时在支持 video.captureStream 的环境里播放片段并录屏。
+ * 用当前浏览器把分镜图/视频片段 + 字幕 + 可选配音/配乐合成为视频。
+ * 支持 MP4 的 Chromium 会优先输出 MP4，否则回落 WebM。
  */
 export async function renderStoryboardVideo(
   plan: RemakePlan,
   assets: readonly AssetRef[],
-  options: { width?: number; height?: number; fps?: number; onProgress?: (done: number, total: number) => void } = {},
-): Promise<Blob> {
+  options: { width?: number; height?: number; fps?: number; audio?: RenderAudioOptions; onProgress?: (done: number, total: number) => void } = {},
+): Promise<StoryboardVideoResult> {
   const shots = plan.shots ?? [];
   if (!shots.length) throw new Error("还没有镜头方案");
   const width = options.width ?? 1080;
@@ -57,11 +124,72 @@ export async function renderStoryboardVideo(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("无法创建画布");
   const stream = canvas.captureStream(fps);
-  let mime = "video/webm;codecs=vp9";
-  if (typeof MediaRecorder.isTypeSupported === "function") {
-    if (!MediaRecorder.isTypeSupported(mime)) mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp8") ? "video/webm;codecs=vp8" : "video/webm";
+  const mime = pickMime();
+  const extension = videoMimeExtension(mime);
+
+  // 准备素材：优先用镜头视频，否则用分镜图/占位文字
+  const media: Array<{ type: "video"; el: HTMLVideoElement; duration: number } | { type: "image"; el: HTMLImageElement } | { type: "none" }> = [];
+  for (const shot of shots) {
+    const videoAsset = assets.find((a) => a.kind === "video" && a.shot === shot.no) ?? assets.find((a) => a.kind === "video" && a.prompt === shot.visualPrompt);
+    if (videoAsset) {
+      const el = await loadVideo(videoAsset.url);
+      if (el) {
+        media.push({ type: "video", el, duration: Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 5 });
+        continue;
+      }
+    }
+    const imageAsset = assets.find((a) => a.kind === "image" && a.shot === shot.no) ?? assets.find((a) => a.kind === "image" && a.prompt === shot.visualPrompt) ?? assets.find((a) => a.kind === "image");
+    const img = imageAsset ? await loadImage(imageAsset.url, true) : null;
+    media.push(img ? { type: "image", el: img } : { type: "none" });
   }
-  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_000_000 });
+
+  // 音频混音：配音 + 背景音乐，接入录制流
+  let audioContext: AudioContext | null = null;
+  let sources: AudioBufferSourceNode[] = [];
+  const audio = options.audio;
+  if ((audio?.voiceover || audio?.music) && typeof AudioContext !== "undefined") {
+    try {
+      audioContext = new AudioContext();
+      const dest = audioContext.createMediaStreamDestination();
+      const decode = async (dataUrl: string) => {
+        const res = await fetch(dataUrl);
+        const arr = await res.arrayBuffer();
+        return audioContext!.decodeAudioData(arr);
+      };
+      if (audio?.music) {
+        try {
+          const buffer = await decode(audio.music.dataUrl);
+          const source = audioContext.createBufferSource();
+          source.buffer = buffer;
+          source.loop = true;
+          const gain = audioContext.createGain();
+          gain.gain.value = Math.min(1, Math.max(0, audio.musicVolume ?? 0.25));
+          source.connect(gain).connect(dest);
+          sources.push(source);
+        } catch {
+          /* 音乐解码失败不阻塞成片 */
+        }
+      }
+      if (audio?.voiceover) {
+        try {
+          const buffer = await decode(audio.voiceover.dataUrl);
+          const source = audioContext.createBufferSource();
+          source.buffer = buffer;
+          const gain = audioContext.createGain();
+          gain.gain.value = 1;
+          source.connect(gain).connect(dest);
+          sources.push(source);
+        } catch {
+          /* 配音解码失败不阻塞成片 */
+        }
+      }
+      for (const track of dest.stream.getAudioTracks()) stream.addTrack(track);
+    } catch {
+      audioContext = null;
+    }
+  }
+
+  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => {
     if (event.data.size > 0) chunks.push(event.data);
@@ -69,16 +197,13 @@ export async function renderStoryboardVideo(
   const stopped = new Promise<void>((resolve) => {
     recorder.onstop = () => resolve();
   });
-
   const total = shots.reduce((sum, s) => sum + Math.max(1, s.seconds ?? 3), 0);
-  const images: Array<HTMLImageElement | null> = [];
-  for (const shot of shots) {
-    const asset = assets.find((a) => a.kind === "image" && a.shot === shot.no) ?? assets.find((a) => a.kind === "image" && a.prompt === shot.visualPrompt) ?? assets.find((a) => a.kind === "image");
-    images.push(await loadImage(asset?.url ?? ""));
-  }
-
   recorder.start(250);
-  let elapsed = 0;
+  if (audioContext) {
+    await audioContext.resume().catch(() => undefined);
+    const startAt = audioContext.currentTime + 0.05;
+    for (const source of sources) source.start(startAt);
+  }
   const start = performance.now();
   const drawFrame = () => {
     const now = (performance.now() - start) / 1000;
@@ -97,12 +222,21 @@ export async function renderStoryboardVideo(
     const local = Math.min(1, Math.max(0, (now - acc) / dur));
     ctx.fillStyle = "#0f1218";
     ctx.fillRect(0, 0, width, height);
-    const img = images[index];
-    if (img) {
-      const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight) * (1 + local * 0.04);
-      const dw = img.naturalWidth * scale;
-      const dh = img.naturalHeight * scale;
-      ctx.drawImage(img, (width - dw) / 2, (height - dh) / 2, dw, dh);
+    const current = media[index];
+    if (current?.type === "video") {
+      try {
+        const target = Math.min(Math.max(0, current.duration - 0.08), local * dur);
+        if (Number.isFinite(current.el.duration) && Math.abs(current.el.currentTime - target) > 0.04) current.el.currentTime = target;
+        if (current.el.videoWidth && current.el.videoHeight) drawCover(ctx, current.el, current.el.videoWidth, current.el.videoHeight, width, height, 1);
+        else {
+          ctx.fillStyle = "#1c2330";
+          ctx.fillRect(0, 0, width, height);
+        }
+      } catch {
+        /* 视频帧未就绪时保持底色 */
+      }
+    } else if (current?.type === "image") {
+      drawCover(ctx, current.el, current.el.naturalWidth, current.el.naturalHeight, width, height, 1 + local * 0.04);
     } else {
       ctx.fillStyle = "#1c2330";
       ctx.fillRect(0, 0, width, height);
@@ -111,7 +245,6 @@ export async function renderStoryboardVideo(
       const lines = wrap(ctx, shot.visualPrompt, width * 0.8);
       lines.slice(0, 8).forEach((line, i) => ctx.fillText(line, width * 0.1, height * 0.3 + i * width * 0.065));
     }
-    // subtitle box
     const subtitle = (shot.subtitle || shot.dialogue || "").trim();
     if (subtitle) {
       ctx.font = `700 ${Math.round(width * 0.045)}px 'PingFang SC', 'Microsoft YaHei', sans-serif`;
@@ -128,16 +261,23 @@ export async function renderStoryboardVideo(
     ctx.font = `600 ${Math.round(width * 0.026)}px ui-monospace, monospace`;
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.fillText(`${String(shot.no).padStart(2, "0")} / ${shots.length}`, width * 0.06, height * 0.055);
-    elapsed = now;
     options.onProgress?.(Math.min(total, now), total);
     if (now < total) requestAnimationFrame(drawFrame);
     else {
       recorder.stop();
       stream.getTracks().forEach((track) => track.stop());
+      for (const source of sources) {
+        try {
+          source.stop();
+        } catch {
+          /* already stopped */
+        }
+      }
+      sources = [];
+      void audioContext?.close().catch(() => undefined);
     }
   };
   requestAnimationFrame(drawFrame);
   await stopped;
-  void elapsed;
-  return new Blob(chunks, { type: mime });
+  return { blob: new Blob(chunks, { type: mime }), mime, extension };
 }

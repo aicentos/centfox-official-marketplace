@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildZip, timelineJson } from "../services/exporter";
+import { buildCapCutDraft, buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildZip, timelineJson } from "../services/exporter";
 import {
   RATIO_SIZES,
   carouselFromPages,
@@ -39,6 +39,30 @@ describe("carousel editor model", () => {
     const stepPage = doc.pages[1]!.blocks;
     expect(stepPage.some((b) => b.type === "text" && b.text === "1")).toBe(true);
     expect(stepPage.some((b) => b.type === "text" && b.text === "第二步")).toBe(true);
+  });
+
+  it("supports magazine/news/photo layouts and image crop focus in HTML export", () => {
+    const doc = carouselFromPages(
+      [
+        { heading: "杂志封面", body: "导语", layout: "magazine", imagePrompt: "mag" },
+        { heading: "每日简报", bullets: ["要闻一", "要闻二"], layout: "news", imagePrompt: "news" },
+        { heading: "生活记录", body: "一段日常", layout: "photo", imagePrompt: "photo" },
+      ],
+      { title: "多版式", ratio: "3:4" },
+    );
+    expect(doc.pages).toHaveLength(3);
+    expect(doc.pages[0]!.blocks.some((b) => b.type === "text" && b.text?.includes("ISSUE 01"))).toBe(true);
+    expect(doc.pages[1]!.blocks.some((b) => b.type === "text" && b.text?.includes("DAILY BRIEF"))).toBe(true);
+    const img = doc.pages[2]!.blocks.find((b) => b.type === "image");
+    if (img && img.type === "image") {
+      img.src = "https://cdn/x.png";
+      img.focalX = 0.25;
+      img.focalY = 0.75;
+      img.zoom = 1.6;
+    }
+    const html = buildHtmlExport(doc);
+    expect(html).toContain("object-position:25% 75%");
+    expect(html).toContain("scale(1.6)");
   });
 
   it("parses AI carousel JSON and falls back cleanly", () => {
@@ -88,6 +112,30 @@ describe("carousel editor model", () => {
     expect(head.startsWith("%PDF-1.4")).toBe(true);
     expect(tail).toContain("%%EOF");
     expect(new TextDecoder("latin1").decode(pdf)).toContain("/Count 1");
+  });
+
+  it("builds a CapCut/Jianying-style draft with materials, tracks and optional audio", () => {
+    const plan = {
+      analysis: {},
+      keep: [],
+      swap: [],
+      shots: [{ no: 1, seconds: 3, visualPrompt: "teacup", subtitle: "字幕一" }],
+      instruction: "",
+      title: "茶庄",
+    };
+    const draft = JSON.parse(
+      buildCapCutDraft(plan, "茶庄", [{ kind: "image", url: "https://cdn/x.png", prompt: "teacup", shot: 1 }], {
+        voiceover: { name: "v.mp3", dataUrl: "data:audio/mpeg;base64,AA" },
+        music: { name: "m.mp3", dataUrl: "data:audio/mpeg;base64,BB" },
+        musicVolume: 0.3,
+      }),
+    );
+    expect(draft.platform).toBe("jianying-capcut-draft");
+    expect(draft.duration).toBe(3_000_000);
+    expect(draft.materials.videos).toHaveLength(1);
+    expect(draft.materials.texts[0]).toMatchObject({ content: "字幕一" });
+    expect(draft.tracks).toHaveLength(3);
+    expect(draft.tracks[2].segments).toHaveLength(2);
   });
 
   it("builds subtitles, storyboard markdown and timeline JSON from shots", () => {

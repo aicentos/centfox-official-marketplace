@@ -37,6 +37,10 @@ export interface ImageBlock {
   opacity?: number;
   prompt?: string;
   alt?: string;
+  /** 裁剪焦点 0..1（0=左/上，1=右/下）与缩放倍数。 */
+  focalX?: number;
+  focalY?: number;
+  zoom?: number;
 }
 
 export type CarouselBlock = TextBlock | ImageBlock;
@@ -64,7 +68,7 @@ export interface CarouselPagePlan {
   body?: string;
   bullets?: string[];
   imagePrompt?: string;
-  layout?: "cover" | "statement" | "list" | "comparison" | "steps" | "quote" | "closing";
+  layout?: "cover" | "statement" | "list" | "comparison" | "steps" | "quote" | "closing" | "magazine" | "news" | "photo";
 }
 
 export interface CarouselPlan {
@@ -130,7 +134,9 @@ function layoutKindFor(template?: TemplateEntry, page?: CarouselPagePlan): Carou
   if (/step-guide|步骤|教程|手把手|流程/.test(text)) return "steps";
   if (/curated-list|清单|合集|盘点|列表/.test(text)) return "list";
   if (/commerce-sell|带货|种草|商品/.test(text)) return "steps";
-  if (/quote|观点|杂志|magazine|argument|explainer/.test(text)) return "quote";
+  if (/magazine|人物生平|life-profile|新闻|news|brief/.test(text)) return "magazine";
+  if (/quote|观点|argument|explainer|viewpoint/.test(text)) return "quote";
+  if (/photo|日常|生活|lifestyle|behind-the-scenes|人物/.test(text)) return "photo";
   return "statement";
 }
 
@@ -178,7 +184,7 @@ export function buildPageFromPlan(plan: CarouselPagePlan, index: number, size: {
   const body = plan.body ?? "";
   const bullets = plan.bullets ?? [];
 
-  if (index === 0) {
+  if (index === 0 && (!plan.layout || plan.layout === "cover")) {
     blocks.push(
       textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.16), width: W - pad * 2, height: Math.round(H * 0.26), fontSize: Math.round(W * 0.072), fontWeight: 800, lineHeight: 1.18, align: "left" }),
       textBlock({ ...base, text: plan.body || (bullets.join(" · ") || "点击编辑这段说明"), x: pad, y: Math.round(H * 0.48), width: W - pad * 2, height: Math.round(H * 0.16), fontSize: Math.round(W * 0.032), fontWeight: 500, color: palette!.ink, opacity: 0.78, align: "left" }),
@@ -243,6 +249,34 @@ export function buildPageFromPlan(plan: CarouselPagePlan, index: number, size: {
     return { ...emptyPage(palette!.bg), blocks };
   }
 
+  if (layout === "magazine") {
+    blocks.push(
+      textBlock({ ...base, text: title, x: pad, y: pad + 10, width: W - pad * 2, height: Math.round(H * 0.18), fontSize: Math.round(W * 0.06), fontWeight: 800, lineHeight: 1.18 }),
+      textBlock({ ...base, text: `ISSUE ${String(index + 1).padStart(2, "0")} · ${plan.imagePrompt ? "FEATURE" : "STORY"}`, x: pad, y: pad, width: W - pad * 2, height: 36, fontSize: Math.round(W * 0.018), fontWeight: 700, color: palette!.accent, letterSpacing: 2 }),
+      imageBlock({ x: pad, y: Math.round(H * 0.24), width: Math.round(W * 0.56), height: Math.round(H * 0.42), prompt: plan.imagePrompt, radius: 18, alt: "主图" }),
+      textBlock({ ...base, text: bullets.length ? bullets.join("\n\n") : body, x: pad + Math.round(W * 0.6), y: Math.round(H * 0.24), width: Math.round(W * 0.4 - pad), height: Math.round(H * 0.42), fontSize: Math.round(W * 0.024), fontWeight: 500, lineHeight: 1.55, background: palette!.soft, radius: 18, padding: 22 }),
+      textBlock({ ...base, text: body || "一段导语 / 结论", x: pad, y: Math.round(H * 0.71), width: W - pad * 2, height: Math.round(H * 0.2), fontSize: Math.round(W * 0.028), fontWeight: 600, lineHeight: 1.45 }),
+    );
+    return { ...emptyPage(palette!.bg), blocks };
+  }
+  if (layout === "news") {
+    blocks.push(
+      textBlock({ ...base, text: title, x: pad, y: pad + 34, width: W - pad * 2, height: Math.round(H * 0.2), fontSize: Math.round(W * 0.064), fontWeight: 900, lineHeight: 1.15 }),
+      textBlock({ ...base, text: `DAILY BRIEF · ${new Date().toLocaleDateString("zh-CN")}`, x: pad, y: pad, width: W - pad * 2, height: 34, fontSize: Math.round(W * 0.02), fontWeight: 700, color: palette!.accent }),
+      imageBlock({ x: pad, y: Math.round(H * 0.27), width: W - pad * 2, height: Math.round(H * 0.25), prompt: plan.imagePrompt, radius: 16, alt: "新闻图" }),
+      textBlock({ ...base, text: bullets.length ? bullets.slice(0, 3).map((b) => `— ${b}`).join("\n") : body, x: pad, y: Math.round(H * 0.56), width: W - pad * 2, height: Math.round(H * 0.34), fontSize: Math.round(W * 0.032), fontWeight: 600, lineHeight: 1.55, background: palette!.card, radius: 16, padding: 24 }),
+    );
+    return { ...emptyPage(palette!.bg), blocks };
+  }
+  if (layout === "photo") {
+    blocks.push(
+      imageBlock({ x: 0, y: 0, width: W, height: Math.round(H * 0.58), prompt: plan.imagePrompt, alt: "主图", focalY: 0.35 }),
+      textBlock({ ...base, text: title, x: pad, y: Math.round(H * 0.62), width: W - pad * 2, height: Math.round(H * 0.12), fontSize: Math.round(W * 0.055), fontWeight: 800, lineHeight: 1.25 }),
+      textBlock({ ...base, text: bullets.length ? bullets.map((b) => `· ${b}`).join("\n") : body, x: pad, y: Math.round(H * 0.76), width: W - pad * 2, height: Math.round(H * 0.17), fontSize: Math.round(W * 0.03), fontWeight: 500, lineHeight: 1.5 }),
+    );
+    return { ...emptyPage(palette!.bg), blocks };
+  }
+
   // statement / closing
   blocks.push(
     textBlock({ ...base, text: `0${index + 1}`, x: pad, y: pad + 10, width: 200, height: 60, fontSize: Math.round(W * 0.03), fontWeight: 700, color: palette!.accent }),
@@ -295,7 +329,7 @@ export function parseCarouselPlan(raw: string): CarouselPlan | null {
         body: p.body != null ? String(p.body) : undefined,
         bullets: Array.isArray(p.bullets) ? p.bullets.map(String) : undefined,
         imagePrompt: p.imagePrompt != null ? String(p.imagePrompt) : undefined,
-        layout: typeof p.layout === "string" && ["cover", "statement", "list", "comparison", "steps", "quote", "closing"].includes(p.layout) ? (p.layout as CarouselPagePlan["layout"]) : undefined,
+        layout: typeof p.layout === "string" && ["cover", "statement", "list", "comparison", "steps", "quote", "closing", "magazine", "news", "photo"].includes(p.layout) ? (p.layout as CarouselPagePlan["layout"]) : undefined,
       }))
       .filter((p) => p.heading);
     if (!pages.length) return null;

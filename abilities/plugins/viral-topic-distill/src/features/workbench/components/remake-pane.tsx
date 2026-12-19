@@ -5,7 +5,7 @@ import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/r
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
-import { buildSrt, buildStoryboardMarkdown, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
+import { buildCapCutDraft, buildSrt, buildStoryboardMarkdown, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
 import { useState } from "react";
 
@@ -80,19 +80,20 @@ export function RemakePane({
     if (!plan || rendering) return;
     setRendering("正在浏览器内合成 WebM…");
     try {
-      const blob = await renderStoryboardVideo(plan, r.assets, {
-        width: /9:16|TikTok|抖音|Shorts/.test(`${r.targetPlatform} ${r.post?.platform ?? ""}`) ? 1080 : 1080,
+      const result = await renderStoryboardVideo(plan, r.assets, {
+        width: 1080,
         height: /9:16|TikTok|抖音|Shorts/.test(`${r.targetPlatform} ${r.post?.platform ?? ""}`) ? 1920 : 1440,
+        audio: { voiceover: r.voiceover, music: r.music, musicVolume: r.musicVolume },
         onProgress: (done, total) => setRendering(`合成中 ${Math.round(done)}/${total}s`),
       });
       const title = (plan.title || r.post?.title || "复刻预览").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
-      downloadBlob(`${title}-preview.webm`, blob);
-      setRendering("WebM 合成完成");
+      downloadBlob(`${title}-preview.${result.extension}`, result.blob);
+      setRendering(`成片合成完成（${result.extension.toUpperCase()}）`);
     } catch (error) {
       setRendering(error instanceof Error ? error.message : String(error));
     }
   };
-  const exportFiles = async (kind: "srt" | "md" | "json" | "zip") => {
+  const exportFiles = async (kind: "srt" | "md" | "json" | "zip" | "capcut") => {
     if (!plan) return;
     const title = (plan.title || r.post?.title || "复刻项目").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
     if (kind === "srt") {
@@ -105,15 +106,21 @@ export function RemakePane({
     }
     const assets = r.assets.map((a) => ({ kind: a.kind, url: a.url, prompt: a.prompt, shot: a.shot }));
     const tl = timelineJson(plan, title, assets);
+    const capcut = buildCapCutDraft(plan, title, assets, { voiceover: r.voiceover, music: r.music, musicVolume: r.musicVolume });
     if (kind === "json") {
       downloadBlob(`${title}-timeline.json`, new Blob([tl], { type: "application/json" }));
+      return;
+    }
+    if (kind === "capcut") {
+      downloadBlob(`${title}-capcut-draft.json`, new Blob([capcut], { type: "application/json" }));
       return;
     }
     const files: Array<{ name: string; data: Uint8Array | string }> = [
       { name: "storyboard.md", data: buildStoryboardMarkdown(plan, title) },
       { name: "subtitles.srt", data: buildSrt(plan.shots ?? []) },
       { name: "timeline.json", data: tl },
-      { name: "project.json", data: JSON.stringify({ title, post: r.post, plan, assets: r.assets }, null, 2) },
+      { name: "capcut-draft.json", data: capcut },
+      { name: "project.json", data: JSON.stringify({ title, post: r.post, plan, assets: r.assets, audio: { voiceover: r.voiceover?.name, music: r.music?.name, musicVolume: r.musicVolume } }, null, 2) },
     ];
     for (let i = 0; i < r.assets.length; i += 1) {
       const asset = r.assets[i]!;
@@ -266,6 +273,7 @@ export function RemakePane({
                   <Button size="sm" variant="secondary" onClick={() => store.addShot()}>+ 添加镜头</Button>
                   <Button size="sm" icon="image" busy={r.busy === "image" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
                   <Button size="sm" icon="video" busy={r.busy === "video" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
+                  {busy && r.message?.includes("镜") ? <Button size="sm" variant="ghost" onClick={() => store.cancelBatch()}>取消批量</Button> : null}
                 </div>
                 <div className="divide-y divide-border">
                   {plan.shots.map((shot, i) => {
@@ -335,14 +343,49 @@ export function RemakePane({
               <TextArea value={plan.instruction} onChange={(e) => store.editInstruction(e.target.value)} rows={9} aria-label="复刻指令" className="font-mono text-[12px] leading-relaxed" />
             </label>
 
+            <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11.5px] font-bold text-muted-foreground">配音与配乐（可选）</span>
+                <label className="inline-flex cursor-pointer items-center rounded-md border border-border bg-card px-2 py-1 text-[11.5px] font-semibold hover:bg-muted/70">
+                  {r.voiceover ? `配音：${r.voiceover.name}` : "上传配音 / 口播音频"}
+                  <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => store.setRemakeAudio({ voiceover: { name: file.name, dataUrl: String(reader.result ?? "") } });
+                    reader.readAsDataURL(file);
+                  }} />
+                </label>
+                {r.voiceover ? <Button size="sm" variant="ghost" onClick={() => store.setRemakeAudio({ voiceover: null })}>移除配音</Button> : null}
+                <label className="inline-flex cursor-pointer items-center rounded-md border border-border bg-card px-2 py-1 text-[11.5px] font-semibold hover:bg-muted/70">
+                  {r.music ? `配乐：${r.music.name}` : "上传背景音乐"}
+                  <input type="file" accept="audio/*" className="hidden" onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => store.setRemakeAudio({ music: { name: file.name, dataUrl: String(reader.result ?? "") } });
+                    reader.readAsDataURL(file);
+                  }} />
+                </label>
+                {r.music ? (
+                  <>
+                    <label className="flex items-center gap-1 text-[11.5px] text-muted-foreground">配乐音量
+                      <input type="range" min={0} max={1} step={0.05} value={r.musicVolume} onChange={(e) => store.setRemakeAudio({ musicVolume: Number(e.target.value) })} className="w-20 accent-[#1638ff]" />
+                    </label>
+                    <Button size="sm" variant="ghost" onClick={() => store.setRemakeAudio({ music: null })}>移除配乐</Button>
+                  </>
+                ) : null}
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">
               <span className="text-[11.5px] font-bold text-muted-foreground">交付导出</span>
               <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>字幕 SRT</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("md")}>分镜脚本 MD</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("json")}>时间线 JSON</Button>
               <Button size="sm" variant="primary" icon="download" onClick={() => void exportFiles("zip")}>素材包 ZIP</Button>
+              <Button size="sm" icon="download" onClick={() => void exportFiles("capcut")}>剪映草稿 JSON</Button>
               <Button size="sm" icon="copy" onClick={() => void store.copyText(buildSrt(plan.shots ?? []))}>复制字幕</Button>
-              <Button size="sm" icon="play" busy={Boolean(rendering) && !/完成|失败|不支持|无法/.test(rendering)} onClick={() => void renderWebm()}>合成 WebM 预览</Button>
+              <Button size="sm" icon="play" busy={Boolean(rendering) && !/完成|失败|不支持|无法/.test(rendering)} onClick={() => void renderWebm()}>合成成片（MP4/WebM）</Button>
               <span className="text-[10.5px] text-muted-foreground">{rendering || "ZIP 含分镜脚本、字幕、时间线、工程与可读取的生成素材"}</span>
             </div>
 

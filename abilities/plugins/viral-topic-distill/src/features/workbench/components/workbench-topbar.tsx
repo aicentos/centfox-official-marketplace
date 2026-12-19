@@ -14,7 +14,7 @@ export function WorkbenchTopbar({
   compact?: boolean;
 }): ReactElement {
   const [open, setOpen] = useState<null | "history" | "model">(null);
-  const [historyTab, setHistoryTab] = useState<"S" | "R">("S");
+  const [historyTab, setHistoryTab] = useState<"S" | "R" | "C">("S");
   const box = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export function WorkbenchTopbar({
                 </label>
               </div>
               <div className="flex items-center gap-1 border-b border-border px-4 pt-2">
-                {([["S", `搜集 ${state.history.length}`], ["R", `复刻 ${state.remakeHistory.length}`]] as const).map(([k, label]) => (
+                {([["S", `搜集 ${state.history.length}`], ["R", `复刻 ${state.remakeHistory.length}`], ["C", `图文 ${state.carouselLibrary.length}`]] as const).map(([k, label]) => (
                   <button key={k} type="button" onClick={() => setHistoryTab(k)} className={`border-b-2 px-2.5 py-2 text-[12.5px] ${historyTab === k ? "border-[#1638ff] font-semibold text-foreground" : "border-transparent text-muted-foreground"}`}>
                     {label}
                   </button>
@@ -102,6 +102,21 @@ export function WorkbenchTopbar({
                     ))
                   ) : (
                     <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">还没有搜集记录</p>
+                  )
+                ) : historyTab === "C" ? (
+                  state.carouselLibrary.length ? (
+                    state.carouselLibrary.map((doc) => (
+                      <div key={doc.id} className="flex items-center gap-2 rounded-xl px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[12.5px] font-semibold">{doc.title}</div>
+                          <div className="truncate text-[11px] text-muted-foreground">{new Date(doc.updatedAt).toLocaleString()} · {doc.pages.length} 页 · {doc.ratio}</div>
+                        </div>
+                        <Button size="sm" variant="secondary" onClick={() => { store.openCarouselById(doc.id); setOpen(null); }}>打开</Button>
+                        <Button size="sm" variant="ghost" icon="close" aria-label="删除这份图文" onClick={() => void store.deleteCarouselFromLibrary(doc.id)} />
+                      </div>
+                    ))
+                  ) : (
+                    <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">还没有保存的图文项目</p>
                   )
                 ) : state.remakeHistory.length ? (
                   state.remakeHistory.map((rec) => (

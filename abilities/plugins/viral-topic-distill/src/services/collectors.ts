@@ -5,6 +5,10 @@ import { fetchJson, type AppDeps } from "./deps";
 
 type Obj = Record<string, unknown>;
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function isObj(v: unknown): v is Obj {
   return Boolean(v) && typeof v === "object" && !Array.isArray(v);
 }
@@ -272,6 +276,80 @@ export function parseGenericCards(html: string, platform: string, keyword: strin
   return dedupeBy(dedupeBy(items, (x) => x.url), (x) => x.title).map((x) => ({ ...x, q: platform }));
 }
 
+/** 抖音页面内嵌 RENDER_DATA / _ROUTER_DATA 的解析（URL 编码 JSON）。 */
+export function parseDouyinHtml(html: string, keyword: string): VideoItem[] {
+  const candidates: unknown[] = [];
+  const render = /<script[^>]+id=["']RENDER_DATA["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (render?.[1]) {
+    try {
+      candidates.push(JSON.parse(decodeURIComponent(render[1].trim())));
+    } catch {
+      /* ignore */
+    }
+  }
+  const router = /window\._ROUTER_DATA\s*=\s*([\s\S]*?)\s*<\/script>/i.exec(html);
+  if (router?.[1]) {
+    try {
+      candidates.push(JSON.parse(router[1].trim()));
+    } catch {
+      /* ignore */
+    }
+  }
+  const out: VideoItem[] = [];
+  for (const data of candidates) {
+    for (const n of deepFind(data, (o) => (typeof o.aweme_id === "string" || typeof o.awemeId === "string") && (o.desc !== undefined || o.title !== undefined))) {
+      const id = String(n.aweme_id ?? n.awemeId ?? "");
+      if (!id) continue;
+      const stats = isObj(n.statistics) ? n.statistics : isObj(n.stats) ? n.stats : {};
+      const author = isObj(n.author) ? String(n.author.nickname ?? "") : isObj(n.user) ? String(n.user.nickname ?? "") : "";
+      const title = String(n.desc ?? n.title ?? "").replace(/\s+/g, " ").slice(0, 120);
+      out.push({
+        id,
+        title: title || "(无标题)",
+        ch: author,
+        likes: Number((stats as Obj).digg_count ?? (stats as Obj).diggCount ?? (stats as Obj).like_count ?? 0),
+        collects: Number((stats as Obj).collect_count ?? 0),
+        comments: Number((stats as Obj).comment_count ?? 0),
+        shares: Number((stats as Obj).share_count ?? 0),
+        dur: Number((isObj(n.video) ? n.video.duration : 0) ?? 0) || null,
+        url: `https://www.douyin.com/video/${id}`,
+        q: keyword,
+      });
+    }
+  }
+  return dedupeBy(out, (x) => x.url);
+}
+
+/** 小红书页面内嵌 window.__INITIAL_STATE__ 的解析。 */
+export function parseXiaohongshuHtml(html: string, keyword: string): VideoItem[] {
+  const state = /window\.__INITIAL_STATE__\s*=\s*([\s\S]*?)(?:<\/script>|;\s*$)/i.exec(html);
+  if (!state?.[1]) return [];
+  let data: unknown;
+  try {
+    data = JSON.parse(state[1].replace(/undefined/g, "null").trim());
+  } catch {
+    return [];
+  }
+  const out: VideoItem[] = [];
+  for (const n of deepFind(data, (o) => typeof o.noteId === "string" && (o.title !== undefined || o.desc !== undefined))) {
+    const id = String(n.noteId);
+    const info = isObj(n.interactInfo) ? n.interactInfo : isObj(n.interact_info) ? n.interact_info : {};
+    const user = isObj(n.user) ? String(n.user.nickname ?? n.user.nickName ?? "") : "";
+    const title = String(n.title || n.desc || "").replace(/\s+/g, " ").slice(0, 100);
+    out.push({
+      id,
+      title: title || "(无标题)",
+      ch: user,
+      likes: Number((info as Obj).likedCount ?? (info as Obj).liked_count ?? 0),
+      collects: Number((info as Obj).collectedCount ?? (info as Obj).collected_count ?? 0),
+      comments: Number((info as Obj).commentCount ?? (info as Obj).comment_count ?? 0),
+      url: `https://www.xiaohongshu.com/explore/${id}`,
+      q: keyword,
+    });
+  }
+  return dedupeBy(out, (x) => x.url);
+}
+
 async function pool<T>(tasks: Array<() => Promise<T>>, concurrency = 3): Promise<T[]> {
   const queue = [...tasks];
   const results: T[] = [];
@@ -300,12 +378,21 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   };
   const track = async <T,>(label: string, source: string, work: () => Promise<T[]>): Promise<T[]> => {
     const started = Date.now();
+    const run = () => work();
     try {
-      const items = await work();
+      let items: T[];
+      try {
+        items = await run();
+      } catch (first) {
+        const message = errorText(first);
+        if (!/429|5\d\d|timeout|temporar|fetch failed|network|ECONN|enotfound/i.test(message)) throw first;
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        items = await run();
+      }
       log({ label, source, ok: true, count: items.length, ms: Date.now() - started });
       return items;
     } catch (error) {
-      log({ label, source, ok: false, err: error instanceof Error ? error.message : String(error), ms: Date.now() - started });
+      log({ label, source, ok: false, err: errorText(error), ms: Date.now() - started });
       return [];
     }
   };
@@ -383,7 +470,36 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             headers: { "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9" },
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return parseSyndicationTweets(res.body, handle);
+          let items = parseSyndicationTweets(res.body, handle);
+          if (!items.length) {
+            const jsonRes = await deps.fetchText(`https://cdn.syndication.twimg.com/timeline/profile?screen_name=${encodeURIComponent(handle)}`, {
+              headers: { Accept: "application/json" },
+            });
+            if (jsonRes.ok) {
+              try {
+                const json = JSON.parse(jsonRes.body) as unknown;
+                const tweets = deepFind(json, (o) => typeof o.full_text === "string");
+                items = dedupeBy(
+                  tweets.map((t) => {
+                    const id = String(t.id_str ?? t.id ?? "");
+                    return {
+                      title: String(t.full_text).replace(/\s+/g, " ").slice(0, 200),
+                      ch: handle,
+                      views: Number((isObj(t.public_metrics) ? t.public_metrics.impression_count : 0) ?? t.views ?? 0) || undefined,
+                      likes: Number(t.favorite_count ?? 0),
+                      url: id ? `https://x.com/${handle}/status/${id}` : `https://x.com/${handle}`,
+                      date: typeof t.created_at === "string" ? t.created_at.slice(0, 10) : "",
+                      q: handle,
+                    };
+                  }),
+                  (x) => x.url,
+                );
+              } catch {
+                /* ignore fallback parse errors */
+              }
+            }
+          }
+          return items;
         })),
       );
       options.onData?.({ ...data });
@@ -397,9 +513,9 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             headers: { "Accept-Language": "zh-CN,zh;q=0.9" },
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const items = parseGenericCards(res.body, "xhs", kw);
+          const items = [...parseXiaohongshuHtml(res.body, kw), ...parseGenericCards(res.body, "xhs", kw)];
           if (!items.length) throw new Error("页面未返回笔记数据（需要登录或被风控）");
-          return items;
+          return dedupeBy(items, (x) => x.url);
         })),
       );
       options.onData?.({ ...data });
@@ -413,9 +529,9 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             headers: { "Accept-Language": "zh-CN,zh;q=0.9" },
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const items = parseGenericCards(res.body, "dy", kw);
+          const items = [...parseDouyinHtml(res.body, kw), ...parseGenericCards(res.body, "dy", kw)];
           if (!items.length) throw new Error("页面未返回视频数据（需要登录或被风控）");
-          return items;
+          return dedupeBy(items, (x) => x.url);
         })),
       );
       options.onData?.({ ...data });

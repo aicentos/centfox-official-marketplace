@@ -65,6 +65,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize" } | null>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  const styleClipboard = useRef<Partial<TextBlock> | null>(null);
+  const dragLayer = useRef<number | null>(null);
 
   const page = draft.pages[Math.min(pageIndex, draft.pages.length - 1)] ?? draft.pages[0]!;
   const selected = page.blocks.find((b) => b.id === selectedId) ?? null;
@@ -441,7 +443,19 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   >
                     {block.type === "image" ? (
                       block.src ? (
-                        <img src={block.src} alt={block.alt ?? ""} draggable={false} style={{ width: "100%", height: "100%", objectFit: block.fit, display: "block" }} />
+                        <img
+                          src={block.src}
+                          alt={block.alt ?? ""}
+                          draggable={false}
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: block.fit,
+                            objectPosition: `${Math.round((block.focalX ?? 0.5) * 100)}% ${Math.round((block.focalY ?? 0.5) * 100)}%`,
+                            transform: `scale(${block.zoom ?? 1})`,
+                            display: "block",
+                          }}
+                        />
                       ) : (
                         <div className="flex size-full flex-col items-center justify-center gap-1 bg-muted text-center text-[14px] text-muted-foreground">
                           <Icon name="image" className="size-6" />
@@ -534,6 +548,16 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         <TextInput type="number" value={selected.radius ?? 0} onChange={(e) => updateBlock(selected.id, { radius: Math.max(0, Number(e.target.value) || 0) })} />
                       </label>
                     </div>
+                    <div className="flex gap-1.5">
+                      <Button className="flex-1" icon="copy" onClick={() => {
+                        const b = selected;
+                        styleClipboard.current = { fontSize: b.fontSize, fontWeight: b.fontWeight, fontFamily: b.fontFamily, color: b.color, align: b.align, lineHeight: b.lineHeight, background: b.background, radius: b.radius, padding: b.padding };
+                        setNotice("已复制文字样式，选中另一个文字块后点「粘贴样式」");
+                      }}>复制样式</Button>
+                      <Button className="flex-1" disabled={!styleClipboard.current} onClick={() => {
+                        if (styleClipboard.current) updateBlock(selected.id, styleClipboard.current);
+                      }}>粘贴样式</Button>
+                    </div>
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>
                 ) : (
@@ -559,6 +583,31 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">圆角
                         <TextInput type="number" value={selected.radius ?? 0} onChange={(e) => updateBlock(selected.id, { radius: Math.max(0, Number(e.target.value) || 0) })} />
                       </label>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">缩放（裁剪放大）
+                        <TextInput type="number" step="0.1" min={1} max={3} value={selected.zoom ?? 1} onChange={(e) => updateBlock(selected.id, { zoom: Math.min(3, Math.max(1, Number(e.target.value) || 1)) })} />
+                      </label>
+                      <div className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">
+                        裁剪焦点
+                        <div className="grid grid-cols-3 gap-1">
+                          {([
+                            [0, 0, "↖"], [0.5, 0, "↑"], [1, 0, "↗"],
+                            [0, 0.5, "←"], [0.5, 0.5, "·"], [1, 0.5, "→"],
+                            [0, 1, "↙"], [0.5, 1, "↓"], [1, 1, "↘"],
+                          ] as const).map(([fx, fy, label]) => (
+                            <button
+                              key={`${fx}-${fy}`}
+                              type="button"
+                              aria-label={`裁剪焦点 ${label}`}
+                              onClick={() => updateBlock(selected.id, { focalX: fx, focalY: fy })}
+                              className={`h-6 rounded border text-[11px] ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "border-[#1638ff] bg-[#eef1ff] text-[#1638ff] dark:bg-[#161d45]" : "border-border bg-card text-muted-foreground"}`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
                     <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">AI 画面提示词
                       <TextArea value={selected.prompt ?? ""} onChange={(e) => updateBlock(selected.id, { prompt: e.target.value })} rows={3} />
@@ -610,7 +659,26 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 {layerItems.length ? layerItems.map((item, i) => {
                   const block = page.blocks.find((b) => b.id === item.id)!;
                   return (
-                    <div key={item.id} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 ${item.id === selectedId ? "border-[#1638ff] bg-[#eef1ff] dark:bg-[#161d45]" : "border-border"}`}>
+                    <div
+                      key={item.id}
+                      draggable
+                      onDragStart={() => { dragLayer.current = i; }}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const from = dragLayer.current;
+                        dragLayer.current = null;
+                        if (from === null || from === i) return;
+                        mutatePage((p) => {
+                          const blocks = [...p.blocks];
+                          const [moved] = blocks.splice(from, 1);
+                          blocks.splice(i, 0, moved!);
+                          return { ...p, blocks };
+                        });
+                      }}
+                      onDragEnd={() => { dragLayer.current = null; }}
+                      className={`flex cursor-grab items-center gap-1.5 rounded-lg border px-2 py-1.5 ${item.id === selectedId ? "border-[#1638ff] bg-[#eef1ff] dark:bg-[#161d45]" : "border-border"}`}
+                    >
                       <button type="button" className="min-w-0 flex-1 truncate text-left text-[12px]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
                       <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
                       <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })}>↓</button>
@@ -630,6 +698,46 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   ))}
                 </div>
                 <Button variant="secondary" icon="download" onClick={exportProjectJson}>导出工程 JSON</Button>
+                <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1.5 text-[12px] font-semibold hover:bg-muted/70">
+                  导入工程 JSON
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      void file.text().then((text) => {
+                        try {
+                          const parsed = JSON.parse(text) as { doc?: unknown } | unknown;
+                          const raw = (parsed && typeof parsed === "object" && "doc" in parsed ? (parsed as { doc?: unknown }).doc : parsed) as Partial<CarouselDoc>;
+                          if (!raw || !Array.isArray(raw.pages) || !raw.pages.length) throw new Error("文件里没有 pages");
+                          const next: CarouselDoc = {
+                            id: raw.id || draft.id,
+                            title: String(raw.title || "导入的图文"),
+                            ratio: raw.ratio && raw.ratio in RATIO_SIZES ? raw.ratio : draft.ratio,
+                            width: Number(raw.width) || draft.width,
+                            height: Number(raw.height) || draft.height,
+                            templateId: raw.templateId,
+                            templateName: raw.templateName,
+                            pages: raw.pages as CarouselPage[],
+                            updatedAt: Date.now(),
+                          };
+                          past.current.push(clone(draftRef.current));
+                          future.current = [];
+                          setDraft(next);
+                          draftRef.current = next;
+                          void store.saveCarousel(next);
+                          setPageIndex(0);
+                          setSelectedId(null);
+                          setNotice("已导入工程");
+                        } catch (error) {
+                          setNotice(`导入失败：${error instanceof Error ? error.message : String(error)}`);
+                        }
+                      });
+                    }}
+                  />
+                </label>
                 <Button variant="secondary" icon="copy" onClick={() => void store.copyText(buildHtmlExport(draftRef.current))}>复制 HTML</Button>
                 <Button variant="ghost" icon="download" onClick={() => downloadBlob(`${draft.title || "图文"}.html`, new Blob([buildHtmlExport(draftRef.current)], { type: "text/html" }))}>快速下载 HTML</Button>
                 <p className="m-0 text-[11px] text-muted-foreground">ZIP 内含每页 PNG、project.json 与 HTML。</p>
