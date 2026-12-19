@@ -105,7 +105,7 @@ export function ViralWorkbench({
 
   const sidebar = (
     <aside
-      className={`flex min-w-0 flex-col bg-card ${wide ? "border-r border-border" : "border-b border-border"}`}
+      className={`flex min-w-0 flex-col bg-card ${wide ? "border-r border-border/50" : ""}`}
       style={{ width: "100%", minHeight: 0 }}
     >
       {!wide ? (
@@ -221,7 +221,7 @@ export function ViralWorkbench({
                   </details>
                 ) : null}
 
-                <div className="flex min-w-0 flex-nowrap items-end gap-1 overflow-x-auto whitespace-nowrap border-b border-border [scrollbar-width:none]">
+                <div className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 whitespace-nowrap rounded-lg bg-muted/30 [scrollbar-width:none]">
                   {([
                     ["T", `选题 ${tabCounts.T || ""}`],
                     ["M", `爆款素材 ${tabCounts.M || ""}`],
@@ -234,7 +234,7 @@ export function ViralWorkbench({
                       role="tab"
                       aria-selected={state.activeTab === key}
                       onClick={() => store.setActiveTab(key)}
-                      className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-[13px] font-semibold whitespace-nowrap ${state.activeTab === key ? "border-[#1638ff] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                      className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"}`}
                     >
                       {label}
                     </button>

@@ -45,7 +45,7 @@ function TopicRow({
   }, [previewCover]);
 
   return (
-    <div className={`border-t border-border px-4 py-3.5 first:border-t-0 px-4 ${favorite ? "bg-amber-500/[0.03]" : ""}`}>
+    <div className={`rounded-xl px-4 py-3.5 ${favorite ? "bg-amber-500/[0.04]" : "bg-muted/15"}`}>
       <div className="flex items-start gap-3">
         <span className="w-7 shrink-0 pt-0.5 font-mono text-[16px] leading-tight font-extrabold text-[#1638ff]">{String(index + 1).padStart(2, "0")}</span>
         <div className="min-w-0 flex-1">
@@ -319,7 +319,7 @@ export function TopicPane({
           )}
         </div>
       ) : null}
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className={`rounded-xl bg-card p-2 ${topics.length ? "flex flex-col gap-2" : ""}`}>
         {topics.length ? (
           topics.map((topic, index) => <TopicRow key={index} store={store} state={state} topic={topic} index={index} onShowEvidence={onShowEvidence} />)
         ) : (

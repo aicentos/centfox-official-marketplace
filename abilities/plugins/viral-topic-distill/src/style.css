@@ -167,3 +167,83 @@
   padding-left: 14px;
   padding-right: 14px;
 }
+
+/* ==========================================================================
+   0.2.25 配色与卡片精修：无边框小圆角卡片、去除生硬分割线、克制高级配色
+   ========================================================================== */
+.vt-root {
+  --vt-accent: #2f55ff;
+  --vt-accent-soft: color-mix(in srgb, #2f55ff 12%, transparent);
+  --vt-line-soft: color-mix(in srgb, var(--foreground, #15171c) 7%, transparent);
+  --vt-card-shadow: 0 1px 0 color-mix(in srgb, #ffffff 4%, transparent) inset, 0 1px 2px rgba(0, 0, 0, 0.08), 0 10px 24px -20px rgba(0, 0, 0, 0.45);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(1100px 420px at 88% -12%, color-mix(in srgb, #2f55ff 9%, transparent), transparent 70%),
+    radial-gradient(900px 420px at 8% 112%, color-mix(in srgb, #6d5cff 6%, transparent), transparent 72%);
+}
+
+/* 小圆角：仅作用于内容卡片/控件，不触碰 .vt-root 与宿主面板四角 */
+.vt-root [class~="rounded-2xl"],
+.vt-root [class~="rounded-xl"] {
+  border-radius: 12px !important;
+}
+.vt-root [class~="rounded-lg"] {
+  border-radius: 10px !important;
+}
+.vt-root .vt-pill,
+.vt-root .vt-glass-btn {
+  border-radius: 999px !important;
+}
+
+/* 无边框圆角卡片：去掉生硬描边，以微弱底色差和轻阴影分层 */
+.vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea) {
+  border-color: transparent !important;
+  box-shadow: var(--vt-card-shadow);
+}
+.vt-root [class~="bg-card"][class~="shadow-sm"],
+.vt-root [class~="bg-card"][class~="shadow-md"] {
+  box-shadow: var(--vt-card-shadow);
+}
+.vt-root article[class~="bg-card"]:hover {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 14px 30px -22px rgba(0, 0, 0, 0.5);
+}
+
+/* 细微分割线统一：必须存在的线用同一低对比令牌，避免生硬白线 */
+.vt-root [class~="border-border"],
+.vt-root [class*="border-border/"] {
+  border-color: var(--vt-line-soft);
+}
+.vt-root [class~="divide-y"] > :not([hidden]) ~ :not([hidden]) {
+  border-top-color: var(--vt-line-soft);
+}
+.vt-root [class~="divide-x"] > :not([hidden]) ~ :not([hidden]) {
+  border-left-color: var(--vt-line-soft);
+}
+
+/* 主要按钮：克制的品牌蓝层次 */
+.vt-root button[data-variant="primary"]:not(.vt-glass-btn) {
+  border-color: transparent;
+  background: linear-gradient(180deg, #3f5dff, #1638ff);
+  box-shadow: 0 4px 12px -8px rgba(22, 56, 255, 0.55);
+}
+.vt-root button[data-variant="primary"]:not(.vt-glass-btn):hover:not(:disabled) {
+  background: linear-gradient(180deg, #4c68ff, #2042ff);
+}
+.vt-root button[data-variant="soft"]:not(.vt-glass-btn):not(.vt-pill) {
+  background: color-mix(in srgb, #2f55ff 11%, transparent);
+  color: color-mix(in srgb, #2f55ff 82%, var(--foreground, #15171c));
+}
+
+/* 侧栏、表格、详情等内嵌面板的淡底层次 */
+.vt-root aside.bg-card {
+  background: color-mix(in srgb, var(--card) 88%, var(--background));
+}
+.vt-root details[class~="bg-card"] {
+  background: color-mix(in srgb, var(--card) 92%, var(--background));
+}
+.vt-root label[class~="bg-card"] {
+  border-color: transparent !important;
+}
+.vt-root summary {
+  color: color-mix(in srgb, var(--foreground) 55%, transparent);
+}

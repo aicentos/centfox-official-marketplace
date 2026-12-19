@@ -36,7 +36,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
               <TextInput value={form.reddit} onChange={(e) => void store.updateForm({ reddit: e.target.value })} placeholder="aivideo" />
             </Field>
           </div>
-          <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))]">
+          <div className="grid min-w-0 items-end gap-2 [grid-template-columns:minmax(112px,1fr)_auto]">
             <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="tt" size={14} /> TikTok 时间</span>}>
               <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
                 <option value="this-week">近一周</option>
@@ -44,14 +44,14 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
                 <option value="">不限</option>
               </SelectInput>
             </Field>
-            <div className="flex items-center gap-2 pb-2 text-[12.5px]">
+            <div className="flex h-8 items-center gap-2 rounded-lg bg-muted/30 px-2 text-[12px] whitespace-nowrap">
               <Switch checked={form.deep} onChange={(next) => void store.updateForm({ deep: next })} label="读开头字幕和热评" />
-              <span>读开头字幕和热评</span>
+              <span className="truncate">读开头字幕和热评</span>
             </div>
           </div>
         </section>
 
-        <section className="min-w-0 space-y-2.5 border-t border-border pt-4">
+        <section className="min-w-0 space-y-2.5 pt-1">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>更多平台对标</span>
             <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 + B 站 / 视频号索引</span>
@@ -68,14 +68,14 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="wx" size={14} /> 微信视频号关键词</span>}>
             <TextInput value={form.wechatKeywords} onChange={(e) => void store.updateForm({ wechatKeywords: e.target.value })} placeholder="AI视频教程（Bing 公开索引，也可直接粘贴视频号链接解析）" />
           </Field>
-          <div className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/25 px-2 py-1.5 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-1.5 rounded-lg bg-muted/30 px-2 py-1.5 text-[11px] text-muted-foreground">
             <PlatformIcon source="bili" size={16} />
             <span>B 站搜索自动跟随「赛道关键词」，作为公开网页兜底数据源</span>
           </div>
         </section>
       </div>
 
-      <div className="min-w-0 shrink-0 border-t border-border bg-card px-4 py-3">
+      <div className="min-w-0 shrink-0 bg-card px-4 py-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
           <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
           <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>

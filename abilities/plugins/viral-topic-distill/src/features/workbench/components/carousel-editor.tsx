@@ -638,7 +638,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
 
   return (
     <div className="vt-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
-      <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-border bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
+      <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
         <input
           value={draft.title}
