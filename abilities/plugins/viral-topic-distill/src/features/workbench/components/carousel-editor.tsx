@@ -516,8 +516,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
 
   return (
-    <div className="vt-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
-      <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-border bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
+    <div className="vt-root vt-editor-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
+      <header className="vt-topbar flex min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 whitespace-nowrap [scrollbar-width:none]" style={{ height: 48, marginTop: 8, marginBottom: 4 }}>
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
         <input
           value={draft.title}

@@ -56,7 +56,7 @@ export function WorkbenchTopbar({
   };
 
   return (
-    <header className="flex h-14 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-visible border-b border-border bg-card px-4" ref={box}>
+    <header className="vt-topbar flex min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-visible px-4" ref={box}>
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <LogoMark className="size-8 shrink-0" />
         <div className="min-w-0 leading-tight">

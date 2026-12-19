@@ -12,7 +12,7 @@ export function Field({ label, children, hint }: { label: ReactNode; children: R
 }
 
 const INPUT_CLASS =
-  "w-full rounded-lg border border-border bg-muted/40 px-2.5 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus:border-[#1638ff] focus:bg-card focus:ring-2 focus:ring-[#1638ff]/20";
+  "vt-input w-full rounded-xl border px-2.5 text-[12.5px] text-foreground outline-none placeholder:text-muted-foreground/60";
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>): ReactElement {
   return <input {...props} className={`h-8 ${INPUT_CLASS} ${props.className ?? ""}`} />;

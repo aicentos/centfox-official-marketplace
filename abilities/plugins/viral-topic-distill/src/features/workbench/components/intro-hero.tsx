@@ -34,9 +34,9 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   };
 
   return (
-    <div className="w-full min-w-0 max-w-none px-4 py-6 px-6 py-8">
+    <div className="w-full min-w-0 max-w-none px-6 py-8">
       {state.error ? <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div> : null}
-      <div className="mb-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+      <div className="vt-hero-card mb-5 bg-card">
         <img src={heroPreview} alt="爆款选题工作台界面预览" className="max-h-64 w-full object-cover object-top" loading="lazy" />
       </div>
       <h1 className="m-0 text-[clamp(26px,3.2vw,40px)] leading-[1.15] font-extrabold tracking-tight">
@@ -55,7 +55,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         ))}
       </div>
 
-      <form onSubmit={submit} className="mb-2 flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm">
+      <form onSubmit={submit} className="vt-hero-search mb-2 flex min-w-0 flex-wrap items-center gap-2 p-2">
         <span className="pl-2 text-[12px] font-bold">复刻爆款</span>
         <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" className="h-10 flex-1 border-0 bg-transparent text-[13.5px]" />
         <Button variant="primary" size="md" type="submit">复刻同款</Button>

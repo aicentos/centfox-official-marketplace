@@ -105,7 +105,7 @@ export function ViralWorkbench({
 
   const sidebar = (
     <aside
-      className={`flex min-w-0 flex-col bg-card ${wide ? "border-r border-border" : "border-b border-border"}`}
+      className={`vt-sidebar flex min-w-0 flex-col bg-card ${wide ? "border-r border-border" : "border-b border-border"}`}
       style={{ width: "100%", minHeight: 0 }}
     >
       {!wide ? (
@@ -127,7 +127,7 @@ export function ViralWorkbench({
   return (
     <div
       ref={rootRef}
-      className="vt-root relative flex min-w-0 flex-col bg-background text-foreground"
+      className="vt-root vt-workbench relative flex min-w-0 flex-col bg-background text-foreground"
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}
     >
       <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} />
@@ -221,7 +221,7 @@ export function ViralWorkbench({
                   </details>
                 ) : null}
 
-                <div className="flex min-w-0 flex-nowrap items-end gap-1 overflow-x-auto whitespace-nowrap border-b border-border [scrollbar-width:none]">
+                <div className="vt-tabs flex min-w-0 flex-nowrap items-center whitespace-nowrap">
                   {([
                     ["T", `选题 ${tabCounts.T || ""}`],
                     ["M", `爆款素材 ${tabCounts.M || ""}`],
@@ -234,7 +234,7 @@ export function ViralWorkbench({
                       role="tab"
                       aria-selected={state.activeTab === key}
                       onClick={() => store.setActiveTab(key)}
-                      className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-[13px] font-semibold whitespace-nowrap ${state.activeTab === key ? "border-[#1638ff] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                      className="shrink-0 text-[13px] font-semibold whitespace-nowrap"
                     >
                       {label}
                     </button>
@@ -267,7 +267,7 @@ export function ViralWorkbench({
       {state.toast ? (
         <div
           role="status"
-          className={`pointer-events-auto absolute bottom-4 left-1/2 z-[80] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl border px-3.5 py-2 text-[12.5px] font-semibold shadow-2xl ${
+          className={`vt-toast pointer-events-auto absolute bottom-4 left-1/2 z-[80] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl border px-3.5 py-2 text-[12.5px] font-semibold shadow-2xl ${
             state.toast.tone === "error"
               ? "border-red-500/40 bg-red-950/95 text-red-100"
               : state.toast.tone === "success"
