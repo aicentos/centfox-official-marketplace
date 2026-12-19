@@ -1,6 +1,7 @@
 import { definePlugin, type Disposable, type PluginContext } from "@astravia-org/plugin-sdk";
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { ViralWorkbench } from "./features/workbench/components/viral-workbench";
+import { WorkspaceHeaderActions, WorkspaceHeaderBrand } from "./features/workbench/components/workspace-header";
 import { PanelBoundary } from "./features/workbench/components/panel-boundary";
 import { LogoMark } from "./shared/components/icons";
 import { ACTIVITY_TAB_ID, PLUGIN_ID, WORKSPACE_VIEW_ID } from "./plugin-ids";
@@ -12,7 +13,7 @@ import "./style.css";
 
 const log = logger.child("viral-topic-distill");
 
-const REQUIRED = ["ui.slot.workspace-view", "ui.slot.activity-tab", "ui.sidebar.control", "storage.read", "storage.write"] as const;
+const REQUIRED = ["ui.slot.workspace-view", "ui.slot.activity-tab", "storage.read", "storage.write"] as const;
 const OPTIONAL = ["network.fetch", "ai.complete", "media.generate", "agent.tools.register", "agent.tools.control", "shell.openExternal", "shell.open-external-app", "agent.session.write", "agent.session.read", "fs.read", "fs.write"] as const;
 
 function tabIcon(ctx: PluginContext) {
@@ -36,11 +37,6 @@ export default definePlugin({
     const disposables: Disposable[] = [];
     const stopConversationEvents = deps.onConversationEvent?.((event) => store.handleConversationEvent(event));
     if (stopConversationEvents) disposables.push({ dispose: stopConversationEvents });
-    if (deps.sidebar) {
-      store.setHostSidebar(deps.sidebar.get());
-      const stopSidebar = deps.sidebar.subscribe((state) => store.setHostSidebar(state));
-      disposables.push({ dispose: stopSidebar });
-    }
     const step = (label: string, run: () => void) => {
       try {
         run();
@@ -51,6 +47,7 @@ export default definePlugin({
 
     // 工作台整页视图：爆款选题蒸馏 + 复刻同款。
     step("workspace view", () => {
+      const headerInHost = typeof ctx.ui.setWorkspaceViewHeader === "function";
       disposables.push(
         ctx.ui.registerWorkspaceView({
           id: WORKSPACE_VIEW_ID,
@@ -60,14 +57,19 @@ export default definePlugin({
           iconTint: false,
           component: () => (
             <PanelBoundary>
-              <ViralWorkbench store={store} />
+              <ViralWorkbench store={store} headerInHost={headerInHost} />
             </PanelBoundary>
           ),
         }),
       );
-      // 工作区整页视图不再显示宿主页头的 “Astravia” 标题，页面顶部直接呈现插件自己的工作台顶栏。
-      if (typeof ctx.ui.setWorkspaceViewHeader === "function") {
-        ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, { hideTitle: true });
+      // 参考 GitHub / 宿主全局顶栏：品牌与操作直接注册进宿主页头（与红绿灯、侧栏伸缩按钮同一行），
+      // 插件侧栏 + 主纸面整体位于该全局顶栏下方，不再额外叠加第二条报头。
+      if (headerInHost) {
+        ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, {
+          hideTitle: true,
+          left: <WorkspaceHeaderBrand store={store} />,
+          right: <WorkspaceHeaderActions store={store} />,
+        });
         disposables.push({ dispose: () => ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, null) });
       }
     });

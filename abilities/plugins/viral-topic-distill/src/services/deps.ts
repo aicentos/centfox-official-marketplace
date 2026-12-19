@@ -39,12 +39,6 @@ export interface AppDeps {
   /** 可选：把本机 HTML 文件交给系统默认应用（外部浏览器）打开。 */
   shell?: { openPathWithDefaultApplication(path: string): Promise<void> };
   locale(): string;
-  /** 可选：宿主左侧侧边栏形态与展开控制（工作区视图让位给窗口按钮与宿主伸缩按钮）。 */
-  sidebar?: {
-    get(): { collapsed: boolean; narrow: boolean; visible: boolean };
-    subscribe(listener: (state: { collapsed: boolean; narrow: boolean; visible: boolean }) => void): () => void;
-    setCollapsed(collapsed: boolean): void;
-  };
   /** 可选：通过宿主浏览器渲染页面后读取文本（public 页被 JS/风控挡住时的回退）。 */
   browserText?: (url: string, hosts: readonly string[]) => Promise<string>;
   /** 可选：宿主文件与命令能力（用于可选的原生 FFmpeg MP4 导出）。 */

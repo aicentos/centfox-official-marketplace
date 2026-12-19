@@ -28,10 +28,13 @@ function countOf(state: WorkbenchState): number {
 export function ViralWorkbench({
   store,
   compact = false,
+  headerInHost = false,
 }: {
   store: WorkbenchStore;
   /** 活动栏 tab 嵌入时用紧凑顶部，不隐藏任何功能。 */
   compact?: boolean;
+  /** 工作区视图已把品牌与顶部操作注册进宿主页头，内容区不再重复渲染报头。 */
+  headerInHost?: boolean;
 }): ReactElement {
   const state = useWorkbenchState(store);
   const [source, setSource] = useState<SourceKey>("yt");
@@ -60,9 +63,9 @@ export function ViralWorkbench({
     }
   }, [sidebarWidth]);
 
-  // 只隐藏宿主页头的标题文字，绝不移除整条页头：页头同时承载 macOS 窗口按钮安全区、窗口拖动区与侧栏伸缩按钮。
+  // 老宿主不支持工作区页头插槽时：仅在内容区保留自带报头，并只隐藏宿主 h1，绝不移除整条页头。
   useEffect(() => {
-    if (compact) return;
+    if (compact || headerInHost) return;
     const style = document.createElement("style");
     style.dataset.vtHostHeader = "true";
     style.textContent = 'html.vt-hide-host-title [data-theme-surface-root="app.pageHeader"] h1{display:none!important}';
@@ -72,7 +75,7 @@ export function ViralWorkbench({
       document.documentElement.classList.remove("vt-hide-host-title");
       style.remove();
     };
-  }, [compact]);
+  }, [compact, headerInHost]);
 
   const startSidebarResize = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!wide) return;
@@ -184,7 +187,7 @@ export function ViralWorkbench({
       className="vt-root vt-workbench relative flex min-w-0 flex-col"
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}
     >
-      <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} hostSidebarCollapsed={!compact && Boolean(state.hostSidebar?.collapsed)} onExpandHostSidebar={() => store.expandHostSidebar()} />
+      {compact || !headerInHost ? <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} /> : null}
 
       <div
         className="vt-workbench-body min-w-0"

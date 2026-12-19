@@ -43,15 +43,13 @@ describe("Viral Topic Workbench UI", () => {
     expect(screen.getByRole("tab", { name: "复刻" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("keeps the host page header frame and shows a plugin expand-sidebar button when the host sidebar is collapsed", async () => {
-    const { store } = await setup();
-    const style = document.head.querySelector('style[data-vt-host-header="true"]');
-    expect(style?.textContent).toContain("h1");
-    expect(style?.textContent).not.toContain('app.pageHeader"]{display:none');
-    act(() => store.setHostSidebar({ collapsed: true, narrow: false, visible: false }));
-    expect(await screen.findByRole("button", { name: "展开宿主侧边栏" })).toBeTruthy();
-    act(() => store.setHostSidebar({ collapsed: false, narrow: false, visible: true }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "展开宿主侧边栏" })).toBeNull());
+  it("omits the inline masthead when the workspace header is rendered in the host page header", async () => {
+    const fake = createFakeDeps();
+    const store = new WorkbenchStore(fake.deps);
+    await store.load();
+    render(<ViralWorkbench store={store} headerInHost />);
+    expect(screen.queryByText("爆款选题")).toBeNull();
+    expect(document.head.querySelector('style[data-vt-host-header="true"]')).toBeNull();
   });
 
   it("opens the full template guide in a modal dialog instead of inline", async () => {
