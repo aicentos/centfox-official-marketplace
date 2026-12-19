@@ -1,6 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@astravia-org/plugin-sdk", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@astravia-org/plugin-sdk")>();
+  return { ...actual, ModelPicker: () => <div data-testid="model-picker" /> };
+});
 import { ViralWorkbench } from "../features/workbench/components/viral-workbench";
 import { WorkbenchStore } from "../services/store";
 import { createFakeDeps } from "./fake-deps";
@@ -62,6 +67,20 @@ describe("Viral Topic Workbench UI", () => {
     const more = screen.getByRole("button", { name: "更多页面操作" });
     await userEvent.click(more);
     expect(screen.getByRole("menuitem", { name: "删除当前页" })).toBeTruthy();
+  });
+
+  it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
+    expect(await screen.findByRole("dialog", { name: "使用教程" })).toBeTruthy();
+    expect(screen.getByText(/使用教程与说明/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "关闭使用教程" }));
+    await userEvent.click(screen.getByRole("button", { name: /模型/ }));
+    const modelDialog = await screen.findByRole("dialog", { name: "宿主模型设置" });
+    expect(modelDialog.querySelectorAll(".vt-model-card").length).toBe(3);
+    expect(screen.getByRole("button", { name: /刷新模型/ })).toBeTruthy();
+    expect(modelDialog.textContent).toContain("图片模型");
+    expect(modelDialog.textContent).toContain("视频模型");
   });
 
   it("opens the remake pane and validates an empty link", async () => {

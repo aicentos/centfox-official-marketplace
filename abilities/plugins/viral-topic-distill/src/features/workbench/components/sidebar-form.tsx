@@ -12,7 +12,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
   const paidJobs = list(form.xAccounts).length + list(form.xhsKeywords).length + list(form.douyinKeywords).length + list(form.wechatKeywords).length;
   const collecting = state.busy === "collect";
   const topicBusy = state.busy === "topics";
-  const hasData = Object.values(state.data).some((v) => Array.isArray(v) && v.length > 0);
+  const hasData = (["yt", "tt", "ch", "cm", "rd", "x", "xhs", "dy", "bili", "wx"] as const).some((k) => state.data[k].length > 0);
 
   return (
     <div className="vt-rail-card flex h-full min-h-0 flex-col">

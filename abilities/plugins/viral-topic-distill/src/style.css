@@ -436,3 +436,48 @@
   background: var(--vt-accent-pink);
   animation: vt-pulse-dot 1.1s ease-in-out infinite;
 }
+
+/* 模型弹窗：文本 / 图片 / 视频统一卡片样式 */
+.vt-root .vt-model-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px 6px;
+  border-radius: var(--vt-radius-panel);
+  background: var(--vt-raised);
+  box-shadow: var(--vt-shadow-raise);
+}
+.vt-root .vt-model-card + .vt-model-card {
+  margin-top: 0;
+}
+.vt-root .vt-model-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--vt-ink);
+}
+.vt-root .vt-model-hint {
+  font-size: 10.5px;
+  color: var(--vt-ink-faint);
+  overflow-wrap: anywhere;
+}
+.vt-root .vt-model-card .vt-model-control,
+.vt-root .vt-model-card select.vt-field,
+.vt-root .vt-model-card .vt-model-control input {
+  height: 30px !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  border: 0 !important;
+  border-radius: var(--vt-radius-control) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
+  color: var(--vt-ink) !important;
+}
+.vt-root .vt-model-card select.vt-field {
+  cursor: pointer;
+}
+.vt-root .vt-model-card select.vt-field option {
+  background: var(--vt-surface);
+  color: var(--vt-ink);
+}

@@ -83,7 +83,7 @@ export function MaterialPane({
       chips,
     };
   });
-  const sorted = view === "list" && !["rd", "x", "cm"].includes(active) ? items : items;
+  const sorted = items;
   const q = query.trim().toLowerCase();
   const filtered = q ? sorted.filter((x) => `${x.title} ${x.sub ?? ""} ${x.open ?? ""}`.toLowerCase().includes(q)) : sorted;
   const shown = expanded ? filtered : filtered.slice(0, 12);
@@ -205,7 +205,7 @@ export function MaterialPane({
                 key={k}
                 type="button"
                 data-active={on ? "true" : "false"}
-                onClick={() => { setSource(k); setExpanded(false); }}
+                onClick={() => { setSource(k); setExpanded(false); setPreviewItem(null); }}
                 className="vt-platform-stat min-w-[132px] flex-1 basis-[132px] px-3 py-2.5 text-left"
               >
                 <span className="flex items-center gap-1.5 text-[11.5px] font-bold">

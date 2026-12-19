@@ -25,7 +25,11 @@ export function WorkbenchTopbar({
   useEffect(() => {
     if (!open) return;
     const onDown = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(null);
+      const target = event.target as HTMLElement | null;
+      if (box.current?.contains(target as Node)) return;
+      // 宿主 ModelPicker 的选项菜单可能挂在 portal 中，点击选项时不能把模型弹窗关掉。
+      if (target?.closest?.('[role="listbox"], [role="option"], [role="menu"], [role="combobox"], [data-radix-popper-content-wrapper]')) return;
+      setOpen(null);
     };
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(null);
     document.addEventListener("mousedown", onDown);
@@ -81,7 +85,8 @@ export function WorkbenchTopbar({
           <SolarIcon name="home" className="size-4 shrink-0" style={{ color: "#4f7cff" }} />
           {containerWidth >= 620 ? <span>首页</span> : null}
         </Button>
-        <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} icon={state.favoritesOpen ? "starOn" : "star"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
+        <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
+          <SolarIcon name="star" className="size-4 shrink-0" style={{ color: state.favoritesOpen ? "#ffffff" : "#f5a524" }} />
           {containerWidth >= 620 ? <span>收藏 {state.favorites.length || ""}</span> : null}
         </Button>
         {state.carouselLibrary.length ? (
@@ -194,26 +199,31 @@ export function WorkbenchTopbar({
           ) : null}
         </div>
         <div className="relative">
-          <Button size="sm" variant="secondary" icon="settings" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }}>
+          <Button size="sm" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }}>
+            <SolarIcon name="cpu" className="size-4 shrink-0" style={{ color: "#ff7454" }} />
             {containerWidth >= 520 ? <span>模型</span> : null}
           </Button>
           {open === "model" ? (
-            <div role="dialog" aria-label="宿主模型设置" className="absolute right-0 top-full z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(368, Math.max(240, containerWidth - 24)) }}>
-              <div className="mb-1 flex items-center gap-2">
+            <div role="dialog" aria-label="宿主模型设置" className="absolute right-0 top-full z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(388, Math.max(260, containerWidth - 24)) }}>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
                 <b className="text-[13px]">使用宿主模型</b>
                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
+                <Button size="sm" variant="ghost" icon="refresh" busy={state.modelBusy} className="ml-auto" onClick={() => void store.refreshModels()}>{state.modelBusy ? "读取中…" : "刷新模型"}</Button>
               </div>
               <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">
-                AI 文本与图片/视频都走 Astravia 已经配置好的国内外模型，插件不保存任何密钥。宿主媒体提供方：已发现 {state.mediaProviderCount} 个，图片模型 {imageChoices.length} 个，视频模型 {videoChoices.length} 个。
+                文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
               </p>
               {state.modelErrors.media ? (
                 <div className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-red-600 dark:text-red-400">
                   <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div>
                 </div>
               ) : null}
-              <div className="flex flex-col gap-2.5">
-                <div className="flex flex-col gap-1">
-                  <span className="text-[11.5px] text-muted-foreground">文本模型（出选题 / 复刻方案 / 洞察）· 使用宿主模型选择器</span>
+              <div className="flex flex-col gap-2">
+                <div className="vt-model-card">
+                  <div className="flex items-center gap-2">
+                    <span className="vt-model-label">文本模型</span>
+                    <span className="vt-model-hint">出选题 / 复刻方案 / 洞察</span>
+                  </div>
                   <ModelPicker
                     value={state.settings.textModel || null}
                     onChange={(modelKey) => void store.updateSettings({ textModel: modelKey ?? "" })}
@@ -221,14 +231,19 @@ export function WorkbenchTopbar({
                     placeholder="跟随宿主默认模型"
                     ariaLabel="文本模型"
                     variant="field"
-                    className="w-full"
+                    className="vt-model-control w-full"
                     menuClassName="z-[70]"
                   />
                 </div>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[11.5px] text-muted-foreground">图片模型（封面 / 分镜图）{imageChoices.length ? ` · 已读取 ${imageChoices.length} 个` : ""}</span>
+                <div className="vt-model-card">
+                  <div className="flex items-center gap-2">
+                    <span className="vt-model-label">图片模型</span>
+                    <span className="vt-model-hint">封面 / 分镜图{imageChoices.length ? ` · 已读取 ${imageChoices.length} 个` : ""}</span>
+                  </div>
                   <SelectInput
                     value={imageModelValue}
+                    aria-label="图片模型"
+                    className="vt-model-control w-full"
                     onChange={(e) => {
                       const [providerId = "", modelId = ""] = e.target.value.split("::");
                       void store.updateSettings({ imageProvider: providerId, imageModel: modelId });
@@ -236,11 +251,16 @@ export function WorkbenchTopbar({
                   >
                     {imageChoices.length ? imageChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value={imageModelValue}>{state.settings.imageProvider ? `上次选择：${state.settings.imageProvider}${state.settings.imageModel ? ` / ${state.settings.imageModel}` : ""}` : "未读取到宿主图片模型"}</option>}
                   </SelectInput>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="text-[11.5px] text-muted-foreground">视频模型（复刻视频）{videoChoices.length ? ` · 已读取 ${videoChoices.length} 个` : ""}</span>
+                </div>
+                <div className="vt-model-card">
+                  <div className="flex items-center gap-2">
+                    <span className="vt-model-label">视频模型</span>
+                    <span className="vt-model-hint">复刻视频{videoChoices.length ? ` · 已读取 ${videoChoices.length} 个` : ""}</span>
+                  </div>
                   <SelectInput
                     value={videoModelValue}
+                    aria-label="视频模型"
+                    className="vt-model-control w-full"
                     onChange={(e) => {
                       const [providerId = "", modelId = ""] = e.target.value.split("::");
                       void store.updateSettings({ videoProvider: providerId, videoModel: modelId });
@@ -248,10 +268,7 @@ export function WorkbenchTopbar({
                   >
                     {videoChoices.length ? videoChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value={videoModelValue}>{state.settings.videoProvider ? `上次选择：${state.settings.videoProvider}${state.settings.videoModel ? ` / ${state.settings.videoModel}` : ""}` : "未读取到宿主视频模型"}</option>}
                   </SelectInput>
-                </label>
-              </div>
-              <div className="mt-3 flex justify-end">
-                <Button size="sm" variant="secondary" icon="refresh" busy={state.modelBusy} onClick={() => void store.refreshModels()}>{state.modelBusy ? "读取中…" : "重新读取宿主模型"}</Button>
+                </div>
               </div>
             </div>
           ) : null}

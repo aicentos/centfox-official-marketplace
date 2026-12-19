@@ -215,7 +215,7 @@ function nowId(prefix: string): string {
 
 function looksLikeRawJson(value: unknown): boolean {
   const text = String(value ?? "").trim();
-  return /^[{[\]]/.test(text) && /"[A-Za-z_][A-Za-z0-9_]*"\s*:/.test(text);
+  return /^[\[{]/.test(text) && /"[A-Za-z_][A-Za-z0-9_]*"\s*:/.test(text);
 }
 
 function cleanVisualPrompt(...candidates: Array<string | undefined | null>): string {
