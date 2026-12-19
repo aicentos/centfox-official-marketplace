@@ -1,0 +1,624 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
+import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
+import { RATIO_SIZES, blockId, emptyPage, imageBlock, textBlock } from "../../../domain/carousel";
+import type { WorkbenchStore } from "../../../services/store";
+import { exportCarousel, downloadBlob, buildHtmlExport } from "../../../services/exporter";
+import { Button } from "../../../shared/components/button";
+import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
+import { Icon } from "../../../shared/components/icons";
+
+type PanelTab = "text" | "image" | "page" | "layers" | "export";
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function fontFamilyCss(value: string): string {
+  if (value === "serif") return "Georgia,'Songti SC','Noto Serif SC',serif";
+  if (value === "mono") return "ui-monospace,Menlo,monospace";
+  if (value === "hand") return "'Kaiti SC','STKaiti',cursive";
+  return "'PingFang SC','Microsoft YaHei',system-ui,sans-serif";
+}
+
+function blockCss(block: CarouselBlock): CSSProperties {
+  const base: CSSProperties = {
+    position: "absolute",
+    left: block.x,
+    top: block.y,
+    width: block.width,
+    height: block.height,
+    opacity: block.opacity ?? 1,
+  };
+  if (block.type === "image") {
+    return { ...base, borderRadius: block.radius ?? 0, overflow: "hidden" };
+  }
+  return {
+    ...base,
+    fontSize: block.fontSize,
+    fontWeight: block.fontWeight,
+    fontFamily: fontFamilyCss(block.fontFamily),
+    color: block.color,
+    textAlign: block.align,
+    lineHeight: block.lineHeight,
+    letterSpacing: block.letterSpacing ?? 0,
+    background: block.background,
+    borderRadius: block.radius,
+    padding: block.padding,
+    boxSizing: "border-box",
+    overflow: "hidden",
+    whiteSpace: "pre-wrap",
+    wordBreak: "break-word",
+  };
+}
+
+export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: CarouselDoc }): ReactElement {
+  const [draft, setDraft] = useState<CarouselDoc>(() => clone(doc));
+  const [pageIndex, setPageIndex] = useState(0);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<PanelTab>("text");
+  const [scale, setScale] = useState(0.42);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
+  const past = useRef<CarouselDoc[]>([]);
+  const future = useRef<CarouselDoc[]>([]);
+  const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize" } | null>(null);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
+  const page = draft.pages[Math.min(pageIndex, draft.pages.length - 1)] ?? draft.pages[0]!;
+  const selected = page.blocks.find((b) => b.id === selectedId) ?? null;
+
+  const apply = useCallback(
+    (next: CarouselDoc, pushHistory = true) => {
+      if (pushHistory) {
+        past.current.push(clone(draftRef.current));
+        if (past.current.length > 40) past.current.shift();
+        future.current = [];
+      }
+      setDraft(next);
+      draftRef.current = next;
+      void store.saveCarousel(next);
+    },
+    [store],
+  );
+
+  const mutate = useCallback(
+    (fn: (current: CarouselDoc) => CarouselDoc, pushHistory = true) => {
+      apply(fn(clone(draftRef.current)), pushHistory);
+    },
+    [apply],
+  );
+
+  const mutatePage = useCallback(
+    (fn: (page: CarouselPage, doc: CarouselDoc) => CarouselPage, pushHistory = true) => {
+      mutate((current) => {
+        const idx = Math.min(pageIndex, current.pages.length - 1);
+        const pages = current.pages.map((p, i) => (i === idx ? fn(p, current) : p));
+        return { ...current, pages };
+      }, pushHistory);
+    },
+    [mutate, pageIndex],
+  );
+
+  const updateBlock = useCallback(
+    (id: string, patch: Partial<CarouselBlock>, pushHistory = true) => {
+      mutatePage((p) => ({ ...p, blocks: p.blocks.map((b) => (b.id === id ? ({ ...b, ...patch } as CarouselBlock) : b)) }), pushHistory);
+    },
+    [mutatePage],
+  );
+
+  const undo = useCallback(() => {
+    const prev = past.current.pop();
+    if (!prev) return;
+    future.current.push(clone(draftRef.current));
+    setDraft(prev);
+    draftRef.current = prev;
+    void store.saveCarousel(prev);
+    setEditingId(null);
+  }, [store]);
+
+  const redo = useCallback(() => {
+    const next = future.current.pop();
+    if (!next) return;
+    past.current.push(clone(draftRef.current));
+    setDraft(next);
+    draftRef.current = next;
+    void store.saveCarousel(next);
+    setEditingId(null);
+  }, [store]);
+
+  const deleteSelected = useCallback(() => {
+    if (!selectedId) return;
+    mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== selectedId) }));
+    setSelectedId(null);
+    setEditingId(null);
+  }, [mutatePage, selectedId]);
+
+  const duplicateSelected = useCallback(() => {
+    if (!selected) return;
+    const copy = { ...clone(selected), id: blockId(selected.type === "text" ? "t" : "i"), x: selected.x + 24, y: selected.y + 24 };
+    mutatePage((p) => ({ ...p, blocks: [...p.blocks, copy] }));
+    setSelectedId(copy.id);
+  }, [mutatePage, selected]);
+
+  const nudge = useCallback(
+    (dx: number, dy: number) => {
+      if (!selectedId) return;
+      const block = page.blocks.find((b) => b.id === selectedId);
+      if (!block) return;
+      updateBlock(selectedId, { x: Math.round(block.x + dx), y: Math.round(block.y + dy) }, true);
+    },
+    [page.blocks, selectedId, updateBlock],
+  );
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable));
+      if (event.key === "Escape") {
+        setEditingId(null);
+        setSelectedId(null);
+        return;
+      }
+      if (typing) return;
+      const meta = event.metaKey || event.ctrlKey;
+      if (meta && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+        return;
+      }
+      if (meta && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        redo();
+        return;
+      }
+      if (meta && event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        duplicateSelected();
+        return;
+      }
+      if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
+        event.preventDefault();
+        deleteSelected();
+        return;
+      }
+      if (selectedId && event.key.startsWith("Arrow")) {
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 1;
+        if (event.key === "ArrowLeft") nudge(-step, 0);
+        if (event.key === "ArrowRight") nudge(step, 0);
+        if (event.key === "ArrowUp") nudge(0, -step);
+        if (event.key === "ArrowDown") nudge(0, step);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deleteSelected, duplicateSelected, nudge, redo, selectedId, undo]);
+
+  const startDrag = (event: ReactPointerEvent, block: CarouselBlock, mode: "move" | "resize") => {
+    if (editingId === block.id) return;
+    event.stopPropagation();
+    event.preventDefault();
+    setSelectedId(block.id);
+    drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, mode };
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  };
+
+  const onPointerMove = (event: ReactPointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const block = page.blocks.find((b) => b.id === d.id);
+    if (!block) return;
+    const dx = (event.clientX - d.startX) / scale;
+    const dy = (event.clientY - d.startY) / scale;
+    if (d.mode === "move") {
+      updateBlock(d.id, { x: Math.round(Math.max(0, Math.min(draft.width - 40, d.x + dx))), y: Math.round(Math.max(0, Math.min(draft.height - 40, d.y + dy))) }, false);
+    } else {
+      updateBlock(d.id, { width: Math.round(Math.max(60, block.width + dx)), height: Math.round(Math.max(36, block.height + dy)) }, false);
+    }
+  };
+
+  const endDrag = () => {
+    if (drag.current) {
+      past.current.push(clone(draftRef.current));
+      future.current = [];
+      drag.current = null;
+    }
+  };
+
+  const addText = (kind: "heading" | "subheading" | "body") => {
+    const base = kind === "heading" ? 72 : kind === "subheading" ? 48 : 32;
+    const block = textBlock({
+      text: kind === "heading" ? "标题" : kind === "subheading" ? "小标题" : "在这里输入正文",
+      x: 80,
+      y: 220 + page.blocks.length * 40,
+      width: draft.width - 160,
+      height: kind === "body" ? 220 : 130,
+      fontSize: Math.round((draft.width / 1080) * base),
+      fontWeight: kind === "body" ? 500 : 800,
+      color: draft.pages[pageIndex]?.background && /^#0|^#1|^#2/.test(draft.pages[pageIndex]!.background) ? "#f5f7fa" : "#11141a",
+    });
+    mutatePage((p) => ({ ...p, blocks: [...p.blocks, block] }));
+    setSelectedId(block.id);
+    setPanel("text");
+  };
+
+  const addImage = () => {
+    const block = imageBlock({
+      x: 100,
+      y: 300,
+      width: draft.width - 200,
+      height: Math.round(draft.height * 0.32),
+      radius: 24,
+      prompt: `${draft.title} 配图`,
+      alt: "配图",
+    });
+    mutatePage((p) => ({ ...p, blocks: [...p.blocks, block] }));
+    setSelectedId(block.id);
+    setPanel("image");
+  };
+
+  const uploadImage = (file: File | undefined) => {
+    if (!file || !selected || selected.type !== "image") return;
+    const reader = new FileReader();
+    reader.onload = () => updateBlock(selected.id, { src: String(reader.result ?? "") });
+    reader.readAsDataURL(file);
+  };
+
+  const generatePageImage = async () => {
+    if (draft.pages.length === 0) return;
+    setBusy("image");
+    setNotice("正在调用宿主图片模型…");
+    const target = selected?.type === "image" ? selected.id : undefined;
+    const prompt = selected?.type === "image" ? selected.prompt : undefined;
+    await store.saveCarousel(draftRef.current);
+    await store.generateCarouselPageImage(pageIndex, prompt, target);
+    const latest = store.getState().carousel;
+    if (latest && latest.id === draft.id) {
+      setDraft(clone(latest));
+      draftRef.current = clone(latest);
+    }
+    if (store.getState().error) setNotice(store.getState().error!);
+    else setNotice("配图已生成");
+    setBusy(null);
+  };
+
+  const addPage = (afterIndex: number) => {
+    mutate((current) => {
+      const pages = [...current.pages];
+      pages.splice(afterIndex + 1, 0, emptyPage(current.pages[afterIndex]?.background ?? "#f5f6f8"));
+      return { ...current, pages };
+    });
+    setPageIndex(afterIndex + 1);
+    setSelectedId(null);
+  };
+
+  const duplicatePage = (index: number) => {
+    mutate((current) => {
+      const copy = clone(current.pages[index]!);
+      copy.id = blockId("p");
+      copy.blocks = copy.blocks.map((b) => ({ ...clone(b), id: blockId(b.type === "text" ? "t" : "i") }));
+      const pages = [...current.pages];
+      pages.splice(index + 1, 0, copy);
+      return { ...current, pages };
+    });
+    setPageIndex(index + 1);
+  };
+
+  const deletePage = (index: number) => {
+    if (draft.pages.length <= 1) {
+      setNotice("至少保留 1 页");
+      return;
+    }
+    mutate((current) => ({ ...current, pages: current.pages.filter((_, i) => i !== index) }));
+    setPageIndex(Math.max(0, Math.min(index, draft.pages.length - 2)));
+    setSelectedId(null);
+  };
+
+  const movePage = (index: number, delta: number) => {
+    const to = index + delta;
+    if (to < 0 || to >= draft.pages.length) return;
+    mutate((current) => {
+      const pages = [...current.pages];
+      const [item] = pages.splice(index, 1);
+      pages.splice(to, 0, item!);
+      return { ...current, pages };
+    });
+    setPageIndex(to);
+  };
+
+  const changeRatio = (ratio: CarouselDoc["ratio"]) => {
+    const size = RATIO_SIZES[ratio];
+    mutate((current) => ({ ...current, ratio, width: size.width, height: size.height }));
+  };
+
+  const runExport = async (format: "png" | "jpg" | "html" | "pdf" | "zip") => {
+    setBusy(format);
+    setNotice("正在导出…");
+    try {
+      await exportCarousel(draftRef.current, format);
+      setNotice(`已导出 ${format.toUpperCase()}`);
+    } catch (error) {
+      setNotice(`导出失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const exportProjectJson = () => {
+    const blob = new Blob([JSON.stringify({ schemaVersion: 1, kind: "carousel", doc: draftRef.current }, null, 2)], { type: "application/json" });
+    downloadBlob(`${draft.title.replace(/[\\/:*?"<>|]/g, "_")}-project.json`, blob);
+    setNotice("已导出工程 JSON");
+  };
+
+  const pageStyle: CSSProperties = { width: draft.width, height: draft.height, background: page.background };
+  const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
+
+  return (
+    <div className="absolute inset-0 z-50 flex flex-col bg-background text-foreground">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+        <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
+        <input
+          value={draft.title}
+          onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
+          aria-label="图文标题"
+          className="h-8 w-40 min-w-0 rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-[#1638ff] sm:w-56"
+        />
+        <div className="flex items-center gap-1">
+          <Button size="icon" variant="ghost" icon="history" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
+          <Button size="icon" variant="ghost" icon="refresh" aria-label="重做" disabled={!future.current.length} onClick={redo} />
+        </div>
+        <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="w-24">
+          {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
+        </SelectInput>
+        <div className="ml-auto flex items-center gap-1">
+          <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} aria-label="缩小">−</Button>
+          <span className="w-10 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
+          <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} aria-label="放大">＋</Button>
+          <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {/* filmstrip */}
+        <aside className="flex w-28 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card p-2">
+          {draft.pages.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => { setPageIndex(i); setSelectedId(null); setEditingId(null); }}
+              className={`relative overflow-hidden rounded-lg border-2 bg-muted/30 ${i === pageIndex ? "border-[#1638ff]" : "border-transparent"}`}
+              style={{ aspectRatio: `${draft.width} / ${draft.height}` }}
+              title={`${i + 1}. ${p.blocks.find((b) => b.type === "text")?.text ?? ""}`}
+            >
+              {p.blocks.slice(0, 8).map((b) => (
+                <span key={b.id} className="absolute block overflow-hidden" style={{ left: `${(b.x / draft.width) * 100}%`, top: `${(b.y / draft.height) * 100}%`, width: `${(b.width / draft.width) * 100}%`, height: `${(b.height / draft.height) * 100}%`, background: b.type === "image" ? (b.src ? undefined : "#cbd5e1") : b.background, color: b.type === "text" ? b.color : undefined }}>
+                  {b.type === "image" && b.src ? <img src={b.src} alt="" className="size-full object-cover" /> : null}
+                </span>
+              ))}
+              <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 font-mono text-[9px] text-white">{i + 1}</span>
+            </button>
+          ))}
+          <div className="flex flex-col gap-1">
+            <Button size="sm" variant="secondary" onClick={() => addPage(pageIndex)}>+ 新页</Button>
+            <Button size="sm" variant="ghost" onClick={() => duplicatePage(pageIndex)}>复制页</Button>
+            <div className="flex gap-1">
+              <Button size="sm" variant="ghost" className="flex-1" disabled={pageIndex === 0} onClick={() => movePage(pageIndex, -1)}>↑</Button>
+              <Button size="sm" variant="ghost" className="flex-1" disabled={pageIndex === draft.pages.length - 1} onClick={() => movePage(pageIndex, 1)}>↓</Button>
+            </div>
+            <Button size="sm" variant="ghost" onClick={() => deletePage(pageIndex)}>删除页</Button>
+          </div>
+        </aside>
+
+        {/* stage */}
+        <div className="relative min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={() => { setSelectedId(null); setEditingId(null); }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
+          <div className="relative mx-auto shadow-xl" style={{ width: draft.width * scale, height: draft.height * scale }}>
+            <div style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden" }} data-carousel-page>
+              {page.blocks.map((block) => {
+                const isSelected = block.id === selectedId;
+                return (
+                  <div
+                    key={block.id}
+                    style={{ ...blockCss(block), cursor: editingId === block.id ? "text" : "move", outline: isSelected ? "3px solid #1638ff" : undefined, outlineOffset: 2 }}
+                    onPointerDown={(event) => {
+                      if (editingId === block.id) return;
+                      event.stopPropagation();
+                      startDrag(event, block, "move");
+                    }}
+                    onDoubleClick={(event) => {
+                      event.stopPropagation();
+                      if (block.type === "text") {
+                        past.current.push(clone(draftRef.current));
+                        future.current = [];
+                        setEditingId(block.id);
+                        setSelectedId(block.id);
+                      }
+                    }}
+                    data-block-id={block.id}
+                    data-block-type={block.type}
+                  >
+                    {block.type === "image" ? (
+                      block.src ? (
+                        <img src={block.src} alt={block.alt ?? ""} draggable={false} style={{ width: "100%", height: "100%", objectFit: block.fit, display: "block" }} />
+                      ) : (
+                        <div className="flex size-full flex-col items-center justify-center gap-1 bg-muted text-center text-[14px] text-muted-foreground">
+                          <Icon name="image" className="size-6" />
+                          <span className="max-w-[70%] truncate">{block.prompt || "点击右侧「AI 生成配图」或上传图片"}</span>
+                        </div>
+                      )
+                    ) : editingId === block.id ? (
+                      <textarea
+                        autoFocus
+                        value={block.text}
+                        onChange={(e) => updateBlock(block.id, { text: e.target.value }, false)}
+                        onBlur={() => setEditingId(null)}
+                        onKeyDown={(e) => { if (e.key === "Escape") setEditingId(null); }}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        aria-label="编辑文字"
+                        style={{ width: "100%", height: "100%", border: 0, outline: 0, resize: "none", background: "transparent", color: "inherit", font: "inherit", lineHeight: "inherit", letterSpacing: "inherit", textAlign: "inherit", padding: 0 }}
+                      />
+                    ) : (
+                      block.text
+                    )}
+                    {isSelected && editingId !== block.id ? (
+                      <span
+                        role="presentation"
+                        onPointerDown={(event) => startDrag(event, block, "resize")}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={endDrag}
+                        style={{ position: "absolute", right: -8, bottom: -8, width: 18, height: 18, borderRadius: 4, background: "#1638ff", border: "2px solid white", cursor: "nwse-resize", opacity: 0.9 }}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* inspector */}
+        <aside className="flex w-72 shrink-0 flex-col border-l border-border bg-card">
+          <div className="flex shrink-0 gap-0.5 border-b border-border px-2 pt-2">
+            {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
+              <button key={key} type="button" onClick={() => setPanel(key)} className={`rounded-t-md px-2.5 py-2 text-[12px] font-semibold ${panel === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+            ))}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            {panel === "text" ? (
+              <div className="flex flex-col gap-2.5">
+                <div className="grid grid-cols-3 gap-1.5">
+                  <Button variant="secondary" onClick={() => addText("heading")}>+ 大标题</Button>
+                  <Button variant="secondary" onClick={() => addText("subheading")}>+ 小标题</Button>
+                  <Button variant="secondary" onClick={() => addText("body")}>+ 正文</Button>
+                </div>
+                {selected?.type === "text" ? (
+                  <>
+                    <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">文字内容<TextArea value={selected.text} onChange={(e) => updateBlock(selected.id, { text: e.target.value })} rows={4} /></label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">字号
+                        <TextInput type="number" value={selected.fontSize} onChange={(e) => updateBlock(selected.id, { fontSize: Math.max(12, Number(e.target.value) || 12) })} />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">行高
+                        <TextInput type="number" step="0.05" value={selected.lineHeight} onChange={(e) => updateBlock(selected.id, { lineHeight: Math.max(0.8, Number(e.target.value) || 1.3) })} />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">字重
+                        <SelectInput value={String(selected.fontWeight)} onChange={(e) => updateBlock(selected.id, { fontWeight: Number(e.target.value) })}>
+                          {[400, 500, 600, 700, 800, 900].map((w) => <option key={w} value={w}>{w}</option>)}
+                        </SelectInput>
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">字体
+                        <SelectInput value={selected.fontFamily} onChange={(e) => updateBlock(selected.id, { fontFamily: e.target.value })}>
+                          <option value="system">黑体 / 系统</option>
+                          <option value="serif">宋体 / 衬线</option>
+                          <option value="hand">楷体 / 手写</option>
+                          <option value="mono">等宽</option>
+                        </SelectInput>
+                      </label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">文字色 <input type="color" value={selected.color.startsWith("#") ? selected.color : "#11141a"} onChange={(e) => updateBlock(selected.id, { color: e.target.value })} className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent" /></label>
+                      <label className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">底色 <input type="color" value={selected.background?.startsWith("#") ? selected.background : "#ffffff"} onChange={(e) => updateBlock(selected.id, { background: e.target.value })} className="h-6 w-8 cursor-pointer rounded border border-border bg-transparent" /></label>
+                    </div>
+                    <div className="flex gap-1">
+                      {(["left", "center", "right"] as const).map((a) => (
+                        <Button key={a} size="sm" variant={selected.align === a ? "primary" : "secondary"} className="flex-1" onClick={() => updateBlock(selected.id, { align: a })}>{a === "left" ? "左" : a === "center" ? "中" : "右"}</Button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">内边距
+                        <TextInput type="number" value={selected.padding ?? 0} onChange={(e) => updateBlock(selected.id, { padding: Math.max(0, Number(e.target.value) || 0) })} />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">圆角
+                        <TextInput type="number" value={selected.radius ?? 0} onChange={(e) => updateBlock(selected.id, { radius: Math.max(0, Number(e.target.value) || 0) })} />
+                      </label>
+                    </div>
+                    <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
+                  </>
+                ) : (
+                  <p className="text-[12px] leading-relaxed text-muted-foreground">点击舞台上的文字块编辑；双击可直接改字。拖动移动，右下角蓝点缩放。</p>
+                )}
+              </div>
+            ) : panel === "image" ? (
+              <div className="flex flex-col gap-2.5">
+                <Button variant="secondary" icon="image" onClick={addImage}>+ 添加图片块</Button>
+                {selected?.type === "image" ? (
+                  <>
+                    <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">图片地址（https / data URL）<TextInput value={selected.src} onChange={(e) => updateBlock(selected.id, { src: e.target.value })} placeholder="https://… 或上传" /></label>
+                    <label className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2.5 py-1.5 text-[12px] font-semibold hover:bg-muted/70">
+                      本地上传图片<input type="file" accept="image/*" className="hidden" onChange={(e) => uploadImage(e.target.files?.[0])} />
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">填充方式
+                        <SelectInput value={selected.fit} onChange={(e) => updateBlock(selected.id, { fit: e.target.value as ImageBlock["fit"] })}>
+                          <option value="cover">裁剪填满 cover</option>
+                          <option value="contain">完整显示 contain</option>
+                        </SelectInput>
+                      </label>
+                      <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">圆角
+                        <TextInput type="number" value={selected.radius ?? 0} onChange={(e) => updateBlock(selected.id, { radius: Math.max(0, Number(e.target.value) || 0) })} />
+                      </label>
+                    </div>
+                    <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">AI 画面提示词
+                      <TextArea value={selected.prompt ?? ""} onChange={(e) => updateBlock(selected.id, { prompt: e.target.value })} rows={3} />
+                    </label>
+                    <Button variant="primary" icon="spark" busy={busy === "image"} onClick={() => void generatePageImage()}>用宿主图片模型生成配图</Button>
+                    <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
+                  </>
+                ) : (
+                  <p className="text-[12px] leading-relaxed text-muted-foreground">选中一个图片块后可上传本地图片、填入地址或用宿主图片模型生成配图。也可以点上方「用宿主图片模型生成配图」直接补全当前页。</p>
+                )}
+                <Button icon="spark" busy={busy === "image"} onClick={() => void generatePageImage()}>为当前页生成 / 更新配图</Button>
+              </div>
+            ) : panel === "page" ? (
+              <div className="flex flex-col gap-3">
+                <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent" /></label>
+                <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">画幅比例<SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])}>{Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}</SelectInput></label>
+                <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground">画布 {draft.width}×{draft.height} · 共 {draft.pages.length} 页</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Button variant="secondary" onClick={() => addPage(pageIndex)}>+ 新页</Button>
+                  <Button variant="secondary" onClick={() => duplicatePage(pageIndex)}>复制当前页</Button>
+                </div>
+                <Button variant="ghost" onClick={() => deletePage(pageIndex)}>删除当前页</Button>
+                <div className="mt-2 rounded-xl border border-border bg-muted/30 p-2.5 text-[11.5px] leading-relaxed text-muted-foreground">
+                  快捷键：Ctrl/Cmd+Z 撤销，Ctrl/Cmd+D 复制选中块，方向键微调，Shift+方向键 10px，Delete 删除，Esc 取消选择。
+                </div>
+              </div>
+            ) : panel === "layers" ? (
+              <div className="flex flex-col gap-1.5">
+                {layerItems.length ? layerItems.map((item, i) => {
+                  const block = page.blocks.find((b) => b.id === item.id)!;
+                  return (
+                    <div key={item.id} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1.5 ${item.id === selectedId ? "border-[#1638ff] bg-[#eef1ff] dark:bg-[#161d45]" : "border-border"}`}>
+                      <button type="button" className="min-w-0 flex-1 truncate text-left text-[12px]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
+                      <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
+                      <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })}>↓</button>
+                      <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }}>×</button>
+                    </div>
+                  );
+                }) : <p className="text-[12px] text-muted-foreground">这一页还没有图层。</p>}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">导出会按当前页面渲染，图片需要可被浏览器读取（本地上传、宿主生成、或允许跨域的 https 图片）。</p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(["png", "jpg", "html", "pdf", "zip"] as const).map((fmt) => (
+                    <Button key={fmt} variant={fmt === "zip" ? "primary" : "secondary"} busy={busy === fmt} onClick={() => void runExport(fmt)}>
+                      导出 {fmt.toUpperCase()}
+                    </Button>
+                  ))}
+                </div>
+                <Button variant="secondary" icon="download" onClick={exportProjectJson}>导出工程 JSON</Button>
+                <Button variant="secondary" icon="copy" onClick={() => void store.copyText(buildHtmlExport(draftRef.current))}>复制 HTML</Button>
+                <Button variant="ghost" icon="download" onClick={() => downloadBlob(`${draft.title || "图文"}.html`, new Blob([buildHtmlExport(draftRef.current)], { type: "text/html" }))}>快速下载 HTML</Button>
+                <p className="m-0 text-[11px] text-muted-foreground">ZIP 内含每页 PNG、project.json 与 HTML。</p>
+              </div>
+            )}
+          </div>
+          {notice ? <p className="m-0 shrink-0 border-t border-border px-3 py-2 text-[11.5px] text-muted-foreground">{notice}</p> : null}
+        </aside>
+      </div>
+    </div>
+  );
+}

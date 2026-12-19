@@ -5,12 +5,22 @@ import type {
   RemakePlan,
   RemakePost,
   RemakeRemakeRecord,
+  RemakeShot,
   RunData,
   RunsLog,
   StoredRun,
   TemplateEntry,
   Topic,
 } from "../domain/types";
+import type { CarouselDoc } from "../domain/carousel";
+import {
+  carouselFromPages,
+  carouselPlanFromRemake,
+  carouselPlanFromTopic,
+  carouselPrompt,
+  parseCarouselPlan,
+  ratioFromPlatform,
+} from "../domain/carousel";
 import { EMPTY_RUN } from "../domain/types";
 import { parseSettings, type WorkbenchSettings } from "../domain/settings";
 import { coverPrompt, remakeInstruction, sourceOf } from "../domain/remake-text";
@@ -34,7 +44,7 @@ export interface RemakeState {
   templateId: string;
   post: RemakePost | null;
   plan: RemakePlan | null;
-  assets: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string }>;
+  assets: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string; shot?: number }>;
   busy: null | "parse" | "plan" | "image" | "video" | "shots";
   error: string | null;
   message: string | null;
@@ -70,6 +80,10 @@ export interface WorkbenchState {
   remake: RemakeState;
   covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
   coverBusy: Record<number, boolean>;
+  carousel: CarouselDoc | null;
+  carouselBusy: null | "plan" | "image";
+  carouselPageBusy: Record<string, boolean>;
+  shotBusy: Record<number, boolean>;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -116,6 +130,10 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     remake: emptyRemake(),
     covers: {},
     coverBusy: {},
+    carousel: null,
+    carouselBusy: null,
+    carouselPageBusy: {},
+    shotBusy: {},
   };
 }
 
@@ -661,6 +679,204 @@ export class WorkbenchStore {
       });
     } catch (error) {
       this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  updateShot(index: number, patch: Partial<RemakeShot>): void {
+    const plan = this.state.remake.plan;
+    if (!plan) return;
+    const shots = (plan.shots ?? []).map((shot, i) => (i === index ? { ...shot, ...patch } : shot));
+    this.setRemake({ plan: { ...plan, shots } });
+  }
+
+  async generateShotVideo(index: number): Promise<void> {
+    const r = this.state.remake;
+    const shot = r.plan?.shots?.[index];
+    if (!shot || r.busy) return;
+    const prompt = [shot.visualPrompt, shot.camera ? `Camera: ${shot.camera}` : "", shot.dialogue ? `Dialogue: ${shot.dialogue}` : "", shot.sound ? `Sound: ${shot.sound}` : ""]
+      .filter(Boolean)
+      .join("\n");
+    await this.generateRemakeMedia("video", prompt);
+    // 给刚生成的视频打上镜头标记，供时间线和导出使用。
+    const assets = this.state.remake.assets;
+    if (assets.length) this.setRemake({ assets: assets.map((a, i) => (i === 0 ? { ...a, shot: shot.no } : a)) });
+  }
+
+  async generateAllShots(kind: "image" | "video"): Promise<void> {
+    const r = this.state.remake;
+    const shots = r.plan?.shots ?? [];
+    if (!shots.length || r.busy) return;
+    for (let i = 0; i < shots.length; i += 1) {
+      const shot = shots[i]!;
+      const existing = this.state.remake.assets.find((a) => a.kind === kind && a.shot === shot.no);
+      if (existing) continue;
+      this.setRemake({ error: null, message: `生成第 ${shot.no} 镜${kind === "image" ? "图片" : "视频"}（${i + 1}/${shots.length}）…` });
+      try {
+        if (kind === "image") {
+          await this.generateShotImage(i);
+          const assets = this.state.remake.assets;
+          if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
+        } else {
+          await this.generateRemakeMedia("video", shot.visualPrompt);
+          const assets = this.state.remake.assets;
+          if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
+        }
+      } catch (error) {
+        this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+        return;
+      }
+      if (this.state.remake.error) {
+        this.setRemake({ busy: null });
+        return;
+      }
+    }
+    this.setRemake({ busy: null, message: `已生成全部 ${shots.length} 镜头${kind === "image" ? "图片" : "视频"}` });
+    const plan = this.state.remake.plan;
+    const post = this.state.remake.post;
+    if (plan && post) {
+      const id = this.state.remakeHistory[0]?.id;
+      if (id) {
+        const remakeHistory = this.state.remakeHistory.map((rec) => (rec.id === id ? { ...rec, assets: this.state.remake.assets } : rec));
+        this.set({ remakeHistory });
+        await this.persistRemakes();
+      }
+    }
+  }
+
+  // ---------- 图文画布 / 轮播 ----------
+  openCarousel(doc: CarouselDoc): void {
+    this.set({ carousel: doc });
+  }
+
+  async saveCarousel(doc: CarouselDoc): Promise<void> {
+    const next = { ...doc, updatedAt: Date.now() };
+    this.set({ carousel: next });
+  }
+
+  closeCarousel(): void {
+    this.set({ carousel: null, carouselBusy: null, carouselPageBusy: {} });
+  }
+
+  private fallbackPlanFromSource(source: { title: string; topic?: Topic; plan?: RemakePlan }): ReturnType<typeof carouselPlanFromTopic> {
+    if (source.plan) return carouselPlanFromRemake(source.plan, source.title);
+    if (source.topic) return carouselPlanFromTopic(source.topic);
+    return [
+      { heading: source.title, body: "点击编辑这段引言", layout: "cover" },
+      { heading: "核心观点", body: "把最重要的结论放在这里", layout: "statement" },
+      { heading: "要点清单", bullets: ["要点一", "要点二", "要点三"], layout: "list" },
+      { heading: "下一步", body: "告诉读者接下来做什么", layout: "closing" },
+    ];
+  }
+
+  async createCarousel(input: {
+    title: string;
+    topic?: Topic;
+    plan?: RemakePlan;
+    template?: TemplateEntry;
+    ratio?: CarouselDoc["ratio"];
+    sourceText?: string;
+    useAi?: boolean;
+  }): Promise<void> {
+    const ratio = input.ratio ?? ratioFromPlatform(input.template?.platform === "xiaohongshu" ? "小红书" : input.template?.platform === "tiktok" ? "TikTok" : "小红书");
+    const baseSource = input.sourceText ?? (input.topic ? `${input.topic.t}\n依据：${input.topic.why}` : input.plan?.instruction ?? "");
+    let doc: CarouselDoc | null = null;
+    if (input.useAi !== false) {
+      const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+      if (resolved.modelKey) {
+        this.set({ carouselBusy: "plan", error: null });
+        try {
+          const result = await this.deps.ai.complete({
+            modelKey: resolved.modelKey,
+            prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文" }),
+            temperature: 0.6,
+            maxTokens: 3200,
+          });
+          const plan = parseCarouselPlan(result.text);
+          if (plan) {
+            doc = carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template });
+          }
+        } catch (error) {
+          this.notify(`AI 生成图文草稿失败，已使用模板初稿：${error instanceof Error ? error.message : String(error)}`);
+        } finally {
+          this.set({ carouselBusy: null });
+        }
+      }
+    }
+    if (!doc) {
+      doc = carouselFromPages(this.fallbackPlanFromSource({ title: input.title, topic: input.topic, plan: input.plan }), { title: input.title, ratio, template: input.template });
+    }
+    this.openCarousel(doc);
+  }
+
+  async createCarouselFromTopic(topicIndex: number, useAi = true): Promise<void> {
+    const topic = this.state.topics[topicIndex];
+    if (!topic) return;
+    await this.createCarousel({ title: topic.t, topic, ratio: "3:4", useAi });
+  }
+
+  async createCarouselFromRemake(useAi = true): Promise<void> {
+    const plan = this.state.remake.plan;
+    if (!plan) {
+      this.setRemake({ error: "先生成复刻方案，再生成图文。" });
+      return;
+    }
+    const template = this.state.remake.templateId ? this.findTemplateEntry(this.state.remake.templateId) : undefined;
+    const title = plan.title || this.state.remake.post?.title || "复刻图文";
+    await this.createCarousel({ title, plan, template, ratio: ratioFromPlatform(this.state.remake.targetPlatform), sourceText: plan.instruction ?? "", useAi });
+  }
+
+  async createCarouselFromTemplate(template: TemplateEntry, useAi = false): Promise<void> {
+    await this.createCarousel({ title: template.name, template, ratio: template.platform === "tiktok" ? "9:16" : template.platform === "instagram" ? "4:5" : "3:4", sourceText: `${template.summary}\n${template.useWhen}\n${template.instructions}`, useAi });
+  }
+
+  updateCarouselBlock(pageIndex: number, blockId: string, patch: Partial<import("../domain/carousel").CarouselBlock>): void {
+    const doc = this.state.carousel;
+    if (!doc) return;
+    const pages = doc.pages.map((page, pi) =>
+      pi === pageIndex ? { ...page, blocks: page.blocks.map((block) => (block.id === blockId ? ({ ...block, ...patch } as typeof block) : block)) } : page,
+    );
+    this.set({ carousel: { ...doc, pages, updatedAt: Date.now() } });
+  }
+
+  async generateCarouselPageImage(pageIndex: number, prompt?: string, targetBlockId?: string): Promise<void> {
+    const doc = this.state.carousel;
+    const page = doc?.pages[pageIndex];
+    if (!doc || !page) return;
+    const imageBlock = (targetBlockId ? page.blocks.find((b) => b.id === targetBlockId) : page.blocks.find((b) => b.type === "image")) as import("../domain/carousel").ImageBlock | undefined;
+    if (this.state.carouselPageBusy[page.id]) return;
+    const headingBlock = page.blocks.find((b) => b.type === "text") as import("../domain/carousel").TextBlock | undefined;
+    const text = prompt?.trim() || imageBlock?.prompt || `${headingBlock?.text ?? doc.title}，社交媒体配图，清晰主体，文字留白`;
+    this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: true }, error: null });
+    try {
+      const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
+      if (!option) throw new Error("宿主里没有可用的图片模型，请先在 Astravia 设置里配置。");
+      const result = await generateImage(this.deps, {
+        prompt: text,
+        options: this.state.imageOptions,
+        providerId: option.providerId,
+        modelId: option.modelId,
+        aspectRatio: option.aspectRatios.includes(doc.ratio) ? doc.ratio : option.aspectRatios[0],
+      });
+      const latest = this.state.carousel;
+      if (!latest) return;
+      const pages = latest.pages.map((p, pi) => {
+        if (pi !== pageIndex) return p;
+        let patched = false;
+        const blocks = p.blocks.map((b) => {
+          if (b.type === "image" && b.id === imageBlock?.id) {
+            patched = true;
+            return { ...b, src: result.url, prompt: text };
+          }
+          return b;
+        });
+        if (!patched) {
+          blocks.push({ id: `img-${Date.now()}`, type: "image", x: Math.round(doc.width * 0.07), y: Math.round(doc.height * 0.67), width: Math.round(doc.width * 0.86), height: Math.round(doc.height * 0.24), src: result.url, fit: "cover", radius: 24, prompt: text });
+        }
+        return { ...p, blocks };
+      });
+      this.set({ carousel: { ...latest, pages, updatedAt: Date.now() }, carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false } });
+    } catch (error) {
+      this.set({ error: error instanceof Error ? error.message : String(error), carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false } });
     }
   }
 

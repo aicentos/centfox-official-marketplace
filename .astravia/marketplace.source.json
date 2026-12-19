@@ -2451,14 +2451,13 @@
           }
         }
       }
-    }
-,
+    },
     {
       "type": "plugin",
       "slug": "viral-topic-distill",
       "name": "Viral Topic Workbench",
       "description": "Collect viral posts across YouTube, TikTok, Reddit, X, Xiaohongshu and Douyin, generate evidence-based topic ideas and covers, and turn any viral link into a structured remake plan with host-configured models — no plugin API key required.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

@@ -90,6 +90,9 @@ function TopicRow({
           <Button variant="ghost" icon="image" onClick={() => setCoverOpen((v) => !v)}>
             <span className="hidden sm:inline">出封面</span>
           </Button>
+          <Button variant="ghost" icon="spark" busy={state.carouselBusy === "plan"} onClick={() => void store.createCarouselFromTopic(index, true)}>
+            <span className="hidden sm:inline">做图文</span>
+          </Button>
         </div>
       </div>
     </div>

@@ -5,6 +5,9 @@ import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/r
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
+import { buildSrt, buildStoryboardMarkdown, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
+import { renderStoryboardVideo } from "../../../services/video-render";
+import { useState } from "react";
 
 function PostPreview({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement | null {
   const post = state.remake.post;
@@ -70,8 +73,61 @@ export function RemakePane({
   templates: readonly TemplateEntry[];
 }): ReactElement {
   const r = state.remake;
+  const [rendering, setRendering] = useState<string>("");
   const busy = r.busy !== null;
   const plan = r.plan;
+  const renderWebm = async () => {
+    if (!plan || rendering) return;
+    setRendering("正在浏览器内合成 WebM…");
+    try {
+      const blob = await renderStoryboardVideo(plan, r.assets, {
+        width: /9:16|TikTok|抖音|Shorts/.test(`${r.targetPlatform} ${r.post?.platform ?? ""}`) ? 1080 : 1080,
+        height: /9:16|TikTok|抖音|Shorts/.test(`${r.targetPlatform} ${r.post?.platform ?? ""}`) ? 1920 : 1440,
+        onProgress: (done, total) => setRendering(`合成中 ${Math.round(done)}/${total}s`),
+      });
+      const title = (plan.title || r.post?.title || "复刻预览").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
+      downloadBlob(`${title}-preview.webm`, blob);
+      setRendering("WebM 合成完成");
+    } catch (error) {
+      setRendering(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const exportFiles = async (kind: "srt" | "md" | "json" | "zip") => {
+    if (!plan) return;
+    const title = (plan.title || r.post?.title || "复刻项目").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
+    if (kind === "srt") {
+      downloadBlob(`${title}.srt`, new Blob([buildSrt(plan.shots ?? [])], { type: "text/plain;charset=utf-8" }));
+      return;
+    }
+    if (kind === "md") {
+      downloadBlob(`${title}-分镜脚本.md`, new Blob([buildStoryboardMarkdown(plan, title)], { type: "text/markdown;charset=utf-8" }));
+      return;
+    }
+    const assets = r.assets.map((a) => ({ kind: a.kind, url: a.url, prompt: a.prompt, shot: a.shot }));
+    const tl = timelineJson(plan, title, assets);
+    if (kind === "json") {
+      downloadBlob(`${title}-timeline.json`, new Blob([tl], { type: "application/json" }));
+      return;
+    }
+    const files: Array<{ name: string; data: Uint8Array | string }> = [
+      { name: "storyboard.md", data: buildStoryboardMarkdown(plan, title) },
+      { name: "subtitles.srt", data: buildSrt(plan.shots ?? []) },
+      { name: "timeline.json", data: tl },
+      { name: "project.json", data: JSON.stringify({ title, post: r.post, plan, assets: r.assets }, null, 2) },
+    ];
+    for (let i = 0; i < r.assets.length; i += 1) {
+      const asset = r.assets[i]!;
+      try {
+        const res = await fetch(asset.url);
+        if (!res.ok) continue;
+        const buf = new Uint8Array(await res.arrayBuffer());
+        files.push({ name: `assets/${String(i + 1).padStart(2, "0")}-${asset.shot ? `shot-${asset.shot}` : "asset"}.${asset.kind === "video" ? "mp4" : "png"}`, data: buf });
+      } catch {
+        /* 跨域素材跳过，清单里仍有 URL */
+      }
+    }
+    downloadBlob(`${title}-素材包.zip`, new Blob([buildZip(files) as BlobPart], { type: "application/zip" }));
+  };
   const emptyCatalog = templates.length === 0;
   return (
     <div className="flex flex-col gap-4">
@@ -204,30 +260,56 @@ export function RemakePane({
 
             {plan.shots?.length ? (
               <div className="overflow-hidden rounded-xl border border-border">
-                <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-[11.5px] font-bold text-muted-foreground">
-                  逐镜头方案 · {plan.shots.length} 镜
+                <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-[11.5px] font-bold text-muted-foreground">
+                  逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒
                   <span className="flex-1" />
-                  <span>可以逐镜生成分镜图</span>
+                  <Button size="sm" icon="image" busy={r.busy === "image" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
+                  <Button size="sm" icon="video" busy={r.busy === "video" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
                 </div>
                 <div className="divide-y divide-border">
-                  {plan.shots.map((shot, i) => (
-                    <div key={i} className="grid gap-1.5 px-3 py-2.5 text-[12px] sm:grid-cols-[52px_minmax(0,1fr)_auto]">
-                      <div className="font-mono font-bold text-[#1638ff]">
-                        {String(shot.no).padStart(2, "0")}
-                        {shot.seconds ? <div className="text-[10.5px] font-normal text-muted-foreground">{shot.seconds}s</div> : null}
+                  {plan.shots.map((shot, i) => {
+                    const shotAssets = r.assets.filter((a) => a.shot === shot.no || (a.shot == null && a.prompt === shot.visualPrompt));
+                    return (
+                      <div key={i} className="grid gap-2 px-3 py-3 text-[12px] sm:grid-cols-[42px_minmax(0,1fr)_auto]">
+                        <div className="font-mono font-bold text-[#1638ff]">
+                          {String(shot.no).padStart(2, "0")}
+                          <input
+                            type="number"
+                            aria-label={`第 ${shot.no} 镜秒数`}
+                            value={shot.seconds ?? 3}
+                            min={1}
+                            max={60}
+                            onChange={(e) => store.updateShot(i, { seconds: Math.max(1, Number(e.target.value) || 3) })}
+                            className="mt-1 h-6 w-12 rounded border border-border bg-card px-1 text-[10.5px] font-normal text-foreground"
+                          />
+                          <span className="text-[10px] font-normal text-muted-foreground">s</span>
+                        </div>
+                        <div className="min-w-0 space-y-1.5">
+                          <label className="block text-[10.5px] text-muted-foreground">画面提示词<TextArea value={shot.visualPrompt} onChange={(e) => store.updateShot(i, { visualPrompt: e.target.value })} rows={2} className="min-h-12 py-1 text-[11.5px]" /></label>
+                          <div className="grid gap-1.5 sm:grid-cols-2">
+                            <label className="block text-[10.5px] text-muted-foreground">运镜<TextInput value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} className="h-7 text-[11.5px]" /></label>
+                            <label className="block text-[10.5px] text-muted-foreground">台词<TextInput value={shot.dialogue ?? ""} onChange={(e) => store.updateShot(i, { dialogue: e.target.value })} className="h-7 text-[11.5px]" /></label>
+                            <label className="block text-[10.5px] text-muted-foreground">字幕<TextInput value={shot.subtitle ?? ""} onChange={(e) => store.updateShot(i, { subtitle: e.target.value })} className="h-7 text-[11.5px]" /></label>
+                            <label className="block text-[10.5px] text-muted-foreground">声音<TextInput value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} className="h-7 text-[11.5px]" /></label>
+                          </div>
+                          {shotAssets.length ? (
+                            <div className="flex flex-wrap gap-2">
+                              {shotAssets.map((asset, idx) => (
+                                <div key={idx} className="w-28 overflow-hidden rounded-lg border border-border bg-muted/30">
+                                  {asset.kind === "video" ? <video src={asset.url} controls playsInline className="aspect-video w-full bg-black object-contain" /> : <img src={asset.url} alt="" className="aspect-video w-full object-cover" />}
+                                  <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="block truncate px-1.5 py-0.5 text-[10px] text-[#1638ff] hover:underline">打开 / 下载</a>
+                                </div>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="flex flex-col items-stretch gap-1.5">
+                          <Button size="sm" icon="image" busy={r.busy === "shots"} onClick={() => void store.generateShotImage(i)}>生成此镜图</Button>
+                          <Button size="sm" icon="video" busy={r.busy === "video"} onClick={() => void store.generateShotVideo(i)}>生成此镜视频</Button>
+                        </div>
                       </div>
-                      <div className="min-w-0 space-y-1">
-                        <div><b>画面：</b>{shot.visualPrompt}</div>
-                        {shot.camera ? <div><b>运镜：</b>{shot.camera}</div> : null}
-                        {shot.dialogue ? <div><b>台词：</b>{shot.dialogue}</div> : null}
-                        {shot.subtitle ? <div><b>字幕：</b>{shot.subtitle}</div> : null}
-                        {shot.sound ? <div><b>声音：</b>{shot.sound}</div> : null}
-                      </div>
-                      <div className="flex items-start">
-                        <Button size="sm" icon="image" busy={r.busy === "shots"} onClick={() => void store.generateShotImage(i)}>生成此镜图</Button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
@@ -236,6 +318,8 @@ export function RemakePane({
               <span className="text-[11.5px] font-bold text-muted-foreground">生成成片素材</span>
               <Button icon="image" busy={r.busy === "image"} disabled={busy} onClick={() => void store.generateRemakeMedia("image")}>生成封面图</Button>
               <Button icon="video" busy={r.busy === "video"} disabled={busy} onClick={() => void store.generateRemakeMedia("video")}>生成视频</Button>
+              <Button variant="primary" icon="spark" busy={state.carouselBusy === "plan"} onClick={() => void store.createCarouselFromRemake(true)}>生成可编辑轮播图文</Button>
+              <Button icon="spark" variant="secondary" onClick={() => void store.createCarouselFromRemake(false)}>快速图文草稿</Button>
               <span className="text-[11px] text-muted-foreground">使用宿主已配置的图片 / 视频模型；没有对应模型时会被禁用</span>
             </div>
 
@@ -243,6 +327,17 @@ export function RemakePane({
               <span className="text-[11.5px] font-semibold text-muted-foreground">复刻指令（可直接改，再复制或交给 AI 继续制作）</span>
               <TextArea value={plan.instruction} onChange={(e) => store.editInstruction(e.target.value)} rows={9} aria-label="复刻指令" className="font-mono text-[12px] leading-relaxed" />
             </label>
+
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/25 px-3 py-2">
+              <span className="text-[11.5px] font-bold text-muted-foreground">交付导出</span>
+              <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>字幕 SRT</Button>
+              <Button size="sm" icon="download" onClick={() => void exportFiles("md")}>分镜脚本 MD</Button>
+              <Button size="sm" icon="download" onClick={() => void exportFiles("json")}>时间线 JSON</Button>
+              <Button size="sm" variant="primary" icon="download" onClick={() => void exportFiles("zip")}>素材包 ZIP</Button>
+              <Button size="sm" icon="copy" onClick={() => void store.copyText(buildSrt(plan.shots ?? []))}>复制字幕</Button>
+              <Button size="sm" icon="play" busy={Boolean(rendering) && !/完成|失败|不支持|无法/.test(rendering)} onClick={() => void renderWebm()}>合成 WebM 预览</Button>
+              <span className="text-[10.5px] text-muted-foreground">{rendering || "ZIP 含分镜脚本、字幕、时间线、工程与可读取的生成素材"}</span>
+            </div>
 
             {r.assets.length ? (
               <div className="flex flex-col gap-2">

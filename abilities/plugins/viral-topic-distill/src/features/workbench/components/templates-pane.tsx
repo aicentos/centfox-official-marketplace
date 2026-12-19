@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactElement } from "react";
 import type { TemplateEntry } from "../../../domain/types";
 import type { WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
+import { GENERIC_TEMPLATE_HTML } from "../../../reference/generic-template-html.generated";
 import { SelectInput, TextInput } from "../../../shared/components/field";
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -20,6 +21,7 @@ export function TemplatesPane({
 }): ReactElement {
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("all");
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const platforms = useMemo(() => [...new Set(templates.map((t) => t.platform))], [templates]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -76,8 +78,16 @@ export function TemplatesPane({
                 <p className="m-0 text-[12px] leading-relaxed text-foreground/80">{t.summary}</p>
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>适用：</b>{t.useWhen}</p>
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>产出：</b>{t.output}</p>
-                <div className="mt-auto pt-1.5">
+                <div className="mt-auto grid gap-1.5 pt-1.5">
                   <Button variant="soft" className="w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
+                  <Button variant="secondary" className="w-full" icon="spark" onClick={() => void store.createCarouselFromTemplate(t, true)}>用此模板生成可编辑图文</Button>
+                  <Button variant="ghost" className="w-full" onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
+                  {GENERIC_TEMPLATE_HTML[t.id] ? (
+                    <Button variant="ghost" className="w-full" onClick={() => setPreviewId(previewId === t.id ? null : t.id)}>预览 Popost 原版 HTML 版式</Button>
+                  ) : null}
+                  {previewId === t.id && GENERIC_TEMPLATE_HTML[t.id] ? (
+                    <iframe title={`${t.name} 原版预览`} srcDoc={GENERIC_TEMPLATE_HTML[t.id]} sandbox="" className="h-72 w-full rounded-lg border border-border bg-white" />
+                  ) : null}
                 </div>
               </div>
             </article>

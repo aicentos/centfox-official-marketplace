@@ -12,6 +12,7 @@ import { TopicPane } from "./topic-pane";
 import { MaterialPane } from "./material-pane";
 import { RemakePane } from "./remake-pane";
 import { TemplatesPane } from "./templates-pane";
+import { CarouselEditor } from "./carousel-editor";
 
 function useWorkbenchState(store: WorkbenchStore): WorkbenchState {
   return useSyncExternalStore(store.subscribe, store.getState, store.getState);
@@ -87,7 +88,7 @@ export function ViralWorkbench({
   );
 
   return (
-    <div className={`flex h-full min-h-0 flex-col bg-background text-foreground ${compact ? "" : ""}`}>
+    <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
       <WorkbenchTopbar store={store} state={state} compact={compact} />
 
       <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${compact ? "overflow-y-auto" : "overflow-hidden"}`}>
@@ -178,6 +179,7 @@ export function ViralWorkbench({
           )}
         </div>
       </div>
+      {state.carousel ? <CarouselEditor store={store} doc={state.carousel} /> : null}
     </div>
   );
 }
