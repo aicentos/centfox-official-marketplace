@@ -1,4 +1,4 @@
-export type SourceKey = "yt" | "tt" | "ch" | "cm" | "rd" | "x" | "xhs" | "dy" | "bili";
+export type SourceKey = "yt" | "tt" | "ch" | "cm" | "rd" | "x" | "xhs" | "dy" | "bili" | "wx";
 
 export interface VideoItem {
   title: string;
@@ -51,6 +51,7 @@ export interface RunData {
   xhs: VideoItem[];
   dy: VideoItem[];
   bili: VideoItem[];
+  wx: VideoItem[];
   runs: RunsLog[];
 }
 
@@ -64,6 +65,7 @@ export const EMPTY_RUN: RunData = {
   xhs: [],
   dy: [],
   bili: [],
+  wx: [],
   runs: [],
 };
 
@@ -83,6 +85,7 @@ export interface CollectInput {
   xAccounts: string;
   xhsKeywords: string;
   douyinKeywords: string;
+  wechatKeywords: string;
 }
 
 export interface StoredRun {

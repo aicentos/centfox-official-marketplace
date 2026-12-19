@@ -451,13 +451,44 @@ async function pool<T>(tasks: Array<() => Promise<T>>, concurrency = 3): Promise
   return results;
 }
 
+/** 解析 Bing 公开搜索结果（用于微信视频号没有公开搜索 API 时的对标索引）。 */
+export function parseBingWechatResults(html: string, keyword: string): VideoItem[] {
+  const out: VideoItem[] = [];
+  const blocks = html.match(/<li[^>]*class="[^"]*b_algo[^"]*"[^>]*>[\s\S]*?<\/li>/gi) ?? [];
+  for (const block of blocks) {
+    const titleMatch = /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    if (!titleMatch?.[1]) continue;
+    const url = decodeHtml(titleMatch[1]);
+    if (!/^https?:\/\//i.test(url) || /bing\.com|microsoft\.com|msn\.com/i.test(url)) continue;
+    const title = decodeHtml(String(titleMatch[2] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+    if (!title) continue;
+    const snippet = /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block)?.[1]?.replace(/<[^>]+>/g, " ").trim();
+    const img = /murl&quot;:&quot;(https?:[^&"]+)/i.exec(block)?.[1] ?? /<img[^>]+src="(https?:[^"]+)/i.exec(block)?.[1];
+    let host = "";
+    try {
+      host = new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      host = "微信";
+    }
+    out.push({
+      title: title.slice(0, 120),
+      ch: /weixin\.qq\.com|channels\.weixin/i.test(host) ? "视频号" : host,
+      url,
+      thumb: img ? decodeHtml(img) : undefined,
+      q: keyword,
+      open: snippet ? decodeHtml(snippet).slice(0, 120) : undefined,
+    });
+  }
+  return dedupeBy(dedupeBy(out, (x) => x.url), (x) => x.title);
+}
+
 export interface CollectOptions {
   onLog?: (log: RunsLog) => void;
   onData?: (data: RunData) => void;
 }
 
 export async function collectRun(deps: AppDeps, input: CollectInput, options: CollectOptions = {}): Promise<RunData> {
-  const data: RunData = { ...EMPTY_RUN, yt: [], tt: [], ch: [], cm: [], rd: [], x: [], xhs: [], dy: [], bili: [], runs: [] };
+  const data: RunData = { ...EMPTY_RUN, yt: [], tt: [], ch: [], cm: [], rd: [], x: [], xhs: [], dy: [], bili: [], wx: [], runs: [] };
   const log = (entry: RunsLog) => {
     data.runs.push(entry);
     options.onLog?.(entry);
@@ -465,7 +496,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   };
   const browserFallback = async (url: string, platform: "tt" | "xhs" | "dy" | "yt" | "x", keyword: string): Promise<VideoItem[]> => {
     if (!deps.browserText) return [];
-    const hosts = ["www.youtube.com", "m.youtube.com", "www.tiktok.com", "www.xiaohongshu.com", "www.douyin.com", "x.com", "twitter.com"];
+    const hosts = ["www.youtube.com", "m.youtube.com", "www.tiktok.com", "www.xiaohongshu.com", "www.douyin.com", "x.com", "twitter.com", "channels.weixin.qq.com", "mp.weixin.qq.com"];
     try {
       const text = await deps.browserText(url, hosts);
       return parseBrowserText(text, platform, keyword);
@@ -505,6 +536,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   const xAccounts = list(input.xAccounts).map((x) => x.replace(/^@/, ""));
   const xhsKeywords = list(input.xhsKeywords);
   const dyKeywords = list(input.douyinKeywords);
+  const wxKeywords = list(input.wechatKeywords);
 
   const tasks: Array<() => Promise<void>> = [];
   for (const kw of keywords) {
@@ -691,6 +723,29 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     });
   }
 
+  for (const kw of wxKeywords) {
+    tasks.push(async () => {
+      data.wx.push(
+        ...(await track(`视频号搜「${kw}」`, "wx", async () => {
+          const query = `site:weixin.qq.com OR site:channels.weixin.qq.com ${kw}`;
+          const res = await deps.fetchText(`https://www.bing.com/search?q=${encodeURIComponent(query)}&setlang=zh-CN&count=20`, {
+            headers: { "Accept-Language": "zh-CN,zh;q=0.9", "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" },
+          });
+          let items = res.ok ? parseBingWechatResults(res.body, kw).filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url)) : [];
+          if (!items.length) {
+            const broad = await deps.fetchText(`https://www.bing.com/search?q=${encodeURIComponent(`微信视频号 ${kw}`)}&setlang=zh-CN&count=20`, {
+              headers: { "Accept-Language": "zh-CN,zh;q=0.9", "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" },
+            });
+            if (broad.ok) items = parseBingWechatResults(broad.body, kw).filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url));
+          }
+          if (!items.length) throw new Error("Bing 公开索引没有返回视频号内容（可直接粘贴视频号链接解析）");
+          return items;
+        })),
+      );
+      options.onData?.({ ...data });
+    });
+  }
+
   await pool(tasks, 3);
 
   data.yt = dedupeBy(data.yt, (x) => x.url).sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
@@ -701,6 +756,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   data.xhs = dedupeBy(data.xhs, (x) => x.url).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
   data.dy = dedupeBy(data.dy, (x) => x.url).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
   data.bili = dedupeBy(data.bili, (x) => x.url).sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
+  data.wx = dedupeBy(data.wx, (x) => x.url);
 
   if (input.deep) {
     const ttTargets = data.tt.slice(0, 3);

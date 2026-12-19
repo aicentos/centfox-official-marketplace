@@ -30,6 +30,7 @@ export function registerTools(ctx: PluginContext, deps: AppDeps, store: Workbenc
         xAccounts: { type: "string", description: "Comma separated X handles." },
         xhsKeywords: { type: "string", description: "Comma separated 小红书 keywords." },
         douyinKeywords: { type: "string", description: "Comma separated 抖音 keywords." },
+        wechatKeywords: { type: "string", description: "Comma separated 微信视频号 keywords." },
         deep: { type: "boolean", description: "Also fetch opening captions / comments (default true)." },
       },
       additionalProperties: false,
@@ -48,6 +49,7 @@ export function registerTools(ctx: PluginContext, deps: AppDeps, store: Workbenc
         xAccounts: input.xAccounts ?? current.xAccounts,
         xhsKeywords: input.xhsKeywords ?? current.xhsKeywords,
         douyinKeywords: input.douyinKeywords ?? current.douyinKeywords,
+        wechatKeywords: input.wechatKeywords ?? current.wechatKeywords,
       };
       await store.updateForm(next);
       await store.collect();

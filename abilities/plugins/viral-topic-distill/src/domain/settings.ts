@@ -20,6 +20,7 @@ export const EMPTY_FORM: CollectInput = {
   xAccounts: "",
   xhsKeywords: "",
   douyinKeywords: "",
+  wechatKeywords: "",
 };
 
 export const DEFAULT_SETTINGS: WorkbenchSettings = {
@@ -52,6 +53,7 @@ export function parseSettings(raw: unknown): WorkbenchSettings {
       xAccounts: text(f.xAccounts),
       xhsKeywords: text(f.xhsKeywords),
       douyinKeywords: text(f.douyinKeywords),
+      wechatKeywords: text(f.wechatKeywords),
     },
     textModel: text(r.textModel),
     imageProvider: text(r.imageProvider),

@@ -66,6 +66,10 @@ export function MaterialPane({
       chips.push(`藏 ${fmt(v.collects ?? 0)}`);
       chips.push(`评 ${fmt(v.comments ?? 0)}`);
     }
+    if (active === "wx") {
+      chips.push("视频号 / 微信公开索引");
+      if (v.open) chips.push(v.open.slice(0, 42));
+    }
     return {
       title: v.title,
       sub: [v.ch ? `@${String(v.ch).replace(/^@/, "")}` : "", v.date ?? ""].filter(Boolean).join(" · "),
@@ -222,7 +226,7 @@ export function MaterialPane({
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[15px] font-semibold">{meta?.label ?? active} 爆款</h2>
             <span className="text-[11.5px] text-muted-foreground">
-              {active === "tt" ? "按播放量排序，带开头字幕的会显示前几句" : active === "dy" ? "按点赞排序（抖音不返回播放量）· 绿色：收藏比点赞多 · 橙色：评论比点赞多" : active === "rd" ? "按点赞排序" : active === "x" ? "按浏览量排序" : active === "cm" ? "热门视频下点赞最高的评论" : "按" + (meta?.metric ?? "数据") + "排序"}
+              {active === "tt" ? "按播放量排序，带开头字幕的会显示前几句" : active === "dy" ? "按点赞排序（抖音不返回播放量）· 绿色：收藏比点赞多 · 橙色：评论比点赞多" : active === "rd" ? "按点赞排序" : active === "x" ? "按浏览量排序" : active === "wx" ? "来自 Bing 公开索引，点击卡片可打开原链接；也可在复刻页粘贴视频号链接解析" : active === "cm" ? "热门视频下点赞最高的评论" : "按" + (meta?.metric ?? "数据") + "排序"}
             </span>
             <span className="ml-auto flex items-center gap-2">
               <input
@@ -269,7 +273,7 @@ export function MaterialPane({
               ))}
             </div>
           ) : (
-            <div className={`grid gap-3 ${active === "tt" || active === "xhs" || active === "dy" ? "grid-cols-[repeat(auto-fill,minmax(170px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]"}`}>
+            <div className={`grid gap-3 ${active === "tt" || active === "xhs" || active === "dy" || active === "wx" ? "grid-cols-[repeat(auto-fill,minmax(170px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]"}`}>
               {shown.map((item, i) => (
                 <div key={`${item.title}-${i}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
                   <a href={item.url} target="_blank" rel="noopener noreferrer" className="relative block aspect-video overflow-hidden bg-gradient-to-br from-[#1b2350] to-[#0d0f13]">

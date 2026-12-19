@@ -56,6 +56,15 @@ export function PlatformIcon({ source, size = 18 }: { source: string; size?: num
           <path d="M14.6 4h2.7c.3 1.9 1.6 3.3 3.4 3.6v2.7c-1.3 0-2.5-.4-3.5-1v5.9a5.3 5.3 0 1 1-5.3-5.3c.3 0 .6 0 .9.1v2.8a2.6 2.6 0 1 0 1.8 2.5V4z" fill="#fff" />
         </svg>,
       );
+    case "wx":
+      return box(
+        "#fa8c16",
+        <svg viewBox="0 0 24 24" width={size * 0.86} height={size * 0.86} fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8.5 8.2c-2.6.2-4.6 2-4.6 4.2 0 1.2.7 2.3 1.8 3l-.5 1.7 2-1c.6.2 1.3.3 2 .3 1 0 1.9-.2 2.7-.6" />
+          <path d="M15.5 10.2c2.8 0 5 1.9 5 4.2 0 1.2-.7 2.3-1.9 3.1l.5 1.6-2.1-1c-.6.2-1.3.3-2 .3-2.8 0-5-1.9-5-4.2s2.2-4 5.5-4Z" fill="#fff" stroke="none" />
+          <circle cx="7.2" cy="11.2" r=".7" fill="#fff" stroke="none" />
+        </svg>,
+      );
     case "bili":
       return box(
         "#00a1d6",

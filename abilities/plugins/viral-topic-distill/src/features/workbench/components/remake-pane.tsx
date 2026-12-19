@@ -8,6 +8,7 @@ import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
 import { FlowProgress } from "./flow-progress";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
+import { coverFor } from "../../../assets/covers";
 import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
 import { useState } from "react";
@@ -18,21 +19,24 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
   if (!post) return null;
   const stats = Object.entries(post.stats ?? {}).filter(([, v]) => v != null);
   const label: Record<string, string> = { views: "播放", likes: "赞", saves: "收藏", comments: "评论", shares: "转发" };
+  const fallbackCover = coverFor(post.title || post.text || "原帖", post.platform === "视频号" ? "wx" : undefined);
+  const cover = post.images[0]?.url || fallbackCover;
   return (
     <div className="grid gap-4 rounded-xl border border-border bg-muted/30 p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
       <div className="flex flex-col gap-2">
-        <div className="flex max-h-[26rem] items-center justify-center overflow-hidden rounded-lg bg-black/90">
+        <div className="relative flex max-h-[26rem] items-center justify-center overflow-hidden rounded-lg bg-black/90">
           {post.videoUrl ? (
-            <video src={post.videoUrl} poster={post.images[0]?.url} controls playsInline className="max-h-[26rem] w-full object-contain" />
-          ) : post.images[0] ? (
-            <SmartImage store={store} src={post.images[0].url} fallbackSrc={placeholderCover} alt="原帖封面" className="max-h-[26rem] w-full object-contain" />
+            <video src={post.videoUrl} poster={cover} controls playsInline className="max-h-[26rem] w-full object-contain" />
           ) : (
-            <span className="px-4 py-12 text-[12px] text-white/60">没有封面</span>
+            <SmartImage store={store} src={cover} fallbackSrc={fallbackCover} alt="原帖封面" className="max-h-[26rem] w-full object-contain" />
           )}
+          {!post.images.length && !post.videoUrl ? (
+            <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur">原站未提供封面 · 已使用默认封面</span>
+          ) : null}
         </div>
         {post.images.length > 1 ? (
           <div className="grid grid-cols-6 gap-1">
-            {post.images.slice(0, 12).map((img, i) => <SmartImage key={i} store={store} src={img.url} fallbackSrc={placeholderCover} alt={`第 ${i + 1} 张`} className="aspect-square w-full rounded object-cover" />)}
+            {post.images.slice(0, 12).map((img, i) => <SmartImage key={i} store={store} src={img.url} fallbackSrc={fallbackCover} alt={`第 ${i + 1} 张`} className="aspect-square w-full rounded object-cover" />)}
           </div>
         ) : null}
       </div>
@@ -495,23 +499,29 @@ export function RemakePane({
 
             {r.assets.length ? (
               <div className="flex flex-col gap-2">
-                <span className="text-[11.5px] font-bold text-muted-foreground">生成结果</span>
-                <div className="flex flex-wrap gap-3">
-                  {r.assets.map((asset, i) => (
-                    <div key={i} className="w-44 overflow-hidden rounded-xl border border-border bg-muted/30">
-                      {asset.kind === "video" ? (
-                        <video src={asset.url} controls playsInline className="aspect-video w-full bg-black object-contain" />
-                      ) : (
-                        <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block aspect-video bg-muted">
-                          <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className="size-full object-cover" />
-                        </a>
-                      )}
-                      <div className="p-2 text-[10.5px] leading-snug text-muted-foreground">
-                        <span className="mb-1 block line-clamp-2" title={asset.prompt}>{asset.prompt}</span>
-                        <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="font-semibold text-[#1638ff] hover:underline">打开 / 下载</a>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11.5px] font-bold text-muted-foreground">生成结果</span>
+                  <span className="text-[11px] text-muted-foreground">视频按原始比例自动铺满卡片，不再留黑边；提示词仅作说明展示</span>
+                </div>
+                <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))]">
+                  {r.assets.map((asset, i) => {
+                    const promptText = /^\s*[{[]/.test(asset.prompt || "") ? "由宿主模型生成的画面" : (asset.prompt || "").replace(/\s+/g, " ").trim();
+                    return (
+                      <div key={i} className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card">
+                        {asset.kind === "video" ? (
+                          <video src={asset.url} controls playsInline preload="metadata" className="block max-h-[440px] w-full bg-black object-contain" />
+                        ) : (
+                          <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block bg-black/50">
+                            <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className="block max-h-[440px] w-full object-contain" />
+                          </a>
+                        )}
+                        <div className="flex min-w-0 flex-col gap-1 p-2.5 text-[10.5px] leading-snug text-muted-foreground">
+                          <span className="line-clamp-2 break-words" title={promptText}>{promptText || (asset.kind === "video" ? "生成视频" : "生成图片")}</span>
+                          <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="font-semibold text-[#1638ff] hover:underline">打开 / 下载</a>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ) : null}

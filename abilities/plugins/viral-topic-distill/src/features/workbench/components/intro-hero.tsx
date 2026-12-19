@@ -16,6 +16,7 @@ const PLATFORMS: Array<[string, string, string, string]> = [
   ["小红书", "xhs", "#ff2442", "公开页"],
   ["抖音", "dy", "#e5197e", "公开页"],
   ["B 站", "bili", "#00a1d6", "公开搜索兜底"],
+  ["视频号", "wx", "#fa8c16", "公开索引 + 链接解析"],
 ];
 
 export function IntroHero({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement {
@@ -53,11 +54,11 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
       </h1>
       <p className="mt-3 mb-5 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
-        一次搜完 YouTube、TikTok、Reddit 上你这个赛道的爆款，再一键出 10 个带数据依据的选题；也可以粘贴任意爆款链接，直接拆解并复刻同款。所有 AI 生成走宿主已经配置好的模型，不需要额外填 Key。
+        一次搜完 YouTube、TikTok、Reddit、B 站、小红书、抖音、微信视频号上你这个赛道的爆款，再一键出 10 个带数据依据的选题；也可以粘贴任意爆款链接，直接拆解并复刻同款。所有 AI 生成走宿主已经配置好的模型，不需要额外填 Key。
       </p>
-      <div className="mb-5 flex min-w-0 flex-nowrap gap-2 overflow-x-auto pb-1 whitespace-nowrap [scrollbar-width:none]">
+      <div className="vt-platform-badges mb-5 min-w-0">
         {PLATFORMS.map(([name, key, color, tag]) => (
-          <span key={name} className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-[11.5px] font-semibold whitespace-nowrap">
+          <span key={name} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11.5px] font-semibold whitespace-nowrap">
             <PlatformIcon source={key} size={16} />
             <span className="text-foreground/80" style={{ color }}>{name}</span>
             <span className="text-[10px] font-normal text-muted-foreground">{tag}</span>

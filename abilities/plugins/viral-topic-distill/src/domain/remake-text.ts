@@ -11,10 +11,11 @@ export const PLATFORM_META: Record<string, { label: string; metric: string; colo
   xhs: { label: "小红书", metric: "赞", color: "#ff2442" },
   dy: { label: "抖音", metric: "赞", color: "#e5197e" },
   bili: { label: "B 站", metric: "播放", color: "#00a1d6" },
+  wx: { label: "视频号", metric: "赞", color: "#fa8c16" },
 };
 
 export function metricOf(source: string, item: Record<string, unknown>): number {
-  if (source === "rd" || source === "xhs" || source === "dy" || source === "cm") return Number(item.likes ?? 0);
+  if (source === "rd" || source === "xhs" || source === "dy" || source === "wx" || source === "cm") return Number(item.likes ?? 0);
   return Number(item.views ?? 0);
 }
 
@@ -50,6 +51,7 @@ export function digest(run: RunData, input: CollectInput): string {
   section("小红书笔记 点赞最高", run.xhs, (x) => `${cut(x.title, 40)}｜${x.likes ?? 0}赞 ${x.collects ?? 0}收藏 ${x.comments ?? 0}评论`, 6);
   section("抖音视频 点赞最高（无播放量）", run.dy, (x) => `${cut(x.title, 40)}｜${x.likes ?? 0}赞 ${x.collects ?? 0}收藏 ${x.comments ?? 0}评论`, 6);
   section("B 站搜索 播放最高", run.bili ?? [], (x) => `${cut(x.title, 50)}｜${fmt(x.views)}播放｜${x.ch ?? ""}`, 6);
+  section("微信视频号 公开索引结果", run.wx ?? [], (x) => `${cut(x.title, 50)}｜${x.ch ?? "视频号"}${x.url ? `｜${cut(x.url, 80)}` : ""}`, 6);
   return lines.join("\n").slice(0, 6000);
 }
 
@@ -121,7 +123,7 @@ export function coverPrompt(topic: string): string {
 }
 
 // ---------- 复刻同款 ----------
-export const REMAKE_PLATFORMS = ["同原平台", "抖音竖屏视频", "小红书图文", "X", "TikTok", "YouTube Shorts", "Instagram"] as const;
+export const REMAKE_PLATFORMS = ["同原平台", "抖音竖屏视频", "视频号", "小红书图文", "X", "TikTok", "YouTube Shorts", "Instagram"] as const;
 export const REMAKE_LANGS: ReadonlyArray<readonly [string, string]> = [
   ["中文", "中文"],
   ["英文", "英文"],
@@ -136,6 +138,7 @@ export const REMAKE_SOUNDS: ReadonlyArray<readonly [string, string]> = [
 
 export const TARGET_SPECS: Record<string, readonly [string, string]> = {
   抖音竖屏视频: ["9:16", "时长 30～60 秒"],
+  视频号: ["9:16", "时长 30～60 秒"],
   小红书图文: ["3:4", "6～9 页"],
   X: ["16:9 或 1:1", "时长 30～90 秒"],
   TikTok: ["9:16", "时长 30～60 秒"],
@@ -241,7 +244,8 @@ export function parseRemakePlan(raw: string): { plan?: Omit<import("./types").Re
           title: obj.title ? String(obj.title) : undefined,
           caption: obj.caption ? String(obj.caption) : undefined,
           hashtags: Array.isArray(obj.hashtags) ? obj.hashtags.map(String) : [],
-          instruction: String(obj.instruction ?? "").trim() || text.trim(),
+          // 指令缺失时不要回退成整段原始 JSON；由调用方按表单字段生成干净指令。
+          instruction: obj.instruction ? String(obj.instruction).trim() : "",
           mediaPrompt: obj.mediaPrompt ? String(obj.mediaPrompt) : undefined,
         },
         fallback: text,
@@ -262,6 +266,7 @@ const SOURCE_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/小红书/, "xhs"],
   [/抖音/, "dy"],
   [/B\s*站|Bilibili/i, "bili"],
+  [/视频号|微信视频/, "wx"],
   [/(^|[^a-z])X( |上|推)|推文/i, "x"],
 ];
 

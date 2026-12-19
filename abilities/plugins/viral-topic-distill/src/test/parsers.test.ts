@@ -66,6 +66,7 @@ describe("topic / remake text helpers", () => {
       xhs: [],
       dy: [],
       bili: [],
+      wx: [],
       runs: [],
     };
     const text = digest(data, { ...EMPTY_FORM, keywords: "ai" });

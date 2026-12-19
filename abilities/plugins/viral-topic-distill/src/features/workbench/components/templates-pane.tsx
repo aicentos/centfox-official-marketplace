@@ -76,10 +76,10 @@ export function TemplatesPane({
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>适用：</b>{t.useWhen}</p>
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>产出：</b>{t.output}</p>
                 <div className="mt-auto grid gap-1.5 pt-1.5">
-                  <Button variant="soft" className="w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
+                  <Button variant="soft" className="vt-pill w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
                   <Button
                     variant="secondary"
-                    className="w-full"
+                    className="vt-pill w-full"
                     icon="spark"
                     busy={generatingId === t.id}
                     onClick={async () => {
@@ -94,11 +94,11 @@ export function TemplatesPane({
                   >
                     {generatingId === t.id ? "正在打开画布并生成…" : "用此模板生成可编辑图文"}
                   </Button>
-                  <Button variant="ghost" className="w-full" disabled={Boolean(generatingId)} onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
+                  <Button variant="ghost" className="vt-pill w-full" disabled={Boolean(generatingId)} onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
                   {GENERIC_TEMPLATE_HTML[t.id] ? (
                     <Button
                       variant="ghost"
-                      className="w-full"
+                      className="vt-pill w-full"
                       icon="external"
                       busy={previewOpening === t.id}
                       onClick={async () => {
@@ -119,10 +119,10 @@ export function TemplatesPane({
                     </Button>
                   ) : null}
                   {t.guide ? (
-                    <Button variant="ghost" className="w-full" onClick={() => setGuideId(guideId === t.id ? null : t.id)}>{guideId === t.id ? "收起完整模板规范" : "查看完整模板规范"}</Button>
+                    <Button variant="ghost" className="vt-pill w-full" onClick={() => setGuideId(guideId === t.id ? null : t.id)}>{guideId === t.id ? "收起完整模板规范" : "查看完整模板规范"}</Button>
                   ) : null}
                   {guideId === t.id && t.guide ? (
-                    <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-muted/30 p-2 font-sans text-[11px] leading-relaxed whitespace-pre-wrap">{t.guide}</pre>
+                    <pre className="max-h-56 overflow-auto rounded-2xl border border-border bg-muted/30 p-2.5 font-sans text-[11px] leading-relaxed whitespace-pre-wrap">{t.guide}</pre>
                   ) : null}
                 </div>
               </div>

@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.20",
+  "version": "0.2.21",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -78,7 +78,15 @@
       "*.ggpht.com",
       "api.bilibili.com",
       "search.bilibili.com",
-      "*.hdslb.com"
+      "*.hdslb.com",
+      "www.bing.com",
+      "*.bing.com",
+      "weixin.qq.com",
+      "*.weixin.qq.com",
+      "channels.weixin.qq.com",
+      "mp.weixin.qq.com",
+      "*.qpic.cn",
+      "mmbiz.qpic.cn"
     ]
   },
   "agent": {
@@ -144,7 +152,13 @@
       "www.redditmedia.com",
       "api.bilibili.com",
       "search.bilibili.com",
-      "*.hdslb.com"
+      "*.hdslb.com",
+      "www.bing.com",
+      "*.bing.com",
+      "weixin.qq.com",
+      "*.weixin.qq.com",
+      "channels.weixin.qq.com",
+      "mp.weixin.qq.com"
     ]
   },
   "commands": [

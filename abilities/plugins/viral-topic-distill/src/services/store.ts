@@ -211,6 +211,22 @@ function nowId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function looksLikeRawJson(value: unknown): boolean {
+  const text = String(value ?? "").trim();
+  return /^[{[\]]/.test(text) && /"[A-Za-z_][A-Za-z0-9_]*"\s*:/.test(text);
+}
+
+function cleanVisualPrompt(...candidates: Array<string | undefined | null>): string {
+  for (const raw of candidates) {
+    const text = String(raw ?? "").trim();
+    if (!text) continue;
+    if (looksLikeRawJson(text)) continue;
+    if (text.length > 1200) continue;
+    return text;
+  }
+  return "";
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : typeof error === "string" ? error : String(error);
 }
@@ -241,6 +257,7 @@ function sampleRunData(): RunData {
     xhs: [...(s.xhs ?? [])],
     dy: [...(s.dy ?? [])],
     bili: [...((s as RunData).bili ?? [])],
+    wx: [...((s as RunData).wx ?? [])],
     runs: [],
   };
 }
@@ -256,6 +273,7 @@ function sampleSettingsForm(): CollectInput {
     xAccounts: f.xu ?? "",
     xhsKeywords: f.xhs ?? "",
     douyinKeywords: f.dy ?? "",
+    wechatKeywords: f.wx ?? "",
   };
 }
 
@@ -449,7 +467,7 @@ export class WorkbenchStore {
   async collect(): Promise<void> {
     if (this.state.busy === "collect") return;
     const form = this.state.settings.form;
-    if (!form.keywords.trim() && !form.channel.trim() && !form.reddit.trim() && !form.xAccounts.trim() && !form.xhsKeywords.trim() && !form.douyinKeywords.trim()) {
+    if (!form.keywords.trim() && !form.channel.trim() && !form.reddit.trim() && !form.xAccounts.trim() && !form.xhsKeywords.trim() && !form.douyinKeywords.trim() && !form.wechatKeywords.trim()) {
       this.set({ error: "至少填一个赛道关键词、对标频道或社区。" });
       return;
     }
@@ -508,6 +526,7 @@ export class WorkbenchStore {
         xhs: normalize(source.xhs) as RunData["xhs"],
         dy: normalize(source.dy) as RunData["dy"],
         bili: normalize(source.bili) as RunData["bili"],
+        wx: normalize(source.wx) as RunData["wx"],
         runs: Array.isArray(source.runs) ? (source.runs as RunsLog[]) : [],
       };
       const total = Object.values(data).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0);
@@ -1005,7 +1024,7 @@ export class WorkbenchStore {
         template,
       });
       const plan = { ...result.plan };
-      if (!plan.instruction) {
+      if (!plan.instruction || looksLikeRawJson(plan.instruction)) {
         plan.instruction = remakeInstruction({
           url: post.url,
           platform: post.platform,
@@ -1015,6 +1034,9 @@ export class WorkbenchStore {
           sound: r.sound,
           isImages: post.kind === "images",
         });
+      }
+      if (plan.mediaPrompt && looksLikeRawJson(plan.mediaPrompt)) {
+        plan.mediaPrompt = plan.shots?.map((s) => s.visualPrompt).filter(Boolean).slice(0, 3).join("；") || undefined;
       }
       const id = nowId("remake");
       const record: RemakeRemakeRecord = {
@@ -1170,7 +1192,7 @@ export class WorkbenchStore {
       this.setRemake({ error: "先解析原帖或生成复刻方案。" });
       return;
     }
-    const rawPrompt = prompt?.trim() || r.plan?.mediaPrompt || r.plan?.shots?.[0]?.visualPrompt || r.plan?.instruction || r.brief;
+    const rawPrompt = cleanVisualPrompt(prompt, r.plan?.mediaPrompt, r.plan?.shots?.[0]?.visualPrompt, r.plan?.shots?.map((s) => s.visualPrompt).filter(Boolean).slice(0, 3).join("；"), r.plan?.title, r.brief);
     const basePrompt = rawPrompt && r.continuity.trim() ? `${rawPrompt}\n连贯性设定（全片保持一致）：${r.continuity.trim()}` : rawPrompt;
     if (!basePrompt) {
       this.setRemake({ error: "先生成复刻方案，或填写你的内容描述。" });
