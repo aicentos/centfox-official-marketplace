@@ -531,7 +531,7 @@ export function RemakePane({
                         {asset.kind === "video" ? (
                           <video src={asset.url} controls playsInline preload="metadata" className="block max-h-[440px] w-full bg-black object-contain" />
                         ) : (
-                          <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block bg-black/50">
+                          <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block bg-black/50 transition-opacity hover:opacity-90">
                             <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className="block max-h-[440px] w-full object-contain" />
                           </a>
                         )}

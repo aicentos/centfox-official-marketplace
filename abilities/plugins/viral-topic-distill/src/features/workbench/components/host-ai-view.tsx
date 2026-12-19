@@ -35,7 +35,7 @@ export function HostResultCard({ store, result }: { store: WorkbenchStore; resul
   if (!result) return null;
   const items = result.items ?? [];
   return (
-    <section className="mb-3 rounded-xl bg-card p-4">
+    <section className="rounded-xl bg-card p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-[var(--vt-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--vt-accent-ink)]">宿主 AI 结果</span>
         <b className="text-[14px] font-bold">{result.label}</b>

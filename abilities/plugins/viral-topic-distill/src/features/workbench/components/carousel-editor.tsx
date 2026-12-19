@@ -993,7 +993,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                               type="button"
                               aria-label={`裁剪焦点 ${label}`}
                               onClick={() => updateBlock(selected.id, { focalX: fx, focalY: fy })}
-                              className={`h-6 rounded bg-[var(--vt-inset)] text-[11px] transition-colors ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "bg-[var(--vt-accent-soft)] font-bold text-[var(--vt-accent-ink)]" : "text-muted-foreground hover:text-foreground"}`}
+                              className={`h-6 rounded bg-[var(--vt-inset)] text-[11px] transition-colors ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "bg-[var(--vt-accent-soft)] font-bold text-[var(--vt-accent-ink)]" : "text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
                             >
                               {label}
                             </button>

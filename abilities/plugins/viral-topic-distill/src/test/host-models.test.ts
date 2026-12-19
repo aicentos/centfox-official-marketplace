@@ -99,7 +99,9 @@ describe("host model discovery", () => {
     expect(sheetRule).toContain("background: var(--vt-surface)");
     expect(railRule).not.toContain("var(--vt-shadow");
     expect(sheetRule).not.toContain("var(--vt-shadow");
-    expect(css).toContain('--vt-surface: var(--card)');
+    expect(css).toContain("--vt-surface: var(--card)");
+    expect(css).toContain("--color-card: var(--vt-raised)");
+    expect(css).toContain("@layer utilities {");
     expect(css).toContain('[data-slot="popover-content"]');
   });
 });
