@@ -21,7 +21,7 @@ function useWorkbenchState(store: WorkbenchStore): WorkbenchState {
 }
 
 function countOf(state: WorkbenchState): number {
-  return (["yt", "tt", "ch", "cm", "rd", "x", "xhs", "dy"] as SourceKey[]).reduce((sum, k) => sum + (state.data[k] as unknown[]).length, 0);
+  return (["yt", "tt", "ch", "cm", "rd", "x", "xhs", "dy", "bili"] as SourceKey[]).reduce((sum, k) => sum + (state.data[k] as unknown[]).length, 0);
 }
 
 export function ViralWorkbench({
@@ -170,7 +170,7 @@ export function ViralWorkbench({
                 {total > 0 || state.topics.length > 0 ? (
                   <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]">
                     {(() => {
-                      const platformKeys = (["yt", "tt", "ch", "rd", "x", "xhs", "dy"] as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
+                      const platformKeys = (["yt", "tt", "ch", "rd", "x", "xhs", "dy", "bili"] as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
                       const topKey = platformKeys.sort((a, b) => (state.data[b] as unknown[]).length - (state.data[a] as unknown[]).length)[0];
                       const ch = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
                       const groups = state.data.cm.length ? groupComments(state.data.cm) : [];

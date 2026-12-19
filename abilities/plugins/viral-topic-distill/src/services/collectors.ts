@@ -391,6 +391,39 @@ export function parseBrowserText(content: string, platform: "tt" | "xhs" | "dy" 
   return dedupeBy(out, (x) => x.url);
 }
 
+/** 解析 B 站公开搜索 API（无需 Key；Referer 必填，适合在其它平台被墙时作为公开搜索兜底）。 */
+export function parseBilibiliSearch(json: unknown): VideoItem[] {
+  const data = json && typeof json === "object" ? (json as Record<string, unknown>).data : null;
+  const list = data && typeof data === "object" ? (data as Record<string, unknown>).result : null;
+  if (!Array.isArray(list)) return [];
+  const strip = (value: unknown) => decodeHtml(String(value ?? "").replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+  const out: VideoItem[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    if (item.type && item.type !== "video") continue;
+    const bvid = String(item.bvid ?? "");
+    if (!bvid) continue;
+    const author = item.author ? String(item.author) : isObj(item.owner) ? String((item.owner as Obj).name ?? "") : "";
+    const rawPic = String(item.pic ?? "");
+    const pic = rawPic.startsWith("//") ? `https:${rawPic}` : rawPic.startsWith("http://") ? rawPic.replace("http://", "https://") : rawPic;
+    out.push({
+      id: bvid,
+      title: strip(item.title) || "(无标题)",
+      ch: author,
+      views: Number(item.play ?? 0) || undefined,
+      likes: Number(item.like ?? item.favorites ?? 0) || undefined,
+      dur: parseDuration(String(item.duration ?? "")),
+      url: `https://www.bilibili.com/video/${bvid}`,
+      thumb: pic || undefined,
+      date: item.pubdate ? new Date(Number(item.pubdate) * 1000).toISOString().slice(0, 10) : undefined,
+      open: strip(item.description ?? item.desc ?? "").slice(0, 160) || undefined,
+      q: undefined,
+    });
+  }
+  return dedupeBy(out, (x) => x.url);
+}
+
 export function parseYouTubeRss(xml: string): VideoItem[] {
   const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1] ?? "");
   return entries
@@ -424,7 +457,7 @@ export interface CollectOptions {
 }
 
 export async function collectRun(deps: AppDeps, input: CollectInput, options: CollectOptions = {}): Promise<RunData> {
-  const data: RunData = { ...EMPTY_RUN, yt: [], tt: [], ch: [], cm: [], rd: [], x: [], xhs: [], dy: [], runs: [] };
+  const data: RunData = { ...EMPTY_RUN, yt: [], tt: [], ch: [], cm: [], rd: [], x: [], xhs: [], dy: [], bili: [], runs: [] };
   const log = (entry: RunsLog) => {
     data.runs.push(entry);
     options.onLog?.(entry);
@@ -492,6 +525,20 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
           }
           if (!items.length) items = await browserFallback(url, "yt", kw);
           if (!items.length) throw new Error(res.ok ? "YouTube 搜索页没有解析到视频（可在设置授予 browser.read 用宿主浏览器兜底）" : `YouTube HTTP ${res.status}`);
+          return items;
+        })),
+      );
+      options.onData?.({ ...data });
+    });
+    tasks.push(async () => {
+      data.bili.push(
+        ...(await track(`B 站搜「${kw}」`, "bili", async () => {
+          const json = await fetchJson<unknown>(deps, `https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(kw)}&page=1`, {
+            Referer: "https://search.bilibili.com/",
+            Origin: "https://search.bilibili.com",
+          });
+          const items = parseBilibiliSearch(json).map((x) => ({ ...x, q: kw }));
+          if (!items.length) throw new Error("B 站搜索没有返回视频");
           return items;
         })),
       );
@@ -653,6 +700,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   data.x = dedupeBy(data.x, (x) => x.url).sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
   data.xhs = dedupeBy(data.xhs, (x) => x.url).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
   data.dy = dedupeBy(data.dy, (x) => x.url).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
+  data.bili = dedupeBy(data.bili, (x) => x.url).sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
 
   if (input.deep) {
     const ttTargets = data.tt.slice(0, 3);

@@ -53,7 +53,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         <section className="min-w-0 space-y-2.5 border-t border-border pt-4">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>更多平台对标</span>
-            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 · 失败自动跳过</span>
+            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 + B 站搜索兜底</span>
           </div>
           <Field label="X 账号">
             <TextInput value={form.xAccounts} onChange={(e) => void store.updateForm({ xAccounts: e.target.value })} placeholder="op7418, dotey" />

@@ -91,7 +91,7 @@ export function insightsPrompt(data: RunData, profile: string): string {
   const groups = groupComments(data.cm);
   const payload = {
     profile,
-    counts: { yt: data.yt.length, tt: data.tt.length, ch: data.ch.length, cm: data.cm.length, rd: data.rd.length, x: data.x.length, xhs: data.xhs.length, dy: data.dy.length },
+    counts: { yt: data.yt.length, tt: data.tt.length, ch: data.ch.length, cm: data.cm.length, rd: data.rd.length, x: data.x.length, xhs: data.xhs.length, dy: data.dy.length, bili: (data.bili ?? []).length },
     channel: data.ch.length ? { name: ch.name, shortMedian: ch.shortMedian, longMedian: ch.longMedian, shortCount: ch.shortCount, longCount: ch.longCount, keywords: ch.topKeywords.slice(0, 8), top: ch.topVideos.map((v) => ({ title: v.title, views: v.views })) } : null,
     comments: groups.map((g) => ({ label: g.label, count: g.count, likes: g.likes, quotes: g.quotes.slice(0, 2).map((q) => q.text) })),
     reddit: data.rd.slice(0, 5).map((r) => ({ title: r.title, likes: r.likes, sub: r.sub })),

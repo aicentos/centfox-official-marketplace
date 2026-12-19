@@ -129,7 +129,10 @@ export function paletteFor(seed: string): (typeof PALETTES)[number] {
 
 function layoutKindFor(template?: TemplateEntry, page?: CarouselPagePlan): CarouselPagePlan["layout"] {
   if (page?.layout) return page.layout;
-  const text = `${template?.id ?? ""} ${template?.name ?? ""} ${template?.summary ?? ""} ${template?.useWhen ?? ""} ${(template?.goals ?? []).join(" ")}`.toLowerCase();
+  if (template?.layout && ["cover", "statement", "list", "comparison", "steps", "quote", "closing", "magazine", "news", "photo"].includes(template.layout)) {
+    return template.layout as CarouselPagePlan["layout"];
+  }
+  const text = `${template?.id ?? ""} ${template?.name ?? ""} ${template?.summary ?? ""} ${template?.useWhen ?? ""} ${(template?.goals ?? []).join(" ")} ${(template?.categories ?? []).join(" ")}`.toLowerCase();
   if (/comparison|对比|横评|比较/.test(text)) return "comparison";
   if (/step-guide|步骤|教程|手把手|流程/.test(text)) return "steps";
   if (/curated-list|清单|合集|盘点|列表/.test(text)) return "list";
@@ -290,7 +293,7 @@ export function buildPageFromPlan(plan: CarouselPagePlan, index: number, size: {
 export function carouselFromPages(pages: CarouselPagePlan[], opts: { title: string; ratio?: CarouselRatio; template?: TemplateEntry }): CarouselDoc {
   const ratio = opts.ratio ?? "3:4";
   const size = RATIO_SIZES[ratio];
-  const palette = paletteFor(opts.template?.id ?? opts.title);
+  const palette = typeof opts.template?.palette === "number" ? PALETTES[opts.template.palette % PALETTES.length]! : paletteFor(opts.template?.id ?? opts.title);
   const built = (pages.length ? pages : [{ heading: opts.title, body: "点击编辑页面内容" }] as CarouselPagePlan[]).map((page, i) => buildPageFromPlan(page, i, size, palette, opts.template));
   return {
     id: blockId("doc"),
@@ -305,13 +308,24 @@ export function carouselFromPages(pages: CarouselPagePlan[], opts: { title: stri
   };
 }
 
-export function carouselPrompt(input: { title: string; source?: string; template?: TemplateEntry; pageCount?: number; language?: string }): string {
+export function carouselPrompt(input: { title: string; source?: string; template?: TemplateEntry; pageCount?: number; language?: string; style?: string; profile?: string }): string {
   const t = input.template;
-  return `你是社媒图文（轮播图）编辑。主题：${input.title}
-${input.source ? `素材/依据：\n${String(input.source).slice(0, 2000)}\n` : ""}${t ? `参考模板：${t.name}（${t.summary}）；使用场景：${t.useWhen}；制作说明：${t.instructions.slice(0, 600)}；产出：${t.output}\n${t.guide ? `模板完整规范：\n${t.guide.slice(0, 1400)}\n` : ""}` : ""}
-请输出 ${input.pageCount ?? 6} 页左右的图文轮播方案，${input.language ?? "中文"}。
-每页负责一个新信息，有封面钩子与结尾行动/总结；不要编造数据；图片只写画面提示词；文字精炼适合手机阅读。
-只输出 JSON：{"title":"标题","subtitle":"副标题","caption":"发布文案","hashtags":["#话题"],"pages":[{"heading":"页标题","body":"正文","bullets":["要点"],"imagePrompt":"配图画面提示词","layout":"cover|statement|list|comparison|steps|quote|closing"}]}`;
+  const styleHint: Record<string, string> = {
+    xhs: "小红书高收藏干货风格：短句、口语化标题、每页一个观点、结尾引导收藏/评论",
+    tutorial: "手把手教程风格：步骤清晰、每一步可执行、给出检查点与常见坑",
+    compare: "清单/对比风格：先立标准再并列对比，最后给条件结论",
+    magazine: "观点杂志风格：大胆标题、金句化观点、数据支撑、留白排版",
+    story: "故事图文风格：人物/冲突/转折/结果，画面感强、代入感强",
+  };
+  return `你是顶级社媒图文（轮播图）内容总监与视觉编辑。主题：「${input.title}」
+${input.profile ? `创作者定位：${input.profile}\n` : ""}${input.style ? `内容风格：${styleHint[input.style] ?? input.style}\n` : ""}${input.source ? `真实素材/依据（只能引用这里出现的数据，不得编造数字或来源）：\n${String(input.source).slice(0, 3600)}\n` : ""}${t ? `参考模板：${t.name}（${t.summary}）；使用场景：${t.useWhen}；制作说明：${t.instructions.slice(0, 600)}；产出：${t.output}\n${t.guide ? `模板完整规范：\n${t.guide.slice(0, 1200)}\n` : ""}` : ""}
+输出 ${input.pageCount ?? 8} 页高质量图文轮播，${input.language ?? "中文"}。硬要求：
+1. 第 1 页是强钩子封面（标题不超过 14 字 + 一句副标题/利益点），最后一页是明确的行动/收藏/评论引导；中间每页只讲一个信息点，标题有信息量、不是空话。
+2. 至少 1 页引用抓到的真实数据/案例/热评（写出具体平台、数字或原话）；没有数据就用具体场景/步骤代替，不编造数字。
+3. 每页给出适合手机阅读的精炼正文或 2-4 条要点；不要长篇论文、不要重复口水话。
+4. imagePrompt 写可直接用于文生图的画面描述：主体、构图、光线、色调、文字留白方向，具体可拍可画，避免抽象形容词。
+5. layout 在 cover|statement|list|comparison|steps|quote|closing|magazine|news|photo 中按内容选择并保持节奏变化。
+只输出 JSON，不要 markdown：{"title":"标题","subtitle":"副标题","caption":"发布文案","hashtags":["#话题"],"pages":[{"heading":"页标题","body":"正文","bullets":["要点"],"imagePrompt":"配图画面提示词","layout":"cover"}]}`;
 }
 
 export function parseCarouselPlan(raw: string): CarouselPlan | null {
@@ -347,13 +361,22 @@ export function parseCarouselPlan(raw: string): CarouselPlan | null {
 
 /** 当 AI 未就绪时，用选题/复刻方案生成一份可编辑的初稿。 */
 export function carouselPlanFromTopic(topic: Topic, data?: unknown): CarouselPagePlan[] {
-  void data;
+  const run = data as Partial<import("./types").RunData> | undefined;
+  const counts = run
+    ? (["yt", "tt", "ch", "rd", "x", "xhs", "dy", "bili"] as const).map((k) => (Array.isArray(run[k]) ? run[k]!.length : 0)).reduce((a, b) => a + b, 0)
+    : 0;
+  const top = run?.yt?.[0]?.title || run?.bili?.[0]?.title || run?.tt?.[0]?.title || run?.xhs?.[0]?.title || run?.rd?.[0]?.title || "";
+  const topMetric = run?.yt?.[0]?.views || run?.bili?.[0]?.views || run?.tt?.[0]?.views || run?.xhs?.[0]?.likes || run?.rd?.[0]?.likes;
+  const evidence = topic.why || (counts ? `来自 ${counts} 条爆款素材的对标观察` : "来自对标频道与评论区的真实需求");
   return [
-    { heading: topic.t, body: topic.why, layout: "cover", imagePrompt: `Cover image for: ${topic.t}` },
-    { heading: "为什么现在做", body: topic.why, layout: "statement" },
-    { heading: "怎么做：3 个步骤", bullets: ["第一步：确定主题与对象", "第二步：准备素材与结构", "第三步：发布并看数据复盘"], layout: "steps" },
-    { heading: "适合谁看", bullets: ["想要稳定选题的创作者", "做同类内容的自媒体", "需要可复用格式的团队"], layout: "list" },
-    { heading: "开始做这一条", body: `按「${topic.t}」做一版，记录 24 小时数据，再决定是否追更。`, layout: "closing" },
+    { heading: topic.t.slice(0, 22), body: `${topic.why || "把这条做成一看就懂的干货"}${counts ? `（基于 ${counts} 条素材拆解）` : ""}`, layout: "cover", imagePrompt: `封面视觉：围绕「${topic.t}」的清晰主视觉，${topic.fmt || "图文"}风格，高对比标题留白，干净背景，专业摄影质感` },
+    { heading: "为什么现在值得做", body: evidence, bullets: top ? [`同类爆款参考：${top.slice(0, 42)}`, ...(topMetric ? [`最高数据：${topMetric > 10000 ? `${(topMetric / 10000).toFixed(1)} 万` : String(topMetric)}`] : [])] : [topic.why || "需求明确、素材成熟、可快速验证"], layout: "statement", imagePrompt: `数据趋势感的编辑画面：简洁图表与便签元素，${topic.t} 主题，蓝白配色，留出标题区` },
+    { heading: "一句话讲清核心", body: `把「${topic.t}」拆成一个普通人能立刻理解、立刻照做的结论。`, layout: "quote", imagePrompt: `引用卡片视觉：深色背景、大字号引号、干净排版，${topic.t} 关键词高亮` },
+    { heading: "3 个关键做法", bullets: ["找准一个具体场景与对象，不要泛泛而谈", "用真实案例或数据开篇，先给结果再讲过程", "结尾给出明确行动指令与可复用的模板"], layout: "steps", imagePrompt: `三步信息图：编号 1/2/3 卡片，清晰的箭头与勾选图标，${topic.t} 主题` },
+    { heading: "常见坑对比", bullets: ["只讲概念不讲操作 → 改成可复制步骤", "堆功能不展示结果 → 先放前后对比", "开头太长没钩子 → 前 3 秒给冲突或收益"], layout: "comparison", imagePrompt: `左右对比版式：左边错误示例灰暗，右边正确示例明亮，${topic.t} 主题，清晰分割` },
+    { heading: "可以直接套用的清单", bullets: ["选题钩子：一句话说清读者能得到什么", "内容结构：结果 → 证据 → 步骤 → 避坑", "发布动作：配 3 个精准标签并置顶评论引导"], layout: "list", imagePrompt: `清单卡片视觉：纸张/便签质感，四行勾选清单，${topic.t} 主题，留白舒适` },
+    { heading: "画面与素材建议", body: "用真实场景截图、前后对比或人物演示替代纯文字；每个画面只表达一个重点。", layout: "photo", imagePrompt: `生活方式摄影：真实工作台/手机屏幕/人物操作场景，自然光，${topic.t} 主题，浅景深` },
+    { heading: "现在就做这一条", body: `按这份结构今天做完一版并发布，24 小时后回来对照数据，再决定是否追更同一栏目。`, bullets: ["收藏这份图文，照着模板逐页填内容", "评论区告诉我：下期想拆哪一条？"], layout: "closing", imagePrompt: `收尾行动卡：大字「收藏起来照着做」，暖色渐变背景，${topic.t} 主题，简洁按钮形状` },
   ];
 }
 

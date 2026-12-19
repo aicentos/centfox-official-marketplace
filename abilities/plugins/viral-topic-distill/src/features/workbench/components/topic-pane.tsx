@@ -20,6 +20,9 @@ function TopicRow({
   onShowEvidence: (topicIndex: number, source: string, why: string) => void;
 }): ReactElement {
   const [coverOpen, setCoverOpen] = useState(false);
+  const [carouselOpen, setCarouselOpen] = useState(false);
+  const [carouselStyle, setCarouselStyle] = useState("xhs");
+  const [pageCount, setPageCount] = useState(8);
   const [prompt, setPrompt] = useState(coverPrompt(topic.t));
   const [ratio, setRatio] = useState(coverDef(topic.fmt));
   const covers = state.covers[index] ?? [];
@@ -52,6 +55,44 @@ function TopicRow({
               </button>
             ) : null}
           </p>
+
+          {carouselOpen ? (
+            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11.5px] font-bold text-muted-foreground">AI 生成可编辑图文</span>
+                <SelectInput value={carouselStyle} onChange={(e) => setCarouselStyle(e.target.value)} aria-label="图文风格" className="w-40">
+                  <option value="xhs">小红书高收藏干货</option>
+                  <option value="tutorial">手把手教程步骤</option>
+                  <option value="compare">清单 / 对比</option>
+                  <option value="magazine">观点杂志</option>
+                  <option value="story">故事图文</option>
+                </SelectInput>
+                <SelectInput value={String(pageCount)} onChange={(e) => setPageCount(Number(e.target.value))} aria-label="页数" className="w-24">
+                  <option value="6">6 页</option>
+                  <option value="8">8 页</option>
+                  <option value="10">10 页</option>
+                </SelectInput>
+                <Button
+                  variant="primary"
+                  icon="spark"
+                  busy={state.carouselBusy === "plan"}
+                  onClick={() => void store.createCarouselFromTopic(index, { useAi: true, style: carouselStyle, pageCount }).then(() => setCarouselOpen(false))}
+                >
+                  AI 生成图文
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => void store.createCarouselFromTopic(index, { useAi: false, style: carouselStyle, pageCount }).then(() => setCarouselOpen(false))}
+                >
+                  快速草稿
+                </Button>
+              </div>
+              <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">会把本次搜集到的真实数据与选题依据一起交给宿主文本模型，自动生成封面钩子、数据页、步骤、对比、清单和结尾行动页；生成后进入可编辑画布，可逐页改字和配图。</p>
+              {state.carouselBusy === "plan" ? (
+                <FlowProgress label={`AI 正在生成 ${pageCount} 页「${topic.t.slice(0, 16)}」图文`} phase="宿主编排内容、结构与配图提示词…" progress={0.4} startedAt={state.carouselPlanStartedAt ?? undefined} />
+              ) : null}
+            </div>
+          ) : null}
 
           {coverOpen ? (
             <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border bg-muted/30 p-3">
@@ -101,7 +142,7 @@ function TopicRow({
           <Button variant="ghost" icon="image" onClick={() => setCoverOpen((v) => !v)}>
             <span className="inline">出封面</span>
           </Button>
-          <Button variant="ghost" icon="spark" busy={state.carouselBusy === "plan"} onClick={() => void store.createCarouselFromTopic(index, true)}>
+          <Button variant="ghost" icon="spark" busy={state.carouselBusy === "plan" && carouselOpen} onClick={() => setCarouselOpen((v) => !v)}>
             <span className="inline">做图文</span>
           </Button>
         </div>
@@ -120,6 +161,7 @@ export function TopicPane({
   onShowEvidence: (topicIndex: number, source: string, why: string) => void;
 }): ReactElement {
   const topics = state.topics;
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
   const copies = () => {
     const md = `# 选题清单（${new Date().toLocaleDateString()}）\n\n${topics.map((x, i) => `${i + 1}. **${x.t}**（${x.fmt ?? ""}）\n   ${x.why}`).join("\n")}`;
     void store.copyText(md);
@@ -138,6 +180,9 @@ export function TopicPane({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[12px] text-muted-foreground">根据这次搜集的数据生成，每条都带依据</span>
           <span className="flex-1" />
+          <Button icon={favoritesOpen ? "starOn" : "star"} variant={favoritesOpen ? "primary" : "secondary"} onClick={() => setFavoritesOpen((v) => !v)}>
+            收藏 {state.favorites.length}
+          </Button>
           <Button icon="image" variant="primary" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
           <Button icon="copy" onClick={copies}>复制 Markdown</Button>
           <Button icon="download" onClick={download}>下载数据</Button>
@@ -170,6 +215,38 @@ export function TopicPane({
               </>
             );
           })()}
+        </div>
+      ) : null}
+      {favoritesOpen ? (
+        <div className="rounded-2xl border border-border bg-card p-3 shadow-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <b className="text-[13px]">★ 我的选题收藏</b>
+            <span className="text-[11.5px] text-muted-foreground">{state.favorites.length} 条 · 点击收藏按钮后汇总在这里</span>
+            <span className="ml-auto flex gap-1.5">
+              {state.favorites.length ? (
+                <Button size="sm" variant="secondary" icon="copy" onClick={() => void store.copyText(`# 收藏的选题\n\n${state.favorites.map((f, i) => `${i + 1}. **${f.t}**（${f.fmt ?? ""}）\n   ${f.why}`).join("\n")}`)}>全部复制</Button>
+              ) : null}
+              <Button size="sm" variant="ghost" onClick={() => setFavoritesOpen(false)}>收起</Button>
+            </span>
+          </div>
+          {state.favorites.length ? (
+            <div className="flex flex-col gap-1.5">
+              {state.favorites.map((f) => (
+                <div key={f.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border/70 bg-muted/20 px-3 py-2">
+                  <span className="text-amber-500">★</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] leading-snug font-bold break-words">{f.t}{f.fmt ? <span className="ml-1.5 rounded bg-[#eef1ff] px-1.5 py-0.5 text-[10px] font-bold text-[#1638ff] dark:bg-[#161d45] dark:text-[#8fa2ff]">{f.fmt}</span> : null}</div>
+                    <div className="mt-0.5 text-[11.5px] break-words text-muted-foreground">{f.why}{f.title ? ` · 来自：${f.title}` : ""}</div>
+                  </div>
+                  <Button size="sm" variant="soft" icon="spark" busy={state.carouselBusy === "plan"} onClick={() => void store.createCarouselFromFavorite(f.id, { useAi: true, pageCount: 8, style: "xhs" })}>做图文</Button>
+                  <Button size="sm" variant="ghost" icon="copy" onClick={() => void store.copyText(`${f.t}\n${f.why}`)}>复制</Button>
+                  <Button size="sm" variant="ghost" onClick={() => void store.removeFavorite(f.id)}>取消</Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="m-0 rounded-xl border border-dashed border-border px-3 py-4 text-center text-[12px] text-muted-foreground">还没有收藏。点击选题右边的「收藏」按钮，之后在这里做图文、复制或取消收藏。</p>
+          )}
         </div>
       ) : null}
       <div className="overflow-hidden rounded-2xl border border-border bg-card">

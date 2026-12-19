@@ -23,7 +23,7 @@ import {
 } from "../domain/carousel";
 import { EMPTY_RUN } from "../domain/types";
 import { parseSettings, type WorkbenchSettings } from "../domain/settings";
-import { coverDef, coverPrompt, remakeInstruction, sourceOf } from "../domain/remake-text";
+import { coverDef, coverPrompt, digest, remakeInstruction, sourceOf } from "../domain/remake-text";
 import { urlIn } from "../domain/format";
 import { collectRun } from "./collectors";
 import { insightsPrompt, parseInsights } from "../domain/insights";
@@ -115,6 +115,7 @@ export interface WorkbenchState {
   carouselPageJobs: Record<string, { progress: number; phase: string; startedAt: number }>;
   mediaJob: { label: string; progress: number; phase: string; startedAt: number } | null;
   carousel: CarouselDoc | null;
+  carouselPlanStartedAt: number | null;
   lastCarousel: CarouselDoc | null;
   carouselLibrary: CarouselDoc[];
   cancelRequested: boolean;
@@ -185,6 +186,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     carouselPageJobs: {},
     mediaJob: null,
     carousel: null,
+    carouselPlanStartedAt: null,
     lastCarousel: null,
     carouselLibrary: [],
     cancelRequested: false,
@@ -234,6 +236,7 @@ function sampleRunData(): RunData {
     x: [...(s.x ?? [])],
     xhs: [...(s.xhs ?? [])],
     dy: [...(s.dy ?? [])],
+    bili: [...((s as RunData).bili ?? [])],
     runs: [],
   };
 }
@@ -496,6 +499,7 @@ export class WorkbenchStore {
         x: normalize(source.x) as RunData["x"],
         xhs: normalize(source.xhs) as RunData["xhs"],
         dy: normalize(source.dy) as RunData["dy"],
+        bili: normalize(source.bili) as RunData["bili"],
         runs: Array.isArray(source.runs) ? (source.runs as RunsLog[]) : [],
       };
       const total = Object.values(data).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0);
@@ -710,6 +714,7 @@ export class WorkbenchStore {
       : [{ id, t: topic.t, why: topic.why, fmt: topic.fmt, title: this.state.settings.form.keywords, ts: Date.now() }, ...this.state.favorites];
     this.set({ favorites });
     void this.persistFavorites();
+    this.showToast(exists ? "已取消收藏" : "已收藏，可在「★ 收藏」面板查看", exists ? "info" : "success");
   }
 
   isFavorite(index: number): boolean {
@@ -1272,7 +1277,7 @@ export class WorkbenchStore {
 
   private fallbackPlanFromSource(source: { title: string; topic?: Topic; plan?: RemakePlan }): ReturnType<typeof carouselPlanFromTopic> {
     if (source.plan) return carouselPlanFromRemake(source.plan, source.title);
-    if (source.topic) return carouselPlanFromTopic(source.topic);
+    if (source.topic) return carouselPlanFromTopic(source.topic, this.state.data);
     return [
       { heading: source.title, body: "点击编辑这段引言", layout: "cover" },
       { heading: "核心观点", body: "把最重要的结论放在这里", layout: "statement" },
@@ -1289,29 +1294,40 @@ export class WorkbenchStore {
     ratio?: CarouselDoc["ratio"];
     sourceText?: string;
     useAi?: boolean;
+    pageCount?: number;
+    style?: string;
   }): Promise<void> {
     const ratio = input.ratio ?? ratioFromPlatform(input.template?.platform === "xiaohongshu" ? "小红书" : input.template?.platform === "tiktok" ? "TikTok" : "小红书");
-    const baseSource = input.sourceText ?? (input.topic ? `${input.topic.t}\n依据：${input.topic.why}` : input.plan?.instruction ?? "");
+    const dataDigest = input.topic ? digest(this.state.data, this.state.settings.form) : "";
+    const baseSource = input.sourceText ?? [
+      input.topic ? `${input.topic.t}\n依据：${input.topic.why}` : "",
+      input.plan?.instruction ?? "",
+      dataDigest ? `本次搜集素材摘要：\n${dataDigest}` : "",
+    ].filter(Boolean).join("\n\n");
     let doc: CarouselDoc | null = null;
     if (input.useAi !== false) {
       const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
       {
-        this.set({ carouselBusy: "plan", error: null });
+        this.set({ carouselBusy: "plan", error: null, carouselPlanStartedAt: Date.now() });
         try {
           const result = await this.deps.ai.complete({
             ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
-            prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文" }),
-            temperature: 0.6,
-            maxTokens: 3200,
+            prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文", style: input.style, profile: this.state.settings.me, pageCount: input.pageCount ?? 8 }),
+            temperature: 0.65,
+            maxTokens: 4200,
           });
           const plan = parseCarouselPlan(result.text);
           if (plan) {
             doc = carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template });
+          } else {
+            this.showToast("模型返回不是有效图文 JSON，已使用内置高质量模板草稿", "info");
           }
         } catch (error) {
-          this.notify(`AI 生成图文草稿失败，已使用模板初稿：${error instanceof Error ? error.message : String(error)}`);
+          const message = error instanceof Error ? error.message : String(error);
+          this.notify(`AI 生成图文草稿失败，已使用内置草稿：${message}`);
+          this.showToast(`AI 生成图文失败，已使用内置草稿：${message}`, "info");
         } finally {
-          this.set({ carouselBusy: null });
+          this.set({ carouselBusy: null, carouselPlanStartedAt: null });
         }
       }
     }
@@ -1319,12 +1335,36 @@ export class WorkbenchStore {
       doc = carouselFromPages(this.fallbackPlanFromSource({ title: input.title, topic: input.topic, plan: input.plan }), { title: input.title, ratio, template: input.template });
     }
     this.openCarousel(doc);
+    this.showToast(`已生成 ${doc.pages.length} 页可编辑图文，可逐页改字并生成配图`, "success");
   }
 
-  async createCarouselFromTopic(topicIndex: number, useAi = true): Promise<void> {
+  async createCarouselFromTopic(topicIndex: number, useAiOrOptions: boolean | { useAi?: boolean; pageCount?: number; style?: string } = true): Promise<void> {
     const topic = this.state.topics[topicIndex];
     if (!topic) return;
-    await this.createCarousel({ title: topic.t, topic, ratio: "3:4", useAi });
+    const options = typeof useAiOrOptions === "boolean" ? { useAi: useAiOrOptions } : useAiOrOptions;
+    await this.createCarousel({
+      title: topic.t,
+      topic,
+      ratio: "3:4",
+      useAi: options.useAi !== false,
+      pageCount: options.pageCount,
+      style: options.style,
+      sourceText: `${topic.t}\n依据：${topic.why}\n\n本次搜集素材摘要：\n${digest(this.state.data, this.state.settings.form)}`,
+    });
+  }
+
+  async createCarouselFromFavorite(favoriteId: string, options: { useAi?: boolean; pageCount?: number; style?: string } = {}): Promise<void> {
+    const fav = this.state.favorites.find((f) => f.id === favoriteId);
+    if (!fav) return;
+    await this.createCarousel({
+      title: fav.t,
+      topic: { t: fav.t, why: fav.why, fmt: fav.fmt },
+      ratio: "3:4",
+      useAi: options.useAi !== false,
+      pageCount: options.pageCount ?? 8,
+      style: options.style ?? "xhs",
+      sourceText: `${fav.t}\n依据：${fav.why}\n来源：${fav.title ?? ""}`,
+    });
   }
 
   async createCarouselFromRemake(useAi = true): Promise<void> {

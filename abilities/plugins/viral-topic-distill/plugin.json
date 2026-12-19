@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.14",
+  "version": "0.2.15",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -74,7 +74,10 @@
       "*.douyinpic.com",
       "*.redd.it",
       "*.twimg.com",
-      "*.ggpht.com"
+      "*.ggpht.com",
+      "api.bilibili.com",
+      "search.bilibili.com",
+      "*.hdslb.com"
     ]
   },
   "agent": {
@@ -137,7 +140,10 @@
       "static.popost.ai",
       "m.youtube.com",
       "m.tiktok.com",
-      "www.redditmedia.com"
+      "www.redditmedia.com",
+      "api.bilibili.com",
+      "search.bilibili.com",
+      "*.hdslb.com"
     ]
   },
   "commands": [

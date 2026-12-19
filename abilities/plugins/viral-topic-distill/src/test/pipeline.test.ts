@@ -91,7 +91,7 @@ describe("start-collect fallback and full pipeline usability", () => {
     await store.updateForm({ keywords: "ai", reddit: "", channel: "", deep: false, xAccounts: "", xhsKeywords: "", douyinKeywords: "" });
     await store.collect();
     const failed = store.getState();
-    expect(failed.logs).toHaveLength(2);
+    expect(failed.logs.length).toBeGreaterThanOrEqual(2);
     expect(failed.logs.every((l) => !l.ok && l.err)).toBe(true);
     expect(failed.data.yt).toHaveLength(0);
 

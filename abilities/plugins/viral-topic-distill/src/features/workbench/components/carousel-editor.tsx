@@ -8,6 +8,7 @@ import { SelectInput, TextArea, TextInput } from "../../../shared/components/fie
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
 import { FlowProgress } from "./flow-progress";
+import { PageMiniPreview } from "./page-mini-preview";
 
 type PanelTab = "text" | "image" | "page" | "layers" | "export";
 
@@ -74,6 +75,23 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const dragLayer = useRef<number | null>(null);
 
   const page = draft.pages[Math.min(pageIndex, draft.pages.length - 1)] ?? draft.pages[0]!;
+  const fitScale = useCallback(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const width = el.clientWidth - 72;
+    const height = el.clientHeight - 72;
+    if (width <= 0 || height <= 0) return;
+    setScale(Math.max(0.12, Math.min(1, Math.min(width / draftRef.current.width, height / draftRef.current.height))));
+  }, []);
+  useEffect(() => {
+    const timer = setTimeout(fitScale, 60);
+    const onResize = () => fitScale();
+    window.addEventListener("resize", onResize);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [fitScale, doc.id]);
   const selected = page.blocks.find((b) => b.id === selectedId) ?? null;
 
   const apply = useCallback(
@@ -448,34 +466,32 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} aria-label="缩小">−</Button>
           <span className="w-10 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
           <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} aria-label="放大">＋</Button>
-          <Button size="icon" variant="ghost" onClick={() => {
-            const width = stageRef.current?.clientWidth ?? 600;
-            setScale(Math.max(0.15, Math.min(1, (width - 48) / draft.width)));
-          }} title="适应画布宽度" aria-label="适应画布宽度">⤢</Button>
+          <Button size="icon" variant="ghost" onClick={fitScale} title="适应画布" aria-label="适应画布">⤢</Button>
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* filmstrip */}
-        <aside className="flex w-24 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card p-2">
-          {draft.pages.map((p, i) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => { setPageIndex(i); setSelectedId(null); setEditingId(null); }}
-              className={`relative overflow-hidden rounded-lg border-2 bg-muted/30 ${i === pageIndex ? "border-[#1638ff]" : "border-transparent"}`}
-              style={{ aspectRatio: `${draft.width} / ${draft.height}` }}
-              title={`${i + 1}. ${p.blocks.find((b) => b.type === "text")?.text ?? ""}`}
-            >
-              {p.blocks.slice(0, 8).map((b) => (
-                <span key={b.id} className="absolute block overflow-hidden" style={{ left: `${(b.x / draft.width) * 100}%`, top: `${(b.y / draft.height) * 100}%`, width: `${(b.width / draft.width) * 100}%`, height: `${(b.height / draft.height) * 100}%`, background: b.type === "image" ? (b.src ? undefined : "#cbd5e1") : b.background, color: b.type === "text" ? b.color : undefined }}>
-                  {b.type === "image" && b.src ? <img src={b.src} alt="" className="size-full object-cover" /> : null}
-                </span>
-              ))}
-              <span className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1 font-mono text-[9px] text-white">{i + 1}</span>
-            </button>
-          ))}
+        <aside className="flex w-36 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card p-2">
+          {draft.pages.map((p, i) => {
+            const heading = (p.blocks.find((b) => b.type === "text") as TextBlock | undefined)?.text ?? "";
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => { setPageIndex(i); setSelectedId(null); setEditingId(null); }}
+                className={`group flex w-full flex-col gap-1 rounded-lg border-2 p-1 text-left transition-colors ${i === pageIndex ? "border-[#1638ff] bg-[#eef1ff]/60 dark:bg-[#161d45]/70" : "border-transparent hover:bg-muted/40"}`}
+                title={`${i + 1}. ${heading}`}
+              >
+                <div className="relative">
+                  <PageMiniPreview doc={draft} page={p} width={120} />
+                  <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 font-mono text-[9px] font-bold text-white">{i + 1}</span>
+                </div>
+                <span className="w-full truncate px-0.5 text-[10px] leading-tight text-muted-foreground">{heading || `第 ${i + 1} 页`}</span>
+              </button>
+            );
+          })}
           <div className="flex flex-col gap-1">
             <Button size="sm" variant="secondary" onClick={() => addPage(pageIndex)}>+ 新页</Button>
             <Button size="sm" variant="ghost" onClick={() => duplicatePage(pageIndex)}>复制页</Button>
@@ -533,9 +549,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                           }}
                         />
                       ) : (
-                        <div className="flex size-full flex-col items-center justify-center gap-1 bg-muted text-center text-[14px] text-muted-foreground">
-                          <Icon name="image" className="size-6" />
-                          <span className="max-w-[70%] truncate">{block.prompt || "点击右侧「AI 生成配图」或上传图片"}</span>
+                        <div className="flex size-full flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#1b2350]/70 to-[#0d0f13]/70 px-8 text-center text-muted-foreground">
+                          <Icon name="image" className="size-16 opacity-70" />
+                          <span className="line-clamp-3 max-w-[85%] text-[28px] leading-snug font-bold text-white/75">{block.prompt || "点击右侧「AI 生成配图」或上传图片"}</span>
+                          <span className="text-[20px] opacity-70">选中后在右侧「图片」面板生成或上传</span>
                         </div>
                       )
                     ) : editingId === block.id ? (

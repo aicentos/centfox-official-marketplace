@@ -3,8 +3,7 @@ import type { TemplateEntry } from "../../../domain/types";
 import type { WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
 import { GENERIC_TEMPLATE_HTML } from "../../../reference/generic-template-html.generated";
-import { SmartImage } from "../../../shared/components/smart-image";
-import placeholderCover from "../../../assets/placeholder-cover.svg";
+import { TemplateCover } from "./template-cover";
 import { SelectInput, TextInput } from "../../../shared/components/field";
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -63,20 +62,7 @@ export function TemplatesPane({
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3">
           {filtered.slice(0, visible).map((t) => (
             <article key={t.id} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-              {t.previews[0] ? (
-                <div className="relative aspect-[4/5] max-h-56 overflow-hidden bg-muted">
-                  <span className="absolute inset-0 flex flex-col justify-end gap-1 bg-gradient-to-br from-[#1b2350] to-[#0d0f13] p-3 text-white">
-                    <small className="text-[10px] font-bold tracking-wide opacity-70">{PLATFORM_LABELS[t.platform] ?? t.platform}</small>
-                    <span className="text-[14px] font-bold">{t.name}</span>
-                  </span>
-                  <SmartImage store={store} src={t.previews[0]} fallbackSrc={placeholderCover} alt={t.name} loading="lazy" className="absolute inset-0 size-full object-cover" />
-                </div>
-              ) : (
-                <div className="flex aspect-[4/3] flex-col justify-end gap-1 bg-gradient-to-br from-[#1b2350] to-[#0d0f13] p-3 text-white">
-                  <small className="text-[10px] font-bold tracking-wide opacity-70">{PLATFORM_LABELS[t.platform] ?? t.platform}</small>
-                  <span className="text-[14px] font-bold">{t.name}</span>
-                </div>
-              )}
+              <TemplateCover template={t} store={store} />
               <div className="flex flex-1 flex-col gap-1.5 p-3">
                 <div className="flex items-start gap-2">
                   <h3 className="m-0 min-w-0 flex-1 text-[13.5px] leading-snug font-bold break-words">{t.name}</h3>

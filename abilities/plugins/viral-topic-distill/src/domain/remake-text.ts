@@ -10,6 +10,7 @@ export const PLATFORM_META: Record<string, { label: string; metric: string; colo
   x: { label: "X", metric: "浏览", color: "#667085" },
   xhs: { label: "小红书", metric: "赞", color: "#ff2442" },
   dy: { label: "抖音", metric: "赞", color: "#e5197e" },
+  bili: { label: "B 站", metric: "播放", color: "#00a1d6" },
 };
 
 export function metricOf(source: string, item: Record<string, unknown>): number {
@@ -48,6 +49,7 @@ export function digest(run: RunData, input: CollectInput): string {
   section("X 推文 浏览最高", run.x, (x) => `@${x.ch ?? ""}：${cut(x.title, 70)}｜${fmt(x.views)}浏览`, 6);
   section("小红书笔记 点赞最高", run.xhs, (x) => `${cut(x.title, 40)}｜${x.likes ?? 0}赞 ${x.collects ?? 0}收藏 ${x.comments ?? 0}评论`, 6);
   section("抖音视频 点赞最高（无播放量）", run.dy, (x) => `${cut(x.title, 40)}｜${x.likes ?? 0}赞 ${x.collects ?? 0}收藏 ${x.comments ?? 0}评论`, 6);
+  section("B 站搜索 播放最高", run.bili ?? [], (x) => `${cut(x.title, 50)}｜${fmt(x.views)}播放｜${x.ch ?? ""}`, 6);
   return lines.join("\n").slice(0, 6000);
 }
 
@@ -259,6 +261,7 @@ const SOURCE_RULES: ReadonlyArray<readonly [RegExp, string]> = [
   [/Reddit|r\//i, "rd"],
   [/小红书/, "xhs"],
   [/抖音/, "dy"],
+  [/B\s*站|Bilibili/i, "bili"],
   [/(^|[^a-z])X( |上|推)|推文/i, "x"],
 ];
 

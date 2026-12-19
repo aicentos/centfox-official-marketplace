@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseDouyinHtml, parseXiaohongshuHtml } from "../services/collectors";
+import { parseBilibiliSearch, parseDouyinHtml, parseXiaohongshuHtml } from "../services/collectors";
 
 describe("extra public page parsers", () => {
+  it("parses Bilibili public search results as a keyword fallback source", () => {
+    const json = { code: 0, data: { result: [{ type: "video", bvid: "BV1abc", title: "<em class=\"keyword\">AI</em> 视频教程", author: "UP主A", play: 12345, like: 600, duration: "12:34", pic: "//i0.hdslb.com/a.jpg", description: "简介", pubdate: 1700000000 }] } };
+    expect(parseBilibiliSearch(json)).toHaveLength(1);
+    expect(parseBilibiliSearch(json)[0]).toMatchObject({ id: "BV1abc", title: "AI 视频教程", ch: "UP主A", views: 12345, dur: 754, url: "https://www.bilibili.com/video/BV1abc", thumb: "https://i0.hdslb.com/a.jpg" });
+  });
+
   it("parses Douyin RENDER_DATA and _ROUTER_DATA embedded JSON", () => {
     const data = {
       app: {

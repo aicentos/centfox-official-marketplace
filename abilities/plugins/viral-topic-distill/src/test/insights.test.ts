@@ -42,6 +42,7 @@ describe("channel and comment insights", () => {
         x: [],
         xhs: [],
         dy: [],
+        bili: [],
         runs: [],
       },
       "AI 教程",
