@@ -29,6 +29,14 @@
 .vt-root summary {
   min-width: 0;
 }
+.vt-root label {
+  word-break: keep-all;
+}
+.vt-root label select,
+.vt-root label input,
+.vt-root label textarea {
+  word-break: normal;
+}
 .vt-root h1,
 .vt-root h2,
 .vt-root h3,

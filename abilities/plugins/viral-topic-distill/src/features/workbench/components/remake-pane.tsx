@@ -216,7 +216,7 @@ export function RemakePane({
           <h3 className="m-0 text-[14px] font-bold">我的内容与目标</h3>
           <span className="text-[11.5px] text-muted-foreground">写清楚主题、人物或产品；比例、时长和交付物会跟着目标平台走</span>
         </div>
-        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))]">
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
           <TextArea
             value={r.brief}
             onChange={(e) => store.updateRemake({ brief: e.target.value })}
@@ -225,31 +225,31 @@ export function RemakePane({
             placeholder="我的内容是：例如 我们的角色小雨穿旗袍，在老街茶庄门口跳这段舞"
           />
           <div className="flex flex-col gap-2">
-            <label className="flex items-center justify-between gap-2 text-[12px]">
-              <span className="text-muted-foreground">目标平台</span>
-              <SelectInput value={r.targetPlatform} onChange={(e) => store.updateRemake({ targetPlatform: e.target.value })} aria-label="目标平台" className="w-44">
+            <label className="flex min-w-0 items-center gap-2 text-[12px]">
+              <span className="shrink-0 whitespace-nowrap text-muted-foreground">目标平台</span>
+              <SelectInput value={r.targetPlatform} onChange={(e) => store.updateRemake({ targetPlatform: e.target.value })} aria-label="目标平台" className="min-w-0 flex-1">
                 {REMAKE_PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
               </SelectInput>
             </label>
-            <label className="flex items-center justify-between gap-2 text-[12px]">
-              <span className="text-muted-foreground">语言</span>
-              <SelectInput value={r.language} onChange={(e) => store.updateRemake({ language: e.target.value })} aria-label="语言" className="w-44">
+            <label className="flex min-w-0 items-center gap-2 text-[12px]">
+              <span className="shrink-0 whitespace-nowrap text-muted-foreground">语言</span>
+              <SelectInput value={r.language} onChange={(e) => store.updateRemake({ language: e.target.value })} aria-label="语言" className="min-w-0 flex-1">
                 {REMAKE_LANGS.map(([name, value]) => <option key={name} value={value}>{name}</option>)}
               </SelectInput>
             </label>
-            <label className="flex items-center justify-between gap-2 text-[12px]">
-              <span className="text-muted-foreground">原片声音</span>
-              <SelectInput value={r.sound} onChange={(e) => store.updateRemake({ sound: e.target.value })} aria-label="原片声音怎么处理" className="w-44">
+            <label className="flex min-w-0 items-center gap-2 text-[12px]">
+              <span className="shrink-0 whitespace-nowrap text-muted-foreground">原片声音</span>
+              <SelectInput value={r.sound} onChange={(e) => store.updateRemake({ sound: e.target.value })} aria-label="原片声音怎么处理" className="min-w-0 flex-1">
                 {REMAKE_SOUNDS.map(([name, value]) => <option key={name} value={value}>{name}</option>)}
               </SelectInput>
             </label>
-            <label className="flex items-center justify-between gap-2 text-[12px]">
-              <span className="text-muted-foreground">参考模板</span>
+            <label className="flex min-w-0 items-center gap-2 text-[12px]">
+              <span className="shrink-0 whitespace-nowrap text-muted-foreground">参考模板</span>
               <SelectInput
                 value={r.templateId}
                 onChange={(e) => store.updateRemake({ templateId: e.target.value })}
                 aria-label="参考模板"
-                className="w-44"
+                className="min-w-0 flex-1"
               >
                 <option value="">不套模板</option>
                 {emptyCatalog ? null : templates.slice(0, 220).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -258,7 +258,7 @@ export function RemakePane({
           </div>
         </div>
         <label className="mt-3 flex flex-col gap-1">
-          <span className="text-[11.5px] font-semibold text-muted-foreground">全片连贯性设定（人物 / 服装 / 场景 / 道具，生成每个镜头时会自动带上）</span>
+          <span className="text-[11.5px] font-semibold text-muted-foreground break-words">全片连贯性设定（人物 / 服装 / 场景 / 道具，生成每个镜头时会自动带上）</span>
           <TextArea value={r.continuity} onChange={(e) => store.updateRemake({ continuity: e.target.value })} rows={2} placeholder="例：女主小雨，米色针织衫；老街茶庄，木质门头；所有镜头同一只青瓷茶杯" />
         </label>
       </section>
