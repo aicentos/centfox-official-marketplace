@@ -200,7 +200,7 @@ export function ViralWorkbench({
         style={
           wide
             ? { display: "grid", gridTemplateColumns: `${sidebarWidth}px 6px minmax(0, 1fr)`, columnGap: 0, rowGap: 0, flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
-            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 2, paddingLeft: 2 }
+            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 12, paddingLeft: 12 }
         }
       >
         {wide ? sidebar : null}
