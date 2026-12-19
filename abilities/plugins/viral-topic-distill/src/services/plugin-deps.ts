@@ -92,6 +92,24 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       }
     },
     locale: () => ctx.i18n.locale,
+    imageDataUrl: async (url: string) => {
+      if (!ctx.permissions.has("network.fetch")) return null;
+      if (!/^https?:\/\//i.test(url)) return null;
+      try {
+        const response = await ctx.network.request<string>({
+          url,
+          headers: { Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8", Referer: "https://www.youtube.com/" },
+          responseType: "base64",
+          timeoutMs: 15_000,
+        });
+        if (!response.ok || typeof response.body !== "string" || !response.body) return null;
+        const contentType = Object.entries(response.headers ?? {}).find(([key]) => key.toLowerCase() === "content-type")?.[1] ?? "image/jpeg";
+        const mime = contentType.split(";")[0]?.trim() || "image/jpeg";
+        return `data:${mime};base64,${response.body}`;
+      } catch {
+        return null;
+      }
+    },
     ...(ctx.permissions.has("fs.read") && ctx.permissions.has("fs.write")
       ? {
           fs: {

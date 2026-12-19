@@ -30,6 +30,7 @@ function youtubeId(url: string): string {
 
 function absoluteUrl(url: string | undefined, base: string): string | undefined {
   if (!url) return undefined;
+  if (url.startsWith("//")) return `https:${url}`;
   try {
     return new URL(url, base).toString();
   } catch {

@@ -7,6 +7,8 @@ import { channelInsights, groupComments } from "../../../domain/insights";
 import { Button } from "../../../shared/components/button";
 import { ChannelScatter } from "./channel-scatter";
 import { Icon } from "../../../shared/components/icons";
+import { SmartImage } from "../../../shared/components/smart-image";
+import placeholderCover from "../../../assets/placeholder-cover.svg";
 
 interface CardItem {
   title: string;
@@ -269,7 +271,13 @@ export function MaterialPane({
               {shown.map((item, i) => (
                 <div key={`${item.title}-${i}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
                   <a href={item.url} target="_blank" rel="noopener noreferrer" className="relative block aspect-video overflow-hidden bg-gradient-to-br from-[#1b2350] to-[#0d0f13]">
-                    {item.thumb ? <img src={item.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" /> : <span className="absolute inset-0 flex flex-col justify-end gap-1 p-3 text-[12px] font-bold text-white"><small className="text-[10px] font-semibold opacity-70">{meta?.label}</small><span className="line-clamp-3">{item.title.slice(0, 70)}</span></span>}
+                    <span className="absolute inset-0 flex flex-col justify-end gap-1 p-3 text-[12px] font-bold text-white">
+                      <small className="text-[10px] font-semibold opacity-70">{meta?.label}</small>
+                      <span className="line-clamp-3">{item.title.slice(0, 70)}</span>
+                    </span>
+                    {item.thumb ? (
+                      <SmartImage store={store} src={item.thumb} fallbackSrc={placeholderCover} alt={item.title} loading="lazy" className="absolute inset-0 size-full object-cover" />
+                    ) : null}
                     <span className="absolute top-2 left-2 rounded bg-black/70 px-1.5 font-mono text-[11px] font-bold text-white">{i + 1}</span>
                     {item.dur ? <span className="absolute right-2 bottom-2 rounded bg-black/70 px-1.5 font-mono text-[10.5px] text-white">{mmss(item.dur)}</span> : null}
                   </a>

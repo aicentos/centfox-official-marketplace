@@ -111,7 +111,8 @@ export function youtubeVideosFromHtml(html: string): VideoItem[] {
     const views = parseCount(textRuns(v.viewCountText) || textRuns(v.shortViewCountText));
     const owner = isObj(v.ownerText) ? textRuns(v.ownerText) : isObj(v.longBylineText) ? textRuns(v.longBylineText) : isObj(v.channelThumbnailSupportedRenderers) ? textRuns(v.ownerText) : "";
     const thumbs = isObj(v.thumbnail) && Array.isArray(v.thumbnail.thumbnails) ? (v.thumbnail.thumbnails as Array<{ url?: string }>) : [];
-    const thumb = thumbs.length ? thumbs[thumbs.length - 1]?.url : undefined;
+    const rawThumb = thumbs.length ? thumbs[thumbs.length - 1]?.url : undefined;
+    const thumb = rawThumb ? (rawThumb.startsWith("//") ? `https:${rawThumb}` : rawThumb) : id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : undefined;
     const published = textRuns(v.publishedTimeText);
     items.push({
       id,
@@ -179,7 +180,10 @@ export function parseTikTokHtml(html: string, range?: string): VideoItem[] {
       likes: Number(stats.diggCount ?? 0),
       dur: Number(v.duration ?? (isObj(v.video) ? v.video.duration : 0) ?? 0) || null,
       url: `https://www.tiktok.com/@${author}/video/${id}`,
-      thumb: isObj(v.video) && isObj(v.video.cover) ? String(v.video.cover.url ?? "") : undefined,
+      thumb: (() => {
+        const raw = isObj(v.video) && isObj(v.video.cover) ? String(v.video.cover.url ?? "") : "";
+        return raw ? (raw.startsWith("//") ? `https:${raw}` : raw) : undefined;
+      })(),
       q: range,
       open: desc.slice(0, 160),
     });

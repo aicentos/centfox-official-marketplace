@@ -5,6 +5,7 @@ import { fmt } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
 import { TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
+import referenceWorkbench from "../../../assets/reference-workbench.png";
 
 const PLATFORMS: Array<[string, string, string]> = [
   ["YouTube", "#ff0033", "免费公开页"],
@@ -33,6 +34,9 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   return (
     <div className="w-full min-w-0 max-w-none px-4 py-6 px-6 py-8">
       {state.error ? <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div> : null}
+      <div className="mb-5 overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <img src={referenceWorkbench} alt="爆款选题工作台参考界面" className="max-h-64 w-full object-cover object-top" loading="lazy" />
+      </div>
       <h1 className="m-0 text-[clamp(26px,3.2vw,40px)] leading-[1.15] font-extrabold tracking-tight">
         今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
       </h1>

@@ -43,6 +43,8 @@ export interface AppDeps {
   command?: {
     run(file: string, args: string[], options?: { cwd?: string; timeoutMs?: number }): Promise<{ stdout: string; stderr: string; exitCode: number | null }>;
   };
+  /** 可选：通过宿主主进程网络读取远程图片为 data URL（渲染层图片被跨域/风控挡住时兜底）。 */
+  imageDataUrl?: (url: string) => Promise<string | null>;
 }
 
 export async function fetchJson<T>(deps: AppDeps, url: string, headers?: Record<string, string>): Promise<T> {

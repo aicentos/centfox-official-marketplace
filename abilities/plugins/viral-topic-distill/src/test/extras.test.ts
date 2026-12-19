@@ -72,6 +72,22 @@ describe("browser snapshot parser and extra exports", () => {
     expect((shots[1]?.seconds ?? 0)).toBeLessThanOrEqual(3);
   });
 
+  it("resolves remote images through the host network proxy and caches the result", async () => {
+    const fake = createFakeDeps();
+    let calls = 0;
+    fake.deps.imageDataUrl = async (url) => {
+      calls += 1;
+      return `data:image/png;base64,${btoa(url)}`;
+    };
+    const store = new WorkbenchStore(fake.deps);
+    const first = await store.resolveImage("https://i.ytimg.com/vi/abc/hqdefault.jpg");
+    const second = await store.resolveImage("https://i.ytimg.com/vi/abc/hqdefault.jpg");
+    expect(first).toContain("data:image/png;base64,");
+    expect(second).toBe(first);
+    expect(calls).toBe(1);
+    await expect(store.resolveImage("data:image/png;base64,AAAA")).resolves.toBe("data:image/png;base64,AAAA");
+  });
+
   it("duplicates a carousel project in the library", async () => {
     const fake = createFakeDeps();
     const store = new WorkbenchStore(fake.deps);

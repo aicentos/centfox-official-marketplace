@@ -5,6 +5,8 @@ import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/r
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
+import { SmartImage } from "../../../shared/components/smart-image";
+import placeholderCover from "../../../assets/placeholder-cover.svg";
 import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
 import { useState } from "react";
@@ -22,14 +24,14 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
           {post.videoUrl ? (
             <video src={post.videoUrl} poster={post.images[0]?.url} controls playsInline className="max-h-[26rem] w-full object-contain" />
           ) : post.images[0] ? (
-            <img src={post.images[0].url} alt="原帖封面" referrerPolicy="no-referrer" className="max-h-[26rem] w-full object-contain" />
+            <SmartImage store={store} src={post.images[0].url} fallbackSrc={placeholderCover} alt="原帖封面" className="max-h-[26rem] w-full object-contain" />
           ) : (
             <span className="px-4 py-12 text-[12px] text-white/60">没有封面</span>
           )}
         </div>
         {post.images.length > 1 ? (
           <div className="grid grid-cols-6 gap-1">
-            {post.images.slice(0, 12).map((img, i) => <img key={i} src={img.url} alt={`第 ${i + 1} 张`} referrerPolicy="no-referrer" className="aspect-square w-full rounded object-cover" />)}
+            {post.images.slice(0, 12).map((img, i) => <SmartImage key={i} store={store} src={img.url} fallbackSrc={placeholderCover} alt={`第 ${i + 1} 张`} className="aspect-square w-full rounded object-cover" />)}
           </div>
         ) : null}
       </div>
@@ -359,7 +361,7 @@ export function RemakePane({
                             <div className="flex flex-wrap gap-2">
                               {shotAssets.map((asset, idx) => (
                                 <div key={idx} className="w-28 overflow-hidden rounded-lg border border-border bg-muted/30">
-                                  {asset.kind === "video" ? <video src={asset.url} controls playsInline className="aspect-video w-full bg-black object-contain" /> : <img src={asset.url} alt="" className="aspect-video w-full object-cover" />}
+                                  {asset.kind === "video" ? <video src={asset.url} controls playsInline className="aspect-video w-full bg-black object-contain" /> : <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="" className="aspect-video w-full object-cover" />}
                                   <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="block truncate px-1.5 py-0.5 text-[10px] text-[#1638ff] hover:underline">打开 / 下载</a>
                                 </div>
                               ))}
@@ -471,7 +473,7 @@ export function RemakePane({
                         <video src={asset.url} controls playsInline className="aspect-video w-full bg-black object-contain" />
                       ) : (
                         <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block aspect-video bg-muted">
-                          <img src={asset.url} alt="生成结果" className="size-full object-cover" />
+                          <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className="size-full object-cover" />
                         </a>
                       )}
                       <div className="p-2 text-[10.5px] leading-snug text-muted-foreground">

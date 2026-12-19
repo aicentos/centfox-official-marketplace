@@ -6,6 +6,7 @@ import { exportCarousel, downloadBlob, buildHtmlExport } from "../../../services
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
+import { SmartImage } from "../../../shared/components/smart-image";
 
 type PanelTab = "text" | "image" | "page" | "layers" | "export";
 
@@ -515,7 +516,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   >
                     {block.type === "image" ? (
                       block.src ? (
-                        <img
+                        <SmartImage
+                          store={store}
                           src={block.src}
                           alt={block.alt ?? ""}
                           draggable={false}

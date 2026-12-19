@@ -372,6 +372,25 @@ export class WorkbenchStore {
     await this.deps.storage.write(REMAKES_FILE, JSON.stringify(this.state.remakeHistory.slice(0, 20))).catch(() => {});
   }
 
+  private imageCache = new Map<string, Promise<string | null>>();
+
+  /** 远程图片加载失败时的兜底：经宿主主进程代理读取并转成 data URL。 */
+  resolveImage(src: string): Promise<string | null> {
+    const url = String(src ?? "").trim();
+    if (!url) return Promise.resolve(null);
+    if (/^data:|^blob:|^file:|^astravia-plugin:|^astravia-media:/i.test(url)) return Promise.resolve(url);
+    if (!/^https?:\/\//i.test(url)) return Promise.resolve(url);
+    const existing = this.imageCache.get(url);
+    if (existing) return existing;
+    const promise = (this.deps.imageDataUrl ? this.deps.imageDataUrl(url) : Promise.resolve(null)).catch(() => null);
+    this.imageCache.set(url, promise);
+    if (this.imageCache.size > 200) {
+      const first = this.imageCache.keys().next().value;
+      if (first) this.imageCache.delete(first);
+    }
+    return promise;
+  }
+
   setActiveTab(tab: ActiveTab): void {
     this.set({ activeTab: tab });
   }
