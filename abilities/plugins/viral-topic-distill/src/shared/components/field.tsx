@@ -15,7 +15,7 @@ export function Switch({ checked, onChange, label, disabled = false }: { checked
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer items-center rounded-full border p-[2px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "border-transparent bg-primary" : "border-transparent bg-[var(--vt-well)]"}`}
     >
-      <span className={`block size-[16px] rounded-full shadow-sm transition-transform duration-150 ${checked ? "translate-x-[18px] bg-[var(--primary-foreground)]" : "translate-x-0 bg-card"}`} />
+      <span className={`block size-[16px] rounded-full transition-transform duration-150 ${checked ? "translate-x-[18px] bg-[var(--primary-foreground)]" : "translate-x-0 bg-[var(--muted-foreground)]/70"}`} />
     </button>
   );
 }

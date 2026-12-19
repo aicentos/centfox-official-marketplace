@@ -173,6 +173,11 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 4500);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const [snapGuides, setSnapGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const past = useRef<CarouselDoc[]>([]);
   const future = useRef<CarouselDoc[]>([]);
@@ -756,11 +761,11 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               outline: pageSelected ? "3px solid var(--primary)" : "3px solid transparent",
               outlineOffset: 4,
               borderRadius: 2,
-              transition: "outline-color 140ms ease, box-shadow 140ms ease",
+              transition: "outline-color 140ms ease",
             }}
           >
             {pageSelected ? (
-              <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-white shadow-lg">已选中整页 · 可用 AI 重排</span>
+              <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-white">已选中整页 · 可用 AI 重排</span>
             ) : null}
             <div
               style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
@@ -872,7 +877,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <aside className="flex w-64 shrink-0 flex-col bg-card">
           <div role="tablist" aria-label="属性面板" className="vt-tabs mx-2 mt-2 flex shrink-0 gap-0.5 rounded-lg p-1">
             {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`flex-1 rounded-md px-1.5 py-1.5 text-[12px] font-semibold transition-colors ${panel === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`flex-1 rounded-md px-1.5 py-1.5 text-[12px] font-semibold transition-colors ${panel === key ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">

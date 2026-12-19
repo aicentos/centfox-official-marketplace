@@ -105,7 +105,7 @@ export function TemplatesPane({
               <div className="flex flex-1 flex-col gap-1.5 p-3">
                 <div className="flex items-start gap-2">
                   <h3 className="m-0 min-w-0 flex-1 text-[14px] leading-snug font-bold break-words">{t.name}</h3>
-                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{PLATFORM_LABELS[t.platform] ?? t.platform}</span>
+                  <span className="shrink-0 rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{PLATFORM_LABELS[t.platform] ?? t.platform}</span>
                 </div>
                 {t.nameEn && t.nameEn !== t.id ? <div className="text-[11px] text-muted-foreground">{t.nameEn}</div> : null}
                 <p className="m-0 text-[12px] leading-relaxed break-words text-foreground/80">{t.summary}</p>
@@ -198,7 +198,7 @@ export function TemplatesPane({
           className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/75 p-4"
           onClick={() => setGuideTemplate(null)}
         >
-          <div className="vt-pop flex max-h-[88vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[8px] bg-card" onClick={(event) => event.stopPropagation()}>
+          <div className="vt-pop flex max-h-[88vh] w-full max-w-[780px] flex-col overflow-hidden rounded-xl bg-card" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2 px-5 pt-4 pb-3">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-bold">完整模板规范 · {guideTemplate.name}</div>

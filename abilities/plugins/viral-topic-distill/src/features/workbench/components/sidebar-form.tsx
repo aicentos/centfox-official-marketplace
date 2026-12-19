@@ -55,7 +55,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
                 </SelectInput>
               </Field>
             </div>
-            <div className="flex h-8 shrink-0 items-center gap-2 rounded-lg bg-muted/30 px-2 text-[12px] whitespace-nowrap">
+            <div className="flex h-8 shrink-0 items-center gap-2 rounded-lg bg-[var(--vt-inset)] px-2 text-[12px] whitespace-nowrap">
               <Switch checked={form.deep} onChange={(next) => void store.updateForm({ deep: next })} label="读开头字幕和热评" />
               <span>读开头字幕和热评</span>
             </div>
@@ -79,7 +79,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("wx", "微信视频号关键词")}</span>}>
             <TextInput value={form.wechatKeywords} onChange={(e) => void store.updateForm({ wechatKeywords: e.target.value })} placeholder="AI视频教程（Bing 公开索引，也可直接粘贴视频号链接解析）" />
           </Field>
-          <div className="flex min-w-0 items-start gap-1.5 rounded-lg bg-muted/30 px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
+          <div className="flex min-w-0 items-start gap-1.5 rounded-lg bg-[var(--vt-inset)] px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground">
             <PlatformIcon source="bili" size={16} />
             <span className="min-w-0 break-words">B 站搜索自动跟随「赛道关键词」，作为公开网页兜底数据源</span>
           </div>

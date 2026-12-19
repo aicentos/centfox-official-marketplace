@@ -9,7 +9,7 @@ export function HostTaskBanner({ store, task }: { store: WorkbenchStore; task: H
   if (!task) return null;
   if (task.status === "error") {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-[8px] bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">
         <span className="min-w-0 flex-1">宿主 AI「{task.label}」失败：{task.error || "未返回结果"}。可在对应面板改用「插件内生成」直接完成。</span>
         <Button size="sm" variant="secondary" onClick={() => store.dismissHostTask()}>关闭</Button>
       </div>

@@ -196,7 +196,7 @@ export function WorkbenchTopbar({
 
   const brandNode = (
         <div className="vt-masthead-brand">
-          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[4px] shadow-sm">
+          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[4px]">
             <LogoMark className="size-6" />
           </span>
           {containerWidth < 380 ? null : (
@@ -246,7 +246,7 @@ export function WorkbenchTopbar({
                 </div>
                 <div role="tablist" aria-label="历史记录分类" className="vt-tabs mx-4 mb-2 flex items-center gap-1 rounded-lg p-1">
                   {([["S", `搜集 ${state.history.length}`], ["R", `复刻 ${state.remakeHistory.length}`], ["C", `图文 ${state.carouselLibrary.length}`]] as const).map(([k, label]) => (
-                    <button key={k} type="button" role="tab" aria-selected={historyTab === k} onClick={() => setHistoryTab(k)} className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${historyTab === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+                    <button key={k} type="button" role="tab" aria-selected={historyTab === k} onClick={() => setHistoryTab(k)} className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${historyTab === k ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                       {label}
                     </button>
                   ))}
@@ -444,7 +444,7 @@ export function WorkbenchTopbar({
   const tutorialDialog = tutorialOpen ? (
         <PluginPortal>
           <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
-          <div className="vt-pop flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[8px] bg-card" onClick={(event) => event.stopPropagation()}>
+          <div className="vt-pop flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-xl bg-card" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
               <SolarIcon name="help" className="size-4" />
               <div className="min-w-0 flex-1">

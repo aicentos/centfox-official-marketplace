@@ -125,7 +125,7 @@ export function MaterialPane({
               {state.insights.length ? "插件内重新生成" : "插件内生成洞察"}
             </Button>
           </div>
-          {state.insightsError ? <div className="mb-2 rounded-[8px] bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.insightsError}</div> : null}
+          {state.insightsError ? <div className="mb-2 rounded-xl bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.insightsError}</div> : null}
           {state.insights.length ? (
             <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
               {state.insights.map((item, i) => (
@@ -150,11 +150,11 @@ export function MaterialPane({
             <span className="text-[12px] text-muted-foreground">{chInsights.count} 条视频 · 按 7 分钟分界看长短视频播放中位数</span>
           </div>
           <div className="mb-3 grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-muted/40 p-3">
+            <div className="rounded-xl bg-[var(--vt-inset)] p-3">
               <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.shortMedian)}</b>
               <span className="mt-1 block text-[12px] text-muted-foreground">7 分钟以内 {chInsights.shortCount} 条 · 播放中位数</span>
             </div>
-            <div className="rounded-xl bg-muted/40 p-3">
+            <div className="rounded-xl bg-[var(--vt-inset)] p-3">
               <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.longMedian)}</b>
               <span className="mt-1 block text-[12px] text-muted-foreground">更长的 {chInsights.longCount} 条 · 播放中位数</span>
             </div>
@@ -164,7 +164,7 @@ export function MaterialPane({
               <div className="mb-1.5 text-[12px] font-bold text-muted-foreground">标题高频词</div>
               <div className="flex flex-wrap gap-1.5">
                 {chInsights.topKeywords.map((k) => (
-                  <span key={k.word} className="rounded-full bg-muted px-2 py-0.5 text-[12px]">{k.word} <b className="font-mono text-muted-foreground">{k.count}</b></span>
+                  <span key={k.word} className="rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[12px]">{k.word} <b className="font-mono text-muted-foreground">{k.count}</b></span>
                 ))}
               </div>
             </div>
@@ -263,7 +263,7 @@ export function MaterialPane({
                     type="button"
                     aria-pressed={view === v}
                     onClick={() => setView(v)}
-                    className={`h-6 rounded-md px-2.5 text-[12px] font-semibold transition-colors ${view === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`h-6 rounded-md px-2.5 text-[12px] font-semibold transition-colors ${view === v ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     {v === "card" ? "卡片" : "列表"}
                   </button>
@@ -281,13 +281,13 @@ export function MaterialPane({
                   key={`${item.title}-${i}`}
                   type="button"
                   onClick={() => setPreviewItem(item)}
-                  className="grid w-full cursor-pointer grid-cols-[28px_minmax(0,1fr)_74px] items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-muted/40"
+                  className="grid w-full cursor-pointer grid-cols-[28px_minmax(0,1fr)_74px] items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-[var(--vt-inset)]"
                 >
                   <span className="text-center font-mono text-[12px] text-muted-foreground">{i + 1}</span>
                   <div className="min-w-0">
                     <div className="line-clamp-2 text-[12.5px] leading-snug hover:underline">{item.title}</div>
                     {item.sub ? <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{item.sub}</div> : null}
-                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted">
+                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-[var(--vt-well)]">
                       <i className="block h-full rounded-full" style={{ width: `${Math.max(2, (item.metric / max) * 100)}%`, background: meta?.color }} />
                     </div>
                   </div>
@@ -323,7 +323,7 @@ export function MaterialPane({
                     {item.open ? <div className="line-clamp-3 border-l-2 border-border pl-2 text-[12px] text-muted-foreground">{item.open}</div> : null}
                     {item.chips?.length ? (
                       <div className="flex flex-wrap gap-1">
-                        {item.chips.map((chip) => <span key={chip} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{chip}</span>)}
+                        {item.chips.map((chip) => <span key={chip} className="rounded bg-[var(--vt-well)] px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{chip}</span>)}
                       </div>
                     ) : null}
                     <div className="mt-auto flex items-baseline gap-1 text-[12px] text-muted-foreground">
@@ -354,7 +354,7 @@ export function MaterialPane({
       {previewItem ? (
         <PluginPortal>
         <div role="dialog" aria-modal="true" aria-label="素材预览" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/80 p-4" onClick={() => setPreviewItem(null)}>
-          <div className="vt-pop flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[8px] bg-card" onClick={(event) => event.stopPropagation()}>
+          <div className="vt-pop flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-xl bg-card" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
@@ -374,7 +374,7 @@ export function MaterialPane({
               {previewItem.open ? <p className="m-0 mt-3 rounded-xl bg-[var(--vt-inset)] p-3 text-[12.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">{previewItem.open}</p> : null}
               {previewItem.chips?.length ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {previewItem.chips.map((chip) => <span key={chip} className="rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">{chip}</span>)}
+                  {previewItem.chips.map((chip) => <span key={chip} className="rounded-md bg-[var(--vt-well)] px-2 py-0.5 font-mono text-[11px] text-muted-foreground">{chip}</span>)}
                 </div>
               ) : null}
               <div className="mt-3 flex flex-wrap items-center gap-2">

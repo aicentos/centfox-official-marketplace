@@ -30,7 +30,7 @@ export function FlowProgress({
   const pct = error ? 0 : Math.round(Math.max(0.02, Math.min(1, progress)) * 100);
   if (error) {
     return (
-      <div className="rounded-[8px] bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">
+      <div className="rounded-xl bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">
         <div className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1 break-words"><b>{label}失败：</b>{error}</span>
           {onRetry ? (

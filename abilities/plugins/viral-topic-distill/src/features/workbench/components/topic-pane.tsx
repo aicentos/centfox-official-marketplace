@@ -77,10 +77,10 @@ function TopicRow({
           <Button variant="ghost" icon={favorite ? "starOn" : "star"} className={favorite ? "text-amber-500" : ""} onClick={() => store.toggleFavorite(topic, index)}>
             <span className="inline">{favorite ? "已收藏" : "收藏"}</span>
           </Button>
-          <Button variant="ghost" icon="image" onClick={() => setCoverOpen((v) => !v)}>
+          <Button variant="ghost" icon="image" aria-expanded={coverOpen} onClick={() => setCoverOpen((v) => !v)}>
             <span className="inline">出封面</span>
           </Button>
-          <Button variant="ghost" icon="spark" busy={state.carouselBusy === "plan" && carouselOpen} onClick={() => setCarouselOpen((v) => !v)}>
+          <Button variant="ghost" icon="spark" aria-expanded={carouselOpen} busy={state.carouselBusy === "plan" && carouselOpen} onClick={() => setCarouselOpen((v) => !v)}>
             <span className="inline">做图文</span>
           </Button>
         </div>
@@ -167,7 +167,7 @@ function TopicRow({
                   {covers.length ? (
                     <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fill,minmax(132px,1fr))]">
                       {covers.map((cover, i) => (
-                        <div key={i} className="group overflow-hidden rounded-xl bg-card transition-transform hover:-translate-y-0.5">
+                        <div key={i} className="group overflow-hidden rounded-xl bg-[var(--vt-well)]">
                           <button
                             type="button"
                             onClick={() => setPreviewCover({ url: cover.url, ratio: cover.ratio })}
@@ -294,7 +294,7 @@ export function TopicPane({
                     {!state.queueRunning ? <Button size="sm" variant="ghost" onClick={() => void store.clearFinishedTasks()}>清除已完成</Button> : null}
                   </span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--vt-well)]">
                   <div className={state.queueRunning ? "vt-flow-bar h-full rounded-full transition-[width] duration-500" : "h-full rounded-full bg-primary transition-[width] duration-500"} style={{ width: `${Math.max(2, ratio * 100)}%` }} />
                 </div>
                 {running ? <p className="m-0 mt-1.5 truncate text-[12px] text-muted-foreground">正在生成：{running.label}</p> : null}

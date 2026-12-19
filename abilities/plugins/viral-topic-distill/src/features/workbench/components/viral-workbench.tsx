@@ -86,6 +86,7 @@ export function ViralWorkbench({
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
       document.body.style.userSelect = "";
       document.body.style.cursor = "";
     };
@@ -93,6 +94,7 @@ export function ViralWorkbench({
     document.body.style.cursor = "col-resize";
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   useEffect(() => {
@@ -167,7 +169,7 @@ export function ViralWorkbench({
           type="button"
           onClick={() => setConfigOpen((v) => !v)}
           aria-expanded={configOpen}
-          className="flex w-full items-center gap-2 rounded-[8px] bg-card px-4 py-2.5 text-left text-[12px] hover:bg-[var(--vt-wash)]"
+          className="flex w-full items-center gap-2 rounded-xl bg-card px-4 py-2.5 text-left text-[12px] hover:bg-[var(--vt-wash)]"
         >
           <span className="shrink-0 font-bold text-foreground">搜集配置</span>
           <span className="min-w-0 flex-1 truncate text-muted-foreground">{state.settings.form.keywords || state.settings.form.channel || state.settings.form.reddit || "关键词 / 对标频道 / 平台"}</span>
@@ -263,15 +265,15 @@ export function ViralWorkbench({
                 ) : null}
 
                 {state.busy === "collect" ? (
-                  <div className="h-1 overflow-hidden rounded-full bg-muted">
+                  <div className="h-1 overflow-hidden rounded-full bg-[var(--vt-well)]">
                     <i className="block h-full w-1/3 animate-pulse rounded-full bg-primary" />
                   </div>
                 ) : null}
 
-                {state.error ? <div className="rounded-[8px] bg-red-500/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</div> : null}
+                {state.error ? <div className="rounded-xl bg-red-500/10 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</div> : null}
 
                 {!busy && state.logs.length && total === 0 && state.activeTab === "T" ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-[8px] bg-amber-500/10 px-3.5 py-2.5 text-[12px] text-amber-700 dark:text-amber-400">
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[12px] text-amber-700 dark:text-amber-400">
                     <span className="min-w-0 flex-1">本次没有取到任何内容：请展开下面的调用记录查看每个平台的具体失败原因（常见为网络无法直连、页面被风控或需要登录）。</span>
                     <Button size="sm" variant="secondary" onClick={() => void store.collect()}>重新搜集</Button>
                   </div>
@@ -305,7 +307,7 @@ export function ViralWorkbench({
                       role="tab"
                       aria-selected={state.activeTab === key}
                       onClick={() => store.setActiveTab(key)}
-                      className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"}`}
+                      className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"}`}
                     >
                       {label}
                     </button>
@@ -338,7 +340,7 @@ export function ViralWorkbench({
       {state.toast ? (
         <div
           role="status"
-          className={`pointer-events-auto absolute bottom-4 left-1/2 z-[80] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[12.5px] font-semibold shadow-2xl ${
+          className={`vt-pop pointer-events-auto absolute bottom-4 left-1/2 z-[80] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[12.5px] font-semibold ${
             state.toast.tone === "error"
               ? "border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
               : state.toast.tone === "success"

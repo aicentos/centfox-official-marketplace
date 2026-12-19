@@ -43,7 +43,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary dark:bg-primary/15 dark:text-primary">{post.platform}</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold">{post.kind === "video" ? "视频" : "图文"}</span>
+          <span className="rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[11px] font-bold">{post.kind === "video" ? "视频" : "图文"}</span>
           {post.tags?.slice(0, 6).map((t) => <span key={t} className="text-[11px] text-primary">#{String(t).replace(/^#/, "")}</span>)}
         </div>
         {post.author?.name || post.author?.handle ? (
@@ -211,7 +211,7 @@ export function RemakePane({
             {r.busy === "plan" ? "生成中…" : "生成复刻方案"}
           </Button>
         </div>
-        {r.error ? <div className="mt-3 rounded-[8px] bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">{r.error}</div> : null}
+        {r.error ? <div className="mt-3 rounded-xl bg-red-500/10 px-3.5 py-2.5 text-[12px] text-red-600 dark:text-red-400">{r.error}</div> : null}
         {r.message ? <p className="mt-2 mb-0 text-[12px] text-emerald-600 dark:text-emerald-400">{r.message}</p> : null}
       </section>
 
