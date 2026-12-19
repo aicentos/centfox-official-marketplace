@@ -37,7 +37,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   return (
     <div className="w-full min-w-0 max-w-none px-6 py-5">
       {state.error ? <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div> : null}
-      <div className="relative mb-4 overflow-hidden rounded-[18px] bg-[#070b18] shadow-sm">
+      <div className="relative mb-4 overflow-hidden rounded-[18px] bg-[var(--vt-inset)] shadow-sm">
         <img src={heroBanner} alt="把爆款拆成选题，把灵感变成作品" className="h-36 w-full object-cover object-center sm:h-44 md:h-48" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(4,7,18,0.92)_0%,rgba(5,9,24,0.72)_38%,rgba(5,9,24,0.18)_72%,rgba(5,9,24,0)_100%)]" />
         <div className="absolute inset-0 flex flex-col justify-end gap-2 p-5 text-white sm:p-7">
@@ -51,7 +51,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         </div>
       </div>
       <h1 className="m-0 text-[clamp(22px,2.6vw,32px)] leading-[1.15] font-extrabold tracking-tight">
-        今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
+        今天该做什么选题？<br /><em className="not-italic text-primary">让数据告诉你。</em>
       </h1>
       <p className="mt-2 mb-4 max-w-2xl text-[13px] leading-relaxed text-muted-foreground">
         一次搜完 YouTube、TikTok、Reddit、B 站、小红书、抖音、微信视频号上你这个赛道的爆款，再一键出 10 个带数据依据的选题；也可以粘贴任意爆款链接，直接拆解并复刻同款。所有 AI 生成走宿主已经配置好的模型，不需要额外填 Key。
@@ -78,7 +78,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
       <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <b className="text-[13.5px]">示例结果：AI 视频赛道</b>
-          <span className="rounded-full bg-[#eef1ff] px-2 py-0.5 text-[10.5px] font-bold text-[#1638ff] dark:bg-[#161d45] dark:text-[#8fa2ff]">真实示例数据</span>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-bold text-primary dark:bg-primary/15 dark:text-primary">真实示例数据</span>
           <span className="ml-auto text-[11.5px] text-muted-foreground">
             {counts.reduce((a, b) => a + b, 0)} 条内容 · {topics.length} 个选题
           </span>
@@ -86,7 +86,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         <div className="divide-y divide-border">
           {topics.slice(0, 4).map((topic, index) => (
             <div key={index} className="flex gap-3 py-2.5">
-              <span className="w-6 shrink-0 font-mono text-[15px] font-extrabold text-[#1638ff]">{String(index + 1).padStart(2, "0")}</span>
+              <span className="w-6 shrink-0 font-mono text-[15px] font-extrabold text-primary">{String(index + 1).padStart(2, "0")}</span>
               <div className="min-w-0">
                 <div className="text-[13px] leading-snug font-semibold">{topic.t}</div>
                 <div className="mt-0.5 text-[11.5px] text-muted-foreground">{topic.why}</div>

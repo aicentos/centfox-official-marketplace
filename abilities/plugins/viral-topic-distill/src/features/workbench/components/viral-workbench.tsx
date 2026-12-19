@@ -178,7 +178,7 @@ export function ViralWorkbench({
         >
           <span className="shrink-0 font-bold text-foreground">搜集配置</span>
           <span className="min-w-0 flex-1 truncate text-muted-foreground">{state.settings.form.keywords || state.settings.form.channel || state.settings.form.reddit || "关键词 / 对标频道 / 平台"}</span>
-          <span className="shrink-0 text-[11px] font-bold text-[#1638ff]">{configOpen ? "收起 ▲" : "展开 ▼"}</span>
+          <span className="shrink-0 text-[11px] font-bold text-primary">{configOpen ? "收起 ▲" : "展开 ▼"}</span>
         </button>
       ) : null}
       {wide || configOpen ? <SidebarForm store={store} state={state} /> : null}
@@ -273,7 +273,7 @@ export function ViralWorkbench({
 
                 {state.busy === "collect" ? (
                   <div className="h-1 overflow-hidden rounded-full bg-muted">
-                    <i className="block h-full w-1/3 animate-pulse rounded-full bg-[#1638ff]" />
+                    <i className="block h-full w-1/3 animate-pulse rounded-full bg-primary" />
                   </div>
                 ) : null}
 

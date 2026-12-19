@@ -1,7 +1,32 @@
-import type { ButtonHTMLAttributes, ReactElement } from "react";
+import type { ButtonHTMLAttributes, ComponentType, ReactElement } from "react";
+import { Button as HostButton, cn } from "@astravia-org/ui";
 import { Icon, type IconName } from "./icons";
 
 type Variant = "primary" | "secondary" | "ghost" | "soft" | "dark";
+
+const HOST_VARIANT = {
+  primary: "primary",
+  secondary: "outline",
+  ghost: "ghost",
+  soft: "secondary",
+  dark: "default",
+} as const;
+
+const HOST_SIZE = {
+  sm: "sm",
+  md: "default",
+  icon: "icon-sm",
+} as const;
+
+/** 插件按钮统一构建在宿主 @astravia-org/ui Button 之上，颜色完全交给宿主 token。 */
+type HostButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: string;
+  size?: string;
+  "data-variant"?: string;
+};
+
+// 宿主 UI 包与插件各自安装的 @types/react 可能是不同物理副本，运行时组件一致，这里只做类型收口。
+const HostBtn = HostButton as unknown as ComponentType<HostButtonProps>;
 
 export function Button({
   variant = "secondary",
@@ -12,20 +37,23 @@ export function Button({
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; icon?: IconName; busy?: boolean; size?: "sm" | "md" | "icon" }): ReactElement {
-  const base =
-    "inline-flex items-center justify-center gap-1.5 rounded-lg border text-[12.5px] font-bold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1638ff]/40";
-  const styles: Record<Variant, string> = {
-    primary: "border-[#1638ff] bg-[#1638ff] text-white hover:bg-[#0e2be6]",
-    secondary: "border-border bg-card text-foreground hover:bg-muted/70",
-    ghost: "border-transparent bg-transparent text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-    soft: "border-transparent bg-[#eef1ff] text-[#1638ff] hover:bg-[#dfe5ff] dark:bg-[#161d45] dark:text-[#8fa2ff]",
-    dark: "border-foreground bg-foreground text-background hover:opacity-90",
-  };
-  const sizing = size === "md" ? "h-10 px-4 text-[13.5px]" : size === "icon" ? "size-7 p-0" : "h-7 px-2.5";
   return (
-    <button type="button" data-variant={variant} {...props} disabled={props.disabled || busy} className={`${base} ${sizing} ${styles[variant]} ${className}`}>
+    <HostBtn
+      type="button"
+      variant={HOST_VARIANT[variant]}
+      size={HOST_SIZE[size]}
+      data-variant={variant}
+      {...props}
+      disabled={props.disabled || busy}
+      className={cn(
+        "vt-btn text-[12.5px] font-bold whitespace-nowrap",
+        size === "md" && "h-10 px-4 text-[13.5px]",
+        size === "icon" && "size-7 p-0",
+        className,
+      )}
+    >
       {busy ? <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : icon ? <Icon name={icon} className="size-3.5" /> : null}
       {children}
-    </button>
+    </HostBtn>
   );
 }

@@ -98,8 +98,8 @@ export function MaterialPane({
     <div className="flex flex-col gap-3">
       <HostResultCard store={store} result={state.hostResult?.kind === "materials" ? state.hostResult : null} />
       {evidence ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#163ff]/25 bg-[#eef1ff] px-3.5 py-2.5 text-[12.5px] text-foreground/85 dark:bg-[#161d45]">
-          <span className="rounded bg-[#1638ff] px-2 py-0.5 text-[10.5px] font-bold text-white">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-[12.5px] text-foreground/85 dark:bg-primary/15">
+          <span className="rounded bg-primary px-2 py-0.5 text-[10.5px] font-bold text-white">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
           <span className="min-w-0 flex-1">{evidence.why}</span>
           <Button variant="secondary" onClick={onBackToTopics}>← 回到选题</Button>
         </div>
@@ -120,8 +120,8 @@ export function MaterialPane({
           {state.insights.length ? (
             <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
               {state.insights.map((item, i) => (
-                <div key={i} className="rounded-xl border border-[#1638ff]/20 bg-[#eef1ff]/70 p-3 dark:bg-[#161d45]/70">
-                  <div className="text-[12.5px] font-bold leading-snug"><span className="mr-1.5 font-mono text-[#1638ff]">{String(i + 1).padStart(2, "0")}</span>{item.h}</div>
+                <div key={i} className="rounded-xl border border-primary/20 bg-primary/10 p-3 dark:bg-primary/15">
+                  <div className="text-[12.5px] font-bold leading-snug"><span className="mr-1.5 font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{item.h}</div>
                   <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{item.p}</p>
                 </div>
               ))}
@@ -169,7 +169,7 @@ export function MaterialPane({
               <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">开头字幕 / 文案样本</div>
               <div className="flex flex-col gap-1.5">
                 {chInsights.openingSamples.slice(0, 3).map((sample, i) => (
-                  <p key={i} className="m-0 border-l-2 border-[#1638ff]/50 pl-2 text-[12px] leading-relaxed text-foreground/80">{sample}</p>
+                  <p key={i} className="m-0 border-l-2 border-primary/50 pl-2 text-[12px] leading-relaxed text-foreground/80">{sample}</p>
                 ))}
               </div>
             </div>
@@ -242,7 +242,7 @@ export function MaterialPane({
                 onChange={(e) => { setQuery(e.target.value); setExpanded(false); }}
                 placeholder="筛选当前平台标题…"
                 aria-label="筛选当前平台素材"
-                className="h-7 w-40 rounded-lg border border-border bg-muted/40 px-2 text-[12px] outline-none focus:border-[#1638ff]"
+                className="h-7 w-40 rounded-lg border border-border bg-muted/40 px-2 text-[12px] outline-none focus:border-primary"
               />
               <span className="text-[11px] text-muted-foreground">{filtered.length} / {sorted.length}</span>
             </span>
@@ -287,7 +287,7 @@ export function MaterialPane({
             <div className={`grid gap-3 ${active === "tt" || active === "xhs" || active === "dy" || active === "wx" ? "grid-cols-[repeat(auto-fill,minmax(170px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]"}`}>
               {shown.map((item, i) => (
                 <div key={`${item.title}-${i}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
-                  <button type="button" onClick={() => setPreviewItem(item)} aria-label={`预览：${item.title}`} className="relative block aspect-video w-full cursor-zoom-in overflow-hidden bg-gradient-to-br from-[#1b2350] to-[#0d0f13] text-left">
+                  <button type="button" onClick={() => setPreviewItem(item)} aria-label={`预览：${item.title}`} className="relative block aspect-video w-full cursor-zoom-in overflow-hidden bg-gradient-to-br from-[var(--vt-inset)] to-[var(--vt-well)] text-left">
                     <span className="absolute inset-0 flex flex-col justify-end gap-1 bg-gradient-to-t from-black/70 via-black/10 to-transparent p-3 text-[12px] font-bold text-white">
                       <small className="text-[10px] font-semibold opacity-70">{meta?.label}</small>
                       <span className="line-clamp-3">{item.title.slice(0, 70)}</span>

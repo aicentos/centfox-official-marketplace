@@ -15,7 +15,7 @@ const GENERIC_MOCK: Record<string, { accent: string; rows: Array<{ w: string; h:
   viewpoint: { accent: "#ff7454", rows: [{ w: "70%", h: 14, label: "主张" }, { w: "92%", h: 7 }, { w: "86%", h: 7 }, { w: "60%", h: 7 }, { w: "48%", h: 22, label: "结论" }] },
   comparison: { accent: "#7c4dff", rows: [{ w: "46%", h: 44, label: "A" }, { w: "46%", h: 44, label: "B" }, { w: "82%", h: 8 }, { w: "64%", h: 8 }] },
   "curated-list": { accent: "#4fd1c5", rows: [{ w: "80%", h: 12, label: "01" }, { w: "80%", h: 12, label: "02" }, { w: "80%", h: 12, label: "03" }, { w: "52%", h: 8 }] },
-  "step-guide": { accent: "#1638ff", rows: [{ w: "72%", h: 12, label: "①" }, { w: "72%", h: 12, label: "②" }, { w: "72%", h: 12, label: "③" }, { w: "44%", h: 8 }] },
+  "step-guide": { accent: "var(--primary)", rows: [{ w: "72%", h: 12, label: "①" }, { w: "72%", h: 12, label: "②" }, { w: "72%", h: 12, label: "③" }, { w: "44%", h: 8 }] },
   "commerce-sell": { accent: "#ff2b83", rows: [{ w: "60%", h: 36, label: "商品" }, { w: "88%", h: 8 }, { w: "72%", h: 8 }, { w: "56%", h: 16, label: "立即了解" }] },
 };
 

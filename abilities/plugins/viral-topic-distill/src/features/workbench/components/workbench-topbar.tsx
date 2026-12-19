@@ -146,7 +146,7 @@ export function WorkbenchTopbar({
                 </div>
                 <div className="flex items-center gap-1 border-b border-border px-4 pt-2">
                   {([["S", `搜集 ${state.history.length}`], ["R", `复刻 ${state.remakeHistory.length}`], ["C", `图文 ${state.carouselLibrary.length}`]] as const).map(([k, label]) => (
-                    <button key={k} type="button" onClick={() => setHistoryTab(k)} className={`border-b-2 px-2.5 py-2 text-[12.5px] ${historyTab === k ? "border-[#1638ff] font-semibold text-foreground" : "border-transparent text-muted-foreground"}`}>
+                    <button key={k} type="button" onClick={() => setHistoryTab(k)} className={`border-b-2 px-2.5 py-2 text-[12.5px] ${historyTab === k ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground"}`}>
                       {label}
                     </button>
                   ))}
@@ -155,7 +155,7 @@ export function WorkbenchTopbar({
                   {historyTab === "S" ? (
                     state.history.length ? (
                       state.history.map((run) => (
-                        <div key={run.id} className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 ${run.id === state.runId ? "bg-[#eef1ff] dark:bg-[#161d45]" : ""}`}>
+                        <div key={run.id} className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 ${run.id === state.runId ? "bg-primary/10 dark:bg-primary/15" : ""}`}>
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-[12.5px] font-semibold">{run.title}</div>
                             <div className="truncate text-[11px] text-muted-foreground">{new Date(run.ts).toLocaleString()} · {run.topics.length} 个选题</div>

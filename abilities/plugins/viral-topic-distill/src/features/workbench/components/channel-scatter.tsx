@@ -31,14 +31,14 @@ export function ChannelScatter({ items }: { items: readonly VideoItem[] }): Reac
         {points.map((v, i) => {
           const short = (v.dur ?? 0) < 400;
           return (
-            <circle key={i} cx={x(v.dur ?? 0)} cy={y(v.views ?? 1)} r={short ? 5 : 4} fill={short ? "#1638ff" : "#94a3b8"} fillOpacity={short ? 0.85 : 0.6}>
+            <circle key={i} cx={x(v.dur ?? 0)} cy={y(v.views ?? 1)} r={short ? 5 : 4} fill={short ? "var(--primary)" : "#94a3b8"} fillOpacity={short ? 0.85 : 0.6}>
               <title>{v.title} · {fmt(v.views)} 播放 · {mmss(v.dur)}</title>
             </circle>
           );
         })}
       </svg>
       <div className="flex gap-4 px-2 pb-1 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-[#1638ff]" /> 7 分钟以内</span>
+        <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-primary" /> 7 分钟以内</span>
         <span className="inline-flex items-center gap-1"><i className="size-2 rounded-full bg-slate-400" /> 更长视频</span>
       </div>
     </div>

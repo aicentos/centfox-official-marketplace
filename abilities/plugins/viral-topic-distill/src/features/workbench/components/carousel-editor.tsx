@@ -658,7 +658,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           value={draft.title}
           onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
           aria-label="图文画布标题"
-          className="h-8 w-40 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-[#1638ff]"
+          className="h-8 w-40 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-primary"
         />
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" icon="history" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
@@ -703,7 +703,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 key={p.id}
                 type="button"
                 onClick={() => { setPageIndex(i); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }}
-                className={`group flex w-full flex-col gap-1 rounded-lg border-2 p-1 text-left transition-colors ${i === pageIndex ? "border-[#1638ff] bg-[#eef1ff]/60 dark:bg-[#161d45]/70" : "border-transparent hover:bg-muted/40"}`}
+                className={`group flex w-full flex-col gap-1 rounded-lg border-2 p-1 text-left transition-colors ${i === pageIndex ? "border-primary bg-primary/10 dark:bg-primary/15" : "border-transparent hover:bg-muted/40"}`}
                 title={`${i + 1}. ${heading}`}
               >
                 <div className="relative">
@@ -752,7 +752,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             style={{
               width: draft.width * scale,
               height: draft.height * scale,
-              outline: pageSelected ? "3px solid #2f55ff" : "3px solid transparent",
+              outline: pageSelected ? "3px solid var(--primary)" : "3px solid transparent",
               outlineOffset: 4,
               borderRadius: 2,
               boxShadow: pageSelected ? "0 0 0 7px rgba(47,85,255,0.18), 0 24px 60px -20px rgba(0,0,0,0.6)" : undefined,
@@ -760,7 +760,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             }}
           >
             {pageSelected ? (
-              <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-[#2f55ff] px-2 py-0.5 text-[11px] font-bold text-white shadow-lg">已选中整页 · 可用 AI 重排</span>
+              <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-white shadow-lg">已选中整页 · 可用 AI 重排</span>
             ) : null}
             <div
               style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
@@ -775,14 +775,14 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 setAiOpen(true);
               }}
             >
-              {snapGuides.x !== null ? <span style={{ position: "absolute", left: snapGuides.x, top: 0, bottom: 0, width: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}
-              {snapGuides.y !== null ? <span style={{ position: "absolute", top: snapGuides.y, left: 0, right: 0, height: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}
+              {snapGuides.x !== null ? <span style={{ position: "absolute", left: snapGuides.x, top: 0, bottom: 0, width: 1, background: "var(--primary)", opacity: 0.7, pointerEvents: "none" }} /> : null}
+              {snapGuides.y !== null ? <span style={{ position: "absolute", top: snapGuides.y, left: 0, right: 0, height: 1, background: "var(--primary)", opacity: 0.7, pointerEvents: "none" }} /> : null}
               {page.blocks.map((block) => {
                 const isSelected = block.id === selectedId;
                 return (
                   <div
                     key={block.id}
-                    style={{ ...blockCss(block), cursor: editingId === block.id ? "text" : "move", outline: isSelected ? "3px solid #1638ff" : undefined, outlineOffset: 2 }}
+                    style={{ ...blockCss(block), cursor: editingId === block.id ? "text" : "move", outline: isSelected ? "3px solid var(--primary)" : undefined, outlineOffset: 2 }}
                     onPointerDown={(event) => {
                       if (editingId === block.id) return;
                       event.stopPropagation();
@@ -821,7 +821,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       ) : (
                         pageGenerating ? (
                           <div className="vt-canvas-gen flex size-full flex-col items-center justify-center gap-4 px-8 text-center text-white">
-                            <span className="vt-flow-dot inline-flex size-3 rounded-full bg-[#8fa2ff]" aria-hidden="true" />
+                            <span className="vt-flow-dot inline-flex size-3 rounded-full bg-[var(--primary)]" aria-hidden="true" />
                             <span className="max-w-[85%] text-[30px] leading-snug font-extrabold">
                               {pageJob ? `正在生成配图 ${Math.round(Math.max(0.02, Math.min(1, pageJob.progress ?? 0.05)) * 100)}%` : state.carouselBusy === "plan" ? "宿主 AI 正在生成图文内容" : "正在提交配图任务"}
                             </span>
@@ -858,7 +858,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <span
                         role="presentation"
                         onPointerDown={(event) => startDrag(event, block, "resize")}
-                        style={{ position: "absolute", right: -8, bottom: -8, width: 18, height: 18, borderRadius: 4, background: "#1638ff", border: "2px solid white", cursor: "nwse-resize", opacity: 0.9 }}
+                        style={{ position: "absolute", right: -8, bottom: -8, width: 18, height: 18, borderRadius: 4, background: "var(--primary)", border: "2px solid white", cursor: "nwse-resize", opacity: 0.9 }}
                       />
                     ) : null}
                   </div>
@@ -988,7 +988,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                               type="button"
                               aria-label={`裁剪焦点 ${label}`}
                               onClick={() => updateBlock(selected.id, { focalX: fx, focalY: fy })}
-                              className={`h-6 rounded border text-[11px] ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "border-[#1638ff] bg-[#eef1ff] text-[#1638ff] dark:bg-[#161d45]" : "border-border bg-card text-muted-foreground"}`}
+                              className={`h-6 rounded border text-[11px] ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "border-primary bg-primary/10 text-primary dark:bg-primary/15" : "border-border bg-card text-muted-foreground"}`}
                             >
                               {label}
                             </button>
@@ -1094,7 +1094,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         });
                       }}
                       onDragEnd={() => { dragLayer.current = null; }}
-                      className={`flex cursor-grab items-center gap-1.5 rounded-lg border px-2 py-1.5 ${item.id === selectedId ? "border-[#1638ff] bg-[#eef1ff] dark:bg-[#161d45]" : "border-border"}`}
+                      className={`flex cursor-grab items-center gap-1.5 rounded-lg border px-2 py-1.5 ${item.id === selectedId ? "border-primary bg-primary/10 dark:bg-primary/15" : "border-border"}`}
                     >
                       <button type="button" className="min-w-0 flex-1 truncate text-left text-[12px]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
                       <button type="button" className="px-1 text-[11px] text-muted-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
@@ -1170,7 +1170,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <div className="absolute bottom-4 left-1/2 z-[60] w-[min(92%,620px)] -translate-x-1/2 rounded-2xl border border-border bg-card p-3.5 shadow-2xl" onPointerDown={(event) => event.stopPropagation()}>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[13px] font-bold"><Icon name="spark" className="size-4 text-[#1638ff]" />让宿主 AI 二次修改</div>
+              <div className="flex items-center gap-1.5 text-[13px] font-bold"><Icon name="spark" className="size-4 text-primary" />让宿主 AI 二次修改</div>
               <p className="mt-0.5 truncate text-[11.5px] text-muted-foreground">
                 {selected
                   ? selected.type === "text"
@@ -1193,7 +1193,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 type="button"
                 disabled={aiBusy}
                 onClick={() => setAiInstruction(chip)}
-                className={`rounded-full border px-2.5 py-1 text-[11.5px] transition-colors ${aiInstruction === chip ? "border-[#1638ff] bg-[#eef1ff] text-[#1638ff] dark:bg-[#161d45]" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-full border px-2.5 py-1 text-[11.5px] transition-colors ${aiInstruction === chip ? "border-primary bg-primary/10 text-primary dark:bg-primary/15" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}
               >
                 {chip}
               </button>
@@ -1205,7 +1205,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submitAiEdit(); if (e.key === "Escape") setAiOpen(false); }}
             rows={2}
             placeholder={selected ? "告诉宿主 AI 怎么改这一处，例如：标题更短更有冲击力，换成深色描边…" : "告诉宿主 AI 怎么重排这一页，例如：做成杂志感，左侧大图右侧导语…"}
-            className="mt-2 w-full resize-none rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12.5px] leading-relaxed outline-none focus:border-[#1638ff]"
+            className="mt-2 w-full resize-none rounded-lg border border-border bg-muted/30 px-3 py-2 text-[12.5px] leading-relaxed outline-none focus:border-primary"
           />
           {aiError ? <p className="mt-1.5 text-[11.5px] text-red-500">{aiError}</p> : null}
           <div className="mt-2 flex items-center justify-between gap-2">

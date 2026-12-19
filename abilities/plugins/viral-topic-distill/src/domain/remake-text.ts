@@ -4,7 +4,7 @@ import { fmt, median } from "./format";
 export const PLATFORM_META: Record<string, { label: string; metric: string; color: string }> = {
   yt: { label: "YouTube", metric: "播放", color: "#ff0033" },
   tt: { label: "TikTok", metric: "播放", color: "#00c2c7" },
-  ch: { label: "对标频道", metric: "播放", color: "#1638ff" },
+  ch: { label: "对标频道", metric: "播放", color: "var(--primary)" },
   cm: { label: "热评", metric: "赞", color: "#7c3aed" },
   rd: { label: "Reddit", metric: "赞", color: "#ff4500" },
   x: { label: "X", metric: "浏览", color: "#667085" },

@@ -13,65 +13,45 @@
    - 根容器与插件面板四角不设置圆角
    ========================================================================== */
 :root {
-  --vt-blue: #1638ff;
-  --vt-green: #08784a;
-  --vt-amber: #a35b00;
+  --vt-blue: var(--primary);
+  --vt-green: var(--chart-2);
+  --vt-amber: var(--chart-1);
 }
 
 .vt-root {
-  --vt-canvas: light-dark(
-    color-mix(in oklab, var(--card, #fafafa) 92%, var(--foreground, #000)),
-    color-mix(in oklab, var(--background, #14161e) 86%, #000000)
-  );
-  --vt-surface: light-dark(
-    var(--background, #ffffff),
-    color-mix(in oklab, var(--card, #1a1c24) 95%, var(--background, #14161e))
-  );
-  --vt-raised: light-dark(
-    var(--background, #ffffff),
-    color-mix(in oklab, var(--card, #1a1c24) 82%, var(--foreground, #dce0ea))
-  );
-  --vt-inset: light-dark(
-    color-mix(in oklab, var(--card, #fafafa) 93%, var(--foreground, #000)),
-    color-mix(in oklab, var(--background, #14161e) 78%, var(--card, #1a1c24))
-  );
-  --vt-well: light-dark(
-    color-mix(in oklab, var(--card, #fafafa) 96%, var(--foreground, #000)),
-    color-mix(in oklab, var(--background, #14161e) 88%, var(--foreground, #dce0ea))
-  );
-  --vt-wash: color-mix(in oklab, var(--foreground, #000) 5%, transparent);
-  --vt-wash-strong: color-mix(in oklab, var(--foreground, #000) 9%, transparent);
+  /* 单一颜色来源：宿主语义 token（随 data-theme / data-mode 实时切换，不再用 light-dark 自造色）。 */
+  --vt-canvas: var(--background);
+  --vt-surface: var(--card);
+  --vt-raised: color-mix(in oklab, var(--card) 94%, var(--foreground) 6%);
+  --vt-inset: color-mix(in oklab, var(--card) 88%, var(--background));
+  --vt-well: color-mix(in oklab, var(--card) 92%, var(--background));
+  --vt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
+  --vt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
 
-  --vt-ink: var(--foreground, #000);
-  --vt-ink-soft: color-mix(in oklab, var(--foreground, #000) 78%, var(--card, #fafafa));
-  --vt-ink-faint: light-dark(
-    color-mix(in oklab, var(--foreground, #000) 42%, var(--card, #fafafa)),
-    var(--muted-foreground, #8a90a0)
-  );
-  --vt-line-soft: color-mix(in oklab, var(--border, #e6e6e6) 55%, var(--card, #fafafa));
-  --vt-line: var(--border, #e6e6e6);
-  --vt-line-strong: color-mix(in oklab, var(--border, #e6e6e6) 70%, var(--foreground, #000));
+  --vt-ink: var(--foreground);
+  --vt-ink-soft: color-mix(in oklab, var(--foreground) 78%, var(--card));
+  --vt-ink-faint: var(--muted-foreground);
+  --vt-line-soft: color-mix(in oklab, var(--border) 65%, transparent);
+  --vt-line: var(--border);
+  --vt-line-strong: color-mix(in oklab, var(--border) 72%, var(--foreground));
 
-  --vt-accent: light-dark(#2544f5, #8fa2ff);
-  --vt-accent-strong: light-dark(#1638ff, #3f5dff);
-  --vt-accent-soft: color-mix(in oklab, var(--vt-accent) 14%, var(--card, #fafafa));
-  /* 取自 Popost 官方 Logo 的辅助色：珊瑚橙 → 品红 → 紫，搭配蓝色主调使用 */
-  --vt-accent-warm: light-dark(#f25a3c, #ff8766);
-  --vt-accent-pink: light-dark(#e02a7a, #ff62a4);
-  --vt-accent-violet: light-dark(#8b3df5, #b388ff);
-  --vt-accent-ink: light-dark(
-    color-mix(in oklab, var(--vt-accent) 86%, var(--foreground, #000)),
-    color-mix(in oklab, var(--vt-accent) 72%, var(--foreground, #dce0ea))
-  );
+  /* 主强调色完全跟随宿主主题 primary；辅助装饰色复用宿主 chart token。 */
+  --vt-accent: var(--primary);
+  --vt-accent-strong: var(--primary);
+  --vt-accent-soft: color-mix(in oklab, var(--primary) 12%, var(--card));
+  --vt-accent-ink: var(--primary);
+  --vt-accent-warm: var(--chart-1);
+  --vt-accent-pink: var(--chart-5);
+  --vt-accent-violet: var(--chart-2);
 
   --vt-radius-tile: 4px;
   --vt-radius-control: 6px;
   --vt-radius-panel: 8px;
   --vt-radius-sheet: 8px;
 
-  --vt-shadow-raise: inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent), 0 1px 2px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.45)), 0 8px 18px -16px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.55));
-  --vt-shadow-pop: 0 14px 34px -14px light-dark(rgb(0 0 0 / 0.24), rgb(0 0 0 / 0.65));
-  --vt-shadow-sheet: inset 0 1px 0 color-mix(in oklab, var(--foreground) 5%, transparent), 0 18px 46px -30px light-dark(rgb(0 0 0 / 0.28), rgb(0 0 0 / 0.72));
+  --vt-shadow-raise: var(--shadow-sm);
+  --vt-shadow-pop: var(--shadow-lg);
+  --vt-shadow-sheet: var(--shadow-md);
 
   font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   font-size: 14px;
@@ -389,11 +369,11 @@
 .vt-root button[data-variant="primary"]:not(.vt-pill) {
   border-color: transparent;
   background: var(--vt-accent-strong);
-  color: #ffffff;
+  color: var(--primary-foreground);
   box-shadow: var(--vt-shadow-raise);
 }
 .vt-root button[data-variant="primary"]:not(.vt-pill):hover:not(:disabled) {
-  background: color-mix(in oklab, var(--vt-accent-strong) 88%, #000000);
+  background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
 }
 .vt-root button[data-variant="secondary"]:not(.vt-pill) {
   border-color: var(--vt-line-soft);
@@ -416,7 +396,7 @@
 }
 .vt-root .vt-pill[data-variant="soft"] {
   background: var(--vt-accent-strong) !important;
-  color: #ffffff !important;
+  color: var(--primary-foreground) !important;
   border-color: transparent !important;
 }
 
@@ -429,8 +409,7 @@
   gap: 6px;
   padding: 4px 8px 8px 8px;
 }
-/* 工作区视图且宿主侧栏在位：宿主根节点 data-sidebar-visible=true 作为权威信号，
-   同时兼容插件自己订阅到的 hostSidebar，双重命中给宿主侧栏和插件侧栏之间留足间距。 */
+/* 工作区视图：宿主侧栏在位时仍保持与活动栏一致的 8px 外边距。 */
 .vt-root.vt-workbench[data-host-sidebar="true"] .vt-workbench-body,
 [data-sidebar-visible="true"] .vt-root.vt-workbench.vt-workspace-view .vt-workbench-body {
   padding-left: 8px !important;
@@ -440,7 +419,7 @@
   padding-left: 0;
   margin-left: -4px;
 }
-/* 活动栏 tab：Logo 与插件侧栏卡片和左右边界仅保留 2px。 */
+/* 活动栏 tab：与工作区保持同一套 8px 外边距。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
   padding-left: 8px;
   padding-right: 8px;
@@ -618,8 +597,8 @@
 
 /* 画布配图生成中的流光占位（被选中的图片块不再是静态占位） */
 .vt-root .vt-canvas-gen {
-  background-color: #1a1f2e;
-  background-image: linear-gradient(110deg, rgba(255,255,255,0) 18%, rgba(143,162,255,0.28) 45%, rgba(255,255,255,0) 72%);
+  background-color: var(--vt-inset);
+  background-image: linear-gradient(110deg, transparent 18%, color-mix(in oklab, var(--primary) 28%, transparent) 45%, transparent 72%);
   background-size: 220% 100%;
   animation: vt-canvas-shimmer 1.8s linear infinite;
 }

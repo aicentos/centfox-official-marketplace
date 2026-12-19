@@ -73,6 +73,6 @@ export function PlatformIcon({ source, size = 18 }: { source: string; size?: num
         </svg>,
       );
     default:
-      return box("#1638ff", <span style={{ color: "#fff", fontSize: size * 0.42, fontWeight: 800 }}>{source.slice(0, 2).toUpperCase()}</span>);
+      return box("var(--primary)", <span style={{ color: "#fff", fontSize: size * 0.42, fontWeight: 800 }}>{source.slice(0, 2).toUpperCase()}</span>);
   }
 }

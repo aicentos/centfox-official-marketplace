@@ -42,9 +42,9 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
       </div>
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-[#eef1ff] px-2 py-0.5 text-[10.5px] font-bold text-[#1638ff] dark:bg-[#161d45] dark:text-[#8fa2ff]">{post.platform}</span>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-bold text-primary dark:bg-primary/15 dark:text-primary">{post.platform}</span>
           <span className="rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-bold">{post.kind === "video" ? "视频" : "图文"}</span>
-          {post.tags?.slice(0, 6).map((t) => <span key={t} className="text-[11px] text-[#1638ff]">#{String(t).replace(/^#/, "")}</span>)}
+          {post.tags?.slice(0, 6).map((t) => <span key={t} className="text-[11px] text-primary">#{String(t).replace(/^#/, "")}</span>)}
         </div>
         {post.author?.name || post.author?.handle ? (
           <div className="text-[12px] text-muted-foreground">
@@ -63,7 +63,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
             ))}
           </div>
         ) : null}
-        <a href={post.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-[#1638ff] hover:underline">
+        <a href={post.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-primary hover:underline">
           <Icon name="external" className="size-3.5" /> 在原平台打开
         </a>
       </div>
@@ -189,7 +189,7 @@ export function RemakePane({
     <div className="flex flex-col gap-4">
       <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-[#eef1ff] text-[#1638ff] dark:bg-[#161d45]"><Icon name="copy" className="size-4" /></span>
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15"><Icon name="copy" className="size-4" /></span>
           <div>
             <h2 className="m-0 text-[15px] font-bold">粘贴任意链接复刻</h2>
             <p className="m-0 text-[11.5px] text-muted-foreground">抖音、小红书、X、TikTok、YouTube、B 站等链接都行；没有链接也可以直接在第 1 步填写你的内容描述，再点「生成复刻方案」由宿主模型直接出方案。</p>
@@ -303,7 +303,7 @@ export function RemakePane({
         ) : null}
 
         {r.aiResult ? (
-          <div className="mb-4 flex flex-col gap-2 rounded-xl border border-[#1638ff]/30 bg-[#eef1ff]/50 p-3 dark:bg-[#161d45]/40">
+          <div className="mb-4 flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3 dark:bg-primary/15">
             <div className="flex flex-wrap items-center gap-2">
               <b className="text-[12.5px]">复刻生成结果</b>
               <span className="text-[11px] text-muted-foreground">来自宿主 AI 对话或插件内直接生成，已渲染到本面板</span>
@@ -361,7 +361,7 @@ export function RemakePane({
                     const shotAssets = r.assets.filter((a) => a.shot === shot.no || (a.shot == null && a.prompt === shot.visualPrompt));
                     return (
                       <div key={i} className="flex min-w-0 flex-col gap-2 px-3 py-3 text-[12px]">
-                        <div className="flex flex-wrap items-center gap-2 font-mono font-bold text-[#1638ff]">
+                        <div className="flex flex-wrap items-center gap-2 font-mono font-bold text-primary">
                           <span>{String(shot.no).padStart(2, "0")}</span>
                           <input
                             type="number"
@@ -394,7 +394,7 @@ export function RemakePane({
                               {shotAssets.map((asset, idx) => (
                                 <div key={idx} className="w-28 overflow-hidden rounded-lg border border-border bg-muted/30">
                                   {asset.kind === "video" ? <video src={asset.url} controls playsInline className="aspect-video w-full bg-black object-contain" /> : <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="" className="aspect-video w-full object-cover" />}
-                                  <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="block truncate px-1.5 py-0.5 text-[10px] text-[#1638ff] hover:underline">打开 / 下载</a>
+                                  <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="block truncate px-1.5 py-0.5 text-[10px] text-primary hover:underline">打开 / 下载</a>
                                 </div>
                               ))}
                             </div>
@@ -466,7 +466,7 @@ export function RemakePane({
                 {r.music ? (
                   <>
                     <label className="flex items-center gap-1 text-[11.5px] text-muted-foreground">配乐音量
-                      <input type="range" min={0} max={1} step={0.05} value={r.musicVolume} onChange={(e) => store.setRemakeAudio({ musicVolume: Number(e.target.value) })} className="w-20 accent-[#1638ff]" />
+                      <input type="range" min={0} max={1} step={0.05} value={r.musicVolume} onChange={(e) => store.setRemakeAudio({ musicVolume: Number(e.target.value) })} className="w-20 accent-[var(--primary)]" />
                     </label>
                     <Button size="sm" variant="ghost" onClick={() => store.setRemakeAudio({ music: null })}>移除配乐</Button>
                   </>
@@ -484,7 +484,7 @@ export function RemakePane({
                   <option value="large">大</option>
                 </SelectInput>
                 <label className="flex items-center gap-1 text-[11.5px] text-muted-foreground">背景不透明度
-                  <input type="range" min={0} max={1} step={0.05} value={r.subtitleStyle.bgOpacity} onChange={(e) => store.setSubtitleStyle({ bgOpacity: Number(e.target.value) })} className="w-20 accent-[#1638ff]" />
+                  <input type="range" min={0} max={1} step={0.05} value={r.subtitleStyle.bgOpacity} onChange={(e) => store.setSubtitleStyle({ bgOpacity: Number(e.target.value) })} className="w-20 accent-[var(--primary)]" />
                 </label>
               </div>
             </div>
@@ -537,7 +537,7 @@ export function RemakePane({
                         )}
                         <div className="flex min-w-0 flex-col gap-1 p-2.5 text-[10.5px] leading-snug text-muted-foreground">
                           <span className="line-clamp-2 break-words" title={promptText}>{promptText || (asset.kind === "video" ? "生成视频" : "生成图片")}</span>
-                          <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="font-semibold text-[#1638ff] hover:underline">打开 / 下载</a>
+                          <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="font-semibold text-primary hover:underline">打开 / 下载</a>
                         </div>
                       </div>
                     );
