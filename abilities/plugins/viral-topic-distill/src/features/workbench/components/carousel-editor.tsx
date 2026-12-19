@@ -114,7 +114,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
           aria-label={action.label}
           disabled={action.disabled}
           onClick={action.onClick}
-          className={`vt-btn flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "hover:!border-red-500/50 hover:!text-red-500" : "hover:bg-muted/70"}`}
+          className={`flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground disabled:cursor-not-allowed disabled:opacity-35 ${action.danger ? "hover:!border-red-500/50 hover:!text-red-500" : "hover:bg-muted/70"}`}
         >
           <Icon name={action.icon} className="size-4" />
         </button>
@@ -127,7 +127,7 @@ function PageActionBar({ actions }: { actions: PageAction[] }): ReactElement {
             aria-label="更多页面操作"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
-            className={`vt-btn flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground ${open ? "bg-muted/70" : ""}`}
+            className={`flex size-[30px] shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground ${open ? "bg-muted/70" : ""}`}
           >
             <span className="flex items-center gap-[3px]" aria-hidden="true">
               <i className="block size-[4.5px] rounded-full bg-current" />
@@ -637,8 +637,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
 
   return (
-    <div className="vt-root vt-editor-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
-      <header className="vt-topbar flex min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto px-3 whitespace-nowrap [scrollbar-width:none]" style={{ height: 48, marginTop: 8, marginBottom: 4 }}>
+    <div className="vt-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
+      <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-border bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
         <input
           value={draft.title}

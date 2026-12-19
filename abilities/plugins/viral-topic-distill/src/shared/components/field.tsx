@@ -10,9 +10,9 @@ export function Switch({ checked, onChange, label, disabled = false }: { checked
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`vt-switch relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer items-center rounded-full border p-[2px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "vt-switch-on border-transparent" : "border-border bg-muted/60"}`}
+      className={`relative inline-flex h-[22px] w-[40px] shrink-0 cursor-pointer items-center rounded-full border p-[2px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? "border-transparent bg-[#1638ff]" : "border-border bg-muted/60"}`}
     >
-      <span className={`vt-switch-knob block size-[16px] rounded-full bg-white shadow-sm transition-transform ${checked ? "translate-x-[18px]" : "translate-x-0"}`} />
+      <span className={`block size-[16px] rounded-full bg-white shadow-sm transition-transform duration-150 ${checked ? "translate-x-[18px]" : "translate-x-0"}`} />
     </button>
   );
 }
@@ -28,7 +28,7 @@ export function Field({ label, children, hint }: { label: ReactNode; children: R
 }
 
 const INPUT_CLASS =
-  "vt-input w-full rounded-xl border px-2.5 text-[12.5px] text-foreground outline-none placeholder:text-muted-foreground/60";
+  "w-full rounded-lg border border-border bg-muted/40 px-2.5 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus:border-[#1638ff] focus:bg-card focus:ring-2 focus:ring-[#1638ff]/20";
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>): ReactElement {
   return <input {...props} className={`h-8 ${INPUT_CLASS} ${props.className ?? ""}`} />;

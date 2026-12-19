@@ -131,371 +131,39 @@
 }
 
 /* ==========================================================================
-   玻璃拟态视觉系统（参考：深色磨砂胶囊工具栏）
-   - 全部限定在 .vt-root 内，不污染宿主页面与导出画布
-   - 颜色从宿主 --card / --foreground / --background 派生，自动适配明暗主题
+   顶部右侧导航按钮：Apple 风格毛玻璃（仅此区域使用毛玻璃，其余界面保持简洁卡片设计）
    ========================================================================== */
-.vt-root {
-  --vt-accent: #2f55ff;
-  --vt-ink: var(--foreground, #14161b);
-  --vt-surface: var(--card, #ffffff);
-  --vt-bg: var(--background, #f4f5f9);
-  --vt-glass-border: color-mix(in srgb, var(--vt-ink) 13%, transparent);
-  --vt-glass-border-strong: color-mix(in srgb, var(--vt-ink) 22%, transparent);
-  --vt-glass-highlight: color-mix(in srgb, #ffffff 42%, transparent);
-  --vt-glass-bg: color-mix(in srgb, var(--vt-surface) 66%, transparent);
-  --vt-glass-bg-strong: color-mix(in srgb, var(--vt-surface) 84%, transparent);
-  --vt-glass-shadow: inset 0 1px 0 var(--vt-glass-highlight), 0 20px 46px -28px rgba(0, 0, 0, 0.55);
-  --vt-inset-bg: color-mix(in srgb, var(--vt-ink) 4.5%, transparent);
-  --vt-inset-border: color-mix(in srgb, var(--vt-ink) 9%, transparent);
-}
-
-.vt-root.vt-workbench {
-  background:
-    radial-gradient(900px 480px at 8% -10%, color-mix(in srgb, #2f55ff 18%, transparent), transparent 62%),
-    radial-gradient(760px 440px at 102% 0%, color-mix(in srgb, #7c5cff 14%, transparent), transparent 64%),
-    radial-gradient(820px 520px at 45% 112%, color-mix(in srgb, #1fa6c9 10%, transparent), transparent 66%),
-    var(--vt-bg);
-}
-
-/* 顶栏：悬浮磨砂胶囊 */
-.vt-root .vt-topbar {
-  height: 56px;
-  margin: 12px 14px 0;
-  border: 1px solid var(--vt-glass-border);
-  border-radius: 20px;
-  background: linear-gradient(180deg, var(--vt-glass-bg-strong), var(--vt-glass-bg));
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
-  box-shadow: var(--vt-glass-shadow);
-}
-
-/* 左侧搜集面板：整块磨砂玻璃 */
-.vt-root .vt-sidebar {
-  background: linear-gradient(180deg, var(--vt-glass-bg), color-mix(in srgb, var(--vt-surface) 42%, transparent));
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
-  border-right: 1px solid var(--vt-glass-border);
-}
-.vt-root .vt-sidebar > div:last-child {
-  background: color-mix(in srgb, var(--vt-surface) 55%, transparent);
-  border-top: 1px solid var(--vt-glass-border);
-}
-
-/* 通用玻璃卡片：所有 bg-card 面板、按钮、弹层、下拉与输入框 */
-.vt-root [class~="bg-card"] {
-  background: linear-gradient(155deg, var(--vt-glass-bg-strong), var(--vt-glass-bg));
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
-  border-color: var(--vt-glass-border);
-  box-shadow: var(--vt-glass-shadow);
-}
-.vt-root [class*="bg-muted/"] {
-  background: color-mix(in srgb, var(--vt-ink) 4.5%, transparent);
-}
-.vt-root [class~="bg-muted"] {
-  background: color-mix(in srgb, var(--vt-ink) 7%, transparent);
-}
-.vt-root [class~="border-border"],
-.vt-root [class*="border-border/"] {
-  border-color: var(--vt-glass-border);
-}
-.vt-root [class~="shadow-sm"],
-.vt-root [class~="shadow-md"],
-.vt-root [class~="shadow-xl"],
-.vt-root [class~="shadow-2xl"] {
-  box-shadow: var(--vt-glass-shadow);
-}
-.vt-root [class~="rounded-2xl"] {
-  border-radius: 20px;
-}
-.vt-root [class~="rounded-xl"] {
-  border-radius: 15px;
-}
-
-/* 玻璃胶囊标签页 */
-.vt-root .vt-tabs {
-  display: inline-flex;
-  align-self: flex-start;
-  gap: 3px;
-  padding: 4px;
-  border: 1px solid var(--vt-glass-border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--vt-surface) 46%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  box-shadow: inset 0 1px 0 var(--vt-glass-highlight), 0 10px 24px -18px rgba(0, 0, 0, 0.5);
-  overflow-x: auto;
-  max-width: 100%;
-  scrollbar-width: none;
-}
-.vt-root .vt-tabs::-webkit-scrollbar {
-  display: none;
-}
-.vt-root .vt-tabs [role="tab"] {
-  margin: 0;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 7px 14px;
-  color: color-mix(in srgb, var(--vt-ink) 58%, transparent);
-  transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
-}
-.vt-root .vt-tabs [role="tab"]:hover {
-  color: var(--vt-ink);
-  background: color-mix(in srgb, var(--vt-ink) 5%, transparent);
-}
-.vt-root .vt-tabs [role="tab"][aria-selected="true"] {
-  color: var(--vt-ink);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--vt-surface) 92%, #ffffff 8%), color-mix(in srgb, var(--vt-surface) 74%, transparent));
-  border-color: var(--vt-glass-border);
-  box-shadow: inset 0 1px 0 var(--vt-glass-highlight), 0 8px 18px -10px rgba(0, 0, 0, 0.45);
-}
-
-/* 按钮：统一磨砂与按压反馈 */
-.vt-root .vt-btn {
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  backdrop-filter: blur(16px) saturate(150%);
-  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
-}
-.vt-root .vt-btn:not(:disabled):active {
-  transform: scale(0.97);
-}
-.vt-root .vt-btn-primary {
-  border-color: color-mix(in srgb, #ffffff 22%, transparent);
-  background: linear-gradient(180deg, #5570ff, #2544f5);
-  color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 10px 24px -12px rgba(47, 85, 255, 0.75);
-}
-.vt-root .vt-btn-primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #637cff, #2f4ffb);
-}
-.vt-root .vt-btn-secondary {
-  border-color: var(--vt-glass-border);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--vt-surface) 78%, transparent), color-mix(in srgb, var(--vt-surface) 52%, transparent));
-  color: var(--vt-ink);
-  box-shadow: inset 0 1px 0 var(--vt-glass-highlight), 0 6px 16px -12px rgba(0, 0, 0, 0.5);
-}
-.vt-root .vt-btn-secondary:hover:not(:disabled) {
-  border-color: var(--vt-glass-border-strong);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--vt-surface) 90%, transparent), color-mix(in srgb, var(--vt-surface) 64%, transparent));
-}
-.vt-root .vt-btn-ghost {
-  border-color: transparent;
-  background: transparent;
-  color: color-mix(in srgb, var(--vt-ink) 60%, transparent);
-}
-.vt-root .vt-btn-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--vt-ink) 7%, transparent);
-  color: var(--vt-ink);
-}
-.vt-root .vt-btn-soft {
-  border-color: color-mix(in srgb, #2f55ff 26%, transparent);
-  background: color-mix(in srgb, #2f55ff 14%, transparent);
-  color: color-mix(in srgb, #2f55ff 82%, var(--vt-ink));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
-.vt-root .vt-btn-soft:hover:not(:disabled) {
-  background: color-mix(in srgb, #2f55ff 20%, transparent);
-}
-.vt-root .vt-btn-dark {
-  border-color: color-mix(in srgb, var(--vt-ink) 70%, transparent);
-  background: color-mix(in srgb, var(--vt-ink) 86%, transparent);
-  color: var(--vt-surface);
-}
-
-/* 输入控件：内凹玻璃 */
-.vt-root .vt-input {
-  border: 1px solid var(--vt-inset-border);
-  border-radius: 12px;
-  background: var(--vt-inset-bg);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
-  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
-}
-.vt-root .vt-input:hover {
-  border-color: var(--vt-glass-border-strong);
-}
-.vt-root .vt-input:focus {
-  border-color: color-mix(in srgb, #2f55ff 72%, transparent);
-  background: color-mix(in srgb, var(--vt-surface) 72%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, #2f55ff 18%, transparent), inset 0 1px 0 var(--vt-glass-highlight);
-}
-.vt-root select.vt-input option {
-  background: var(--vt-surface);
-  color: var(--vt-ink);
-}
-
-/* 进度、弹层与提示 */
-.vt-root .vt-flow-card {
-  border: 1px solid color-mix(in srgb, #2f55ff 32%, var(--vt-glass-border));
-  border-radius: 16px;
-  background:
-    linear-gradient(110deg, color-mix(in srgb, var(--vt-surface) 62%, transparent) 22%, color-mix(in srgb, #2f55ff 18%, transparent) 46%, color-mix(in srgb, #1fa6c9 12%, transparent) 56%, color-mix(in srgb, var(--vt-surface) 62%, transparent) 82%);
-  background-size: 200% 100%;
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
-  box-shadow: inset 0 1px 0 var(--vt-glass-highlight), 0 14px 30px -20px rgba(0, 0, 0, 0.55);
-  animation: vt-flow 2.4s linear infinite;
-}
-.vt-root .vt-flow-bar {
-  background: linear-gradient(90deg, #2f55ff, #6f8cff, #2f55ff);
-  background-size: 200% 100%;
-}
-.vt-root .vt-toast {
-  border: 1px solid var(--vt-glass-border);
-  border-radius: 16px;
-  background: linear-gradient(180deg, var(--vt-glass-bg-strong), var(--vt-glass-bg));
-  -webkit-backdrop-filter: blur(26px) saturate(170%);
-  backdrop-filter: blur(26px) saturate(170%);
-  box-shadow: var(--vt-glass-shadow);
-}
-.vt-root [role="dialog"] {
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
-}
-
-/* 模板卡片与内容区的细节 */
-.vt-workbench article {
-  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
-}
-.vt-workbench article:hover {
-  transform: translateY(-2px);
-  border-color: var(--vt-glass-border-strong);
-}
-.vt-root .vt-topbar,
-.vt-root .vt-sidebar,
-.vt-root .vt-tabs {
-  letter-spacing: -0.005em;
-}
-.vt-root h1 {
-  letter-spacing: -0.025em;
-}
-.vt-workbench .vt-hero-card {
-  overflow: hidden;
-  border-radius: 22px;
-  border: 1px solid var(--vt-glass-border);
-  box-shadow: var(--vt-glass-shadow);
-}
-.vt-workbench .vt-hero-search {
-  border-radius: 18px;
-  border: 1px solid var(--vt-glass-border);
-  background: linear-gradient(180deg, var(--vt-glass-bg-strong), var(--vt-glass-bg));
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  backdrop-filter: blur(24px) saturate(160%);
-  box-shadow: var(--vt-glass-shadow);
-}
-.vt-workbench .vt-hero-search .vt-input {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-/* 再克制一点：弱化花哨渐变、保留玻璃层次 */
-.vt-root .vt-btn-primary,
-.vt-root .vt-btn-soft {
-  background-blend-mode: normal;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .vt-root *,
-  .vt-root *::before,
-  .vt-root *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .vt-root .vt-glass-btn {
+    border-radius: 999px;
+    border-color: color-mix(in srgb, var(--foreground, #15171c) 13%, transparent);
+    background: color-mix(in srgb, var(--card, #ffffff) 58%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 30%, transparent), 0 6px 18px -10px rgba(0, 0, 0, 0.38);
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+  }
+  .vt-root .vt-glass-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--card, #ffffff) 74%, transparent);
+    border-color: color-mix(in srgb, var(--foreground, #15171c) 20%, transparent);
+  }
+  .vt-root .vt-glass-btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .vt-root .vt-glass-btn[data-variant="primary"] {
+    color: #ffffff;
+    border-color: color-mix(in srgb, #ffffff 26%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, #4f6bff 84%, transparent), color-mix(in srgb, #1638ff 86%, transparent));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 8px 22px -10px rgba(22, 56, 255, 0.55);
+  }
+  .vt-root .vt-glass-btn[data-variant="primary"]:hover:not(:disabled) {
+    background: linear-gradient(180deg, color-mix(in srgb, #5d77ff 88%, transparent), color-mix(in srgb, #2244ff 88%, transparent));
   }
 }
 
-/* ==========================================================================
-   0.2.21 设计体系补充：无边框圆角卡片 / 胶囊按钮 / 胶囊开关 / 线条统一
-   ========================================================================== */
-.vt-root {
-  --vt-line: color-mix(in srgb, var(--vt-ink) 7%, transparent);
-  --vt-card-shadow: inset 0 1px 0 var(--vt-glass-highlight), 0 18px 42px -26px rgba(0, 0, 0, 0.52), 0 2px 8px -4px rgba(0, 0, 0, 0.18);
-}
-
-/* 卡片去边框：只用圆角 + 柔光阴影区分层级 */
-.vt-root [class~="bg-card"] {
-  border-color: transparent !important;
-  box-shadow: var(--vt-card-shadow);
-}
-.vt-root [class~="rounded-2xl"] {
-  border-radius: 24px;
-}
-.vt-root [class~="rounded-xl"] {
-  border-radius: 18px;
-}
-.vt-root [class~="rounded-lg"] {
-  border-radius: 14px;
-}
-
-/* 必须保留的分隔线：统一使用同一线条令牌，保证纵横交接对齐 */
-.vt-root [class~="border-border"],
-.vt-root [class*="border-border/"] {
-  border-color: var(--vt-line);
-}
-.vt-root [class~="border-t"],
-.vt-root [class~="border-b"],
-.vt-root [class~="border-l"],
-.vt-root [class~="border-r"],
-.vt-root [class~="border-x"],
-.vt-root [class~="border-y"] {
-  border-color: var(--vt-line);
-}
-.vt-root [class~="divide-y"] > :not([hidden]) ~ :not([hidden]),
-.vt-root [class~="divide-x"] > :not([hidden]) ~ :not([hidden]) {
-  border-color: var(--vt-line);
-}
-.vt-root table,
-.vt-root th,
-.vt-root td {
-  border-color: var(--vt-line);
-}
-.vt-root .vt-sidebar {
-  border-right: 1px solid var(--vt-line) !important;
-  border-radius: 0 24px 24px 0;
-  box-shadow: inset 0 1px 0 var(--vt-glass-highlight);
-}
-.vt-root .vt-tabs {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--vt-ink) 5%, transparent);
-}
-.vt-root .vt-tabs [role="tab"][aria-selected="true"] {
-  border-color: transparent;
-}
-
-/* 胶囊按钮（模版库操作统一） */
+/* 模版库操作胶囊（延续上一轮胶囊化需求） */
 .vt-root .vt-pill {
   border-radius: 999px !important;
-  min-height: 32px;
   padding-left: 14px;
   padding-right: 14px;
-}
-.vt-root .vt-pill.vt-btn-soft {
-  background: linear-gradient(180deg, color-mix(in srgb, #2f55ff 76%, #ffffff 24%), #2f55ff);
-  color: #ffffff;
-  border-color: color-mix(in srgb, #ffffff 20%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 8px 20px -12px rgba(47, 85, 255, 0.7);
-}
-
-/* 胶囊切换开关 */
-.vt-root .vt-switch {
-  background: color-mix(in srgb, var(--vt-ink) 12%, transparent);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.16);
-  transition: background-color 160ms ease, box-shadow 160ms ease;
-}
-.vt-root .vt-switch.vt-switch-on {
-  background: linear-gradient(180deg, #5570ff, #2544f5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 4px 12px -6px rgba(47, 85, 255, 0.7);
-}
-.vt-root .vt-switch-knob {
-  transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* 首页平台徽章：换行网格，无横向滚动条 */
-.vt-root .vt-platform-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  overflow: visible;
 }

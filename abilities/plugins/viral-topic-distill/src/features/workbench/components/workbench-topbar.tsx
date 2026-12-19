@@ -56,7 +56,7 @@ export function WorkbenchTopbar({
   };
 
   return (
-    <header className="vt-topbar flex min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-visible px-4" ref={box}>
+    <header className="flex h-14 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-visible border-b border-border bg-card px-4" ref={box}>
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <LogoMark className="size-8 shrink-0" />
         <div className="min-w-0 leading-tight">
@@ -65,19 +65,19 @@ export function WorkbenchTopbar({
         </div>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <Button size="sm" variant="ghost" icon="home" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
+        <Button size="sm" variant="ghost" className="vt-glass-btn" icon="home" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
           {containerWidth >= 620 ? <span>首页</span> : null}
         </Button>
-        <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} icon={state.favoritesOpen ? "starOn" : "star"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
+        <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} className="vt-glass-btn" icon={state.favoritesOpen ? "starOn" : "star"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
           {containerWidth >= 620 ? <span>收藏 {state.favorites.length || ""}</span> : null}
         </Button>
         {state.carouselLibrary.length ? (
-          <Button size="sm" variant="secondary" icon="image" title="我的图文项目" onClick={() => { setHistoryTab("C"); setOpen(open === "history" && historyTab === "C" ? null : "history"); }}>
+          <Button size="sm" variant="secondary" className="vt-glass-btn" icon="image" title="我的图文项目" onClick={() => { setHistoryTab("C"); setOpen(open === "history" && historyTab === "C" ? null : "history"); }}>
             {containerWidth >= 620 ? <span>图文</span> : null}
           </Button>
         ) : null}
         <div className="relative">
-          <Button size="sm" variant="secondary" icon="history" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
+          <Button size="sm" variant="secondary" className="vt-glass-btn" icon="history" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
             {containerWidth >= 620 ? <span>历史记录</span> : null}
             <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
           </Button>
@@ -179,7 +179,7 @@ export function WorkbenchTopbar({
           ) : null}
         </div>
         <div className="relative">
-          <Button size="sm" variant="secondary" icon="settings" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }}>
+          <Button size="sm" variant="secondary" className="vt-glass-btn" icon="settings" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }}>
             {containerWidth >= 520 ? <span>模型</span> : null}
           </Button>
           {open === "model" ? (
@@ -241,7 +241,7 @@ export function WorkbenchTopbar({
             </div>
           ) : null}
         </div>
-        <Button size="sm" variant={state.activeTab === "L" ? "primary" : "secondary"} icon="spark" title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
+        <Button size="sm" variant={state.activeTab === "L" ? "primary" : "secondary"} className="vt-glass-btn" icon="spark" title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
           {containerWidth >= 520 ? <span>模板库</span> : null}
         </Button>
       </div>

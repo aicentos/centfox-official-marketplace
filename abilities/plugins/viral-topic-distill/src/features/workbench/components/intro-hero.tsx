@@ -37,7 +37,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   return (
     <div className="w-full min-w-0 max-w-none px-6 py-8">
       {state.error ? <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div> : null}
-      <div className="vt-hero-card relative mb-5 bg-[#070b18]">
+      <div className="relative mb-5 overflow-hidden rounded-2xl border border-border bg-[#070b18] shadow-sm">
         <img src={heroBanner} alt="把爆款拆成选题，把灵感变成作品" className="h-52 w-full object-cover object-center sm:h-64 md:h-72" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(4,7,18,0.92)_0%,rgba(5,9,24,0.72)_38%,rgba(5,9,24,0.18)_72%,rgba(5,9,24,0)_100%)]" />
         <div className="absolute inset-0 flex flex-col justify-end gap-2 p-5 text-white sm:p-7">
@@ -56,7 +56,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
       <p className="mt-3 mb-5 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
         一次搜完 YouTube、TikTok、Reddit、B 站、小红书、抖音、微信视频号上你这个赛道的爆款，再一键出 10 个带数据依据的选题；也可以粘贴任意爆款链接，直接拆解并复刻同款。所有 AI 生成走宿主已经配置好的模型，不需要额外填 Key。
       </p>
-      <div className="vt-platform-badges mb-5 min-w-0">
+      <div className="mb-5 flex min-w-0 flex-wrap items-center gap-2">
         {PLATFORMS.map(([name, key, color, tag]) => (
           <span key={name} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11.5px] font-semibold whitespace-nowrap">
             <PlatformIcon source={key} size={16} />
@@ -66,7 +66,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         ))}
       </div>
 
-      <form onSubmit={submit} className="vt-hero-search mb-2 flex min-w-0 flex-wrap items-center gap-2 p-2">
+      <form onSubmit={submit} className="mb-2 flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm">
         <span className="pl-2 text-[12px] font-bold">复刻爆款</span>
         <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" className="h-10 flex-1 border-0 bg-transparent text-[13.5px]" />
         <Button variant="primary" size="md" type="submit">复刻同款</Button>
