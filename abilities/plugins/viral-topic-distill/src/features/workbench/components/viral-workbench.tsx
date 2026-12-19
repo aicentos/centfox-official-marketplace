@@ -307,7 +307,7 @@ export function ViralWorkbench({
                       role="tab"
                       aria-selected={state.activeTab === key}
                       onClick={() => store.setActiveTab(key)}
-                      className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"}`}
+                      className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                     >
                       {label}
                     </button>

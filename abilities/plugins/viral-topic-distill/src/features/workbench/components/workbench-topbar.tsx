@@ -246,7 +246,7 @@ export function WorkbenchTopbar({
                 </div>
                 <div role="tablist" aria-label="历史记录分类" className="vt-tabs mx-4 mb-2 flex items-center gap-1 rounded-lg p-1">
                   {([["S", `搜集 ${state.history.length}`], ["R", `复刻 ${state.remakeHistory.length}`], ["C", `图文 ${state.carouselLibrary.length}`]] as const).map(([k, label]) => (
-                    <button key={k} type="button" role="tab" aria-selected={historyTab === k} onClick={() => setHistoryTab(k)} className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${historyTab === k ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+                    <button key={k} type="button" role="tab" aria-selected={historyTab === k} onClick={() => setHistoryTab(k)} className={`flex-1 rounded-md px-2.5 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors ${historyTab === k ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                       {label}
                     </button>
                   ))}
@@ -339,13 +339,14 @@ export function WorkbenchTopbar({
               <PluginPortal>
                 <div
                   data-vt-popover
-                  className="fixed inset-0 z-[150] flex items-center justify-center bg-black/60 p-4"
+                  className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/60 p-4"
                   onClick={() => setOpen(null)}
                 >
                   <div
                     role="dialog"
                     aria-modal="true"
                     aria-label="宿主模型设置"
+                    data-slot="dialog-content"
                     className="vt-model-dialog vt-pop flex min-w-0 flex-col"
                     onClick={(event) => event.stopPropagation()}
                   >

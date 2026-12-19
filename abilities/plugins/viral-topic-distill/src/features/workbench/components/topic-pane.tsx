@@ -48,7 +48,7 @@ function TopicRow({
   }, [previewCover]);
 
   return (
-    <div className={`rounded-[10px] border px-4 py-3.5 ${favorite ? "border-amber-500/40 bg-amber-500/15" : "border-border bg-[var(--vt-inset)]"}`}>
+    <div className={`rounded-[10px] px-4 py-3.5 ${favorite ? "bg-amber-500/15" : "bg-[var(--vt-inset)]"}`}>
       <div className="flex items-start gap-3">
         <span className="w-7 shrink-0 pt-0.5 font-mono text-[16px] leading-tight font-extrabold text-primary">{String(index + 1).padStart(2, "0")}</span>
         <div className="min-w-0 flex-1">

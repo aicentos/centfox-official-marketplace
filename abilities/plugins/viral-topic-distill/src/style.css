@@ -8,10 +8,12 @@
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 /* ==========================================================================
-   爆款选题：参考 mahua-writing-team 的纸面布局与卡片设计
+   爆款选题：参考宿主 Coral(sand) 主题的中性纸面配色
    - 不使用任何毛玻璃 / backdrop-filter
-   - 五级纸面明度（canvas → inset → surface → raised → well）全部从宿主 token 派生
-   - 卡片：无边框 + 小圆角 + 1px 抬起投影；内容靠底色与间距区分，不靠硬分割线
+   - 五级纸面明度（canvas → surface → raised → inset → well）全部从宿主 token 混色派生，
+     暗色向上提亮、浅色向下压深，左右两栏共用同一 surface
+   - 卡片：无边框、无投影；靠底色明度差与间距区分，不使用硬分割线
+   - 只有真正悬浮的弹层（弹窗 / 菜单 / toast）保留一层 --vt-shadow-pop
    - 根容器与插件面板四角不设置圆角
    ========================================================================== */
 :root {
@@ -21,36 +23,43 @@
 }
 
 .vt-root {
-  /* 单一颜色来源：宿主语义 token（随 data-theme / data-mode 实时切换，不再用 light-dark 自造色）。 */
+  /* 颜色体系参考宿主 Coral(sand) 主题的中性表面阶梯：
+     - 只从宿主 token 混色，不写死色值；随 data-theme / data-mode 实时切换。
+     - 用同一个公式表达"对比步"：暗色把 foreground 混进 card（提亮），浅色把 foreground
+       混进 card（压深），所以 dark/light 下每一阶的视觉对比都一致。
+     - 台阶顺序：canvas(background) → surface(card，左右两栏共用) → raised(卡片)
+       → inset(内嵌槽/表单/标签轨道) → well(深槽/进度轨道)。 */
   --vt-canvas: var(--background);
   --vt-surface: var(--card);
-  /* 只从宿主 token 混色：明暗与主题切换由宿主变量自己完成，不使用 light-dark() 自造色板。
-     层级靠底色明度差而不是阴影：canvas(background) → surface(card) → raised(卡片) → inset/well(内嵌槽)。 */
-  /* 明暗分别取台阶：暗色抬亮卡片、压暗内嵌槽；浅色卡片保持白面、内嵌槽略收灰。 */
-  --vt-raised: light-dark(var(--popover), color-mix(in oklab, var(--card) 80%, var(--foreground) 20%));
+  --vt-raised: light-dark(
+    color-mix(in oklab, var(--card) 95%, var(--foreground) 5%),
+    color-mix(in oklab, var(--card) 92%, var(--foreground) 8%)
+  );
   --vt-inset: light-dark(
-    color-mix(in oklab, var(--card) 92%, var(--foreground) 8%),
-    color-mix(in oklab, #000000 30%, var(--background))
+    color-mix(in oklab, var(--card) 90%, var(--foreground) 10%),
+    color-mix(in oklab, var(--card) 85%, var(--foreground) 15%)
   );
   --vt-well: light-dark(
     color-mix(in oklab, var(--card) 86%, var(--foreground) 14%),
-    color-mix(in oklab, #000000 16%, var(--card))
+    color-mix(in oklab, var(--card) 78%, var(--foreground) 22%)
   );
+  /* 浮层：浅色跟随宿主 popover（白面），暗色取 raised（比纸面亮一阶）。 */
+  --vt-popover: light-dark(var(--popover), var(--vt-raised));
   --vt-shadow-color: light-dark(rgba(15, 23, 42, 0.12), rgba(0, 0, 0, 0.55));
   --vt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
   --vt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
 
   --vt-ink: var(--foreground);
-  --vt-ink-soft: color-mix(in oklab, var(--foreground) 78%, var(--card));
+  --vt-ink-soft: color-mix(in oklab, var(--foreground) 80%, var(--card));
   --vt-ink-faint: var(--muted-foreground);
-  --vt-line-soft: color-mix(in oklab, var(--border) 90%, transparent);
+  --vt-line-soft: color-mix(in oklab, var(--border) 58%, transparent);
   --vt-line: var(--border);
   --vt-line-strong: color-mix(in oklab, var(--border) 70%, var(--foreground));
 
   /* 主强调色完全跟随宿主主题 primary；辅助装饰色复用宿主 chart token。 */
   --vt-accent: var(--primary);
   --vt-accent-strong: var(--primary);
-  --vt-accent-soft: color-mix(in oklab, var(--primary) 12%, var(--card));
+  --vt-accent-soft: color-mix(in oklab, var(--primary) 14%, var(--card));
   --vt-accent-ink: var(--primary);
   --vt-accent-warm: var(--chart-1);
   --vt-accent-pink: var(--chart-5);
@@ -61,9 +70,9 @@
   --vt-radius-panel: 10px;
   --vt-radius-sheet: 10px;
 
-  /* 卡片 / 纸面不再使用投影；只有真正悬浮的弹层保留一层柔和投影。 */
-  --vt-shadow-raise: 0 1px 2px var(--vt-shadow-color);
-  --vt-shadow-sheet: 0 6px 18px -18px var(--vt-shadow-color);
+  /* 卡片 / 纸面不使用投影；只有真正悬浮的弹层保留一层柔和投影。 */
+  --vt-shadow-raise: none;
+  --vt-shadow-sheet: none;
   --vt-shadow-pop: 0 16px 38px -16px var(--vt-shadow-color);
 
   font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
@@ -198,22 +207,23 @@
   background: color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
 }
 
+/* 左侧配置栏与右侧主纸面：同一纸面 token、同一圆角、同一条极淡轮廓线，不再一灰一黑。 */
 .vt-root .vt-rail-card {
-  background: var(--vt-raised) !important;
-  border: 1px solid var(--vt-line) !important;
+  background: var(--vt-surface) !important;
+  border: 1px solid var(--vt-line-soft) !important;
   border-radius: var(--vt-radius-panel) !important;
-  box-shadow: var(--vt-shadow-raise) !important;
+  box-shadow: none !important;
   overflow: hidden;
 }
 .vt-root .vt-rail-card > .vt-rail-foot {
-  background: var(--vt-well) !important;
+  background: var(--vt-inset) !important;
   box-shadow: none !important;
 }
 .vt-root .vt-sheet {
   background: var(--vt-surface);
-  border: 1px solid var(--vt-line);
+  border: 1px solid var(--vt-line-soft);
   border-radius: var(--vt-radius-sheet);
-  box-shadow: var(--vt-shadow-sheet);
+  box-shadow: none;
   overflow: auto;
 }
 
@@ -276,10 +286,11 @@
   padding-left: 14px;
   padding-right: 14px;
 }
+/* 卡片：比纸面亮/深一阶（--vt-raised），无边框、无投影；文字层级由底色 + 间距承担。 */
 .vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea):not(label) {
   background: var(--vt-raised) !important;
-  border-color: var(--vt-line) !important;
-  box-shadow: var(--vt-shadow-raise) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 .vt-root article[class~="bg-card"] {
   transition: background-color 160ms ease;
@@ -287,25 +298,35 @@
 .vt-root article[class~="bg-card"]:hover {
   background: color-mix(in oklab, var(--vt-raised) 88%, var(--foreground) 12%) !important;
 }
+/* 分段槽 / 标签轨道：凹进一阶的 --vt-inset；选中项回到纸面本色 + 强调色文字，
+   在暗色（轨道亮、选中深）与浅色（轨道深、选中浅）下都一眼可辨。 */
 .vt-root .vt-tabs {
-  background: var(--vt-well) !important;
-  border: 1px solid var(--vt-line-soft) !important;
+  background: var(--vt-inset) !important;
+  border: 0 !important;
   box-shadow: none !important;
+  padding: 3px !important;
 }
-.vt-root .vt-tabs [role="tab"][aria-selected="true"] {
-  background: var(--vt-raised) !important;
-  color: var(--vt-ink) !important;
-  border: 1px solid var(--vt-line) !important;
-  box-shadow: 0 1px 2px var(--vt-shadow-color) !important;
+.vt-root .vt-tabs [role="tab"][aria-selected="true"],
+.vt-root .vt-tabs button[aria-pressed="true"] {
+  background: var(--vt-surface) !important;
+  color: var(--vt-accent-ink) !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--vt-line-soft) !important;
+  font-weight: 700;
 }
-.vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]):hover {
+.vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]),
+.vt-root .vt-tabs button[aria-pressed="false"] {
+  color: var(--vt-ink-faint);
+}
+.vt-root .vt-tabs [role="tab"]:not([aria-selected="true"]):hover,
+.vt-root .vt-tabs button[aria-pressed="false"]:hover {
   background: var(--vt-wash) !important;
   color: var(--vt-ink) !important;
 }
 .vt-root .vt-kpi {
   background: var(--vt-raised) !important;
-  border: 1px solid var(--vt-line-soft) !important;
-  box-shadow: var(--vt-shadow-raise) !important;
+  border: 0 !important;
+  box-shadow: none !important;
 }
 .vt-root .vt-field-label {
   display: block;
@@ -350,7 +371,7 @@
 
 /* 表单：内嵌槽 + 透明边，hover 才显出细线，focus 强调色边 + 柔和光晕（见 design.md §3） */
 .vt-root .vt-field {
-  border: 1px solid var(--vt-line-soft) !important;
+  border: 1px solid transparent !important;
   border-radius: var(--vt-radius-control) !important;
   background: var(--vt-inset) !important;
   box-shadow: none !important;
@@ -583,12 +604,16 @@
 
 /* 模型设置弹窗：单面板 + 扁平列表，不复用嵌套圆角卡片 */
 .vt-root .vt-model-dialog {
-  width: min(460px, calc(100vw - 24px));
+  /* 宿主对 [data-slot="dialog-content"] 有 24rem 的宽度兜底；这里要压过它。 */
+  width: min(460px, calc(100vw - 24px)) !important;
+  max-width: none !important;
   max-height: min(78vh, 720px);
-  overflow: hidden;
+  /* 模型选择面板由宿主 Popover 挂到本弹窗（data-slot="dialog-content"）里，
+     弹窗不能裁切溢出内容，否则浮层会被圆角容器切掉。滚动交给内部列表。 */
+  overflow: visible;
   border: 0;
   border-radius: var(--vt-radius-panel);
-  background: var(--card);
+  background: var(--vt-popover);
   box-shadow: var(--vt-shadow-pop);
 }
 .vt-root .vt-model-row {
@@ -596,7 +621,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px;
-  border: 1px solid var(--vt-line-soft);
+  border: 0;
   border-radius: var(--vt-radius-panel);
   background: var(--vt-inset);
 }
@@ -621,19 +646,36 @@
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 .vt-root .vt-model-trigger:hover {
-  border-color: var(--vt-line);
-  background: var(--vt-well);
+  border-color: var(--vt-line-soft);
+  background: var(--vt-raised);
 }
 .vt-root .vt-model-trigger[aria-expanded="true"] {
   border-color: var(--vt-primary, var(--primary));
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent);
+}
+/* 宿主 ModelPicker 的 field 触发器（className=vt-model-control）：压掉宿主的 bg-muted，
+   改为与自定义触发器同一套纸面/悬停/展开态。 */
+.vt-root .vt-model-control {
+  background: var(--vt-surface) !important;
+  border: 1px solid transparent !important;
+  color: var(--vt-ink) !important;
+  box-shadow: none !important;
+}
+.vt-root .vt-model-control:hover,
+.vt-root .vt-model-control[data-state="open"] {
+  background: var(--vt-raised) !important;
+  border-color: var(--vt-line-soft) !important;
+}
+.vt-root .vt-model-control[data-state="open"] {
+  border-color: var(--vt-accent) !important;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 18%, transparent) !important;
 }
 .vt-root .vt-model-menu {
   position: fixed;
   overflow-y: auto;
   border: 0;
   border-radius: var(--vt-radius-panel);
-  background: var(--vt-raised);
+  background: var(--vt-popover);
   padding: 4px;
   box-shadow: var(--vt-shadow-pop);
   z-index: 2147000001;
@@ -663,6 +705,18 @@
 .vt-root [class~="bg-card"].vt-pop {
   border: 0 !important;
   box-shadow: var(--vt-shadow-pop) !important;
+}
+/* 宿主模型选择器（Popover）被 portal 进本插件的模型弹窗后落回 .vt-root 作用域：
+   去掉宿主的毛玻璃，换成同一套纸面浮层皮肤，并保证盖在弹窗内容之上。 */
+.vt-root [data-slot="popover-content"] {
+  z-index: 2147000002 !important;
+  background: var(--vt-popover) !important;
+  color: var(--vt-ink) !important;
+  border: 0 !important;
+  border-radius: var(--vt-radius-panel) !important;
+  box-shadow: var(--vt-shadow-pop) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* 图文画布：胶片栏选中页与整页高亮，全部走宿主 accent token */

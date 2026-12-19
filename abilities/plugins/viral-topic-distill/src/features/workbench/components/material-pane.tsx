@@ -263,7 +263,7 @@ export function MaterialPane({
                     type="button"
                     aria-pressed={view === v}
                     onClick={() => setView(v)}
-                    className={`h-6 rounded-md px-2.5 text-[12px] font-semibold transition-colors ${view === v ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`h-6 rounded-md px-2.5 text-[12px] font-semibold transition-colors ${view === v ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     {v === "card" ? "卡片" : "列表"}
                   </button>

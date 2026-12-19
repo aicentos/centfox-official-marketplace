@@ -89,5 +89,17 @@ describe("host model discovery", () => {
     expect(index).not.toContain("registerWorkspaceView");
     const topbar = readFileSync(join(root, "src", "features", "workbench", "components", "workbench-topbar.tsx"), "utf8");
     expect(topbar).toContain("ModelPicker");
+    // 宿主 ModelPicker 的 Popover 以最近 data-slot=dialog-content 为 portal 容器；缺失会被遮罩盖住。
+    expect(topbar).toContain('data-slot="dialog-content"');
+    // 左右两栏共用同一纸面 token，且卡片不再用投影堆层级。
+    const css = readFileSync(join(root, "src", "style.css"), "utf8");
+    const railRule = css.match(/\.vt-root \.vt-rail-card \{([^}]*)\}/)?.[1] ?? "";
+    const sheetRule = css.match(/\.vt-root \.vt-sheet \{([^}]*)\}/)?.[1] ?? "";
+    expect(railRule).toContain("background: var(--vt-surface)");
+    expect(sheetRule).toContain("background: var(--vt-surface)");
+    expect(railRule).not.toContain("var(--vt-shadow");
+    expect(sheetRule).not.toContain("var(--vt-shadow");
+    expect(css).toContain('--vt-surface: var(--card)');
+    expect(css).toContain('[data-slot="popover-content"]');
   });
 });

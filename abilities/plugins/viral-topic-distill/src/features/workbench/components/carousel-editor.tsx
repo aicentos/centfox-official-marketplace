@@ -877,7 +877,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <aside className="flex w-64 shrink-0 flex-col bg-card">
           <div role="tablist" aria-label="属性面板" className="vt-tabs mx-2 mt-2 flex shrink-0 gap-0.5 rounded-lg p-1">
             {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`flex-1 rounded-md px-1.5 py-1.5 text-[12px] font-semibold transition-colors ${panel === key ? "bg-card font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
+              <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`flex-1 rounded-md px-1.5 py-1.5 text-[12px] font-semibold transition-colors ${panel === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
