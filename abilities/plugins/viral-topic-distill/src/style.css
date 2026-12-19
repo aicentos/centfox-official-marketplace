@@ -45,7 +45,6 @@
   );
   /* 浮层：浅色跟随宿主 popover（白面），暗色取 raised（比纸面亮一阶）。 */
   --vt-popover: light-dark(var(--popover), var(--vt-raised));
-  --vt-shadow-color: light-dark(rgba(15, 23, 42, 0.12), rgba(0, 0, 0, 0.55));
   --vt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
   --vt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
 
@@ -70,10 +69,10 @@
   --vt-radius-panel: 10px;
   --vt-radius-sheet: 10px;
 
-  /* 卡片 / 纸面不使用投影；只有真正悬浮的弹层保留一层柔和投影。 */
+  /* 卡片 / 纸面不使用投影；只有真正悬浮的弹层沿用宿主阴影 token。 */
   --vt-shadow-raise: none;
   --vt-shadow-sheet: none;
-  --vt-shadow-pop: 0 16px 38px -16px var(--vt-shadow-color);
+  --vt-shadow-pop: var(--shadow-xl);
 
   font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
   font-size: 14px;
@@ -700,10 +699,20 @@
   font-weight: 600;
 }
 
-/* 弹层 / 弹窗统一投影：无边框、无装饰线，靠 --vt-shadow-pop 浮起 */
+/* 弹层 / 弹窗统一表面与投影：底色走 --vt-popover，投影走 --vt-shadow-pop。
+   不清除 border，保留语义提示（如 error / success toast）的边框。 */
 .vt-root .vt-pop,
 .vt-root [class~="bg-card"].vt-pop {
-  border: 0 !important;
+  background: var(--vt-popover) !important;
+  box-shadow: var(--vt-shadow-pop) !important;
+}
+/* 图片灯箱等深色遮罩面板：保留深色底，只用同一层投影。 */
+.vt-root .vt-pop[data-vt-pop-dark] {
+  /* 图片灯箱与遮罩层同属深色 scrim，文字固定为白色，不随主题反色。 */
+  background: rgb(0 0 0 / 0.55) !important;
+}
+/* toast 只借投影，不改语义底色与边框。 */
+.vt-root .vt-toast {
   box-shadow: var(--vt-shadow-pop) !important;
 }
 /* 宿主模型选择器（Popover）被 portal 进本插件的模型弹窗后落回 .vt-root 作用域：

@@ -2457,7 +2457,7 @@
       "slug": "viral-topic-distill",
       "name": "爆款选题",
       "description": "搜集 YouTube、TikTok、Reddit、X、小红书、抖音的爆款，生成带数据依据的选题、AI 洞察与封面；粘贴任意爆款链接即可生成可编辑图文与视频复刻方案，并复用宿主已配置的国内外模型，无需插件 Key。",
-      "version": "0.2.56",
+      "version": "0.2.57",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

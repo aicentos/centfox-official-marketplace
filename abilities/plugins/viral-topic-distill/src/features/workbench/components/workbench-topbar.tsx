@@ -389,7 +389,6 @@ export function WorkbenchTopbar({
                             ariaLabel="文本模型"
                             variant="field"
                             className="vt-model-control w-full"
-                            menuClassName="z-[200]"
                           />
                         </div>
                         <div className="vt-model-row">

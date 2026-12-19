@@ -88,7 +88,7 @@ function TopicRow({
       {carouselOpen || coverOpen ? (
         <div className="mt-3 flex min-w-0 flex-col gap-3">
             {carouselOpen ? (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl bg-[var(--vt-inset)] p-3">
+              <div className="mt-3 flex flex-col gap-2 rounded-xl bg-[var(--vt-raised)] p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] font-bold text-muted-foreground">AI 生成可编辑图文</span>
                   <SelectInput value={carouselStyle} onChange={(e) => setCarouselStyle(e.target.value)} aria-label="图文风格" className="w-40">
@@ -126,7 +126,7 @@ function TopicRow({
             ) : null}
 
             {coverOpen ? (
-              <div className="grid min-w-0 gap-3 rounded-xl bg-[var(--vt-inset)] p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
+              <div className="grid min-w-0 gap-3 rounded-xl bg-[var(--vt-raised)] p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">
                 <div className="flex min-w-0 flex-col gap-2">
                   <div className="flex items-center gap-2 text-[12px] font-bold text-muted-foreground">
                     <Icon name="image" className="size-3.5 text-primary" />
@@ -157,7 +157,7 @@ function TopicRow({
                     />
                   ) : null}
                 </div>
-                <div className="flex min-h-[176px] min-w-0 flex-col gap-2 rounded-xl bg-card p-3">
+                <div className="flex min-h-[176px] min-w-0 flex-col gap-2 rounded-xl bg-[var(--vt-surface)] p-3">
                   <div className="flex items-center gap-2 text-[12px] font-bold">
                     <span>生成的封面</span>
                     <span className="font-mono text-[11px] font-normal text-muted-foreground">{covers.length} 张</span>
@@ -209,7 +209,7 @@ function TopicRow({
           className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/72 p-4"
           onClick={() => setPreviewCover(null)}
         >
-          <div className="vt-pop relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-xl bg-black/55 p-3" onClick={(event) => event.stopPropagation()}>
+          <div data-vt-pop-dark className="vt-pop relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-xl p-3" onClick={(event) => event.stopPropagation()}>
             <button
               type="button"
               aria-label="关闭封面预览"

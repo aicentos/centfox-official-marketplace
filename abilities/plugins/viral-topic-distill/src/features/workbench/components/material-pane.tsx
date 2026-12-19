@@ -178,7 +178,7 @@ export function MaterialPane({
               <div className="mb-1.5 text-[12px] font-bold text-muted-foreground">开头字幕 / 文案样本</div>
               <div className="flex flex-col gap-1.5">
                 {chInsights.openingSamples.slice(0, 3).map((sample, i) => (
-                  <p key={i} className="m-0 border-l-2 border-primary/50 pl-2 text-[12px] leading-relaxed text-foreground/80">{sample}</p>
+                  <p key={i} className="m-0 border-l border-primary/50 pl-2 text-[12px] leading-relaxed text-foreground/80">{sample}</p>
                 ))}
               </div>
             </div>
@@ -200,7 +200,7 @@ export function MaterialPane({
                   <span className="rounded-full bg-card px-2 py-0.5 text-[11px] text-muted-foreground">{g.count} 条 · {fmt(g.likes)} 赞</span>
                 </div>
                 {g.quotes.map((q, i) => (
-                  <p key={i} className="m-0 mt-1 border-l-2 border-border pl-2 text-[12px] leading-relaxed text-muted-foreground">“{q.text}” · {q.likes} 赞</p>
+                  <p key={i} className="m-0 mt-1 border-l border-border pl-2 text-[12px] leading-relaxed text-muted-foreground">“{q.text}” · {q.likes} 赞</p>
                 ))}
               </div>
             ))}
@@ -320,7 +320,7 @@ export function MaterialPane({
                   </button>
                   <div className="flex flex-1 flex-col gap-1.5 p-2.5">
                     <button type="button" onClick={() => setPreviewItem(item)} className="line-clamp-2 cursor-pointer text-left text-[12.5px] leading-snug font-semibold hover:underline">{item.title}</button>
-                    {item.open ? <div className="line-clamp-3 border-l-2 border-border pl-2 text-[12px] text-muted-foreground">{item.open}</div> : null}
+                    {item.open ? <div className="line-clamp-3 border-l border-border pl-2 text-[12px] text-muted-foreground">{item.open}</div> : null}
                     {item.chips?.length ? (
                       <div className="flex flex-wrap gap-1">
                         {item.chips.map((chip) => <span key={chip} className="rounded bg-[var(--vt-well)] px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{chip}</span>)}
