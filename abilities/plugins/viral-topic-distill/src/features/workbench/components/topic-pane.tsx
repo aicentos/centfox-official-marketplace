@@ -119,7 +119,7 @@ function TopicRow({
                 </div>
                 <p className="m-0 text-[11px] leading-relaxed text-muted-foreground">会把本次搜集到的真实数据与选题依据一起交给宿主文本模型，自动生成封面钩子、数据页、步骤、对比、清单和结尾行动页；生成后进入可编辑画布，可逐页改字和配图。</p>
                 {state.carouselBusy === "plan" ? (
-                  <FlowProgress label={`AI 正在生成 ${pageCount} 页「${topic.t.slice(0, 16)}」图文`} phase="宿主编排内容、结构与配图提示词…" progress={0.4} startedAt={state.carouselPlanStartedAt ?? undefined} />
+                  <FlowProgress label={`AI 正在生成 ${pageCount} 页「${topic.t.slice(0, 16)}」图文`} phase="宿主编排内容、结构与配图提示词…" progress={0.4} startedAt={state.carouselPlanStartedAt ?? undefined} onCancel={() => store.cancelBatch()} />
                 ) : null}
               </div>
             ) : null}

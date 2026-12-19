@@ -318,7 +318,15 @@ export function RemakePane({
         {plan ? (
           <div className="flex flex-col gap-4">
             {plan.analysis && Object.values(plan.analysis).some((v) => (Array.isArray(v) ? v.length : Boolean(v))) ? (
-              <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
+              <div
+                className="vt-resize-box flex flex-col gap-2 rounded-xl"
+                style={{ height: 340, minHeight: 140, maxHeight: "72vh", resize: "vertical", overflow: "auto" }}
+              >
+                <div className="flex shrink-0 items-center gap-2 text-[11px] text-muted-foreground">
+                  <span>拆解 / 保留 / 换掉</span>
+                  <span className="ml-auto">拖动右下角可调整高度</span>
+                </div>
+                <div className="grid min-h-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
                 <div className="rounded-xl bg-[var(--vt-inset)] p-3">
                   <h4 className="m-0 mb-1.5 text-[12px] font-bold tracking-wide text-muted-foreground">拆解 · 第一印象与钩子</h4>
                   {plan.analysis.firstImpression ? <p className="m-0 text-[12.5px] leading-relaxed">{plan.analysis.firstImpression}</p> : null}
@@ -342,6 +350,7 @@ export function RemakePane({
                     </ul>
                   </div>
                 </div>
+                </div>
               </div>
             ) : null}
 
@@ -352,8 +361,8 @@ export function RemakePane({
                   <span className="flex-1" />
                   <Button size="sm" variant="secondary" onClick={() => store.addShot()}>+ 添加镜头</Button>
                   <Button size="sm" variant="secondary" onClick={() => store.autoTimeShots()}>按台词自动配时</Button>
-                  <Button size="sm" icon="image" busy={r.busy === "image" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
-                  <Button size="sm" icon="video" busy={r.busy === "video" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
+                  <Button size="sm" icon="image" busy={(r.busy === "shots" || r.busy === "image") && Boolean(r.message?.includes("镜"))} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
+                  <Button size="sm" icon="video" busy={r.busy === "video" && Boolean(r.message?.includes("镜"))} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
                   {busy && r.message?.includes("镜") ? <Button size="sm" variant="ghost" onClick={() => store.cancelBatch()}>取消批量</Button> : null}
                 </div>
                 <div className="flex flex-col gap-2">
@@ -422,9 +431,34 @@ export function RemakePane({
                           ) : null}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Button size="sm" icon="image" busy={r.busy === "shots"} onClick={() => void store.generateShotImage(i)}>生成此镜图</Button>
-                          <Button size="sm" icon="video" busy={r.busy === "video"} onClick={() => void store.generateShotVideo(i)}>生成此镜视频</Button>
-                          <Button size="sm" variant="secondary" icon="spark" busy={r.busy === "plan"} onClick={() => void store.rewriteShotPrompt(i)}>AI 重写本镜</Button>
+                          <Button
+                            size="sm"
+                            icon="image"
+                            busy={state.shotBusy[i] === "image"}
+                            disabled={Boolean(r.busy) && state.shotBusy[i] !== "image"}
+                            onClick={() => void store.generateShotImage(i)}
+                          >
+                            生成此镜图
+                          </Button>
+                          <Button
+                            size="sm"
+                            icon="video"
+                            busy={state.shotBusy[i] === "video"}
+                            disabled={Boolean(r.busy) && state.shotBusy[i] !== "video"}
+                            onClick={() => void store.generateShotVideo(i)}
+                          >
+                            生成此镜视频
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon="spark"
+                            busy={state.shotBusy[i] === "rewrite"}
+                            disabled={Boolean(r.busy) && state.shotBusy[i] !== "rewrite"}
+                            onClick={() => void store.rewriteShotPrompt(i)}
+                          >
+                            AI 重写本镜
+                          </Button>
                         </div>
                       </div>
                     );
@@ -447,6 +481,7 @@ export function RemakePane({
                 phase={state.mediaJob.phase}
                 progress={state.mediaJob.progress}
                 startedAt={state.mediaJob.startedAt}
+                onCancel={() => store.cancelBatch()}
               />
             ) : null}
 
@@ -537,23 +572,25 @@ export function RemakePane({
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] font-bold text-muted-foreground">生成结果</span>
-                  <span className="text-[11px] text-muted-foreground">视频按原始比例自动铺满卡片，不再留黑边；提示词仅作说明展示</span>
+                  <span className="text-[11px] text-muted-foreground">图片与视频统一按 4:5 卡片铺满裁切展示，高度一致；提示词仅作说明展示</span>
                 </div>
                 <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))]">
                   {r.assets.map((asset, i) => {
                     const promptText = /^\s*[{[]/.test(asset.prompt || "") ? "由宿主模型生成的画面" : (asset.prompt || "").replace(/\s+/g, " ").trim();
                     return (
                       <div key={i} className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-card">
-                        {asset.kind === "video" ? (
-                          <video src={asset.url} controls playsInline preload="metadata" className="block max-h-[440px] w-full bg-black object-contain" />
-                        ) : (
-                          <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block bg-black/50 transition-opacity hover:opacity-90">
-                            <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className="block max-h-[440px] w-full object-contain" />
-                          </a>
-                        )}
-                        <div className="flex min-w-0 flex-col gap-1 p-2.5 text-[11px] leading-snug text-muted-foreground">
-                          <span className="line-clamp-2 break-words" title={promptText}>{promptText || (asset.kind === "video" ? "生成视频" : "生成图片")}</span>
-                          <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="font-semibold text-primary hover:underline">打开 / 下载</a>
+                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
+                          {asset.kind === "video" ? (
+                            <video src={asset.url} controls playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
+                          ) : (
+                            <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block size-full transition-opacity hover:opacity-90">
+                              <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className="block size-full object-cover" />
+                            </a>
+                          )}
+                        </div>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-[11px] leading-snug text-muted-foreground">
+                          <span className="line-clamp-2 min-h-[2.6em] break-words" title={promptText}>{promptText || (asset.kind === "video" ? "生成视频" : "生成图片")}</span>
+                          <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="mt-auto font-semibold text-primary hover:underline">打开 / 下载</a>
                         </div>
                       </div>
                     );

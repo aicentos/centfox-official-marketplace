@@ -145,9 +145,10 @@ export interface WorkbenchState {
   lastCarousel: CarouselDoc | null;
   carouselLibrary: CarouselDoc[];
   cancelRequested: boolean;
+  runToken: number;
   carouselBusy: null | "plan" | "image";
   carouselPageBusy: Record<string, boolean>;
-  shotBusy: Record<number, boolean>;
+  shotBusy: Record<number, "image" | "video" | "rewrite">;
   insights: Array<{ h: string; p: string }>;
   insightsBusy: boolean;
   insightsError: string | null;
@@ -221,6 +222,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     lastCarousel: null,
     carouselLibrary: [],
     cancelRequested: false,
+    runToken: 0,
     carouselBusy: null,
     carouselPageBusy: {},
     shotBusy: {},
@@ -1077,8 +1079,9 @@ export class WorkbenchStore {
     const r = this.state.remake;
     const plan = r.plan;
     const shot = plan?.shots?.[index];
-    if (!plan || !shot) return;
+    if (!plan || !shot || r.busy) return;
     const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+    this.set({ shotBusy: { ...this.state.shotBusy, [index]: "rewrite" } });
     this.setRemake({ busy: "plan", error: null, message: `正在重写第 ${shot.no} 镜提示词…` });
     try {
       const result = await this.deps.ai.complete({
@@ -1097,6 +1100,10 @@ export class WorkbenchStore {
       this.setRemake({ busy: null, message: `第 ${shot.no} 镜已重写`, plan: { ...plan, shots } });
     } catch (error) {
       this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    } finally {
+      const next = { ...this.state.shotBusy };
+      delete next[index];
+      this.set({ shotBusy: next });
     }
   }
 
@@ -1522,10 +1529,14 @@ export class WorkbenchStore {
       this.setRemake({ error: "先生成复刻方案，或填写你的内容描述。" });
       return;
     }
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false });
     this.setRemake({ busy: kind, error: null, message: null });
     const startedAt = Date.now();
     this.set({ mediaJob: { label: kind === "image" ? "生成封面图" : "生成视频", progress: 0.05, phase: "提交生成任务", startedAt } });
+    const cancelled = () => this.state.cancelRequested || token !== this.state.runToken;
     const onProgress = (p: { value: number; phase?: string }) => {
+      if (cancelled()) return;
       this.set({ mediaJob: { label: kind === "image" ? "生成封面图" : "生成视频", progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } });
     };
     try {
@@ -1545,8 +1556,13 @@ export class WorkbenchStore {
           modelId: option.modelId,
           aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
           onProgress,
+          shouldCancel: cancelled,
         });
         this.set({ mediaJob: null });
+        if (cancelled()) {
+          this.setRemake({ busy: null, message: "已取消生成" });
+          return;
+        }
         this.setRemake({
           busy: null,
           message: "图片已生成",
@@ -1562,8 +1578,13 @@ export class WorkbenchStore {
           aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
           durationSeconds: option.durations[0],
           onProgress,
+          shouldCancel: cancelled,
         });
         this.set({ mediaJob: null });
+        if (cancelled()) {
+          this.setRemake({ busy: null, message: "已取消生成" });
+          return;
+        }
         this.setRemake({
           busy: null,
           message: "视频已生成",
@@ -1574,6 +1595,10 @@ export class WorkbenchStore {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.set({ mediaJob: null });
+      if (cancelled()) {
+        this.setRemake({ busy: null, message: "已取消生成" });
+        return;
+      }
       this.setRemake({ busy: null, error: message });
       this.showToast(`生成失败：${message}`, "error");
     }
@@ -1583,9 +1608,17 @@ export class WorkbenchStore {
     const r = this.state.remake;
     const shot = r.plan?.shots[index];
     if (!shot || r.busy) return;
-    this.setRemake({ busy: "shots", error: null });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, shotBusy: { ...this.state.shotBusy, [index]: "image" } });
+    this.setRemake({ busy: "shots", error: null, message: `正在生成第 ${shot.no} 镜图片…` });
     const startedAt = Date.now();
     this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: 0.05, phase: "提交生成任务", startedAt } });
+    const cancelled = () => this.state.cancelRequested || token !== this.state.runToken;
+    const clearShotBusy = () => {
+      const next = { ...this.state.shotBusy };
+      delete next[index];
+      this.set({ shotBusy: next });
+    };
     try {
       const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
       if (!option) throw new Error("宿主里没有可用的图片模型，请先在 Astravia 设置里配置。");
@@ -1596,9 +1629,18 @@ export class WorkbenchStore {
         providerId: option.providerId,
         modelId: option.modelId,
         aspectRatio: option.aspectRatios.includes("9:16") ? "9:16" : option.aspectRatios[0],
-        onProgress: (p) => this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } }),
+        onProgress: (p) => {
+          if (cancelled()) return;
+          this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } });
+        },
+        shouldCancel: cancelled,
       });
       this.set({ mediaJob: null });
+      clearShotBusy();
+      if (cancelled()) {
+        this.setRemake({ busy: null, message: "已取消生成" });
+        return;
+      }
       this.setRemake({
         busy: null,
         message: `第 ${shot.no} 镜图片已生成`,
@@ -1608,6 +1650,11 @@ export class WorkbenchStore {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.set({ mediaJob: null });
+      clearShotBusy();
+      if (cancelled()) {
+        this.setRemake({ busy: null, message: "已取消生成" });
+        return;
+      }
       this.setRemake({ busy: null, error: message });
       this.showToast(`图片生成失败：${message}`, "error");
     }
@@ -1655,10 +1702,19 @@ export class WorkbenchStore {
     const prompt = [shot.visualPrompt, shot.camera ? `Camera: ${shot.camera}` : "", shot.dialogue ? `Dialogue: ${shot.dialogue}` : "", shot.sound ? `Sound: ${shot.sound}` : ""]
       .filter(Boolean)
       .join("\n");
-    await this.generateRemakeMedia("video", prompt);
-    // 给刚生成的视频打上镜头标记，供时间线和导出使用。
-    const assets = this.state.remake.assets;
-    if (assets.length) this.setRemake({ assets: assets.map((a, i) => (i === 0 ? { ...a, shot: shot.no } : a)) });
+    this.set({ shotBusy: { ...this.state.shotBusy, [index]: "video" } });
+    try {
+      await this.generateRemakeMedia("video", prompt);
+      // 给刚生成的视频打上镜头标记，供时间线和导出使用。
+      if (!this.state.cancelRequested) {
+        const assets = this.state.remake.assets;
+        if (assets.length) this.setRemake({ assets: assets.map((a, i) => (i === 0 ? { ...a, shot: shot.no } : a)) });
+      }
+    } finally {
+      const next = { ...this.state.shotBusy };
+      delete next[index];
+      this.set({ shotBusy: next });
+    }
   }
 
   async generateAllShots(kind: "image" | "video"): Promise<void> {
@@ -1678,14 +1734,25 @@ export class WorkbenchStore {
           const assets = this.state.remake.assets;
           if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
         } else {
-          await this.generateRemakeMedia("video", shot.visualPrompt);
-          const assets = this.state.remake.assets;
-          if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
+          this.set({ shotBusy: { ...this.state.shotBusy, [i]: "video" } });
+          try {
+            await this.generateRemakeMedia("video", shot.visualPrompt);
+            if (!this.state.cancelRequested) {
+              const assets = this.state.remake.assets;
+              if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
+            }
+          } finally {
+            const next = { ...this.state.shotBusy };
+            delete next[i];
+            this.set({ shotBusy: next });
+          }
         }
       } catch (error) {
+        if (this.state.cancelRequested) break;
         this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
         return;
       }
+      if (this.state.cancelRequested) break;
       if (this.state.remake.error) {
         this.setRemake({ busy: null });
         return;
@@ -1708,16 +1775,16 @@ export class WorkbenchStore {
   async generateAllCarouselImages(): Promise<void> {
     const doc = this.state.carousel;
     if (!doc || this.state.carouselBusy === "image") return;
-    this.set({ carouselBusy: "image", error: null });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, carouselBusy: "image", error: null });
     const missing = doc.pages.map((page, i) => ({ page, i })).filter(({ page }) => page.blocks.some((b) => b.type === "image" && !b.src));
     const targets = missing.length ? missing : doc.pages.map((page, i) => ({ page, i }));
-    this.set({ cancelRequested: false });
-    for (const { page, i } of targets) {
-      if (this.state.cancelRequested) break;
+    for (const { i } of targets) {
+      if (this.state.cancelRequested || token !== this.state.runToken) break;
       await this.generateCarouselPageImage(i);
       if (this.state.error) break;
     }
-    this.set({ carouselBusy: null, cancelRequested: false });
+    if (token === this.state.runToken) this.set({ carouselBusy: null, cancelRequested: false });
   }
 
   async ffmpegExport(cwd: string, plan: RemakePlan, assets: RemakeState["assets"], audio: { voiceover: RemakeState["voiceover"]; music: RemakeState["music"]; musicVolume: number }, width: number, height: number): Promise<{ blob: Blob; filename: string }> {
@@ -1786,8 +1853,18 @@ export class WorkbenchStore {
   }
 
   cancelBatch(): void {
-    this.set({ cancelRequested: true });
-    this.notify("已请求取消批量任务");
+    const remake = this.state.remake;
+    this.set({
+      cancelRequested: true,
+      runToken: this.state.runToken + 1,
+      carouselBusy: null,
+      carouselPlanStartedAt: null,
+      carouselPageJobs: {},
+      carouselPageBusy: {},
+      mediaJob: null,
+      ...(remake.busy ? { remake: { ...remake, busy: null, message: "已取消生成" } } : {}),
+    });
+    this.notify("已取消生成任务");
   }
 
   closeCarousel(): void {
@@ -1833,7 +1910,8 @@ export class WorkbenchStore {
     }
     // 先立即打开可编辑草稿，避免点击后等待模型生成造成“没有反应/卡顿”；AI 结果返回且用户未改动时再无缝替换为完整内容。
     const provisionalRaw = JSON.stringify(fallbackDoc.pages);
-    this.set({ carouselBusy: "plan", error: null, carouselPlanStartedAt: Date.now() });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, carouselBusy: "plan", error: null, carouselPlanStartedAt: Date.now() });
     this.openCarousel(fallbackDoc);
     let doc: CarouselDoc | null = null;
     const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
@@ -1844,6 +1922,10 @@ export class WorkbenchStore {
         temperature: 0.65,
         maxTokens: 4200,
       });
+      if (token !== this.state.runToken || this.state.cancelRequested) {
+        this.showToast("已取消生成，保留当前草稿", "info");
+        return;
+      }
       const plan = parseCarouselPlan(result.text);
       if (plan) {
         doc = { ...carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template }), id: fallbackDoc.id };
@@ -1854,7 +1936,7 @@ export class WorkbenchStore {
       const message = error instanceof Error ? error.message : String(error);
       this.showToast(`AI 生成图文失败，已保留内置草稿：${message}`, "info");
     } finally {
-      this.set({ carouselBusy: null, carouselPlanStartedAt: null });
+      if (token === this.state.runToken) this.set({ carouselBusy: null, carouselPlanStartedAt: null, cancelRequested: false });
     }
     const current = this.state.carousel;
     if (doc && current?.id === fallbackDoc.id && JSON.stringify(current.pages) === provisionalRaw) {
@@ -1937,11 +2019,12 @@ export class WorkbenchStore {
       this.showToast("宿主里没有可用的图片模型，已保留图片占位与提示词；配置图片模型后可在画布里一键生成。", "info");
       return;
     }
-    this.set({ carouselBusy: "image", error: null, cancelRequested: false });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, carouselBusy: "image", error: null });
     let generated = 0;
     try {
       for (let i = 0; i < doc.pages.length; i += 1) {
-        if (this.state.cancelRequested) break;
+        if (this.state.cancelRequested || token !== this.state.runToken) break;
         const latest = this.state.carousel;
         const page = latest?.pages[i];
         if (!page) continue;
@@ -1952,9 +2035,9 @@ export class WorkbenchStore {
         generated += 1;
       }
     } finally {
-      this.set({ carouselBusy: null, cancelRequested: false });
+      if (token === this.state.runToken) this.set({ carouselBusy: null, cancelRequested: false });
     }
-    if (generated) this.showToast(`已自动生成 ${generated} 张真实配图，可在画布中逐页调整`, "success");
+    if (generated && !this.state.cancelRequested) this.showToast(`已自动生成 ${generated} 张真实配图，可在画布中逐页调整`, "success");
   }
 
   private newImageBlockForPage(doc: CarouselDoc, pageIndex: number, prompt: string): import("../domain/carousel").ImageBlock {
@@ -2174,6 +2257,13 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
     if (this.state.carouselPageBusy[page.id]) return;
     const headingBlock = page.blocks.find((b) => b.type === "text") as import("../domain/carousel").TextBlock | undefined;
     const text = prompt?.trim() || imageBlock?.prompt || `${headingBlock?.text ?? doc.title}，社交媒体配图，清晰主体，文字留白`;
+    const token = this.state.runToken;
+    const cancelled = () => this.state.cancelRequested || token !== this.state.runToken;
+    const clearJob = () => {
+      const jobs = { ...this.state.carouselPageJobs };
+      delete jobs[page.id];
+      this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+    };
     this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: true }, error: null });
     try {
       const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
@@ -2187,11 +2277,20 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
         modelId: option.modelId,
         aspectRatio: option.aspectRatios.includes(doc.ratio) ? doc.ratio : option.aspectRatios[0],
         onProgress: (p) => {
+          if (cancelled()) return;
           this.set({ carouselPageJobs: { ...this.state.carouselPageJobs, [page.id]: { progress: p.value, phase: p.phase ?? "模型生成中", startedAt } } });
         },
+        shouldCancel: cancelled,
       });
+      if (cancelled()) {
+        clearJob();
+        return;
+      }
       const latest = this.state.carousel;
-      if (!latest) return;
+      if (!latest) {
+        clearJob();
+        return;
+      }
       const pages = latest.pages.map((p, pi) => {
         if (pi !== pageIndex) return p;
         let patched = false;
@@ -2207,14 +2306,13 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
         }
         return { ...p, blocks };
       });
-      const jobs = { ...this.state.carouselPageJobs };
-      delete jobs[page.id];
-      this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+      clearJob();
+      if (cancelled()) return;
       await this.saveCarousel({ ...latest, pages, updatedAt: Date.now() });
     } catch (error) {
-      const jobs = { ...this.state.carouselPageJobs };
-      delete jobs[page.id];
-      this.set({ error: error instanceof Error ? error.message : String(error), carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+      clearJob();
+      if (cancelled()) return;
+      this.set({ error: error instanceof Error ? error.message : String(error) });
       this.showToast(`配图生成失败：${error instanceof Error ? error.message : String(error)}`, "error");
     }
   }

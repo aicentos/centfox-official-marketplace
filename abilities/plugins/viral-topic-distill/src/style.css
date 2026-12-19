@@ -244,7 +244,17 @@
     scrollbar-color: color-mix(in srgb, currentColor 18%, transparent) transparent !important;
   }
   .vt-root ::selection {
-    background: color-mix(in srgb, var(--vt-accent) 26%, transparent) !important;
+    background: color-mix(in oklab, var(--primary) 34%, transparent) !important;
+    color: inherit !important;
+  }
+  .vt-root textarea::selection,
+  .vt-root input::selection {
+    background: color-mix(in oklab, var(--primary) 42%, transparent) !important;
+    color: inherit !important;
+  }
+  .vt-root textarea,
+  .vt-root input {
+    caret-color: var(--primary) !important;
   }
   .vt-root button,
   .vt-root a,
@@ -845,6 +855,45 @@
     .vt-root .vt-editor-inspector {
       width: 184px !important;
     }
+  }
+  /* 更窄（<760px）时属性栏改为右侧抽屉，由顶栏属性按钮开关；释放舞台宽度，隐藏次要说明避免裁切 */
+  @container (max-width: 760px) {
+    .vt-root .vt-narrow-only {
+      display: inline-flex !important;
+    }
+    .vt-root .vt-editor-zoom,
+    .vt-root .vt-editor-sub,
+    .vt-root .vt-footer-hint {
+      display: none !important;
+    }
+    .vt-root .vt-editor-title {
+      width: 120px !important;
+    }
+    .vt-root .vt-editor-inspector {
+      position: absolute !important;
+      top: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      z-index: 60 !important;
+      width: min(300px, 88%) !important;
+      display: none !important;
+      border-left: 1px solid var(--vt-line-soft) !important;
+      box-shadow: var(--vt-shadow-pop) !important;
+    }
+    .vt-root .vt-carousel-root.vt-inspector-open .vt-editor-inspector {
+      display: flex !important;
+    }
+  }
+
+  .vt-root .vt-narrow-only {
+    display: none !important;
+  }
+  .vt-root .vt-resize-box {
+    resize: vertical !important;
+    overflow: auto !important;
+  }
+  .vt-root .vt-resize-box::-webkit-resizer {
+    background: linear-gradient(135deg, transparent 50%, var(--vt-line-strong) 50%, var(--vt-line-strong) 60%, transparent 60%, transparent 70%, var(--vt-line-strong) 70%, var(--vt-line-strong) 80%, transparent 80%) !important;
   }
 
   /* 图文画布：标题输入（无框、hover/focus 才显底色）与选中块控制点 */

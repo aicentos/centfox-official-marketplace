@@ -213,6 +213,16 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [aiInstruction, setAiInstruction] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [previewImg, setPreviewImg] = useState<{ src: string; alt: string } | null>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  useEffect(() => {
+    if (!previewImg) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPreviewImg(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewImg]);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const styleClipboard = useRef<Partial<TextBlock> | null>(null);
@@ -676,7 +686,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const pageGenerating = state.carouselBusy === "plan" || state.carouselBusy === "image" || Boolean(pageJob) || Boolean(state.carouselPageBusy[page.id]);
 
   return (
-    <div className="vt-carousel-root vt-root absolute inset-0 z-[120] flex min-w-0 flex-col overflow-hidden bg-background text-foreground">
+    <div className={`vt-carousel-root vt-root absolute inset-0 z-[120] flex min-w-0 flex-col overflow-hidden bg-background text-foreground${inspectorOpen ? " vt-inspector-open" : ""}`}>
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button size="icon" variant="ghost" icon="close" title="关闭画布（自动保存）" aria-label="关闭图文画布" onClick={() => store.closeCarousel()} />
         <div className="vt-editor-title flex min-w-0 shrink flex-col justify-center">
@@ -686,7 +696,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             aria-label="图文画布标题"
             className="vt-editor-title-input w-full min-w-0"
           />
-          <span className="mt-0.5 w-full truncate px-1.5 text-[11px] leading-none text-muted-foreground">
+          <span className="vt-editor-sub mt-0.5 w-full truncate px-1.5 text-[11px] leading-none text-muted-foreground">
             {draft.pages.length} 页 · {draft.ratio} · 自动保存
           </span>
         </div>
@@ -704,12 +714,13 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
         </SelectInput>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <div className="flex items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5">
+          <div className="vt-editor-zoom flex items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5">
             <Button size="icon" variant="ghost" title="缩小" aria-label="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
             <span className="w-9 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
             <Button size="icon" variant="ghost" title="放大" aria-label="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
             <Button size="icon" variant="ghost" title="适合窗口" aria-label="适应画布" onClick={fitScale}>⤢</Button>
           </div>
+          <Button size="icon" variant="ghost" icon="settings" title="属性面板" aria-label="打开属性面板" className="vt-narrow-only" onClick={() => setInspectorOpen((v) => !v)} />
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
       </header>
@@ -773,7 +784,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         >
           {state.carouselBusy === "plan" ? (
             <div className="pointer-events-none absolute left-1/2 top-4 z-30 w-[min(92%,420px)] -translate-x-1/2">
-              <FlowProgress label="宿主 AI 正在生成完整图文内容" phase="当前先展示可编辑草稿，生成完成后自动替换" progress={0.45} startedAt={state.carouselPlanStartedAt ?? undefined} compact />
+              <FlowProgress label="宿主 AI 正在生成完整图文内容" phase="当前先展示可编辑草稿，生成完成后自动替换" progress={0.45} startedAt={state.carouselPlanStartedAt ?? undefined} onCancel={() => store.cancelBatch()} compact />
             </div>
           ) : null}
           {(pageJob || state.carouselBusy === "image") ? (
@@ -837,6 +848,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     onPointerDown={(event) => {
                       if (editingId === block.id) return;
                       event.stopPropagation();
+                      setInspectorOpen(true);
                       startDrag(event, block, "move");
                     }}
                     onDoubleClick={(event) => {
@@ -846,6 +858,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         future.current = [];
                         setEditingId(block.id);
                         setSelectedId(block.id);
+                      } else if (block.type === "image" && block.src) {
+                        setPreviewImg({ src: block.src, alt: block.alt || block.prompt || "图片预览" });
                       }
                     }}
                     data-block-id={block.id}
@@ -981,6 +995,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
 
         {/* inspector */}
         <aside className="vt-editor-inspector flex w-64 shrink-0 flex-col border-l border-[var(--vt-line-soft)] bg-[var(--vt-surface)]">
+          <div className="vt-narrow-only w-full shrink-0 items-center justify-between border-b border-[var(--vt-line-soft)] px-3 py-2 text-[12px] font-bold">
+            <span>属性面板</span>
+            <Button size="icon" variant="ghost" icon="close" title="关闭属性面板" aria-label="关闭属性面板" onClick={() => setInspectorOpen(false)} />
+          </div>
           <div role="tablist" aria-label="属性面板" className="vt-tabs mx-2 mt-2 flex min-w-0 shrink-0 gap-0.5 rounded-lg p-1">
             {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`min-w-0 flex-1 rounded-md px-1 py-1.5 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${panel === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
@@ -1085,6 +1103,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-[var(--vt-inset)] px-2.5 py-1.5 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                       本地上传图片<input type="file" accept="image/*" className="hidden" onChange={(e) => uploadImage(e.target.files?.[0])} />
                     </label>
+                    {selected.src ? (
+                      <Button variant="secondary" icon="image" onClick={() => setPreviewImg({ src: selected.src, alt: selected.alt || selected.prompt || "图片预览" })}>预览大图（也可双击画布图片）</Button>
+                    ) : null}
                     <div className="grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">填充方式
                         <SelectInput value={selected.fit} onChange={(e) => updateBlock(selected.id, { fit: e.target.value as ImageBlock["fit"] })}>
@@ -1292,9 +1313,21 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       </div>
       <footer className="flex h-8 min-w-0 shrink-0 items-center gap-3 overflow-hidden border-t border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 text-[11px] leading-none text-muted-foreground">
         <span className="min-w-0 flex-1 truncate">{notice || "修改自动保存在本地 · 可随时返回继续编辑"}</span>
-        <span className="hidden shrink-0 sm:inline">拖拽移动 · 拖动角点缩放</span>
-        <span className="hidden shrink-0 lg:inline">导出 PNG / JPG / SVG / HTML / PDF / ZIP · 工程 JSON</span>
+        <span className="vt-footer-hint shrink-0">拖拽移动 · 拖动角点缩放</span>
+        <span className="vt-footer-hint shrink-0">导出 PNG / JPG / SVG / HTML / PDF / ZIP · 工程 JSON</span>
       </footer>
+      {previewImg ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="图片预览"
+          className="absolute inset-0 z-[200] flex items-center justify-center bg-black/75 p-6"
+          onClick={() => setPreviewImg(null)}
+        >
+          <img src={previewImg.src} alt={previewImg.alt} className="max-h-full max-w-full rounded-[10px] object-contain" onClick={(event) => event.stopPropagation()} />
+          <Button size="icon" variant="secondary" icon="close" title="关闭预览" aria-label="关闭图片预览" className="absolute top-4 right-4" onClick={() => setPreviewImg(null)} />
+        </div>
+      ) : null}
     </div>
   );
 }
