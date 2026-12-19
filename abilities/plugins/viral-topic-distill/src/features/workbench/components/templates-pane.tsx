@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactElement } from "react";
+import { useActivityTab } from "@astravia-org/plugin-sdk";
 import type { TemplateEntry } from "../../../domain/types";
 import type { WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
@@ -22,7 +23,9 @@ export function TemplatesPane({
 }): ReactElement {
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("all");
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  const tab = useActivityTab();
+  const [previewOpening, setPreviewOpening] = useState<string | null>(null);
+  const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [guideId, setGuideId] = useState<string | null>(null);
   const [visible, setVisible] = useState(60);
   const platforms = useMemo(() => [...new Set(templates.map((t) => t.platform))], [templates]);
@@ -74,19 +77,52 @@ export function TemplatesPane({
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>产出：</b>{t.output}</p>
                 <div className="mt-auto grid gap-1.5 pt-1.5">
                   <Button variant="soft" className="w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
-                  <Button variant="secondary" className="w-full" icon="spark" onClick={() => void store.createCarouselFromTemplate(t, true)}>用此模板生成可编辑图文</Button>
-                  <Button variant="ghost" className="w-full" onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    icon="spark"
+                    busy={generatingId === t.id}
+                    onClick={async () => {
+                      if (generatingId) return;
+                      setGeneratingId(t.id);
+                      try {
+                        await store.createCarouselFromTemplate(t, true);
+                      } finally {
+                        setGeneratingId(null);
+                      }
+                    }}
+                  >
+                    {generatingId === t.id ? "正在打开画布并生成…" : "用此模板生成可编辑图文"}
+                  </Button>
+                  <Button variant="ghost" className="w-full" disabled={Boolean(generatingId)} onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
                   {GENERIC_TEMPLATE_HTML[t.id] ? (
-                    <Button variant="ghost" className="w-full" onClick={() => setPreviewId(previewId === t.id ? null : t.id)}>预览 Popost 原版 HTML 版式</Button>
+                    <Button
+                      variant="ghost"
+                      className="w-full"
+                      icon="external"
+                      busy={previewOpening === t.id}
+                      onClick={async () => {
+                        if (previewOpening) return;
+                        setPreviewOpening(t.id);
+                        try {
+                          await store.openHtmlInBrowser({
+                            name: `${t.id}-popost-template`,
+                            html: GENERIC_TEMPLATE_HTML[t.id]!,
+                            cwd: tab.cwd ?? undefined,
+                          });
+                        } finally {
+                          setPreviewOpening(null);
+                        }
+                      }}
+                    >
+                      {previewOpening === t.id ? "正在外部浏览器打开…" : "在外部浏览器预览原版 HTML"}
+                    </Button>
                   ) : null}
                   {t.guide ? (
                     <Button variant="ghost" className="w-full" onClick={() => setGuideId(guideId === t.id ? null : t.id)}>{guideId === t.id ? "收起完整模板规范" : "查看完整模板规范"}</Button>
                   ) : null}
                   {guideId === t.id && t.guide ? (
                     <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-muted/30 p-2 font-sans text-[11px] leading-relaxed whitespace-pre-wrap">{t.guide}</pre>
-                  ) : null}
-                  {previewId === t.id && GENERIC_TEMPLATE_HTML[t.id] ? (
-                    <iframe title={`${t.name} 原版预览`} srcDoc={GENERIC_TEMPLATE_HTML[t.id]} sandbox="" className="h-72 w-full rounded-lg border border-border bg-white" />
                   ) : null}
                 </div>
               </div>

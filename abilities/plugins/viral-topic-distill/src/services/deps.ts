@@ -32,6 +32,10 @@ export interface AppDeps {
   openExternal(url: string): void;
   insertPrompt(text: string): void;
   copyText(text: string): Promise<boolean>;
+  /** 把提示词直接发送给宿主会话（使用宿主当前配置的模型开始工作）。 */
+  sendPrompt?: (text: string, cwd?: string) => Promise<{ ok: boolean; queued?: boolean; error?: string }>;
+  /** 可选：把本机 HTML 文件交给系统默认应用（外部浏览器）打开。 */
+  shell?: { openPathWithDefaultApplication(path: string): Promise<void> };
   locale(): string;
   /** 可选：通过宿主浏览器渲染页面后读取文本（public 页被 JS/风控挡住时的回退）。 */
   browserText?: (url: string, hosts: readonly string[]) => Promise<string>;

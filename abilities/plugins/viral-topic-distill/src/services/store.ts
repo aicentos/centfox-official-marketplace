@@ -47,9 +47,10 @@ export interface RemakeState {
   post: RemakePost | null;
   plan: RemakePlan | null;
   assets: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string; shot?: number }>;
-  busy: null | "parse" | "plan" | "image" | "video" | "shots";
+  busy: null | "parse" | "plan" | "image" | "video" | "shots" | "ai";
   error: string | null;
   message: string | null;
+  aiResult: string | null;
   voiceover: { name: string; dataUrl: string } | null;
   music: { name: string; dataUrl: string } | null;
   musicVolume: number;
@@ -151,6 +152,7 @@ function emptyRemake(): RemakeState {
     busy: null,
     error: null,
     message: null,
+    aiResult: null,
     voiceover: null,
     music: null,
     musicVolume: 0.25,
@@ -969,9 +971,26 @@ export class WorkbenchStore {
     if (this.state.remake.busy) return;
     let post = this.state.remake.post;
     if (!post) {
-      await this.parseRemake();
-      post = this.state.remake.post;
-      if (!post) return;
+      if (this.state.remake.url.trim()) {
+        await this.parseRemake();
+        post = this.state.remake.post;
+        if (!post) return;
+      } else if (this.state.remake.brief.trim()) {
+        // Popost 对齐：没有参考链接时，允许直接按文字 brief / 本地创意生成复刻制作方案。
+        const isImages = /图文/.test(this.state.remake.targetPlatform);
+        post = {
+          url: "",
+          platform: "原创 · 无链接",
+          kind: isImages ? "images" : "video",
+          title: this.state.remake.brief.trim().slice(0, 48),
+          text: this.state.remake.brief.trim(),
+          images: [],
+        };
+        this.setRemake({ post });
+      } else {
+        this.setRemake({ error: "请粘贴一条帖子链接，或先在第 1 步填写你的内容描述，再生成复刻方案。" });
+        return;
+      }
     }
     const r = this.state.remake;
     this.setRemake({ busy: "plan", error: null, message: null });
@@ -1027,6 +1046,121 @@ export class WorkbenchStore {
     const plan = this.state.remake.plan;
     if (!plan) return;
     this.setRemake({ plan: { ...plan, instruction } });
+  }
+
+  /** 取得当前复刻指令（优先用户编辑过的内容，缺失时用当前表单重新拼一份）。 */
+  remakeInstructionText(): string {
+    const r = this.state.remake;
+    const existing = r.plan?.instruction?.trim();
+    if (existing) return existing;
+    return remakeInstruction({
+      url: r.post?.url || r.url,
+      platform: r.post?.platform || "原平台",
+      brief: r.brief,
+      targetPlatform: r.targetPlatform,
+      language: r.language,
+      sound: r.sound,
+      isImages: r.post?.kind === "images",
+    });
+  }
+
+  /** 把复刻指令直接发送给宿主会话；若会话不可用，则立即用宿主已配置的文本模型执行并展示结果。 */
+  /** 把当前解析出的原帖保存到「我的灵感 / 收藏」，供后续复刻或做图文。 */
+  async saveRemakeInspiration(): Promise<boolean> {
+    const r = this.state.remake;
+    const post = r.post;
+    if (!post) {
+      this.showToast("先解析原帖，再保存到我的灵感", "info");
+      return false;
+    }
+    if (post.url && this.state.favorites.some((f) => f.title === post.url)) {
+      this.showToast("这条灵感已经收藏过了", "info");
+      return true;
+    }
+    const fav: FavoriteTopic = {
+      id: nowId("fav"),
+      t: post.title || r.brief.trim().slice(0, 40) || `${post.platform} 灵感`,
+      why: [post.platform, post.author?.name, post.url].filter(Boolean).join(" · "),
+      fmt: post.kind === "images" ? "图文" : "视频",
+      title: post.url || undefined,
+      ts: Date.now(),
+    };
+    const favorites = [fav, ...this.state.favorites].slice(0, 100);
+    this.set({ favorites });
+    await this.persistFavorites();
+    this.showToast("已保存到我的灵感（收藏）", "success");
+    return true;
+  }
+
+  async sendRemakeToAi(cwd = ""): Promise<void> {
+    const r = this.state.remake;
+    if (r.busy) return;
+    const text = this.remakeInstructionText().trim();
+    if (!text) {
+      this.setRemake({ error: "还没有可交给 AI 的复刻指令，请先生成复刻方案或在第 1 步填写内容。" });
+      return;
+    }
+    this.setRemake({ busy: "ai", error: null, message: null, aiResult: null });
+    let sendError = "";
+    if (this.deps.sendPrompt && this.deps.ai) {
+      try {
+        const sent = await this.deps.sendPrompt(text, cwd || undefined);
+        if (sent.ok) {
+          this.setRemake({ busy: null, message: sent.queued ? "已交给宿主 AI 排队执行（使用你配置的模型）" : "已交给宿主 AI，正在使用你配置的模型开始工作" });
+          this.showToast(sent.queued ? "已加入宿主 AI 队列" : "已交给宿主 AI 开始工作", "success");
+          return;
+        }
+        sendError = sent.error || "";
+      } catch (error) {
+        sendError = error instanceof Error ? error.message : String(error);
+      }
+    }
+    // 回退：调用宿主已配置的文本模型直接执行，结果展示在插件里，保证按钮始终可用。
+    try {
+      const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+      const result = await this.deps.ai.complete({
+        ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
+        prompt: `你是短视频/图文复刻制作助手。请直接按照下面的复刻指令开始工作，输出一份可直接执行的制作方案：参考拆解结论、逐镜头/逐页清单、画面提示词、口播/字幕文案和需要用户确认的事项。不要只复述指令，不要输出空话。\n\n复刻指令：\n${text}`,
+        temperature: 0.55,
+        maxTokens: 3200,
+      });
+      this.setRemake({
+        busy: null,
+        aiResult: result.text,
+        message: `已由宿主模型 ${resolved.modelKey ?? result.modelKey} 完成处理${sendError ? "（会话直发不可用，已在本页直接生成）" : ""}`,
+      });
+      this.showToast("宿主 AI 已完成处理，结果见下方", "success");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.setRemake({ busy: null, error: `交给 AI 失败：${sendError || message}` });
+      this.showToast(`交给 AI 失败：${sendError || message}`, "error");
+    }
+  }
+
+  async copyRemakeInstruction(): Promise<boolean> {
+    return this.copyText(this.remakeInstructionText());
+  }
+
+  /** 在系统默认浏览器中打开生成的模板/项目 HTML 文件。 */
+  async openHtmlInBrowser(options: { name: string; html: string; cwd?: string }): Promise<boolean> {
+    const safe = options.name.replace(/[\\/:*?"<>|\s]+/g, "-").replace(/^-+|-+$/g, "") || "preview";
+    const dir = options.cwd ? `${options.cwd.replace(/[\\/]+$/, "")}/.viral-topic-distill/previews` : "";
+    const path = dir ? `${dir}/${safe}.html` : "";
+    if (this.deps.fs && this.deps.shell && path) {
+      try {
+        await this.deps.fs.createDirectory(dir);
+        await this.deps.fs.writeFile(path, options.html, "utf8");
+        await this.deps.shell.openPathWithDefaultApplication(path);
+        this.notify("已在外部浏览器打开 HTML 预览");
+        return true;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.showToast(`打开外部浏览器失败：${message}`, "error");
+        return false;
+      }
+    }
+    this.showToast("当前环境未授予 fs.write / shell.open-external-app 权限，或没有可用工作目录，无法在外部浏览器打开预览。请在设置 → 能力 → 插件中重新授权。", "error");
+    return false;
   }
 
   async generateRemakeMedia(kind: "image" | "video", prompt?: string): Promise<void> {
@@ -1320,38 +1454,46 @@ export class WorkbenchStore {
       input.plan?.instruction ?? "",
       dataDigest ? `本次搜集素材摘要：\n${dataDigest}` : "",
     ].filter(Boolean).join("\n\n");
+    const fallbackDoc = carouselFromPages(this.fallbackPlanFromSource({ title: input.title, topic: input.topic, plan: input.plan }), { title: input.title, ratio, template: input.template });
+    if (input.useAi === false) {
+      this.openCarousel(fallbackDoc);
+      this.showToast(`已生成 ${fallbackDoc.pages.length} 页快速草稿，可逐页改字并生成配图`, "success");
+      return;
+    }
+    // 先立即打开可编辑草稿，避免点击后等待模型生成造成“没有反应/卡顿”；AI 结果返回且用户未改动时再无缝替换为完整内容。
+    const provisionalRaw = JSON.stringify(fallbackDoc.pages);
+    this.set({ carouselBusy: "plan", error: null, carouselPlanStartedAt: Date.now() });
+    this.openCarousel(fallbackDoc);
     let doc: CarouselDoc | null = null;
-    if (input.useAi !== false) {
-      const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
-      {
-        this.set({ carouselBusy: "plan", error: null, carouselPlanStartedAt: Date.now() });
-        try {
-          const result = await this.deps.ai.complete({
-            ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
-            prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文", style: input.style, profile: this.state.settings.me, pageCount: input.pageCount ?? 8 }),
-            temperature: 0.65,
-            maxTokens: 4200,
-          });
-          const plan = parseCarouselPlan(result.text);
-          if (plan) {
-            doc = carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template });
-          } else {
-            this.showToast("模型返回不是有效图文 JSON，已使用内置高质量模板草稿", "info");
-          }
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          this.notify(`AI 生成图文草稿失败，已使用内置草稿：${message}`);
-          this.showToast(`AI 生成图文失败，已使用内置草稿：${message}`, "info");
-        } finally {
-          this.set({ carouselBusy: null, carouselPlanStartedAt: null });
-        }
+    const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+    try {
+      const result = await this.deps.ai.complete({
+        ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
+        prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文", style: input.style, profile: this.state.settings.me, pageCount: input.pageCount ?? 8 }),
+        temperature: 0.65,
+        maxTokens: 4200,
+      });
+      const plan = parseCarouselPlan(result.text);
+      if (plan) {
+        doc = { ...carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template }), id: fallbackDoc.id };
+      } else {
+        this.showToast("模型返回不是有效图文 JSON，已保留内置高质量模板草稿（可直接编辑）", "info");
       }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.showToast(`AI 生成图文失败，已保留内置草稿：${message}`, "info");
+    } finally {
+      this.set({ carouselBusy: null, carouselPlanStartedAt: null });
     }
-    if (!doc) {
-      doc = carouselFromPages(this.fallbackPlanFromSource({ title: input.title, topic: input.topic, plan: input.plan }), { title: input.title, ratio, template: input.template });
+    const current = this.state.carousel;
+    if (doc && current?.id === fallbackDoc.id && JSON.stringify(current.pages) === provisionalRaw) {
+      await this.saveCarousel(doc);
+      this.showToast(`AI 已生成 ${doc.pages.length} 页可编辑图文，可逐页改字并生成配图`, "success");
+    } else if (doc) {
+      this.showToast("AI 结果已生成，但你已开始编辑当前草稿，已保留你的修改", "info");
+    } else if (current?.id === fallbackDoc.id) {
+      this.saveCarousel(current).catch(() => {});
     }
-    this.openCarousel(doc);
-    this.showToast(`已生成 ${doc.pages.length} 页可编辑图文，可逐页改字并生成配图`, "success");
   }
 
   async createCarouselFromTopic(topicIndex: number, useAiOrOptions: boolean | { useAi?: boolean; pageCount?: number; style?: string } = true): Promise<void> {

@@ -188,7 +188,7 @@ export function RemakePane({
           <span className="flex size-8 items-center justify-center rounded-lg bg-[#eef1ff] text-[#1638ff] dark:bg-[#161d45]"><Icon name="copy" className="size-4" /></span>
           <div>
             <h2 className="m-0 text-[15px] font-bold">粘贴任意链接复刻</h2>
-            <p className="m-0 text-[11.5px] text-muted-foreground">抖音、小红书、X、TikTok、YouTube、B 站等链接都行，不用先搜集爆款。解析后用宿主模型做拆解与生成。</p>
+            <p className="m-0 text-[11.5px] text-muted-foreground">抖音、小红书、X、TikTok、YouTube、B 站等链接都行；没有链接也可以直接在第 1 步填写你的内容描述，再点「生成复刻方案」由宿主模型直接出方案。</p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -266,9 +266,11 @@ export function RemakePane({
 
       {r.post ? (
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
-          <div className="mb-3 flex items-center gap-2">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">2</span>
             <h3 className="m-0 text-[14px] font-bold">原帖解析预览</h3>
+            <span className="flex-1" />
+            <Button size="sm" icon="star" onClick={() => void store.saveRemakeInspiration()}>保存到我的灵感</Button>
           </div>
           <PostPreview store={store} state={state} />
         </section>
@@ -280,9 +282,28 @@ export function RemakePane({
           <h3 className="m-0 text-[14px] font-bold">复刻方案与生成</h3>
           <span className="text-[11.5px] text-muted-foreground">方案由宿主文本模型生成；可改指令，再一键复制或交给 AI</span>
           <span className="flex-1" />
-          <Button icon="copy" disabled={!plan} onClick={() => plan && void store.copyText(plan.instruction)}>复制指令</Button>
-          <Button variant="primary" icon="spark" disabled={!plan} onClick={() => plan && store.insertPrompt(plan.instruction)}>交给 AI</Button>
+          <Button icon="copy" onClick={() => void store.copyRemakeInstruction()}>复制指令</Button>
+          <Button variant="primary" icon="spark" busy={r.busy === "ai"} onClick={() => void store.sendRemakeToAi(tab.cwd ?? "")}>
+            {r.busy === "ai" ? "宿主 AI 处理中…" : "交给 AI"}
+          </Button>
         </div>
+
+        {r.busy === "ai" ? (
+          <FlowProgress label="正在把复刻指令交给宿主 AI" phase="优先直接发送到当前会话；若会话不可用则立即调用你配置的宿主文本模型生成方案" progress={0.4} compact />
+        ) : null}
+
+        {r.aiResult ? (
+          <div className="mb-4 flex flex-col gap-2 rounded-xl border border-[#1638ff]/30 bg-[#eef1ff]/50 p-3 dark:bg-[#161d45]/40">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="text-[12.5px]">宿主 AI 执行结果</b>
+              <span className="text-[11px] text-muted-foreground">使用右上角模型里配置的文本模型直接生成</span>
+              <span className="flex-1" />
+              <Button size="sm" icon="copy" onClick={() => void store.copyText(r.aiResult ?? "")}>复制结果</Button>
+              <Button size="sm" variant="ghost" icon="close" aria-label="关闭 AI 结果" onClick={() => store.updateRemake({ aiResult: null })} />
+            </div>
+            <pre className="m-0 max-h-80 overflow-auto rounded-lg border border-border bg-card p-3 font-sans text-[12px] leading-relaxed whitespace-pre-wrap break-words">{r.aiResult}</pre>
+          </div>
+        ) : null}
 
         {plan ? (
           <div className="flex flex-col gap-4">

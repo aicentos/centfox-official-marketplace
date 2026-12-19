@@ -6,15 +6,19 @@ export interface FakeState {
   mediaJobs: number;
   completeRequests: PluginAiCompleteRequest[];
   calls: string[];
+  sentPrompts: string[];
+  openedPaths: string[];
+  fsFiles: Record<string, string>;
 }
 
 export function createFakeDeps(options: {
   fetch?: (url: string, init?: { method?: string; headers?: Record<string, string>; json?: unknown }) => FetchLikeResponse | Promise<FetchLikeResponse>;
-  complete?: (request: PluginAiCompleteRequest) => string;
+  complete?: (request: PluginAiCompleteRequest) => string | Promise<string>;
   providers?: PluginMediaProviderDescriptor[];
   models?: PluginAiModelListResult;
+  sendPrompt?: (text: string, cwd?: string) => Promise<{ ok: boolean; queued?: boolean; error?: string }>;
 } = {}): { deps: AppDeps; state: FakeState } {
-  const state: FakeState = { files: {}, mediaJobs: 0, completeRequests: [], calls: [] };
+  const state: FakeState = { files: {}, mediaJobs: 0, completeRequests: [], calls: [], sentPrompts: [], openedPaths: [], fsFiles: {} };
   const response = (body: string, status = 200): FetchLikeResponse => ({ ok: status < 400, status, statusText: status === 200 ? "OK" : "Error", body, headers: {} });
   const providers = options.providers ?? [
     {
@@ -67,7 +71,7 @@ export function createFakeDeps(options: {
       },
       async complete(request) {
         state.completeRequests.push(request);
-        const text = options.complete?.(request) ?? (request.prompt.includes("选题策划") ? JSON.stringify([{ t: "选题一", why: "YouTube 100万播放", fmt: "短视频" }]) : "{}");
+        const text = (await options.complete?.(request)) ?? (request.prompt.includes("选题策划") ? JSON.stringify([{ t: "选题一", why: "YouTube 100万播放", fmt: "短视频" }]) : "{}");
         return { modelKey: request.modelKey ?? "text-1", text, stopReason: "stop", usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 } };
       },
     },
@@ -105,6 +109,28 @@ export function createFakeDeps(options: {
     openExternal: () => {},
     insertPrompt: () => {},
     copyText: async () => true,
+    sendPrompt: async (text, cwd) => {
+      state.sentPrompts.push(text);
+      if (options.sendPrompt) return options.sendPrompt(text, cwd);
+      return { ok: true };
+    },
+    shell: {
+      async openPathWithDefaultApplication(path) {
+        state.openedPaths.push(path);
+      },
+    },
+    fs: {
+      async writeFile(path, content) {
+        state.fsFiles[path] = content;
+      },
+      async readBinaryFile() {
+        return { data: "", mimeType: "application/octet-stream", size: 0 };
+      },
+      async createDirectory() {},
+      async delete(path) {
+        delete state.fsFiles[path];
+      },
+    },
     locale: () => "zh",
   };
   return { deps, state };

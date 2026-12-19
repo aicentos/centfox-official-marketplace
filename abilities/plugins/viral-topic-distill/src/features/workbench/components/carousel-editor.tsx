@@ -69,6 +69,33 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [snapGuides, setSnapGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
   const past = useRef<CarouselDoc[]>([]);
   const future = useRef<CarouselDoc[]>([]);
+  const dirtyRef = useRef(false);
+  const seenDoc = useRef<{ id: string; updatedAt: number; pages: string }>({ id: doc.id, updatedAt: doc.updatedAt, pages: JSON.stringify(doc.pages) });
+  useEffect(() => {
+    const prev = seenDoc.current;
+    const currentPages = JSON.stringify(doc.pages);
+    if (prev.id !== doc.id) {
+      seenDoc.current = { id: doc.id, updatedAt: doc.updatedAt, pages: currentPages };
+      dirtyRef.current = false;
+      past.current = [];
+      future.current = [];
+      setDraft(clone(doc));
+      draftRef.current = clone(doc);
+      setPageIndex(0);
+      setSelectedId(null);
+      setEditingId(null);
+      return;
+    }
+    if (prev.updatedAt !== doc.updatedAt && prev.pages !== currentPages) {
+      seenDoc.current = { id: doc.id, updatedAt: doc.updatedAt, pages: currentPages };
+      if (!dirtyRef.current) {
+        setDraft(clone(doc));
+        draftRef.current = clone(doc);
+        past.current = [];
+        future.current = [];
+      }
+    }
+  }, [doc]);
   const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize"; moved: boolean } | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiInstruction, setAiInstruction] = useState("");
@@ -115,6 +142,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
 
   const mutate = useCallback(
     (fn: (current: CarouselDoc) => CarouselDoc, pushHistory = true) => {
+      dirtyRef.current = true;
       apply(fn(clone(draftRef.current)), pushHistory);
     },
     [apply],
@@ -512,6 +540,12 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
       </header>
+
+      {state.carouselBusy === "plan" ? (
+        <div className="pointer-events-none absolute left-1/2 top-14 z-[70] w-[min(92%,420px)] -translate-x-1/2">
+          <FlowProgress label="宿主 AI 正在生成完整图文内容" phase="当前先展示可编辑草稿，生成完成后自动替换；你现在也可以直接开始编辑" progress={0.45} startedAt={state.carouselPlanStartedAt ?? undefined} compact />
+        </div>
+      ) : null}
 
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* filmstrip */}

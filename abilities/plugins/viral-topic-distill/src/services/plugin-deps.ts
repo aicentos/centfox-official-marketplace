@@ -86,11 +86,54 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       }
     },
     copyText: async (text) => {
+      // 先在点击的同步调用栈里用 execCommand 兜底，避免 Electron 插件页 clipboard API 被拒或丢失用户手势。
       try {
-        await navigator.clipboard.writeText(text);
-        return true;
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.left = "-9999px";
+        area.style.top = "0";
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        const ok = typeof document.execCommand === "function" ? document.execCommand("copy") : false;
+        document.body.removeChild(area);
+        if (ok) return true;
       } catch {
-        return false;
+        /* 继续尝试 navigator.clipboard */
+      }
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {
+        /* ignore */
+      }
+      return false;
+    },
+    sendPrompt: async (text, cwd) => {
+      if (!ctx.permissions.has("agent.session.write")) {
+        return { ok: false, error: "缺少 agent.session.write 权限，无法把任务直接交给宿主 AI。" };
+      }
+      const sendOnce = async (): Promise<{ ok: boolean; queued?: boolean; error?: string }> => {
+        const result = await ctx.conversation.sendPrompt(text);
+        if (result.status === "failed") return { ok: false, error: result.error?.message || "宿主 AI 拒绝了本次发送" };
+        return { ok: true, queued: result.status === "queued" };
+      };
+      try {
+        return await sendOnce();
+      } catch (first) {
+        if (cwd) {
+          try {
+            await ctx.conversation.createSession(cwd);
+            return await sendOnce();
+          } catch (second) {
+            return { ok: false, error: second instanceof Error ? second.message : String(second) };
+          }
+        }
+        return { ok: false, error: first instanceof Error ? first.message : String(first) };
       }
     },
     locale: () => ctx.i18n.locale,
@@ -126,6 +169,13 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       ? {
           command: {
             run: (file: string, args: string[], options?: { cwd?: string; timeoutMs?: number }) => ctx.command.run(file, args, options),
+          },
+        }
+      : {}),
+    ...(ctx.permissions.has("shell.open-external-app")
+      ? {
+          shell: {
+            openPathWithDefaultApplication: (path: string) => ctx.shell.openPathWithDefaultApplication(path),
           },
         }
       : {}),
