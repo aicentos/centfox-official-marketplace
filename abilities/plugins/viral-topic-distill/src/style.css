@@ -56,3 +56,42 @@
 .vt-root .font-medium {
   font-weight: 500;
 }
+
+/* 滚动条、选中与焦点细节 */
+.vt-root * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 22%, transparent) transparent;
+}
+.vt-root ::selection {
+  background: color-mix(in srgb, #1638ff 28%, transparent);
+}
+.vt-root button,
+.vt-root a,
+.vt-root summary {
+  -webkit-tap-highlight-color: transparent;
+}
+.vt-root button:focus-visible,
+.vt-root a:focus-visible,
+.vt-root input:focus-visible,
+.vt-root select:focus-visible,
+.vt-root textarea:focus-visible,
+.vt-root summary:focus-visible {
+  outline: 2px solid color-mix(in srgb, #1638ff 65%, transparent);
+  outline-offset: 1px;
+}
+.vt-root button:not(:disabled),
+.vt-root summary,
+.vt-root a {
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+}
+.vt-root ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.vt-root ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+}
+.vt-root ::-webkit-scrollbar-track {
+  background: transparent;
+}

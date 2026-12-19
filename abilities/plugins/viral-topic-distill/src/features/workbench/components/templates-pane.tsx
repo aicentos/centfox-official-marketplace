@@ -23,6 +23,7 @@ export function TemplatesPane({
   const [platform, setPlatform] = useState("all");
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [guideId, setGuideId] = useState<string | null>(null);
+  const [visible, setVisible] = useState(60);
   const platforms = useMemo(() => [...new Set(templates.map((t) => t.platform))], [templates]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -58,7 +59,7 @@ export function TemplatesPane({
 
       {filtered.length ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3">
-          {filtered.slice(0, 60).map((t) => (
+          {filtered.slice(0, visible).map((t) => (
             <article key={t.id} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
               {t.previews[0] ? (
                 <div className="aspect-[4/5] max-h-56 overflow-hidden bg-muted">
@@ -103,7 +104,11 @@ export function TemplatesPane({
       ) : (
         <div className="rounded-2xl border border-dashed border-border bg-muted/25 px-4 py-10 text-center text-[12.5px] text-muted-foreground">没有匹配的模板，换个关键词试试。</div>
       )}
-      {filtered.length > 60 ? <p className="m-0 text-center text-[11.5px] text-muted-foreground">只显示前 60 个，输入关键词缩小范围。</p> : null}
+      {filtered.length > visible ? (
+        <div className="flex justify-center">
+          <Button variant="secondary" onClick={() => setVisible((v) => v + 60)}>加载更多（已显示 {Math.min(visible, filtered.length)} / {filtered.length}）</Button>
+        </div>
+      ) : null}
     </div>
   );
 }

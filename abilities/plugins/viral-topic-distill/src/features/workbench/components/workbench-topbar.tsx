@@ -66,12 +66,12 @@ export function WorkbenchTopbar({
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
         <div className="relative">
-          <Button size="sm" variant="secondary" icon="history" onClick={() => setOpen(open === "history" ? null : "history")} aria-expanded={open === "history"}>
+          <Button size="sm" variant="secondary" icon="history" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
             {containerWidth >= 620 ? <span>历史记录</span> : null}
             <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
           </Button>
           {open === "history" ? (
-            <div className="absolute right-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ width: Math.min(544, Math.max(260, containerWidth - 24)) }}>
+            <div role="dialog" aria-label="历史记录" className="absolute right-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ width: Math.min(544, Math.max(260, containerWidth - 24)) }}>
               <div className="flex items-center gap-2 border-b border-border px-4 py-3">
                 <b className="text-[13px]">历史记录</b>
                 <span className="text-[11.5px] text-muted-foreground">存在插件存储里</span>
@@ -168,11 +168,11 @@ export function WorkbenchTopbar({
           ) : null}
         </div>
         <div className="relative">
-          <Button size="sm" variant="secondary" icon="settings" onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }} aria-expanded={open === "model"}>
+          <Button size="sm" variant="secondary" icon="settings" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }}>
             {containerWidth >= 520 ? <span>模型</span> : null}
           </Button>
           {open === "model" ? (
-            <div className="absolute right-0 top-full z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(368, Math.max(240, containerWidth - 24)) }}>
+            <div role="dialog" aria-label="宿主模型设置" className="absolute right-0 top-full z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(368, Math.max(240, containerWidth - 24)) }}>
               <div className="mb-1 flex items-center gap-2">
                 <b className="text-[13px]">使用宿主模型</b>
                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
@@ -230,7 +230,7 @@ export function WorkbenchTopbar({
             </div>
           ) : null}
         </div>
-        <Button size="sm" variant={state.activeTab === "L" ? "primary" : "secondary"} icon="spark" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
+        <Button size="sm" variant={state.activeTab === "L" ? "primary" : "secondary"} icon="spark" title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
           {containerWidth >= 520 ? <span>模板库</span> : null}
         </Button>
       </div>

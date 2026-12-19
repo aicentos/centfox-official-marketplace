@@ -39,6 +39,7 @@ export function MaterialPane({
 }): ReactElement {
   const [view, setView] = useState<"card" | "list">("card");
   const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState("");
   const chInsights = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
   const commentGroups = state.data.cm.length ? groupComments(state.data.cm) : [];
   const keys = (Object.keys(PLATFORM_META) as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
@@ -74,7 +75,9 @@ export function MaterialPane({
     };
   });
   const sorted = view === "list" && !["rd", "x", "cm"].includes(active) ? items : items;
-  const shown = expanded ? sorted : sorted.slice(0, 12);
+  const q = query.trim().toLowerCase();
+  const filtered = q ? sorted.filter((x) => `${x.title} ${x.sub ?? ""} ${x.open ?? ""}`.toLowerCase().includes(q)) : sorted;
+  const shown = expanded ? filtered : filtered.slice(0, 12);
   const max = Math.max(...shown.map((x) => x.metric), 1);
   const isListOnly = ["rd", "x", "cm"].includes(active);
 
@@ -217,8 +220,18 @@ export function MaterialPane({
             <span className="text-[11.5px] text-muted-foreground">
               {active === "tt" ? "按播放量排序，带开头字幕的会显示前几句" : active === "dy" ? "按点赞排序（抖音不返回播放量）· 绿色：收藏比点赞多 · 橙色：评论比点赞多" : active === "rd" ? "按点赞排序" : active === "x" ? "按浏览量排序" : active === "cm" ? "热门视频下点赞最高的评论" : "按" + (meta?.metric ?? "数据") + "排序"}
             </span>
+            <span className="ml-auto flex items-center gap-2">
+              <input
+                value={query}
+                onChange={(e) => { setQuery(e.target.value); setExpanded(false); }}
+                placeholder="筛选当前平台标题…"
+                aria-label="筛选当前平台素材"
+                className="h-7 w-40 rounded-lg border border-border bg-muted/40 px-2 text-[12px] outline-none focus:border-[#1638ff]"
+              />
+              <span className="text-[11px] text-muted-foreground">{filtered.length} / {sorted.length}</span>
+            </span>
             {!isListOnly ? (
-              <span className="ml-auto inline-flex overflow-hidden rounded-lg border border-border">
+              <span className="inline-flex overflow-hidden rounded-lg border border-border">
                 {(["card", "list"] as const).map((v) => (
                   <button key={v} type="button" onClick={() => setView(v)} className={`h-7 px-2.5 text-[12px] font-semibold ${view === v ? "bg-foreground text-background" : "bg-card text-muted-foreground"}`}>
                     {v === "card" ? "卡片" : "列表"}
@@ -228,7 +241,9 @@ export function MaterialPane({
             ) : null}
           </div>
 
-          {isListOnly || view === "list" ? (
+          {shown.length === 0 ? (
+            <p className="m-0 rounded-xl border border-dashed border-border px-3 py-8 text-center text-[12px] text-muted-foreground">没有匹配「{query}」的素材，换个关键词或清空筛选。</p>
+          ) : isListOnly || view === "list" ? (
             <div className="flex flex-col">
               {shown.map((item, i) => (
                 <div key={`${item.title}-${i}`} className="grid grid-cols-[28px_minmax(0,1fr)_74px] items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted/40">
@@ -272,8 +287,12 @@ export function MaterialPane({
                       <span className="ml-auto truncate">{item.sub}</span>
                     </div>
                     {item.url && /^https?:\/\//i.test(item.url) ? (
-                      <Button variant="soft" icon="copy" onClick={() => onRemake(item.url!)}>复刻同款</Button>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <Button variant="soft" icon="copy" onClick={() => onRemake(item.url!)}>复刻同款</Button>
+                        <a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-border bg-card px-2 text-[12px] font-bold whitespace-nowrap hover:bg-muted/70">打开原帖</a>
+                      </div>
                     ) : null}
+                    <Button size="sm" variant="ghost" icon="copy" onClick={() => void store.copyText(`${item.title}\n${item.url ?? ""}`)}>复制标题与链接</Button>
                   </div>
                 </div>
               ))}

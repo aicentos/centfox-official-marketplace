@@ -100,6 +100,7 @@ export interface WorkbenchState {
   modelErrors: { ai: string | null; media: string | null };
   modelBusy: boolean;
   mediaProviderCount: number;
+  toast: { id: number; message: string; tone: "info" | "success" | "error" } | null;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -164,6 +165,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     modelErrors: { ai: null, media: null },
     modelBusy: false,
     mediaProviderCount: 0,
+    toast: null,
   };
 }
 
@@ -413,7 +415,9 @@ export class WorkbenchStore {
       this.set({ busy: null, data, logs: data.runs, runId: id, history, progress: null });
       await this.persistHistory();
     } catch (error) {
-      this.set({ busy: null, error: error instanceof Error ? error.message : String(error), progress: null });
+      const message = error instanceof Error ? error.message : String(error);
+      this.set({ busy: null, error: message, progress: null });
+      this.showToast(`搜集失败：${message}`, "error");
     }
   }
 
@@ -498,7 +502,9 @@ export class WorkbenchStore {
       this.set({ busy: null, topics: result.topics, history });
       await this.persistHistory();
     } catch (error) {
-      this.set({ busy: null, error: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      this.set({ busy: null, error: message });
+      this.showToast(`出选题失败：${message}`, "error");
     }
   }
 
@@ -558,13 +564,32 @@ export class WorkbenchStore {
   }
 
 
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private toastSeq = 0;
+
+  showToast(message: string, tone: "info" | "success" | "error" = "info"): void {
+    const id = ++this.toastSeq;
+    this.set({ toast: { id, message, tone } });
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      if (this.state.toast?.id === id) this.set({ toast: null });
+    }, tone === "error" ? 4500 : 2800);
+  }
+
+  dismissToast(): void {
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.set({ toast: null });
+  }
+
   notify(message: string, error?: unknown): void {
     this.deps.notify(message, error);
+    this.showToast(error ? `${message}：${error instanceof Error ? error.message : String(error)}` : message, error ? "error" : "success");
   }
 
   async copyText(text: string): Promise<boolean> {
     const ok = await this.deps.copyText(text);
     if (ok) this.notify("已复制到剪贴板");
+    else this.showToast("复制失败：当前环境不允许访问剪贴板", "error");
     return ok;
   }
 
@@ -801,7 +826,9 @@ export class WorkbenchStore {
       this.set({ remakeHistory });
       await this.persistRemakes();
     } catch (error) {
-      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      this.setRemake({ busy: null, error: message });
+      this.showToast(`复刻方案失败：${message}`, "error");
     }
   }
 

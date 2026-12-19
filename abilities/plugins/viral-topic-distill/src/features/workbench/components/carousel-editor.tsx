@@ -58,6 +58,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [editingId, setEditingId] = useState<string | null>(null);
   const [panel, setPanel] = useState<PanelTab>("text");
   const [scale, setScale] = useState(0.42);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [snapGuides, setSnapGuides] = useState<{ x: number | null; y: number | null }>({ x: null, y: null });
@@ -444,6 +445,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} aria-label="缩小">−</Button>
           <span className="w-10 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
           <Button size="icon" variant="ghost" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} aria-label="放大">＋</Button>
+          <Button size="icon" variant="ghost" onClick={() => {
+            const width = stageRef.current?.clientWidth ?? 600;
+            setScale(Math.max(0.15, Math.min(1, (width - 48) / draft.width)));
+          }} title="适应画布宽度" aria-label="适应画布宽度">⤢</Button>
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
       </header>
@@ -480,7 +485,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </aside>
 
         {/* stage */}
-        <div className="relative min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={() => { setSelectedId(null); setEditingId(null); }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
+        <div ref={stageRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={() => { setSelectedId(null); setEditingId(null); }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
           <div className="relative mx-auto shadow-xl" style={{ width: draft.width * scale, height: draft.height * scale }}>
             <div style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden" }} data-carousel-page>
               {snapGuides.x !== null ? <span style={{ position: "absolute", left: snapGuides.x, top: 0, bottom: 0, width: 1, background: "#1638ff", opacity: 0.7, pointerEvents: "none" }} /> : null}

@@ -39,6 +39,7 @@ export function ViralWorkbench({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(0);
+  const [configOpen, setConfigOpen] = useState(!compact);
 
   useEffect(() => {
     store.setTemplateCatalog(ALL_TEMPLATES);
@@ -108,12 +109,18 @@ export function ViralWorkbench({
       style={{ width: "100%", minHeight: 0 }}
     >
       {!wide ? (
-        <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-[11.5px] text-muted-foreground">
+        <button
+          type="button"
+          onClick={() => setConfigOpen((v) => !v)}
+          aria-expanded={configOpen}
+          className="flex w-full items-center gap-2 border-b border-border px-4 py-2.5 text-left text-[12px] hover:bg-muted/50"
+        >
           <span className="shrink-0 font-bold text-foreground">搜集配置</span>
-          <span className="min-w-0 flex-1 truncate">{state.settings.form.keywords || state.settings.form.channel || state.settings.form.reddit || "关键词 / 对标频道 / 平台"}</span>
-        </div>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">{state.settings.form.keywords || state.settings.form.channel || state.settings.form.reddit || "关键词 / 对标频道 / 平台"}</span>
+          <span className="shrink-0 text-[11px] font-bold text-[#1638ff]">{configOpen ? "收起 ▲" : "展开 ▼"}</span>
+        </button>
       ) : null}
-      <SidebarForm store={store} state={state} />
+      {wide || configOpen ? <SidebarForm store={store} state={state} /> : null}
     </aside>
   );
 
@@ -257,6 +264,21 @@ export function ViralWorkbench({
         </div>
       </div>
       {state.carousel ? <CarouselEditor store={store} doc={state.carousel} /> : null}
+      {state.toast ? (
+        <div
+          role="status"
+          className={`pointer-events-auto absolute bottom-4 left-1/2 z-[80] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl border px-3.5 py-2 text-[12.5px] font-semibold shadow-2xl ${
+            state.toast.tone === "error"
+              ? "border-red-500/40 bg-red-950/95 text-red-100"
+              : state.toast.tone === "success"
+                ? "border-emerald-500/40 bg-emerald-950/95 text-emerald-100"
+                : "border-border bg-card text-foreground"
+          }`}
+        >
+          <span className="min-w-0 break-words">{state.toast.message}</span>
+          <button type="button" aria-label="关闭提示" className="shrink-0 opacity-70 hover:opacity-100" onClick={() => store.dismissToast()}>×</button>
+        </div>
+      ) : null}
     </div>
   );
 }
