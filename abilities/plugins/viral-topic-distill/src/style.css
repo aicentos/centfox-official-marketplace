@@ -153,7 +153,7 @@
   gap: 10px;
 }
 .vt-root .vt-masthead-title {
-  font-size: 14.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -433,12 +433,12 @@
    同时兼容插件自己订阅到的 hostSidebar，双重命中给宿主侧栏和插件侧栏之间留足间距。 */
 .vt-root.vt-workbench[data-host-sidebar="true"] .vt-workbench-body,
 [data-sidebar-visible="true"] .vt-root.vt-workbench.vt-workspace-view .vt-workbench-body {
-  padding-left: 2px !important;
+  padding-left: 12px !important;
 }
-/* 宿主页头自身有 12px 左内边距；用 -10px 偏移把工作区品牌与宿主侧栏边界收窄到 2px。 */
+/* 宿主页头自身已有 12px 左内边距，品牌不再做负偏移，Logo 保留边距。 */
 [data-sidebar-visible="true"] .vt-root.vt-header-brand {
   padding-left: 0;
-  margin-left: -10px;
+  margin-left: 0;
 }
 /* 活动栏 tab：Logo 与插件侧栏卡片和左右边界仅保留 2px。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {

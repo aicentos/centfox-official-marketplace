@@ -96,8 +96,8 @@ export function WorkbenchTopbar({
 
   const brandNode = (
         <div className="vt-masthead-brand">
-          <span className="flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-[3px] shadow-sm">
-            <LogoMark className="size-4" />
+          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[5px] shadow-sm">
+            <LogoMark className="size-6" />
           </span>
           {containerWidth < 380 ? null : (
             <div className="min-w-0 leading-tight">
