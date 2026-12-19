@@ -6,6 +6,7 @@ import { fmt, mmss } from "../../../domain/format";
 import { channelInsights, groupComments } from "../../../domain/insights";
 import { Button } from "../../../shared/components/button";
 import { ChannelScatter } from "./channel-scatter";
+import { PlatformIcon } from "../../../shared/components/platform-icon";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
@@ -202,8 +203,8 @@ export function MaterialPane({
                 className={`border-l border-border px-3 py-2.5 text-left first:border-l-0 ${on ? "bg-[#eef1ff] shadow-[inset_0_-3px_0_#1638ff] dark:bg-[#161d45]" : "hover:bg-muted/50"}`}
               >
                 <span className="flex items-center gap-1.5 text-[11.5px] font-bold">
-                  <i className="size-2 rounded-full" style={{ background: m?.color }} />
-                  {m?.label ?? k}
+                  <PlatformIcon source={k} size={16} />
+                  <span className="truncate">{m?.label ?? k}</span>
                   <span className="ml-auto font-mono text-[10.5px] font-medium text-muted-foreground">{list.length}</span>
                 </span>
                 <span className="mt-1 block font-mono text-[16px] leading-none font-extrabold">{fmt(top)}</span>

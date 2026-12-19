@@ -41,6 +41,8 @@ export interface ImageBlock {
   focalX?: number;
   focalY?: number;
   zoom?: number;
+  /** CSS 滤镜，例如 grayscale(1) / sepia(0.6) contrast(1.05)。 */
+  filter?: string;
 }
 
 export type CarouselBlock = TextBlock | ImageBlock;

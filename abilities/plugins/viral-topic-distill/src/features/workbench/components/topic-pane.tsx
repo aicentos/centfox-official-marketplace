@@ -161,7 +161,7 @@ export function TopicPane({
   onShowEvidence: (topicIndex: number, source: string, why: string) => void;
 }): ReactElement {
   const topics = state.topics;
-  const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const favoritesOpen = state.favoritesOpen;
   const copies = () => {
     const md = `# 选题清单（${new Date().toLocaleDateString()}）\n\n${topics.map((x, i) => `${i + 1}. **${x.t}**（${x.fmt ?? ""}）\n   ${x.why}`).join("\n")}`;
     void store.copyText(md);
@@ -180,7 +180,7 @@ export function TopicPane({
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[12px] text-muted-foreground">根据这次搜集的数据生成，每条都带依据</span>
           <span className="flex-1" />
-          <Button icon={favoritesOpen ? "starOn" : "star"} variant={favoritesOpen ? "primary" : "secondary"} onClick={() => setFavoritesOpen((v) => !v)}>
+          <Button icon={favoritesOpen ? "starOn" : "star"} variant={favoritesOpen ? "primary" : "secondary"} onClick={() => store.setFavoritesOpen(!favoritesOpen)}>
             收藏 {state.favorites.length}
           </Button>
           <Button icon="image" variant="primary" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
@@ -226,7 +226,7 @@ export function TopicPane({
               {state.favorites.length ? (
                 <Button size="sm" variant="secondary" icon="copy" onClick={() => void store.copyText(`# 收藏的选题\n\n${state.favorites.map((f, i) => `${i + 1}. **${f.t}**（${f.fmt ?? ""}）\n   ${f.why}`).join("\n")}`)}>全部复制</Button>
               ) : null}
-              <Button size="sm" variant="ghost" onClick={() => setFavoritesOpen(false)}>收起</Button>
+              <Button size="sm" variant="ghost" onClick={() => store.setFavoritesOpen(false)}>收起</Button>
             </span>
           </div>
           {state.favorites.length ? (

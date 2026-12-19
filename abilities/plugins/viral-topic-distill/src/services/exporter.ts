@@ -27,7 +27,7 @@ export function buildPageHtml(page: Page, width: number, height: number): string
         const fy = Math.round((block.focalY ?? 0.5) * 100);
         const zoom = block.zoom ?? 1;
         const img = block.src
-          ? `<img src="${escHtml(block.src)}" alt="${escHtml(block.alt ?? "")}" style="width:100%;height:100%;object-fit:${fit};object-position:${fx}% ${fy}%;transform:scale(${zoom});display:block"/>`
+          ? `<img src="${escHtml(block.src)}" alt="${escHtml(block.alt ?? "")}" style="width:100%;height:100%;object-fit:${fit};object-position:${fx}% ${fy}%;transform:scale(${zoom});${block.filter ? `filter:${escHtml(block.filter)};` : ""}display:block"/>`
           : "";
         return `<div data-block="${escHtml(block.id)}" style="${blockStyle(block)}">${img}</div>`;
       }
@@ -36,6 +36,15 @@ export function buildPageHtml(page: Page, width: number, height: number): string
     })
     .join("\n");
   return `<section class="vt-page" style="position:relative;width:${width}px;height:${height}px;background:${escHtml(page.background)};overflow:hidden;flex:none;">\n${blocks}\n</section>`;
+}
+
+export function buildSvgExport(doc: CarouselDoc): string {
+  const pages = doc.pages
+    .map((page, index) => `<g transform="translate(0 ${index * doc.height})">${buildPageHtml(page, doc.width, doc.height)
+      .replace(/^<section class="vt-page"/, `<foreignObject width="${doc.width}" height="${doc.height}"><div xmlns="http://www.w3.org/1999/xhtml"><section class="vt-page"`)
+      .replace(/<\/section>$/, "</section></div></foreignObject>")}</g>`)
+    .join("\n");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${doc.width}" height="${doc.height * Math.max(1, doc.pages.length)}" viewBox="0 0 ${doc.width} ${doc.height * Math.max(1, doc.pages.length)}">\n${pages}\n</svg>`;
 }
 
 export function buildHtmlExport(doc: CarouselDoc): string {
@@ -258,7 +267,11 @@ export async function renderPageToCanvas(page: Page, width: number, height: numb
       roundRect(ctx, b.x, b.y, b.width, b.height, b.radius ?? 0);
       ctx.clip();
       const img = b.src ? await resolve(b.src) : null;
-      if (img) drawImageFit(ctx, img, b.x, b.y, b.width, b.height, b.fit, b.focalX, b.focalY, b.zoom);
+      if (img) {
+        ctx.filter = b.filter || "none";
+        drawImageFit(ctx, img, b.x, b.y, b.width, b.height, b.fit, b.focalX, b.focalY, b.zoom);
+        ctx.filter = "none";
+      }
       else {
         ctx.fillStyle = "#d8dde6";
         ctx.fillRect(b.x, b.y, b.width, b.height);
@@ -309,8 +322,12 @@ export function downloadBlob(filename: string, blob: Blob): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-export async function exportCarousel(doc: CarouselDoc, format: "png" | "jpg" | "html" | "pdf" | "zip", resolve: ImageResolver = defaultImageResolver): Promise<void> {
+export async function exportCarousel(doc: CarouselDoc, format: "png" | "jpg" | "html" | "pdf" | "zip" | "svg", resolve: ImageResolver = defaultImageResolver): Promise<void> {
   const safeTitle = (doc.title || "图文").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
+  if (format === "svg") {
+    downloadBlob(`${safeTitle}.svg`, new Blob([buildSvgExport(doc)], { type: "image/svg+xml;charset=utf-8" }));
+    return;
+  }
   if (format === "html") {
     downloadBlob(`${safeTitle}.html`, new Blob([buildHtmlExport(doc)], { type: "text/html;charset=utf-8" }));
     return;

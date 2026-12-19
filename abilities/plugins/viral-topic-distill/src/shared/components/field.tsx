@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import type { ReactElement } from "react";
 
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }): ReactElement {
+export function Field({ label, children, hint }: { label: ReactNode; children: ReactNode; hint?: string }): ReactElement {
   return (
     <label className="flex flex-col gap-1">
       <span className="text-[11.5px] text-muted-foreground">{label}</span>

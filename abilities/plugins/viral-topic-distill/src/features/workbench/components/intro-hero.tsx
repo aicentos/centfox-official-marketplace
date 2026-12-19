@@ -6,14 +6,16 @@ import { Button } from "../../../shared/components/button";
 import { TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import heroPreview from "../../../assets/hero-preview.svg";
+import { PlatformIcon } from "../../../shared/components/platform-icon";
 
-const PLATFORMS: Array<[string, string, string]> = [
-  ["YouTube", "#ff0033", "免费公开页"],
-  ["TikTok", "#00c2c7", "公开页"],
-  ["Reddit", "#ff4500", "免费"],
-  ["X", "#667085", "公开页"],
-  ["小红书", "#ff2442", "公开页"],
-  ["抖音", "#e5197e", "公开页"],
+const PLATFORMS: Array<[string, string, string, string]> = [
+  ["YouTube", "yt", "#ff0033", "免费公开页"],
+  ["TikTok", "tt", "#00c2c7", "公开页"],
+  ["Reddit", "rd", "#ff4500", "免费"],
+  ["X", "x", "#667085", "公开页"],
+  ["小红书", "xhs", "#ff2442", "公开页"],
+  ["抖音", "dy", "#e5197e", "公开页"],
+  ["B 站", "bili", "#00a1d6", "公开搜索兜底"],
 ];
 
 export function IntroHero({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement {
@@ -44,10 +46,10 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         一次搜完 YouTube、TikTok、Reddit 上你这个赛道的爆款，再一键出 10 个带数据依据的选题；也可以粘贴任意爆款链接，直接拆解并复刻同款。所有 AI 生成走宿主已经配置好的模型，不需要额外填 Key。
       </p>
       <div className="mb-5 flex min-w-0 flex-nowrap gap-2 overflow-x-auto pb-1 whitespace-nowrap [scrollbar-width:none]">
-        {PLATFORMS.map(([name, color, tag]) => (
-          <span key={name} className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11.5px] font-semibold whitespace-nowrap">
-            <i className="size-2 rounded-full" style={{ background: color }} />
-            {name}
+        {PLATFORMS.map(([name, key, color, tag]) => (
+          <span key={name} className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-[11.5px] font-semibold whitespace-nowrap">
+            <PlatformIcon source={key} size={16} />
+            <span className="text-foreground/80" style={{ color }}>{name}</span>
             <span className="text-[10px] font-normal text-muted-foreground">{tag}</span>
           </span>
         ))}

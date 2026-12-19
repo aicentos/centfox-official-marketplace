@@ -65,6 +65,17 @@ export function WorkbenchTopbar({
         </div>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <Button size="sm" variant="ghost" icon="home" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
+          {containerWidth >= 620 ? <span>首页</span> : null}
+        </Button>
+        <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} icon={state.favoritesOpen ? "starOn" : "star"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
+          {containerWidth >= 620 ? <span>收藏 {state.favorites.length || ""}</span> : null}
+        </Button>
+        {state.carouselLibrary.length ? (
+          <Button size="sm" variant="secondary" icon="image" title="我的图文项目" onClick={() => { setHistoryTab("C"); setOpen(open === "history" && historyTab === "C" ? null : "history"); }}>
+            {containerWidth >= 620 ? <span>图文</span> : null}
+          </Button>
+        ) : null}
         <div className="relative">
           <Button size="sm" variant="secondary" icon="history" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
             {containerWidth >= 620 ? <span>历史记录</span> : null}

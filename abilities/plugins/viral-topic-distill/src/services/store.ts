@@ -105,6 +105,7 @@ export interface WorkbenchState {
   runId: string | null;
   history: StoredRun[];
   favorites: FavoriteTopic[];
+  favoritesOpen: boolean;
   remakeHistory: RemakeRemakeRecord[];
   remake: RemakeState;
   covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
@@ -176,6 +177,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     runId: null,
     history: [],
     favorites: [],
+    favoritesOpen: false,
     remakeHistory: [],
     remake: emptyRemake(),
     covers: {},
@@ -438,6 +440,10 @@ export class WorkbenchStore {
     this.set({ activeTab: tab });
   }
 
+  setFavoritesOpen(open: boolean): void {
+    this.set({ favoritesOpen: open });
+  }
+
   async collect(): Promise<void> {
     if (this.state.busy === "collect") return;
     const form = this.state.settings.form;
@@ -504,7 +510,9 @@ export class WorkbenchStore {
       };
       const total = Object.values(data).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0);
       if (!total) {
-        this.set({ error: "导入的 JSON 里没有可识别的素材数组（yt / tt / ch / rd / x / xhs / dy）。" });
+        const message = "导入的 JSON 里没有可识别的素材数组（yt / tt / ch / rd / x / xhs / bili）。";
+        this.set({ error: message });
+        this.showToast(message, "error");
         return false;
       }
       const id = nowId("run");
@@ -526,7 +534,9 @@ export class WorkbenchStore {
       this.notify(`已导入 ${total} 条素材`);
       return true;
     } catch (error) {
-      this.set({ error: `导入失败：${error instanceof Error ? error.message : String(error)}` });
+      const message = `导入失败：${error instanceof Error ? error.message : String(error)}`;
+      this.set({ error: message });
+      this.showToast(message, "error");
       return false;
     }
   }
@@ -545,6 +555,7 @@ export class WorkbenchStore {
       logs: [],
       runId: null,
     });
+    this.showToast("已加载示例数据：AI 视频赛道（可体验出选题、封面、图文与复刻）", "success");
   }
 
   reset(): void {

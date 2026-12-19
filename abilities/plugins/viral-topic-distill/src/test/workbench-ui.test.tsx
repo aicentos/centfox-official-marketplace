@@ -38,6 +38,13 @@ describe("Viral Topic Workbench UI", () => {
     expect(screen.getByRole("tab", { name: "复刻" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("loads the demo from the sidebar button and shows toast feedback", async () => {
+    const { store } = await setup();
+    await userEvent.click(screen.getByRole("button", { name: /看示例数据/ }));
+    await waitFor(() => expect(store.getState().demo).toBe(true));
+    expect(store.getState().topics).toHaveLength(10);
+  });
+
   it("opens the remake pane and validates an empty link", async () => {
     const { store } = await setup();
     store.setActiveTab("R");

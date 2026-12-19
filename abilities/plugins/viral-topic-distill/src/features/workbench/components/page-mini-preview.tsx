@@ -19,7 +19,7 @@ export function PageMiniPreview({ doc, page, width }: { doc: CarouselDoc; page: 
           const base: CSSProperties = { position: "absolute", left: block.x, top: block.y, width: block.width, height: block.height, overflow: "hidden" };
           if (block.type === "image") {
             return block.src ? (
-              <img key={block.id} src={block.src} alt="" style={{ ...base, borderRadius: block.radius ?? 0, objectFit: block.fit, objectPosition: `${Math.round((block.focalX ?? 0.5) * 100)}% ${Math.round((block.focalY ?? 0.5) * 100)}%` }} />
+              <img key={block.id} src={block.src} alt="" style={{ ...base, borderRadius: block.radius ?? 0, objectFit: block.fit, objectPosition: `${Math.round((block.focalX ?? 0.5) * 100)}% ${Math.round((block.focalY ?? 0.5) * 100)}%`, filter: block.filter }} />
             ) : (
               <div key={block.id} style={{ ...base, borderRadius: block.radius ?? 0, background: "rgba(120,130,160,0.28)", border: "2px solid rgba(255,255,255,0.12)" }} />
             );

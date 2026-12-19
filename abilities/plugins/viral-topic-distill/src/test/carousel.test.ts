@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCapCutDraft, buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildZip, timelineJson } from "../services/exporter";
+import { buildCapCutDraft, buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildSvgExport, buildZip, timelineJson } from "../services/exporter";
 import {
   RATIO_SIZES,
   carouselFromPages,
@@ -99,6 +99,20 @@ describe("carousel editor model", () => {
     expect(html).toContain("标题 A");
     expect(html).toContain("&lt;b&gt;");
     expect((html.match(/class="vt-page"/g) ?? []).length).toBe(2);
+  });
+
+  it("exports SVG and keeps image filters in HTML", () => {
+    const doc = carouselFromPages([{ heading: "滤镜页" }], { title: "SVG" });
+    const img = doc.pages[0]!.blocks.find((b) => b.type === "image");
+    if (img && img.type === "image") {
+      img.src = "https://cdn/x.png";
+      img.filter = "grayscale(1)";
+    }
+    expect(buildHtmlExport(doc)).toContain("filter:grayscale(1)");
+    const svg = buildSvgExport(doc);
+    expect(svg.startsWith("<svg")).toBe(true);
+    expect(svg).toContain("foreignObject");
+    expect(svg).toContain("滤镜页");
   });
 
   it("builds a valid store-only ZIP and a JPEG-page PDF", () => {

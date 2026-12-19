@@ -423,7 +423,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     mutate((current) => ({ ...current, ratio, width: size.width, height: size.height }));
   };
 
-  const runExport = async (format: "png" | "jpg" | "html" | "pdf" | "zip") => {
+  const runExport = async (format: "png" | "jpg" | "html" | "pdf" | "zip" | "svg") => {
     setBusy(format);
     setNotice("正在导出…");
     try {
@@ -545,6 +545,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                             objectFit: block.fit,
                             objectPosition: `${Math.round((block.focalX ?? 0.5) * 100)}% ${Math.round((block.focalY ?? 0.5) * 100)}%`,
                             transform: `scale(${block.zoom ?? 1})`,
+                            filter: block.filter,
                             display: "block",
                           }}
                         />
@@ -713,6 +714,15 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         </div>
                       </div>
                     </div>
+                    <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">滤镜
+                      <SelectInput value={selected.filter ?? ""} onChange={(e) => updateBlock(selected.id, { filter: e.target.value || undefined })} aria-label="图片滤镜">
+                        <option value="">无</option>
+                        <option value="grayscale(1)">黑白</option>
+                        <option value="sepia(0.55) contrast(1.05)">复古暖色</option>
+                        <option value="contrast(1.18) saturate(1.15)">鲜明高对比</option>
+                        <option value="brightness(1.08) saturate(0.9) blur(1px)">柔和氛围</option>
+                      </SelectInput>
+                    </label>
                     <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">AI 画面提示词
                       <TextArea value={selected.prompt ?? ""} onChange={(e) => updateBlock(selected.id, { prompt: e.target.value })} rows={3} />
                     </label>
@@ -816,7 +826,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               <div className="flex flex-col gap-2">
                 <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">导出会按当前页面渲染，图片需要可被浏览器读取（本地上传、宿主生成、或允许跨域的 https 图片）。</p>
                 <div className="grid grid-cols-2 gap-1.5">
-                  {(["png", "jpg", "html", "pdf", "zip"] as const).map((fmt) => (
+                  {(["png", "jpg", "svg", "html", "pdf", "zip"] as const).map((fmt) => (
                     <Button key={fmt} variant={fmt === "zip" ? "primary" : "secondary"} busy={busy === fmt} onClick={() => void runExport(fmt)}>
                       导出 {fmt.toUpperCase()}
                     </Button>
