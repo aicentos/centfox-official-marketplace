@@ -44,6 +44,21 @@ describe("Viral Topic Workbench UI", () => {
     expect(screen.getByRole("tab", { name: "复刻" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("home button resets data, favorites panel and open overlays", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    store.setFavoritesOpen(true);
+    await userEvent.click(screen.getByRole("button", { name: /历史记录/ }));
+    expect(await screen.findByRole("dialog", { name: "历史记录" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /首页/ }));
+    expect(store.getState().topics).toHaveLength(0);
+    expect(store.getState().demo).toBe(false);
+    expect(store.getState().activeTab).toBe("T");
+    expect(store.getState().favoritesOpen).toBe(false);
+    expect(screen.queryByRole("dialog", { name: "历史记录" })).toBeNull();
+    expect(screen.getByText("今天该做什么选题？")).toBeTruthy();
+  });
+
   it("opens favorites from the topbar even on an empty workbench", async () => {
     await setup();
     await userEvent.click(screen.getByRole("button", { name: /收藏/ }));

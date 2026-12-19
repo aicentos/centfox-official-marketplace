@@ -107,16 +107,16 @@ export function WorkbenchTopbar({
 
   const actionsNode = (
         <div className="vt-masthead-actions">
-          <Button size="sm" className="px-1.5" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
+          <Button size="sm" className="px-1.5" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { setOpen(null); setTutorialOpen(false); store.reset(); }}>
             <SolarIcon name="home" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>首页</span> : null}
           </Button>
-          <Button size="sm" className="px-1.5" variant={state.favoritesOpen ? "primary" : "ghost"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
+          <Button size="sm" className="px-1.5" variant={state.favoritesOpen ? "primary" : "ghost"} title="查看收藏的选题" onClick={() => { setOpen(null); store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
             <SolarIcon name="star" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>收藏 {state.favorites.length || ""}</span> : null}
           </Button>
           {state.carouselLibrary.length ? (
-            <Button size="sm" className="px-1.5" variant="ghost" title="我的图文项目" onClick={(e) => { setHistoryTab("C"); togglePopover("history", e.currentTarget); }}>
+            <Button size="sm" className="px-1.5" variant="ghost" title="我的图文项目" onClick={(e) => { if (open === "history" && historyTab === "C") { setOpen(null); return; } setHistoryTab("C"); togglePopover("history", e.currentTarget); }}>
               <SolarIcon name="gallery" className="size-4 shrink-0" />
               {containerWidth >= 620 ? <span>图文</span> : null}
             </Button>
@@ -318,11 +318,11 @@ export function WorkbenchTopbar({
               </PluginPortal>
             ) : null}
           </div>
-          <Button size="sm" className="px-1.5" variant="ghost" title="使用教程与说明" onClick={() => setTutorialOpen(true)}>
+          <Button size="sm" className="px-1.5" variant="ghost" title="使用教程与说明" onClick={() => { setOpen(null); setTutorialOpen(true); }}>
             <SolarIcon name="help" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>使用教程</span> : null}
           </Button>
-          <Button size="sm" className="px-1.5" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
+          <Button size="sm" className="px-1.5" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => { setOpen(null); store.setActiveTab(state.activeTab === "L" ? "T" : "L"); }}>
             <SolarIcon name="layers" className="size-4 shrink-0" />
             {containerWidth >= 520 ? <span>模板库</span> : null}
           </Button>

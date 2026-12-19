@@ -716,7 +716,25 @@ export class WorkbenchStore {
   }
 
   reset(): void {
-    this.set({ data: { ...EMPTY_RUN }, topics: [], covers: {}, coverJobs: {}, coverCancel: {}, logs: [], activeTab: "T", runId: null, error: null, demo: false, progress: null, hostTask: null, hostResult: null });
+    this.set({
+      data: { ...EMPTY_RUN },
+      topics: [],
+      covers: {},
+      coverJobs: {},
+      coverCancel: {},
+      logs: [],
+      activeTab: "T",
+      runId: null,
+      error: null,
+      demo: false,
+      progress: null,
+      hostTask: null,
+      hostResult: null,
+      favoritesOpen: false,
+      carousel: null,
+      carouselBusy: null,
+      carouselPageBusy: {},
+    });
   }
 
   async generateTopics(): Promise<void> {

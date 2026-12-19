@@ -3,6 +3,8 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
+@config "../tailwind.config.js";
+
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 /* ==========================================================================
@@ -121,7 +123,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 16px;
+  padding: 0 16px !important;
   background: transparent;
   min-width: 0;
 }
@@ -413,8 +415,8 @@
 /* 活动栏 tab：统一 8px 外边距。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
   /* 顶栏左右保留可见留白，右侧按钮不贴边。 */
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {
   padding: 2px !important;
@@ -508,32 +510,35 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  padding: 12px 10px 10px;
+  gap: 10px;
+  padding: 10px;
   border-radius: var(--vt-radius-panel);
   background: var(--vt-well);
   overflow: hidden;
 }
 .vt-root .vt-tut-track {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  top: 34px;
+  z-index: 3;
+  left: calc(10% + 18px);
+  right: calc(10% + 18px);
+  top: 30px;
   height: 2px;
   border-radius: 999px;
-  background: var(--vt-line);
+  background: var(--vt-line-soft);
   overflow: hidden;
+  pointer-events: none;
 }
 .vt-root .vt-tut-track::after {
   content: "";
   position: absolute;
-  top: 0;
-  left: -35%;
-  width: 35%;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--vt-accent-pink);
-  animation: vt-tut-run 3.2s linear infinite;
+  inset: 0;
+  width: 200%;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--vt-accent) 0 8px,
+    transparent 8px 20px
+  );
+  animation: vt-tut-run 1.5s linear infinite;
 }
 .vt-root .vt-tut-node {
   position: relative;
@@ -541,9 +546,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
+  padding: 10px 5px 9px;
+  border-radius: var(--vt-radius-control);
+  background: var(--vt-raised);
+  box-shadow: var(--vt-shadow-raise);
   text-align: center;
   overflow-wrap: anywhere;
   animation: vt-tut-pop 3.2s ease-in-out infinite;
@@ -551,6 +560,20 @@
 .vt-root .vt-tut-node > * {
   max-width: 100%;
   overflow-wrap: anywhere;
+  position: relative;
+  z-index: 4;
+}
+.vt-root .vt-tut-icon {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--vt-radius-panel);
+  background: var(--vt-raised);
+  box-shadow: var(--vt-shadow-raise);
 }
 @media (max-width: 700px) {
   .vt-root .vt-tut-flow {
@@ -560,19 +583,9 @@
     display: none;
   }
 }
-.vt-root .vt-tut-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--vt-raised);
-  box-shadow: var(--vt-shadow-raise);
-}
 @keyframes vt-tut-run {
-  0% { left: -35%; }
-  100% { left: 100%; }
+  0% { transform: translateX(-20px); }
+  100% { transform: translateX(0); }
 }
 @keyframes vt-tut-pop {
   0%, 72%, 100% { transform: translateY(0); }
