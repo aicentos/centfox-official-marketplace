@@ -5,6 +5,15 @@ import { Button } from "../../../shared/components/button";
 import { Field, SelectInput, Switch, TextInput } from "../../../shared/components/field";
 import { PlatformIcon } from "../../../shared/components/platform-icon";
 
+function iconLabel(source: "yt" | "tt" | "rd" | "x" | "xhs" | "dy" | "wx" | "bili", text: string): ReactElement {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <PlatformIcon source={source} size={14} />
+      <span>{text}</span>
+    </span>
+  );
+}
+
 export function SidebarForm({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement {
   const form = state.settings.form;
   const kw = list(form.keywords).length;
@@ -25,20 +34,20 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           <Field label="我的定位（出选题时参考）">
             <TextInput value={state.settings.me} onChange={(e) => void store.updateSettings({ me: e.target.value })} placeholder="例：我做 AI 视频教程，发 X 和小红书" />
           </Field>
-          <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">赛道关键词 · <PlatformIcon source="yt" size={14} /> YouTube 和 <PlatformIcon source="tt" size={14} /> TikTok 都搜</span>}>
+          <Field label={<span className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5"><span className="whitespace-nowrap">赛道关键词 ·</span> {iconLabel("yt", "YouTube")} <span>和</span> {iconLabel("tt", "TikTok")} <span className="whitespace-nowrap">都搜</span></span>}>
             <TextInput value={form.keywords} onChange={(e) => void store.updateForm({ keywords: e.target.value })} placeholder="AI video, AI tools" />
           </Field>
           <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))]">
-            <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5"><PlatformIcon source="yt" size={14} /> YouTube 对标频道</span>}>
+            <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("yt", "YouTube 对标频道")}</span>}>
               <TextInput value={form.channel} onChange={(e) => void store.updateForm({ channel: e.target.value })} placeholder="@TheoreticallyMedia" />
             </Field>
-            <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5"><PlatformIcon source="rd" size={14} /> Reddit 社区</span>}>
+            <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("rd", "Reddit 社区")}</span>}>
               <TextInput value={form.reddit} onChange={(e) => void store.updateForm({ reddit: e.target.value })} placeholder="aivideo" />
             </Field>
           </div>
           <div className="flex min-w-0 flex-wrap items-end gap-2">
             <div className="min-w-[132px] flex-1">
-              <Field label={<span className="inline-flex min-w-0 flex-wrap items-center gap-1.5"><PlatformIcon source="tt" size={14} /> TikTok 时间</span>}>
+              <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("tt", "TikTok 时间")}</span>}>
                 <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
                   <option value="this-week">近一周</option>
                   <option value="this-month">近一个月</option>
@@ -58,16 +67,16 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
             <span>更多平台对标</span>
             <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 + B 站 / 视频号索引</span>
           </div>
-          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="x" size={14} /> X 账号</span>}>
+          <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("x", "X 账号")}</span>}>
             <TextInput value={form.xAccounts} onChange={(e) => void store.updateForm({ xAccounts: e.target.value })} placeholder="op7418, dotey" />
           </Field>
-          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="xhs" size={14} /> 小红书关键词</span>}>
+          <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("xhs", "小红书关键词")}</span>}>
             <TextInput value={form.xhsKeywords} onChange={(e) => void store.updateForm({ xhsKeywords: e.target.value })} placeholder="AI视频教程" />
           </Field>
-          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="dy" size={14} /> 抖音关键词</span>}>
+          <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("dy", "抖音关键词")}</span>}>
             <TextInput value={form.douyinKeywords} onChange={(e) => void store.updateForm({ douyinKeywords: e.target.value })} placeholder="AI视频教程" />
           </Field>
-          <Field label={<span className="inline-flex items-center gap-1.5"><PlatformIcon source="wx" size={14} /> 微信视频号关键词</span>}>
+          <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("wx", "微信视频号关键词")}</span>}>
             <TextInput value={form.wechatKeywords} onChange={(e) => void store.updateForm({ wechatKeywords: e.target.value })} placeholder="AI视频教程（Bing 公开索引，也可直接粘贴视频号链接解析）" />
           </Field>
           <div className="flex min-w-0 items-start gap-1.5 rounded-lg bg-muted/30 px-2 py-1.5 text-[11px] leading-relaxed text-muted-foreground">

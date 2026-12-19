@@ -1,4 +1,4 @@
-# 爆款选题工作台 UI 设计规范
+# 爆款选题 UI 设计规范
 
 > 本文件是改动 `src/features/**`、`src/shared/components/**`、`src/style.css` 中任何 UI 时的必读规范，不是参考手册。
 > 单一事实源：`src/style.css` 中 `.vt-root` 的 CSS 变量与组件样式。

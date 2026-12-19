@@ -67,7 +67,7 @@ export function registerTools(ctx: PluginContext, deps: AppDeps, store: Workbenc
         counts: summaryOf({ ...data, runs: [] as unknown[] }),
         failures: state.logs.filter((l) => !l.ok).map((l) => `${l.label}: ${l.err ?? "failed"}`),
         top,
-        note: "素材已同步到「爆款选题工作台」面板；下一步可调用 viral_topics 出选题。",
+        note: "素材已同步到「爆款选题」面板；下一步可调用 viral_topics 出选题。",
       };
     },
   };

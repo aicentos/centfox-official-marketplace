@@ -80,42 +80,45 @@ export function WorkbenchTopbar({
       <div className="vt-masthead-brand">
         {hostSidebarCollapsed ? (
           <Button size="icon" variant="secondary" title="展开宿主侧边栏" aria-label="展开宿主侧边栏" onClick={onExpandHostSidebar}>
-            <SolarIcon name="sidebar" className="size-4" style={{ color: "#4f7cff" }} />
+            <SolarIcon name="sidebar" className="size-4" />
           </Button>
         ) : null}
-        <LogoMark className="size-8 shrink-0" />
+        <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[10px] shadow-sm">
+          <LogoMark className="size-8" />
+        </span>
         <div className="min-w-0 leading-tight">
-          <div className="vt-masthead-title truncate">爆款选题工作台</div>
+          <div className="vt-masthead-title truncate">爆款选题</div>
           {compact || containerWidth < 620 ? null : <div className="vt-masthead-sub truncate">搜集各平台爆款，一键出选题 · 复刻同款</div>}
         </div>
       </div>
       <div className="vt-masthead-actions">
         <Button size="sm" variant="ghost" title="回到首页 / 新建搜集" onClick={() => { store.reset(); store.setActiveTab("T"); }}>
-          <SolarIcon name="home" className="size-4 shrink-0" style={{ color: "#4f7cff" }} />
+          <SolarIcon name="home" className="size-4 shrink-0" />
           {containerWidth >= 620 ? <span>首页</span> : null}
         </Button>
         <Button size="sm" variant={state.favoritesOpen ? "primary" : "ghost"} title="查看收藏的选题" onClick={() => { store.setActiveTab("T"); store.setFavoritesOpen(!state.favoritesOpen); }}>
-          <SolarIcon name="star" className="size-4 shrink-0" style={{ color: state.favoritesOpen ? "#ffffff" : "#f5a524" }} />
+          <SolarIcon name="star" className="size-4 shrink-0" />
           {containerWidth >= 620 ? <span>收藏 {state.favorites.length || ""}</span> : null}
         </Button>
         {state.carouselLibrary.length ? (
           <Button size="sm" variant="ghost" title="我的图文项目" onClick={() => { setHistoryTab("C"); setOpen(open === "history" && historyTab === "C" ? null : "history"); }}>
-            <SolarIcon name="gallery" className="size-4 shrink-0" style={{ color: "#a855f7" }} />
+            <SolarIcon name="gallery" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>图文</span> : null}
           </Button>
         ) : null}
         <div className="relative">
           <Button size="sm" variant="ghost" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={() => setOpen(open === "history" ? null : "history")}>
-            <SolarIcon name="history" className="size-4 shrink-0" style={{ color: "#14b8a6" }} />
+            <SolarIcon name="history" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>历史记录</span> : null}
             <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
           </Button>
           {open === "history" ? (
-            <div role="dialog" aria-label="历史记录" className="absolute right-0 top-full z-40 mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ width: Math.min(544, Math.max(260, containerWidth - 24)) }}>
+            <div role="dialog" aria-label="历史记录" className="absolute right-0 top-full z-[130] mt-2 max-h-[70vh] overflow-y-auto rounded-2xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ width: Math.min(544, Math.max(260, containerWidth - 24)) }}>
               <div className="flex items-center gap-2 border-b border-border px-4 py-3">
                 <b className="text-[13px]">历史记录</b>
                 <span className="text-[11.5px] text-muted-foreground">存在插件存储里</span>
                 <span className="flex-1" />
+                <Button size="icon" variant="ghost" icon="close" aria-label="关闭历史记录" onClick={() => setOpen(null)} />
                 <Button size="sm" variant="secondary" onClick={() => void exportBackup()}>导出备份</Button>
                 <label className="inline-flex cursor-pointer items-center rounded-lg border border-border bg-card px-2 py-1 text-[12px] font-semibold hover:bg-muted/70">
                   导入
@@ -209,11 +212,11 @@ export function WorkbenchTopbar({
         </div>
         <div className="relative">
           <Button size="sm" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }}>
-            <SolarIcon name="cpu" className="size-4 shrink-0" style={{ color: "#ff7454" }} />
+            <SolarIcon name="cpu" className="size-4 shrink-0" />
             {containerWidth >= 520 ? <span>模型</span> : null}
           </Button>
           {open === "model" ? (
-            <div role="dialog" aria-label="宿主模型设置" className="absolute right-0 top-full z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(388, Math.max(260, containerWidth - 24)) }}>
+            <div role="dialog" aria-label="宿主模型设置" className="absolute right-0 top-full z-[130] mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(388, Math.max(260, containerWidth - 24)) }}>
               <div className="mb-2 flex items-center gap-2">
                 <b className="text-[13px]">使用宿主模型</b>
                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
@@ -231,6 +234,7 @@ export function WorkbenchTopbar({
                     {state.modelBusy ? "正在读取宿主模型…" : "重新获取宿主模型"}
                   </span>
                 </span>
+                <Button size="icon" variant="ghost" icon="close" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
               </div>
               <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">
                 文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
@@ -296,11 +300,11 @@ export function WorkbenchTopbar({
           ) : null}
         </div>
         <Button size="sm" variant="ghost" title="使用教程与说明" onClick={() => setTutorialOpen(true)}>
-          <SolarIcon name="help" className="size-4 shrink-0" style={{ color: "#22c55e" }} />
+          <SolarIcon name="help" className="size-4 shrink-0" />
           {containerWidth >= 620 ? <span>使用教程</span> : null}
         </Button>
         <Button size="sm" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
-          <SolarIcon name="layers" className="size-4 shrink-0" style={{ color: state.activeTab === "L" ? "#ffffff" : "#ff2b83" }} />
+          <SolarIcon name="layers" className="size-4 shrink-0" />
           {containerWidth >= 520 ? <span>模板库</span> : null}
         </Button>
       </div>
@@ -309,7 +313,7 @@ export function WorkbenchTopbar({
       <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
         <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
           <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
-            <SolarIcon name="help" className="size-5" style={{ color: "#22c55e" }} />
+            <SolarIcon name="help" className="size-5" />
             <div className="min-w-0 flex-1">
               <div className="text-[15px] font-extrabold">使用教程与完整创作流程</div>
               <div className="text-[11.5px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
@@ -320,10 +324,10 @@ export function WorkbenchTopbar({
             <div className="vt-tut-flow mb-3.5" aria-label="创作流程动画">
               <div className="vt-tut-track" aria-hidden="true" />
               {([
-                { n: "1", title: "搜集素材", desc: "公开网页 / 示例", icon: <SolarIcon name="home" className="size-5" style={{ color: "#4f7cff" }} /> },
-                { n: "2", title: "出选题", desc: "10 个带依据", icon: <SolarIcon name="star" className="size-5" style={{ color: "#f5a524" }} /> },
-                { n: "3", title: "封面 / 图文", desc: "封面 + 图文画布", icon: <SolarIcon name="gallery" className="size-5" style={{ color: "#a855f7" }} /> },
-                { n: "4", title: "复刻同款", desc: "拆解 + 生成", icon: <SolarIcon name="cpu" className="size-5" style={{ color: "#ff7454" }} /> },
+                { n: "1", title: "搜集素材", desc: "公开网页 / 示例", icon: <SolarIcon name="home" className="size-5" /> },
+                { n: "2", title: "出选题", desc: "10 个带依据", icon: <SolarIcon name="star" className="size-5" /> },
+                { n: "3", title: "封面 / 图文", desc: "封面 + 图文画布", icon: <SolarIcon name="gallery" className="size-5" /> },
+                { n: "4", title: "复刻同款", desc: "拆解 + 生成", icon: <SolarIcon name="cpu" className="size-5" /> },
                 { n: "5", title: "导出交付", desc: "图片 / ZIP / 剪映", icon: <Icon name="download" className="size-5 text-emerald-600 dark:text-emerald-400" /> },
               ] as const).map((step, i) => (
                 <div key={step.n} className="vt-tut-node" style={{ animationDelay: `${i * 0.55}s` }}>

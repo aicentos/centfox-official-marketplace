@@ -23,7 +23,7 @@ async function setup() {
 describe("Viral Topic Workbench UI", () => {
   it("renders the topic workbench intro and loads the bundled sample", async () => {
     await setup();
-    expect(screen.getByText("爆款选题工作台")).toBeTruthy();
+    expect(screen.getByText("爆款选题")).toBeTruthy();
     expect(screen.getByText(/今天该做什么选题/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /看完整示例/ }));
     await waitFor(() => expect(screen.getByText("示例：AI 视频赛道")).toBeTruthy());

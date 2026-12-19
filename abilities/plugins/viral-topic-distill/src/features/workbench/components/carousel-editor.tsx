@@ -646,6 +646,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
 
   const pageStyle: CSSProperties = { width: draft.width, height: draft.height, background: page.background };
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
+  const pageJob = state.carouselPageJobs[page.id];
+  const pageGenerating = state.carouselBusy === "plan" || state.carouselBusy === "image" || Boolean(pageJob) || Boolean(state.carouselPageBusy[page.id]);
 
   return (
     <div className="vt-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
@@ -726,7 +728,25 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </aside>
 
         {/* stage */}
-        <div ref={stageRef} className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]" onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }} onPointerMove={onPointerMove} onPointerUp={endDrag}>
+        <div
+          ref={stageRef}
+          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[#e9ebef] p-6 dark:bg-[#0d0f13]"
+          onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }}
+          onPointerMove={onPointerMove}
+          onPointerUp={endDrag}
+        >
+          {pageJob || state.carouselBusy === "image" ? (
+            <div className="pointer-events-auto absolute left-1/2 top-4 z-30 w-[min(88%,430px)] -translate-x-1/2" onPointerDown={(event) => event.stopPropagation()}>
+              <FlowProgress
+                label={`第 ${pageIndex + 1} 页正在用宿主图片模型生成配图`}
+                phase={pageJob?.phase ?? Object.values(state.carouselPageJobs).find((j) => j)?.phase ?? "模型生成中…"}
+                progress={pageJob?.progress ?? 0.05}
+                startedAt={pageJob?.startedAt}
+                onCancel={() => store.cancelBatch()}
+                compact
+              />
+            </div>
+          ) : null}
           <div
             className="relative mx-auto shadow-xl"
             style={{
@@ -799,11 +819,26 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                           }}
                         />
                       ) : (
-                        <div className="flex size-full flex-col items-center justify-center gap-4 bg-gradient-to-br from-[#1b2350]/70 to-[#0d0f13]/70 px-8 text-center text-muted-foreground">
-                          <Icon name="image" className="size-16 opacity-70" />
-                          <span className="line-clamp-3 max-w-[85%] text-[28px] leading-snug font-bold text-white/75">{block.prompt || "点击右侧「AI 生成配图」或上传图片"}</span>
-                          <span className="text-[20px] opacity-70">选中后在右侧「图片」面板生成或上传</span>
-                        </div>
+                        pageGenerating ? (
+                          <div className="vt-canvas-gen flex size-full flex-col items-center justify-center gap-4 px-8 text-center text-white">
+                            <span className="vt-flow-dot inline-flex size-3 rounded-full bg-[#8fa2ff]" aria-hidden="true" />
+                            <span className="max-w-[85%] text-[30px] leading-snug font-extrabold">
+                              {pageJob ? `正在生成配图 ${Math.round(Math.max(0.02, Math.min(1, pageJob.progress ?? 0.05)) * 100)}%` : state.carouselBusy === "plan" ? "宿主 AI 正在生成图文内容" : "正在提交配图任务"}
+                            </span>
+                            <span className="max-w-[80%] text-[20px] leading-relaxed text-white/75">
+                              {pageJob?.phase ?? (state.carouselBusy === "plan" ? "当前先展示可编辑草稿，生成完成后自动替换" : "已提交宿主图片模型，请稍候…")}
+                            </span>
+                            <span className="mt-1 h-2 w-[62%] overflow-hidden rounded-full bg-white/15">
+                              <i className="vt-flow-bar block h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.round((pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05)) * 100)}%` }} />
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex size-full flex-col items-center justify-center gap-4 bg-[#1a1d28] px-8 text-center text-muted-foreground">
+                            <Icon name="image" className="size-16 opacity-70" />
+                            <span className="line-clamp-3 max-w-[85%] text-[28px] leading-snug font-bold text-white/75">{block.prompt || "点击右侧「AI 生成配图」或上传图片"}</span>
+                            <span className="text-[20px] opacity-70">选中后在右侧「图片」面板生成或上传</span>
+                          </div>
+                        )
                       )
                     ) : editingId === block.id ? (
                       <textarea

@@ -6,7 +6,7 @@
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 /* ==========================================================================
-   爆款选题工作台：参考 mahua-writing-team 的纸面布局与卡片设计
+   爆款选题：参考 mahua-writing-team 的纸面布局与卡片设计
    - 不使用任何毛玻璃 / backdrop-filter
    - 五级纸面明度（canvas → inset → surface → raised → well）全部从宿主 token 派生
    - 卡片：无边框 + 小圆角 + 1px 抬起投影；内容靠底色与间距区分，不靠硬分割线
@@ -134,12 +134,14 @@
   background: var(--vt-canvas);
 }
 .vt-root .vt-masthead {
+  position: relative;
+  z-index: 80;
   height: 48px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 16px;
+  padding: 0 20px 0 26px;
   background: transparent;
 }
 .vt-root .vt-masthead-brand {
@@ -174,13 +176,16 @@
   color: var(--vt-ink-soft);
   border-radius: var(--vt-radius-control) !important;
 }
+.vt-root .vt-masthead-actions button:not(.vt-pill) svg {
+  color: currentColor !important;
+}
 .vt-root .vt-masthead-actions button:not(.vt-pill):hover:not(:disabled) {
   background: var(--vt-wash) !important;
   color: var(--vt-ink);
 }
 .vt-root .vt-masthead-actions button[data-variant="primary"] {
   background: var(--vt-accent-soft) !important;
-  color: var(--vt-accent-ink) !important;
+  color: var(--vt-accent-strong) !important;
 }
 .vt-root .vt-masthead-actions button[data-variant="primary"]:hover:not(:disabled) {
   background: color-mix(in oklab, var(--vt-accent) 20%, transparent) !important;
@@ -403,8 +408,8 @@
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
-  gap: 8px;
-  padding: 2px 12px 12px 8px;
+  gap: 10px;
+  padding: 4px 14px 14px 14px;
 }
 .vt-root .vt-workbench-body > .vt-rail-card {
   flex-shrink: 0;
@@ -540,4 +545,19 @@
   .vt-root .vt-tut-node {
     animation: none !important;
   }
+}
+
+/* 画布配图生成中的流光占位（被选中的图片块不再是静态占位） */
+.vt-root .vt-canvas-gen {
+  background-color: #1a1f2e;
+  background-image: linear-gradient(110deg, rgba(255,255,255,0) 18%, rgba(143,162,255,0.28) 45%, rgba(255,255,255,0) 72%);
+  background-size: 220% 100%;
+  animation: vt-canvas-shimmer 1.8s linear infinite;
+}
+@keyframes vt-canvas-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-root .vt-canvas-gen { animation: none !important; }
 }

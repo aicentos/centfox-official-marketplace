@@ -2455,9 +2455,9 @@
     {
       "type": "plugin",
       "slug": "viral-topic-distill",
-      "name": "爆款选题工作台",
+      "name": "爆款选题",
       "description": "搜集 YouTube、TikTok、Reddit、X、小红书、抖音的爆款，生成带数据依据的选题、AI 洞察与封面；粘贴任意爆款链接即可生成可编辑图文与视频复刻方案，并复用宿主已配置的国内外模型，无需插件 Key。",
-      "version": "0.2.31",
+      "version": "0.2.32",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -2487,7 +2487,7 @@
       "detail": {
         "i18n": {
           "zh": {
-            "name": "爆款选题工作台",
+            "name": "爆款选题",
             "description": "搜集各平台爆款，一键出带数据依据的选题、AI 洞察与封面；粘贴任意爆款链接即可拆解并生成可编辑图文和视频复刻方案。全部 AI 生成复用宿主已配置的国内外模型，不需要额外 Key。",
             "tags": [
               "爆款",
