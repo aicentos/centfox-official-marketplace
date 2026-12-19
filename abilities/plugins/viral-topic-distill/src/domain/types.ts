@@ -109,6 +109,7 @@ export interface RemakePost {
   stats?: Partial<Record<"views" | "likes" | "saves" | "comments" | "shares", number>>;
   tags?: string[];
   id?: string;
+  createdAt?: number;
 }
 
 export interface RemakeShot {

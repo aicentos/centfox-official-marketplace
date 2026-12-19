@@ -215,6 +215,24 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [aiError, setAiError] = useState("");
   const [previewImg, setPreviewImg] = useState<{ src: string; alt: string } | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; blockId: string } | null>(null);
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest?.("[data-vt-ctx-menu]")) return;
+      setCtxMenu(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCtxMenu(null);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [ctxMenu]);
   useEffect(() => {
     if (!previewImg) return;
     const onKey = (event: KeyboardEvent) => {
@@ -751,7 +769,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 >
                   <div className="relative overflow-hidden rounded-[var(--vt-radius-control)]">
                     <PageMiniPreview doc={draft} page={p} width={104} />
-                    {active ? <span className="absolute top-1 left-1 rounded bg-primary px-1 py-0.5 font-mono text-[11px] leading-none font-bold text-white">{String(i + 1).padStart(2, "0")}</span> : null}
+                    {active ? <span className="absolute top-1 left-1 rounded bg-primary px-1 py-0.5 font-mono text-[11px] leading-none font-bold text-primary-foreground">{String(i + 1).padStart(2, "0")}</span> : null}
                   </div>
                   <span className="flex w-full items-center gap-1.5 px-0.5 text-[11px] leading-tight">
                     <span className={`font-mono ${active ? "text-[var(--vt-accent-ink)]" : "text-muted-foreground"}`}>{String(i + 1).padStart(2, "0")}</span>
@@ -822,7 +840,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             style={{ width: draft.width * scale, height: draft.height * scale }}
           >
             {pageSelected ? (
-              <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-white">已选中整页 · 可用 AI 重排</span>
+              <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">已选中整页 · 可用 AI 重排</span>
             ) : null}
             <div
               style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
@@ -864,6 +882,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     }}
                     data-block-id={block.id}
                     data-block-type={block.type}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setSelectedId(block.id);
+                      setPageSelected(false);
+                      setEditingId(null);
+                      setInspectorOpen(true);
+                      const maxX = (typeof window === "undefined" ? 1200 : window.innerWidth) - 176;
+                      const maxY = (typeof window === "undefined" ? 800 : window.innerHeight) - 190;
+                      setCtxMenu({ x: Math.max(8, Math.min(event.clientX, maxX)), y: Math.max(8, Math.min(event.clientY, maxY)), blockId: block.id });
+                    }}
                   >
                     {block.type === "image" ? (
                       block.src ? (
@@ -1316,6 +1345,40 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <span className="vt-footer-hint shrink-0">拖拽移动 · 拖动角点缩放</span>
         <span className="vt-footer-hint shrink-0">导出 PNG / JPG / SVG / HTML / PDF / ZIP · 工程 JSON</span>
       </footer>
+      {ctxMenu ? (() => {
+        const block = page.blocks.find((b) => b.id === ctxMenu.blockId);
+        if (!block) return null;
+        const close = () => setCtxMenu(null);
+        const moveLayer = (dir: 1 | -1) => {
+          mutatePage((p) => {
+            const idx = p.blocks.findIndex((b) => b.id === ctxMenu.blockId);
+            const target = idx + dir;
+            if (idx < 0 || target < 0 || target >= p.blocks.length) return p;
+            const blocks = [...p.blocks];
+            const [item] = blocks.splice(idx, 1);
+            if (item) blocks.splice(target, 0, item);
+            return { ...p, blocks };
+          });
+          close();
+        };
+        return (
+          <div
+            data-vt-ctx-menu
+            role="menu"
+            aria-label="元素操作"
+            className="vt-pop fixed z-[220] flex min-w-[156px] flex-col gap-0.5 rounded-xl bg-card p-1 text-[12px]"
+            style={{ left: ctxMenu.x, top: ctxMenu.y }}
+            onPointerDown={(event) => event.stopPropagation()}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-semibold hover:bg-[var(--vt-wash)]" onClick={() => { duplicateSelected(); close(); }}>复制元素</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-semibold hover:bg-[var(--vt-wash)]" onClick={() => moveLayer(1)}>上移一层</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-semibold hover:bg-[var(--vt-wash)]" onClick={() => moveLayer(-1)}>下移一层</button>
+            <button type="button" role="menuitem" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-semibold text-red-600 hover:bg-red-500/10 dark:text-red-400" onClick={() => { deleteSelected(); close(); }}>删除元素</button>
+            <span className="px-2.5 pt-0.5 pb-1 text-[11px] text-muted-foreground">Delete 键也可删除</span>
+          </div>
+        );
+      })() : null}
       {previewImg ? (
         <div
           role="dialog"

@@ -1122,7 +1122,13 @@ export class WorkbenchStore {
     this.setRemake({ url, busy: "parse", error: null, message: null });
     try {
       const post = await parsePost(this.deps, url);
-      this.setRemake({ post, busy: null, message: "解析完成", templateId: this.state.remake.templateId });
+      const usable = Boolean(post.title?.trim() || post.text?.trim() || post.images?.length || post.videoUrl || post.author?.name?.trim());
+      this.setRemake({
+        post,
+        busy: null,
+        message: usable ? `解析完成：${post.platform}${post.author?.name ? ` · ${post.author.name}` : ""}${post.images.length ? ` · ${post.images.length} 张图` : ""}` : "只拿到链接基础信息，未解析到正文 / 封面，可继续填写内容描述",
+        templateId: this.state.remake.templateId,
+      });
     } catch (error) {
       this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
     }
@@ -1179,6 +1185,19 @@ export class WorkbenchStore {
         this.setRemake({ error: "请粘贴一条帖子链接，或先在第 1 步填写你的内容描述，再生成复刻方案。" });
         return;
       }
+    }
+    const usable = Boolean(
+      post.title?.trim() ||
+      post.text?.trim() ||
+      post.images?.length ||
+      post.videoUrl ||
+      post.author?.name?.trim() ||
+      Object.values(post.stats ?? {}).some((v) => v != null) ||
+      post.tags?.length,
+    );
+    if (!usable) {
+      this.setRemake({ error: "原帖解析没有拿到有效内容（标题 / 正文 / 封面 / 视频均为空），已停止生成方案。请换用可访问的完整链接，或直接在第 1 步填写内容描述后生成。" });
+      return;
     }
     const r = this.state.remake;
     this.setRemake({ busy: "plan", error: null, message: null });

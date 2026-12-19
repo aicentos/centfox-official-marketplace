@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import type { TemplateEntry } from "../../../domain/types";
 import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/remake-text";
@@ -6,12 +6,12 @@ import { Button } from "../../../shared/components/button";
 import { Field, SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
+import { captureVideoFrame } from "../../../shared/video-frame";
 import { FlowProgress } from "./flow-progress";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
 import { coverFor } from "../../../assets/covers";
 import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
-import { useState } from "react";
 import { useActivityTab } from "@astravia-org/plugin-sdk";
 
 function PostPreview({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement | null {
@@ -20,7 +20,22 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
   const stats = Object.entries(post.stats ?? {}).filter(([, v]) => v != null);
   const label: Record<string, string> = { views: "播放", likes: "赞", saves: "收藏", comments: "评论", shares: "转发" };
   const fallbackCover = coverFor(post.title || post.text || "原帖", post.platform === "视频号" ? "wx" : undefined);
-  const cover = post.images[0]?.url || fallbackCover;
+  const [frameCover, setFrameCover] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setFrameCover(null);
+    // 没有原站封面图时，优先从可解析的视频里截一帧作为封面；失败再回退默认封面。
+    if (post.videoUrl && !post.images.length) {
+      void captureVideoFrame(post.videoUrl).then((url) => {
+        if (!cancelled && url) setFrameCover(url);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [post.videoUrl, post.images.length]);
+  const cover = post.images[0]?.url || frameCover || fallbackCover;
+  const coverIsFallback = !post.images.length && !frameCover;
   return (
     <div className="grid gap-4 rounded-xl bg-[var(--vt-inset)] p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
       <div className="flex flex-col gap-2">
@@ -30,8 +45,10 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
           ) : (
             <SmartImage store={store} src={cover} fallbackSrc={fallbackCover} alt="原帖封面" className="max-h-[26rem] w-full object-contain" />
           )}
-          {!post.images.length && !post.videoUrl ? (
-            <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">原站未提供封面 · 已使用默认封面</span>
+          {coverIsFallback ? (
+            <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">
+              {post.videoUrl ? "未能截取视频帧 · 已使用默认封面" : "原站未提供封面 · 已使用默认封面"}
+            </span>
           ) : null}
         </div>
         {post.images.length > 1 ? (
@@ -83,8 +100,14 @@ export function RemakePane({
   const r = state.remake;
   const tab = useActivityTab();
   const [rendering, setRendering] = useState<string>("");
+  const [speaking, setSpeaking] = useState(false);
   const busy = r.busy !== null;
   const plan = r.plan;
+  useEffect(() => {
+    return () => {
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    };
+  }, []);
   const renderWebm = async () => {
     if (!plan || rendering) return;
     setRendering("正在浏览器内合成 WebM…");
@@ -104,12 +127,23 @@ export function RemakePane({
   };
   const speakScript = () => {
     if (!plan || typeof speechSynthesis === "undefined") return;
+    if (speaking) {
+      speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
     speechSynthesis.cancel();
     const text = (plan.shots ?? []).map((s) => s.dialogue || s.subtitle || "").filter(Boolean).join("。");
-    if (!text) return;
+    if (!text) {
+      setRendering("当前方案没有可试听的台词，请先在镜头里填写台词 / 字幕");
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = r.language === "英文" ? "en-US" : "zh-CN";
     utterance.rate = 1.05;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
     speechSynthesis.speak(utterance);
   };
   const exportFfmpeg = async () => {
@@ -359,10 +393,10 @@ export function RemakePane({
                 <div className="flex flex-wrap items-center gap-2 text-[12px] font-bold text-muted-foreground">
                   <span>逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒</span>
                   <span className="flex-1" />
-                  <Button size="sm" variant="secondary" onClick={() => store.addShot()}>+ 添加镜头</Button>
+                  <Button size="sm" variant="secondary" icon="plus" onClick={() => store.addShot()}>添加镜头</Button>
                   <Button size="sm" variant="secondary" onClick={() => store.autoTimeShots()}>按台词自动配时</Button>
-                  <Button size="sm" icon="image" busy={(r.busy === "shots" || r.busy === "image") && Boolean(r.message?.includes("镜"))} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
-                  <Button size="sm" icon="video" busy={r.busy === "video" && Boolean(r.message?.includes("镜"))} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
+                  <Button size="sm" variant="soft" icon="image" busy={(r.busy === "shots" || r.busy === "image") && Boolean(r.message?.includes("镜"))} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
+                  <Button size="sm" variant="soft" icon="video" busy={r.busy === "video" && Boolean(r.message?.includes("镜"))} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
                   {busy && r.message?.includes("镜") ? <Button size="sm" variant="ghost" onClick={() => store.cancelBatch()}>取消批量</Button> : null}
                 </div>
                 <div className="flex flex-col gap-2">
@@ -387,18 +421,18 @@ export function RemakePane({
                           </label>
                           <span className="flex-1" />
                           <div className="flex shrink-0 items-center gap-0.5">
-                            <Button size="sm" variant="ghost" title="上移此镜" aria-label="上移此镜" disabled={i === 0} onClick={() => store.moveShot(i, -1)}>上移</Button>
-                            <Button size="sm" variant="ghost" title="下移此镜" aria-label="下移此镜" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)}>下移</Button>
-                            <Button size="sm" variant="ghost" title="删除此镜" aria-label="删除此镜" className="text-red-600 dark:text-red-400" onClick={() => store.removeShot(i)}>删除</Button>
+                            <Button size="icon" variant="ghost" icon="arrowUp" title="上移此镜" aria-label="上移此镜" disabled={i === 0} onClick={() => store.moveShot(i, -1)} />
+                            <Button size="icon" variant="ghost" icon="arrowDown" title="下移此镜" aria-label="下移此镜" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)} />
+                            <Button size="icon" variant="ghost" icon="trash" title="删除此镜" aria-label="删除此镜" className="text-red-600 dark:text-red-400" onClick={() => store.removeShot(i)} />
                           </div>
                         </div>
                         <div className="min-w-0 space-y-2.5">
                           <Field label="画面提示词">
-                            <TextArea value={shot.visualPrompt} onChange={(e) => store.updateShot(i, { visualPrompt: e.target.value })} rows={2} className="min-h-14 py-1.5 leading-relaxed" />
+                            <TextArea value={shot.visualPrompt} onChange={(e) => store.updateShot(i, { visualPrompt: e.target.value })} rows={2} placeholder="描述这一镜的画面、主体、场景与光线" className="min-h-14 py-1.5 leading-relaxed" />
                           </Field>
                           <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
                             <Field label="运镜">
-                              <TextInput value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} />
+                              <TextInput value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} placeholder="如：中景平推，跟随手部动作" />
                             </Field>
                             <Field label="镜头运动">
                               <SelectInput value={shot.motion ?? "push-in"} onChange={(e) => store.updateShot(i, { motion: e.target.value })}>
@@ -407,18 +441,18 @@ export function RemakePane({
                                 <option value="static">静止</option>
                               </SelectInput>
                             </Field>
+                            <Field label="声音">
+                              <TextInput value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} placeholder="如：静音 / 纯配乐 / 旁白" />
+                            </Field>
                           </div>
-                          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+                          <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
                             <Field label="台词">
-                              <TextArea value={shot.dialogue ?? ""} onChange={(e) => store.updateShot(i, { dialogue: e.target.value })} rows={2} className="min-h-14 py-1.5 leading-relaxed" />
+                              <TextArea value={shot.dialogue ?? ""} onChange={(e) => store.updateShot(i, { dialogue: e.target.value })} rows={2} placeholder="这一镜要说的台词，无对白可留空" className="min-h-14 py-1.5 leading-relaxed" />
                             </Field>
                             <Field label="字幕">
-                              <TextArea value={shot.subtitle ?? ""} onChange={(e) => store.updateShot(i, { subtitle: e.target.value })} rows={2} className="min-h-14 py-1.5 leading-relaxed" />
+                              <TextArea value={shot.subtitle ?? ""} onChange={(e) => store.updateShot(i, { subtitle: e.target.value })} rows={2} placeholder="画面字幕文字，可与台词一致" className="min-h-14 py-1.5 leading-relaxed" />
                             </Field>
                           </div>
-                          <Field label="声音">
-                            <TextInput value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} />
-                          </Field>
                           {shotAssets.length ? (
                             <div className="flex flex-wrap gap-2">
                               {shotAssets.map((asset, idx) => (
@@ -433,6 +467,7 @@ export function RemakePane({
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Button
                             size="sm"
+                            variant="soft"
                             icon="image"
                             busy={state.shotBusy[i] === "image"}
                             disabled={Boolean(r.busy) && state.shotBusy[i] !== "image"}
@@ -451,7 +486,7 @@ export function RemakePane({
                           </Button>
                           <Button
                             size="sm"
-                            variant="secondary"
+                            variant="ghost"
                             icon="spark"
                             busy={state.shotBusy[i] === "rewrite"}
                             disabled={Boolean(r.busy) && state.shotBusy[i] !== "rewrite"}
@@ -485,10 +520,9 @@ export function RemakePane({
               />
             ) : null}
 
-            <label className="flex flex-col gap-1">
-              <span className="text-[12px] font-semibold text-muted-foreground">复刻指令（可直接改，再复制或交给 AI 继续制作）</span>
+            <Field label="复刻指令（可直接改，再复制或交给 AI 继续制作）">
               <TextArea value={plan.instruction} onChange={(e) => store.editInstruction(e.target.value)} rows={9} aria-label="复刻指令" className="font-mono text-[12px] leading-relaxed" />
-            </label>
+            </Field>
 
             <div className="flex flex-col gap-2 rounded-xl bg-[var(--vt-surface)] px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -558,7 +592,9 @@ export function RemakePane({
               </label>
               <Button size="sm" icon="download" onClick={() => void exportFiles("voice")}>配音稿 MD</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("md")}>分镜脚本 MD</Button>
-              <Button size="sm" icon="play" onClick={() => speakScript()}>本地试听台词</Button>
+              <Button size="sm" icon={speaking ? "close" : "play"} title={speaking ? "再次点击停止试听" : "使用系统语音试听台词"} onClick={() => speakScript()}>
+                {speaking ? "停止试听" : "本地试听台词"}
+              </Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("json")}>时间线 JSON</Button>
               <Button size="sm" variant="primary" icon="download" onClick={() => void exportFiles("zip")}>素材包 ZIP</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("capcut")}>剪映草稿 JSON</Button>

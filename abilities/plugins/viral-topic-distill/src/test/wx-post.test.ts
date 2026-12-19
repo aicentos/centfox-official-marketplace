@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractEmbeddedCover, parseDouyinPostHtml, parsePost } from "../services/post-parser";
+import { extractEmbeddedCover, parseDouyinPostHtml, parsePost, parseWeixinChannelsPayload, parseWeixinCountText, weixinChannelsShortUri } from "../services/post-parser";
 import { parseBingWechatResults } from "../services/collectors";
 import { parseRemakePlan } from "../domain/remake-text";
 import { WorkbenchStore } from "../services/store";
@@ -61,6 +61,61 @@ describe("Douyin post cover parsing and WeChat Channels", () => {
     expect(store.getState().data.wx).toHaveLength(2);
     expect(store.getState().data.wx[0]?.title).toBe("AI 视频号运营教程");
     expect(store.getState().logs.some((l) => l.source === "wx" && l.ok)).toBe(true);
+  });
+
+  it("parses WeChat Channels short links through get_feed_info (cover, description, author, formatted stats)", async () => {
+    const payload = {
+      errCode: 0,
+      errMsg: "",
+      data: {
+        authorInfo: { nickname: "高老师的分享局", headImgUrl: "https://wx.qlogo.cn/a.jpg" },
+        feedInfo: {
+          description: "碎纸机也靠不住了😱 #碎纸机 #人工智能",
+          coverUrl: "https://finder.video.qq.com/cover.jpg",
+          likeCountFmt: "3501",
+          favCountFmt: "8705",
+          forwardCountFmt: "2.7万",
+          commentCountFmt: "633",
+          picInfo: [],
+        },
+      },
+    };
+    expect(weixinChannelsShortUri("https://weixin.qq.com/sph/AF229kWghL")).toBe("AF229kWghL");
+    expect(parseWeixinCountText("2.7万")).toBe(27000);
+    expect(parseWeixinCountText("1.2亿")).toBe(120000000);
+    const direct = parseWeixinChannelsPayload(payload, "https://weixin.qq.com/sph/AF229kWghL");
+    expect(direct).toMatchObject({
+      platform: "视频号",
+      title: "碎纸机也靠不住了😱",
+      author: { name: "高老师的分享局" },
+      images: [{ url: "https://finder.video.qq.com/cover.jpg" }],
+      stats: { likes: 3501, saves: 8705, shares: 27000, comments: 633 },
+    });
+    if (!direct) throw new Error("unexpected null post");
+    expect(direct.tags).toEqual(["碎纸机", "人工智能"]);
+
+    const called: { url?: string; method?: string; json?: unknown } = {};
+    const fake = createFakeDeps({
+      fetch: async (url, init) => {
+        called.url = url;
+        called.method = init?.method;
+        called.json = init?.json;
+        return { ok: true, status: 201, statusText: "Created", headers: {}, body: JSON.stringify(payload) };
+      },
+    });
+    const post = await parsePost(fake.deps, "https://weixin.qq.com/sph/AF229kWghL");
+    expect(called.url).toContain("/finder-preview/api/feed/get_feed_info");
+    expect(called.method).toBe("POST");
+    expect(called.json).toMatchObject({ shortUri: "AF229kWghL" });
+    expect(post.platform).toBe("视频号");
+    expect(post.title).toBe("碎纸机也靠不住了😱");
+  });
+
+  it("surfaces a clear error when WeChat Channels returns no feed data", async () => {
+    const fake = createFakeDeps({
+      fetch: async () => ({ ok: true, status: 201, statusText: "Created", headers: {}, body: JSON.stringify({ errCode: 0, data: { feedInfo: {} }, errMsg: "" }) }),
+    });
+    await expect(parsePost(fake.deps, "https://weixin.qq.com/sph/INVALID123")).rejects.toThrow(/视频号解析失败/);
   });
 
   it("does not leak raw plan JSON into the remake instruction", () => {

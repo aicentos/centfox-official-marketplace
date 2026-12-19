@@ -88,6 +88,16 @@ describe("design system audit (design.md)", () => {
     expect(hits).toEqual([]);
   });
 
+  it("uses text-primary-foreground (not text-white) on primary-coloured chips", () => {
+    const hits = violations((name, text) => {
+      if (!name.endsWith(".tsx")) return [];
+      return Array.from(text.matchAll(/className=(?:\{\`|")[^"\`]*\bbg-primary\b[^"\`]*\btext-white\b[^"\`]*/g))
+        .map((match) => match[0])
+        .filter((hit) => !/bg-black|black\//.test(hit));
+    });
+    expect(hits).toEqual([]);
+  });
+
   it("does not use the removed dark button variant", () => {
     const hits = violations((name, text) => {
       if (!name.endsWith(".tsx")) return [];

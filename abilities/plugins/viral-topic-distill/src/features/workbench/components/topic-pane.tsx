@@ -266,9 +266,9 @@ export function TopicPane({
           <Button icon={favoritesOpen ? "starOn" : "star"} variant={favoritesOpen ? "primary" : "secondary"} onClick={() => store.setFavoritesOpen(!favoritesOpen)}>
             收藏 {state.favorites.length}
           </Button>
-          <Button icon="spark" variant="soft" onClick={() => void store.sendTopicsToAi(tab.cwd ?? "")}>交给 AI 出选题</Button>
+          <Button icon="spark" variant="primary" onClick={() => void store.sendTopicsToAi(tab.cwd ?? "")}>交给 AI 出选题</Button>
           <Button icon="spark" variant="secondary" onClick={() => void store.generateTopics()}>插件内出选题</Button>
-          <Button icon="image" variant="primary" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
+          <Button icon="image" variant="soft" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
           <Button icon="copy" onClick={copies}>复制 Markdown</Button>
           <Button icon="download" onClick={download}>下载数据</Button>
         </div>

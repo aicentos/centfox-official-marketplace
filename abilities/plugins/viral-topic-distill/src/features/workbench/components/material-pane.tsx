@@ -108,7 +108,7 @@ export function MaterialPane({
       <HostResultCard store={store} result={state.hostResult?.kind === "materials" ? state.hostResult : null} />
       {evidence ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-primary/10 px-3.5 py-2.5 text-[12.5px] text-foreground/85 dark:bg-primary/15">
-          <span className="rounded bg-primary px-2 py-0.5 text-[11px] font-bold text-white">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
+          <span className="rounded bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
           <span className="min-w-0 flex-1">{evidence.why}</span>
           <Button variant="secondary" onClick={onBackToTopics}>← 回到选题</Button>
         </div>
