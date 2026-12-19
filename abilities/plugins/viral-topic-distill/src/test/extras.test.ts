@@ -88,6 +88,27 @@ describe("browser snapshot parser and extra exports", () => {
     await expect(store.resolveImage("data:image/png;base64,AAAA")).resolves.toBe("data:image/png;base64,AAAA");
   });
 
+  it("tracks cover job progress and drains the persistent cover task queue", async () => {
+    const fake = createFakeDeps();
+    const store = new WorkbenchStore(fake.deps);
+    store.setTemplateCatalog(ALL_TEMPLATES);
+    await store.load();
+    store.loadDemo();
+    await store.generateCover(0, "9:16");
+    expect(store.getState().covers[0]?.length).toBe(1);
+    expect(store.getState().coverJobs[0]?.status).toBe("done");
+    expect(store.getState().coverJobs[0]?.progress).toBe(1);
+    await store.enqueueAllCovers();
+    const started = Date.now();
+    while (store.getState().queueRunning && Date.now() - started < 5000) {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+    }
+    const tasks = store.getState().taskQueue;
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(tasks.every((task) => task.status === "done")).toBe(true);
+    expect(fake.state.files["tasks.json"]).toContain('"kind":"cover"');
+  });
+
   it("duplicates a carousel project in the library", async () => {
     const fake = createFakeDeps();
     const store = new WorkbenchStore(fake.deps);

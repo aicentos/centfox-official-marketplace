@@ -6,6 +6,7 @@ import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
+import { FlowProgress } from "./flow-progress";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
 import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
@@ -393,6 +394,14 @@ export function RemakePane({
               <Button icon="spark" variant="secondary" onClick={() => void store.createCarouselFromRemake(false)}>快速图文草稿</Button>
               <span className="text-[11px] text-muted-foreground">使用宿主已配置的图片 / 视频模型；没有对应模型时会被禁用</span>
             </div>
+            {state.mediaJob ? (
+              <FlowProgress
+                label={state.mediaJob.label}
+                phase={state.mediaJob.phase}
+                progress={state.mediaJob.progress}
+                startedAt={state.mediaJob.startedAt}
+              />
+            ) : null}
 
             <label className="flex flex-col gap-1">
               <span className="text-[11.5px] font-semibold text-muted-foreground">复刻指令（可直接改，再复制或交给 AI 继续制作）</span>

@@ -62,7 +62,9 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
         return ctx.media.listProviders();
       },
       submit: (request) => ctx.media.submit(request),
-      wait: (job) => ctx.jobs.wait(job),
+      wait: (job, options) => ctx.jobs.wait(job, options),
+      get: (job) => ctx.jobs.get(job) as Promise<import("@astravia-org/plugin-sdk").PluginJob<import("@astravia-org/plugin-sdk").PluginMediaArtifact>>,
+      cancel: (job) => ctx.jobs.cancel(job) as Promise<import("@astravia-org/plugin-sdk").PluginJob<import("@astravia-org/plugin-sdk").PluginMediaArtifact>>,
       persist: async (artifact) => {
         const persisted = await ctx.artifacts.persist(artifact, { type: "plugin-blob" });
         if (persisted.type !== "plugin-blob") throw new Error("生成结果无法保存到插件存储");

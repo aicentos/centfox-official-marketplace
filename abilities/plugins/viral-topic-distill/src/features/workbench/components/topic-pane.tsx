@@ -4,6 +4,7 @@ import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { COVER_RATIOS, PLATFORM_META, coverDef, coverPrompt, sourceOf } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea } from "../../../shared/components/field";
+import { FlowProgress } from "./flow-progress";
 
 function TopicRow({
   store,
@@ -66,6 +67,16 @@ function TopicRow({
                 </Button>
                 <span className="text-[11px] text-muted-foreground">使用右上角「模型」里选中的图片模型。</span>
               </div>
+              {busy || state.coverJobs[index]?.status === "error" || state.coverJobs[index]?.status === "queued" ? (
+                <FlowProgress
+                  label={`封面 #${String(index + 1).padStart(2, "0")} · ${topic.t.slice(0, 20)}`}
+                  phase={state.coverJobs[index]?.phase}
+                  progress={state.coverJobs[index]?.progress ?? 0.05}
+                  startedAt={state.coverJobs[index]?.startedAt}
+                  error={state.coverJobs[index]?.status === "error" ? (state.coverJobs[index]?.error ?? "生成失败") : null}
+                  onRetry={() => void store.generateCover(index, ratio, prompt)}
+                />
+              ) : null}
               {covers.length ? (
                 <div className="flex flex-wrap gap-2">
                   {covers.map((cover, i) => (
@@ -124,11 +135,41 @@ export function TopicPane({
   return (
     <div className="flex flex-col gap-3">
       {topics.length ? (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[12px] text-muted-foreground">根据这次搜集的数据生成，每条都带依据</span>
           <span className="flex-1" />
+          <Button icon="image" variant="primary" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
           <Button icon="copy" onClick={copies}>复制 Markdown</Button>
           <Button icon="download" onClick={download}>下载数据</Button>
+        </div>
+      ) : null}
+      {state.taskQueue.length ? (
+        <div className="rounded-2xl border border-border bg-card p-3 shadow-sm">
+          {(() => {
+            const total = state.taskQueue.length;
+            const done = state.taskQueue.filter((t) => t.status === "done").length;
+            const failed = state.taskQueue.filter((t) => t.status === "error").length;
+            const running = state.taskQueue.find((t) => t.status === "running");
+            const queued = state.taskQueue.filter((t) => t.status === "queued").length;
+            const ratio = total ? done / total : 0;
+            return (
+              <>
+                <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
+                  <b>封面任务队列</b>
+                  <span className="text-muted-foreground">完成 {done}/{total} · 排队 {queued}{failed ? ` · 失败 ${failed}` : ""}</span>
+                  <span className="ml-auto flex flex-wrap gap-1.5">
+                    {state.queueRunning ? <Button size="sm" variant="ghost" onClick={() => void store.cancelTaskQueue()}>取消排队</Button> : null}
+                    {failed ? <Button size="sm" variant="secondary" onClick={() => void store.retryFailedTasks()}>重试失败</Button> : null}
+                    {!state.queueRunning ? <Button size="sm" variant="ghost" onClick={() => void store.clearFinishedTasks()}>清除已完成</Button> : null}
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div className={state.queueRunning ? "vt-flow-bar h-full rounded-full transition-[width] duration-500" : "h-full rounded-full bg-[#1638ff] transition-[width] duration-500"} style={{ width: `${Math.max(2, ratio * 100)}%` }} />
+                </div>
+                {running ? <p className="m-0 mt-1.5 truncate text-[11.5px] text-muted-foreground">正在生成：{running.label}</p> : null}
+              </>
+            );
+          })()}
         </div>
       ) : null}
       <div className="overflow-hidden rounded-2xl border border-border bg-card">

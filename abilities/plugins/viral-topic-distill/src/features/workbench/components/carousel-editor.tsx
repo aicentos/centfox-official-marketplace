@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
 import { RATIO_SIZES, blockId, emptyPage, imageBlock, textBlock } from "../../../domain/carousel";
 import type { WorkbenchStore } from "../../../services/store";
@@ -7,6 +7,7 @@ import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
+import { FlowProgress } from "./flow-progress";
 
 type PanelTab = "text" | "image" | "page" | "layers" | "export";
 
@@ -53,6 +54,7 @@ function blockCss(block: CarouselBlock): CSSProperties {
 }
 
 export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: CarouselDoc }): ReactElement {
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const [draft, setDraft] = useState<CarouselDoc>(() => clone(doc));
   const [pageIndex, setPageIndex] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -715,6 +717,15 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               </div>
             ) : panel === "page" ? (
               <div className="flex flex-col gap-3">
+                {state.carouselPageJobs[page.id] ? (
+                  <FlowProgress
+                    label={`第 ${pageIndex + 1} 页配图生成中`}
+                    phase={state.carouselPageJobs[page.id]?.phase}
+                    progress={state.carouselPageJobs[page.id]?.progress ?? 0.05}
+                    startedAt={state.carouselPageJobs[page.id]?.startedAt}
+                    compact
+                  />
+                ) : null}
                 <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded border border-border bg-transparent" /></label>
                 <label className="flex flex-col gap-1 text-[11.5px] text-muted-foreground">画幅比例<SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])}>{Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}</SelectInput></label>
                 <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground">画布 {draft.width}×{draft.height} · 共 {draft.pages.length} 页</p>

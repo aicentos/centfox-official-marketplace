@@ -23,7 +23,7 @@ import {
 } from "../domain/carousel";
 import { EMPTY_RUN } from "../domain/types";
 import { parseSettings, type WorkbenchSettings } from "../domain/settings";
-import { coverPrompt, remakeInstruction, sourceOf } from "../domain/remake-text";
+import { coverDef, coverPrompt, remakeInstruction, sourceOf } from "../domain/remake-text";
 import { urlIn } from "../domain/format";
 import { collectRun } from "./collectors";
 import { insightsPrompt, parseInsights } from "../domain/insights";
@@ -57,6 +57,28 @@ export interface RemakeState {
   subtitleStyle: { position: "bottom" | "top"; size: "small" | "medium" | "large"; bgOpacity: number };
 }
 
+export interface CoverJob {
+  status: "queued" | "running" | "saving" | "done" | "error" | "cancelled";
+  progress: number;
+  phase: string;
+  startedAt: number;
+  error?: string;
+}
+
+export interface CoverTask {
+  id: string;
+  kind: "cover";
+  label: string;
+  topicIndex: number;
+  ratio: string;
+  prompt?: string;
+  status: "queued" | "running" | "done" | "error" | "cancelled";
+  error?: string;
+  progress?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface FavoriteTopic {
   id: string;
   t: string;
@@ -87,6 +109,11 @@ export interface WorkbenchState {
   remake: RemakeState;
   covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
   coverBusy: Record<number, boolean>;
+  coverJobs: Record<number, CoverJob>;
+  taskQueue: CoverTask[];
+  queueRunning: boolean;
+  carouselPageJobs: Record<string, { progress: number; phase: string; startedAt: number }>;
+  mediaJob: { label: string; progress: number; phase: string; startedAt: number } | null;
   carousel: CarouselDoc | null;
   lastCarousel: CarouselDoc | null;
   carouselLibrary: CarouselDoc[];
@@ -152,6 +179,11 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     remake: emptyRemake(),
     covers: {},
     coverBusy: {},
+    coverJobs: {},
+    taskQueue: [],
+    queueRunning: false,
+    carouselPageJobs: {},
+    mediaJob: null,
     carousel: null,
     lastCarousel: null,
     carouselLibrary: [],
@@ -251,13 +283,14 @@ export class WorkbenchStore {
   }
 
   private async loadInternal(): Promise<void> {
-    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw, carouselRaw, carouselLibraryRaw] = await Promise.all([
+    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw, carouselRaw, carouselLibraryRaw, tasksRaw] = await Promise.all([
       this.deps.storage.read(SETTINGS_FILE).catch(() => null),
       this.deps.storage.read(HISTORY_FILE).catch(() => null),
       this.deps.storage.read(FAVORITES_FILE).catch(() => null),
       this.deps.storage.read(REMAKES_FILE).catch(() => null),
       this.deps.storage.read("last-carousel.json").catch(() => null),
       this.deps.storage.read("carousels.json").catch(() => null),
+      this.deps.storage.read("tasks.json").catch(() => null),
     ]);
     let settings = parseSettings(settingsRaw ? safeJson(settingsRaw) : null);
     const history = parseArray<StoredRun>(historyRaw).slice(0, 20);
@@ -271,6 +304,9 @@ export class WorkbenchStore {
       remakeHistory,
       lastCarousel: carouselRaw ? (safeJson(carouselRaw) as CarouselDoc | null) : null,
       carouselLibrary: parseArray<CarouselDoc>(carouselLibraryRaw).slice(0, 30),
+      taskQueue: parseArray<CoverTask>(tasksRaw)
+        .slice(0, 60)
+        .map((task) => (task.status === "running" ? { ...task, status: "error" as const, error: "上次运行中断，可点击重试" } : task)),
     };
     this.emit();
     await this.refreshModels();
@@ -364,6 +400,10 @@ export class WorkbenchStore {
     await this.deps.storage.write(HISTORY_FILE, JSON.stringify(this.state.history.slice(0, 20))).catch(() => {});
   }
 
+  private async persistTasks(): Promise<void> {
+    await this.deps.storage.write("tasks.json", JSON.stringify(this.state.taskQueue.slice(0, 60))).catch(() => {});
+  }
+
   private async persistFavorites(): Promise<void> {
     await this.deps.storage.write(FAVORITES_FILE, JSON.stringify(this.state.favorites)).catch(() => {});
   }
@@ -409,6 +449,8 @@ export class WorkbenchStore {
       data: { ...EMPTY_RUN },
       topics: [],
       covers: {},
+      coverBusy: {},
+      coverJobs: {},
       logs: [],
       runId: null,
       activeTab: "T",
@@ -502,7 +544,7 @@ export class WorkbenchStore {
   }
 
   reset(): void {
-    this.set({ data: { ...EMPTY_RUN }, topics: [], covers: {}, logs: [], activeTab: "T", runId: null, error: null, demo: false, progress: null });
+    this.set({ data: { ...EMPTY_RUN }, topics: [], covers: {}, coverJobs: {}, logs: [], activeTab: "T", runId: null, error: null, demo: false, progress: null });
   }
 
   async generateTopics(): Promise<void> {
@@ -527,11 +569,17 @@ export class WorkbenchStore {
     }
   }
 
-  async generateCover(topicIndex: number, ratio: string, prompt?: string): Promise<void> {
+  private setCoverJob(topicIndex: number, job: CoverJob): void {
+    this.set({ coverJobs: { ...this.state.coverJobs, [topicIndex]: job } });
+  }
+
+  async generateCover(topicIndex: number, ratio: string, prompt?: string): Promise<boolean> {
     const topic = this.state.topics[topicIndex];
-    if (!topic) return;
-    if (this.state.coverBusy[topicIndex]) return;
+    if (!topic) return false;
+    if (this.state.coverBusy[topicIndex]) return false;
+    const startedAt = Date.now();
     this.set({ coverBusy: { ...this.state.coverBusy, [topicIndex]: true }, error: null });
+    this.setCoverJob(topicIndex, { status: "running", progress: 0.05, phase: "提交封面任务", startedAt });
     try {
       const option = this.state.imageOptions.find(
         (o) => o.providerId === this.state.settings.imageProvider && (!this.state.settings.imageModel || o.modelId === this.state.settings.imageModel),
@@ -543,12 +591,115 @@ export class WorkbenchStore {
         modelId: option?.modelId,
         aspectRatio: ratio,
         dimensions: COVER_RATIOS[ratio]?.dims,
+        onProgress: (p) => {
+          this.setCoverJob(topicIndex, {
+            status: p.value >= 0.95 ? "saving" : "running",
+            progress: p.value,
+            phase: p.value >= 0.95 ? "保存封面结果" : (p.phase ?? "模型生成中"),
+            startedAt,
+          });
+        },
       });
       const covers = { ...this.state.covers, [topicIndex]: [{ url: image.url, ratio, blobId: image.blobId }, ...(this.state.covers[topicIndex] ?? [])] };
       this.set({ covers, coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
+      this.setCoverJob(topicIndex, { status: "done", progress: 1, phase: "生成完成", startedAt });
+      this.showToast(`选题 ${topicIndex + 1} 封面生成完成`, "success");
+      return true;
     } catch (error) {
-      this.set({ error: error instanceof Error ? error.message : String(error), coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
+      const message = error instanceof Error ? error.message : String(error);
+      this.set({ error: message, coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
+      this.setCoverJob(topicIndex, { status: "error", progress: 0, phase: "生成失败", startedAt, error: message });
+      this.showToast(`封面生成失败：${message}`, "error");
+      return false;
     }
+  }
+
+  async enqueueAllCovers(): Promise<void> {
+    const topics = this.state.topics;
+    if (!topics.length) {
+      this.showToast("还没有选题，先生成选题或看示例", "info");
+      return;
+    }
+    const existingKeys = new Set(this.state.taskQueue.filter((t) => t.status === "queued" || t.status === "running").map((t) => `${t.topicIndex}:${t.ratio}`));
+    const next: CoverTask[] = [];
+    topics.forEach((topic, index) => {
+      const ratio = coverDef(topic.fmt);
+      const key = `${index}:${ratio}`;
+      if (existingKeys.has(key)) return;
+      next.push({
+        id: nowId("task"),
+        kind: "cover",
+        label: `封面 #${String(index + 1).padStart(2, "0")} · ${topic.t.slice(0, 18)}`,
+        topicIndex: index,
+        ratio,
+        prompt: coverPrompt(topic.t),
+        status: "queued",
+        progress: 0,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+    });
+    if (!next.length) {
+      this.showToast("已有排队中或正在生成的封面任务", "info");
+      return;
+    }
+    const taskQueue = [...this.state.taskQueue, ...next].slice(-60);
+    this.set({ taskQueue, cancelRequested: false });
+    await this.persistTasks();
+    void this.processTaskQueue();
+  }
+
+  async processTaskQueue(): Promise<void> {
+    if (this.state.queueRunning) return;
+    this.set({ queueRunning: true });
+    try {
+      for (;;) {
+        if (this.state.cancelRequested) break;
+        const task = this.state.taskQueue.find((item) => item.status === "queued");
+        if (!task) break;
+        this.patchTask(task.id, { status: "running", progress: 0.02, updatedAt: Date.now() });
+        const ok = await this.generateCover(task.topicIndex, task.ratio, task.prompt);
+        const latestJob = this.state.coverJobs[task.topicIndex];
+        this.patchTask(task.id, {
+          status: ok ? "done" : "error",
+          progress: ok ? 1 : 0,
+          error: ok ? undefined : (latestJob?.error ?? "生成失败"),
+          updatedAt: Date.now(),
+        });
+        await this.persistTasks();
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+    } finally {
+      this.set({ queueRunning: false, cancelRequested: false });
+      await this.persistTasks();
+    }
+  }
+
+  private patchTask(id: string, patch: Partial<CoverTask>): void {
+    const taskQueue = this.state.taskQueue.map((task) => (task.id === id ? { ...task, ...patch } : task));
+    this.set({ taskQueue });
+  }
+
+  async cancelTaskQueue(): Promise<void> {
+    this.set({ cancelRequested: true });
+    const taskQueue = this.state.taskQueue.map((task) => (task.status === "queued" ? { ...task, status: "cancelled" as const, updatedAt: Date.now() } : task));
+    this.set({ taskQueue });
+    await this.persistTasks();
+    this.showToast("已取消排队中的封面任务", "info");
+  }
+
+  async retryFailedTasks(): Promise<void> {
+    const taskQueue = this.state.taskQueue.map((task) =>
+      task.status === "error" || task.status === "cancelled" ? { ...task, status: "queued" as const, error: undefined, progress: 0, updatedAt: Date.now() } : task,
+    );
+    this.set({ taskQueue, cancelRequested: false });
+    await this.persistTasks();
+    void this.processTaskQueue();
+  }
+
+  async clearFinishedTasks(): Promise<void> {
+    this.set({ taskQueue: this.state.taskQueue.filter((task) => task.status === "queued" || task.status === "running") });
+    await this.persistTasks();
   }
 
   toggleFavorite(topic: Topic, index: number): void {
@@ -871,6 +1022,11 @@ export class WorkbenchStore {
       return;
     }
     this.setRemake({ busy: kind, error: null, message: null });
+    const startedAt = Date.now();
+    this.set({ mediaJob: { label: kind === "image" ? "生成封面图" : "生成视频", progress: 0.05, phase: "提交生成任务", startedAt } });
+    const onProgress = (p: { value: number; phase?: string }) => {
+      this.set({ mediaJob: { label: kind === "image" ? "生成封面图" : "生成视频", progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } });
+    };
     try {
       const isImage = kind === "image";
       const option = isImage
@@ -887,12 +1043,15 @@ export class WorkbenchStore {
           providerId: option.providerId,
           modelId: option.modelId,
           aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
+          onProgress,
         });
+        this.set({ mediaJob: null });
         this.setRemake({
           busy: null,
           message: "图片已生成",
           assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: basePrompt }, ...r.assets],
         });
+        this.showToast("封面图已生成", "success");
       } else {
         const result = await generateVideo(this.deps, {
           prompt: basePrompt,
@@ -901,15 +1060,21 @@ export class WorkbenchStore {
           modelId: option.modelId,
           aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
           durationSeconds: option.durations[0],
+          onProgress,
         });
+        this.set({ mediaJob: null });
         this.setRemake({
           busy: null,
           message: "视频已生成",
           assets: [{ kind: "video", url: result.url, blobId: result.blobId, prompt: basePrompt }, ...r.assets],
         });
+        this.showToast("视频已生成", "success");
       }
     } catch (error) {
-      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      this.set({ mediaJob: null });
+      this.setRemake({ busy: null, error: message });
+      this.showToast(`生成失败：${message}`, "error");
     }
   }
 
@@ -918,6 +1083,8 @@ export class WorkbenchStore {
     const shot = r.plan?.shots[index];
     if (!shot || r.busy) return;
     this.setRemake({ busy: "shots", error: null });
+    const startedAt = Date.now();
+    this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: 0.05, phase: "提交生成任务", startedAt } });
     try {
       const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
       if (!option) throw new Error("宿主里没有可用的图片模型，请先在 Astravia 设置里配置。");
@@ -928,14 +1095,20 @@ export class WorkbenchStore {
         providerId: option.providerId,
         modelId: option.modelId,
         aspectRatio: option.aspectRatios.includes("9:16") ? "9:16" : option.aspectRatios[0],
+        onProgress: (p) => this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } }),
       });
+      this.set({ mediaJob: null });
       this.setRemake({
         busy: null,
         message: `第 ${shot.no} 镜图片已生成`,
         assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: prompt }, ...r.assets],
       });
+      this.showToast(`第 ${shot.no} 镜图片已生成`, "success");
     } catch (error) {
-      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+      const message = error instanceof Error ? error.message : String(error);
+      this.set({ mediaJob: null });
+      this.setRemake({ busy: null, error: message });
+      this.showToast(`图片生成失败：${message}`, "error");
     }
   }
 
@@ -1190,12 +1363,17 @@ export class WorkbenchStore {
     try {
       const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
       if (!option) throw new Error("宿主里没有可用的图片模型，请先在 Astravia 设置里配置。");
+      const startedAt = Date.now();
+      this.set({ carouselPageJobs: { ...this.state.carouselPageJobs, [page.id]: { progress: 0.05, phase: "提交配图任务", startedAt } } });
       const result = await generateImage(this.deps, {
         prompt: text,
         options: this.state.imageOptions,
         providerId: option.providerId,
         modelId: option.modelId,
         aspectRatio: option.aspectRatios.includes(doc.ratio) ? doc.ratio : option.aspectRatios[0],
+        onProgress: (p) => {
+          this.set({ carouselPageJobs: { ...this.state.carouselPageJobs, [page.id]: { progress: p.value, phase: p.phase ?? "模型生成中", startedAt } } });
+        },
       });
       const latest = this.state.carousel;
       if (!latest) return;
@@ -1214,9 +1392,14 @@ export class WorkbenchStore {
         }
         return { ...p, blocks };
       });
-      this.set({ carousel: { ...latest, pages, updatedAt: Date.now() }, carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false } });
+      const jobs = { ...this.state.carouselPageJobs };
+      delete jobs[page.id];
+      this.set({ carousel: { ...latest, pages, updatedAt: Date.now() }, carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
     } catch (error) {
-      this.set({ error: error instanceof Error ? error.message : String(error), carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false } });
+      const jobs = { ...this.state.carouselPageJobs };
+      delete jobs[page.id];
+      this.set({ error: error instanceof Error ? error.message : String(error), carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+      this.showToast(`配图生成失败：${error instanceof Error ? error.message : String(error)}`, "error");
     }
   }
 

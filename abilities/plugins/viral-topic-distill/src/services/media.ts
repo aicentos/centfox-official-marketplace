@@ -1,4 +1,4 @@
-import type { PluginArtifactRef, PluginMediaArtifact, PluginMediaProviderDescriptor } from "@astravia-org/plugin-sdk";
+import type { PluginArtifactRef, PluginJob, PluginMediaArtifact, PluginMediaProviderDescriptor } from "@astravia-org/plugin-sdk";
 import type { MediaOption } from "../domain/types";
 import type { AppDeps } from "./deps";
 
@@ -118,13 +118,55 @@ function pickOption(options: readonly MediaOption[], providerId: string, modelId
   );
 }
 
-async function runJob(deps: AppDeps, job: Awaited<ReturnType<AppDeps["media"]["submit"]>>): Promise<{ url: string; blobId: string; mimeType: string }> {
+export interface MediaProgress {
+  value: number;
+  phase?: string;
+}
+
+function normalizeProgress(value: number | undefined): number {
+  if (value == null || !Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value > 1 ? value / 100 : value));
+}
+
+async function runJob(
+  deps: AppDeps,
+  job: PluginJob<PluginMediaArtifact>,
+  options: { onProgress?: (progress: MediaProgress) => void; timeoutMs?: number } = {},
+): Promise<{ url: string; blobId: string; mimeType: string }> {
   if (job.status === "failed") throw new Error(mediaErrorText(job.error));
-  const done = job.status === "succeeded" ? job : await deps.media.wait(job);
-  if (done.status !== "succeeded") throw new Error(mediaErrorText(done.error ?? new Error("生成未完成")));
-  const artifact = done.artifacts[0] as PluginMediaArtifact | undefined;
+  const timeoutMs = options.timeoutMs ?? 300_000;
+  const started = Date.now();
+  let current: PluginJob<PluginMediaArtifact> = job;
+  options.onProgress?.({ value: 0.05, phase: "任务已提交" });
+  while (current.status === "queued" || current.status === "running") {
+    if (Date.now() - started > timeoutMs) {
+      await deps.media.cancel?.(current.id).catch(() => undefined);
+      throw new Error(`生成超时（已等待 ${Math.round((Date.now() - started) / 1000)} 秒），请重试或换一个模型。`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    try {
+      current = deps.media.get
+        ? await deps.media.get(current)
+        : await Promise.race([
+            deps.media.wait(current, { pollIntervalMs: 800 }),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error("生成响应超时")), Math.max(1_000, timeoutMs - (Date.now() - started)))),
+          ]);
+    } catch (error) {
+      // 轮询暂时失败（例如宿主正在切换会话）时继续尝试，直到超时。
+      if (Date.now() - started > timeoutMs) throw error;
+      continue;
+    }
+    const elapsedRatio = Math.min(0.9, 0.1 + ((Date.now() - started) / timeoutMs) * 0.6);
+    const value = Math.max(normalizeProgress(current.progress?.value), elapsedRatio);
+    options.onProgress?.({ value, phase: current.progress?.phase ?? (current.status === "queued" ? "排队中" : "模型生成中") });
+  }
+  if (current.status !== "succeeded") throw new Error(mediaErrorText(current.error ?? new Error("生成未完成")));
+  options.onProgress?.({ value: 0.96, phase: "保存结果" });
+  const artifact = current.artifacts[0] as PluginMediaArtifact | undefined;
   if (!artifact) throw new Error("模型任务完成但没有返回文件");
-  return deps.media.persist(artifact as PluginArtifactRef);
+  const persisted = await deps.media.persist(artifact as PluginArtifactRef);
+  options.onProgress?.({ value: 1, phase: "完成" });
+  return persisted;
 }
 
 export async function generateImage(
@@ -136,6 +178,8 @@ export async function generateImage(
     modelId?: string;
     aspectRatio?: string;
     dimensions?: { width: number; height: number };
+    onProgress?: (progress: MediaProgress) => void;
+    timeoutMs?: number;
   },
 ): Promise<{ url: string; blobId: string; mimeType: string; providerId: string; modelId?: string; prompt: string }> {
   if (!request.options.length) throw new Error(MEDIA_ERROR_TEXT["provider-unavailable"]);
@@ -152,7 +196,7 @@ export async function generateImage(
     ...(aspect ? { aspectRatio: aspect } : {}),
     inputs: [],
   });
-  const result = await runJob(deps, job);
+  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 180_000 });
   return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
 }
 
@@ -167,6 +211,8 @@ export async function generateVideo(
     resolution?: string;
     durationSeconds?: number;
     imageBlobId?: string;
+    onProgress?: (progress: MediaProgress) => void;
+    timeoutMs?: number;
   },
 ): Promise<{ url: string; blobId: string; mimeType: string; providerId: string; modelId?: string; prompt: string }> {
   if (!request.options.length) throw new Error(MEDIA_ERROR_TEXT["provider-unavailable"]);
@@ -189,6 +235,6 @@ export async function generateVideo(
     ...(duration ? { durationSeconds: duration } : {}),
     inputs: wantsI2V && request.imageBlobId ? [{ kind: "image", mimeType: "image/png", source: { type: "plugin-blob", blobId: request.imageBlobId } }] : [],
   });
-  const result = await runJob(deps, job);
+  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 600_000 });
   return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
 }

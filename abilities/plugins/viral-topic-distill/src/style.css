@@ -103,3 +103,29 @@
 .vt-root ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+@keyframes vt-flow {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes vt-pulse-dot {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+.vt-flow-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(22, 56, 255, 0.35);
+  background:
+    linear-gradient(110deg, rgba(255,255,255,0.02) 20%, rgba(22,56,255,0.22) 45%, rgba(124,77,255,0.16) 55%, rgba(255,255,255,0.02) 80%);
+  background-size: 200% 100%;
+  animation: vt-flow 1.8s linear infinite;
+}
+.vt-flow-bar {
+  background: linear-gradient(90deg, #1638ff, #7c4dff, #ff2b83, #1638ff);
+  background-size: 200% 100%;
+  animation: vt-flow 1.4s linear infinite;
+}
+.vt-flow-dot {
+  animation: vt-pulse-dot 1.1s ease-in-out infinite;
+}

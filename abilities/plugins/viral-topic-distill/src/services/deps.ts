@@ -19,7 +19,9 @@ export interface AppDeps {
   media: {
     listProviders(): Promise<readonly PluginMediaProviderDescriptor[]>;
     submit(request: PluginMediaGenerateRequest): Promise<PluginJob<PluginMediaArtifact>>;
-    wait(job: PluginJob<PluginMediaArtifact>): Promise<PluginJob<PluginMediaArtifact>>;
+    wait(job: PluginJob<PluginMediaArtifact>, options?: { pollIntervalMs?: number }): Promise<PluginJob<PluginMediaArtifact>>;
+    get?: (job: PluginJob<PluginMediaArtifact> | string) => Promise<PluginJob<PluginMediaArtifact>>;
+    cancel?: (job: PluginJob<PluginMediaArtifact> | string) => Promise<PluginJob<PluginMediaArtifact>>;
     persist(artifact: PluginArtifactRef): Promise<{ blobId: string; url: string; mimeType: string }>;
   };
   storage: {
