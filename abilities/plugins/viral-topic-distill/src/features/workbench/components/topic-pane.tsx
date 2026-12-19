@@ -6,6 +6,8 @@ import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea } from "../../../shared/components/field";
 import { FlowProgress } from "./flow-progress";
 import { SmartImage } from "../../../shared/components/smart-image";
+import { HostResultCard } from "./host-ai-view";
+import { useActivityTab } from "@astravia-org/plugin-sdk";
 import { coverFor } from "../../../assets/covers";
 import { Icon } from "../../../shared/components/icons";
 
@@ -237,6 +239,7 @@ export function TopicPane({
   state: WorkbenchState;
   onShowEvidence: (topicIndex: number, source: string, why: string) => void;
 }): ReactElement {
+  const tab = useActivityTab();
   const topics = state.topics;
   const favoritesOpen = state.favoritesOpen;
   const copies = () => {
@@ -253,6 +256,7 @@ export function TopicPane({
   };
   return (
     <div className="flex flex-col gap-3">
+      <HostResultCard store={store} result={state.hostResult?.kind === "topics" ? state.hostResult : null} />
       {topics.length ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[12px] text-muted-foreground">根据这次搜集的数据生成，每条都带依据</span>
@@ -260,6 +264,8 @@ export function TopicPane({
           <Button icon={favoritesOpen ? "starOn" : "star"} variant={favoritesOpen ? "primary" : "secondary"} onClick={() => store.setFavoritesOpen(!favoritesOpen)}>
             收藏 {state.favorites.length}
           </Button>
+          <Button icon="spark" variant="soft" onClick={() => void store.sendTopicsToAi(tab.cwd ?? "")}>交给 AI 出选题</Button>
+          <Button icon="spark" variant="secondary" onClick={() => void store.generateTopics()}>插件内出选题</Button>
           <Button icon="image" variant="primary" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
           <Button icon="copy" onClick={copies}>复制 Markdown</Button>
           <Button icon="download" onClick={download}>下载数据</Button>
@@ -330,9 +336,15 @@ export function TopicPane({
         {topics.length ? (
           topics.map((topic, index) => <TopicRow key={index} store={store} state={state} topic={topic} index={index} onShowEvidence={onShowEvidence} />)
         ) : (
-          <p className="m-0 px-5 py-10 text-center text-[13px] text-muted-foreground">
-            {state.busy === "topics" ? "正在出选题，请稍候…" : "搜集完数据后，点左下角「出选题」，会在这里出 10 个带依据的选题。"}
-          </p>
+          <div className="flex flex-col items-center gap-2 px-5 py-10 text-center">
+            <p className="m-0 text-[13px] text-muted-foreground">
+              {state.busy === "topics" ? "正在出选题，请稍候…" : "搜集完数据后：把选题任务交给宿主 AI 在对话中完成（结果会自动渲染回这里），或直接在插件内生成。"}
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button icon="spark" variant="primary" onClick={() => void store.sendTopicsToAi(tab.cwd ?? "")}>交给 AI 出选题（首选）</Button>
+              <Button icon="spark" variant="secondary" onClick={() => void store.generateTopics()}>插件内直接生成</Button>
+            </div>
+          </div>
         )}
       </div>
     </div>

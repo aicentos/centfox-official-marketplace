@@ -11,6 +11,8 @@ import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
 import { coverFor } from "../../../assets/covers";
+import { HostResultCard } from "./host-ai-view";
+import { useActivityTab } from "@astravia-org/plugin-sdk";
 
 interface CardItem {
   title: string;
@@ -41,6 +43,7 @@ export function MaterialPane({
   onBackToTopics: () => void;
   onRemake: (url: string) => void;
 }): ReactElement {
+  const tab = useActivityTab();
   const [view, setView] = useState<"card" | "list">("card");
   const [expanded, setExpanded] = useState(false);
   const [query, setQuery] = useState("");
@@ -92,6 +95,7 @@ export function MaterialPane({
 
   return (
     <div className="flex flex-col gap-3">
+      <HostResultCard store={store} result={state.hostResult?.kind === "materials" ? state.hostResult : null} />
       {evidence ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#163ff]/25 bg-[#eef1ff] px-3.5 py-2.5 text-[12.5px] text-foreground/85 dark:bg-[#161d45]">
           <span className="rounded bg-[#1638ff] px-2 py-0.5 text-[10.5px] font-bold text-white">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
@@ -100,14 +104,15 @@ export function MaterialPane({
         </div>
       ) : null}
 
-      {state.data.ch.length || state.data.cm.length || state.data.rd.length || state.insights.length || state.error ? (
+      {keys.length || state.insights.length || state.insightsError ? (
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[15px] font-semibold">赛道洞察</h2>
-            <span className="text-[11.5px] text-muted-foreground">用宿主文本模型把素材总结成可执行洞察</span>
+            <span className="text-[11.5px] text-muted-foreground">首选交给宿主 AI 在对话中分析，结果自动渲染回这里；也可直接在插件面板内生成</span>
             <span className="ml-auto" />
-            <Button variant="primary" icon="spark" busy={state.insightsBusy} onClick={() => void store.generateInsights()}>
-              {state.insights.length ? "重新生成洞察" : "生成 AI 洞察"}
+            <Button variant="primary" icon="spark" onClick={() => void store.sendMaterialsToAi(tab.cwd ?? "")}>交给 AI 深挖素材</Button>
+            <Button variant="secondary" icon="spark" busy={state.insightsBusy} onClick={() => void store.generateInsights()}>
+              {state.insights.length ? "插件内重新生成" : "插件内生成洞察"}
             </Button>
           </div>
           {state.insightsError ? <div className="mb-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.insightsError}</div> : null}

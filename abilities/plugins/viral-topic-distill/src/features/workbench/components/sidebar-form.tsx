@@ -92,8 +92,8 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         </div>
         {state.error ? <p className="m-0 mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
         <div className="mt-2 grid grid-cols-2 gap-2 text-[11.5px]">
-          <label className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-2 font-bold text-muted-foreground hover:bg-muted/70">
-            导入素材 JSON
+          <label title="导入素材 JSON" className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-1.5 text-[11.5px] font-bold whitespace-nowrap text-muted-foreground hover:bg-muted/70">
+            导入素材
             <input
               type="file"
               accept="application/json,.json"
@@ -106,7 +106,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
               }}
             />
           </label>
-          <Button size="sm" variant="secondary" icon="spark" onClick={() => store.loadDemo()}>看示例数据</Button>
+          <Button size="sm" variant="secondary" icon="spark" className="!px-1.5 text-[11.5px]" title="看示例数据" onClick={() => store.loadDemo()}>看示例数据</Button>
         </div>
       </div>
     </div>

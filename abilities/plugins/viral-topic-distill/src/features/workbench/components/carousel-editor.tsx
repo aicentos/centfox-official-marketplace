@@ -651,10 +651,11 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     <div className="vt-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
+        <span className="shrink-0 rounded-md bg-[var(--vt-accent-soft)] px-2 py-1 text-[11px] font-bold text-[var(--vt-accent-ink)]">图文画布</span>
         <input
           value={draft.title}
           onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
-          aria-label="图文标题"
+          aria-label="图文画布标题"
           className="h-8 w-40 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-[#1638ff]"
         />
         <div className="flex items-center gap-1">

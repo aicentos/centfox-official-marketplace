@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useActivityTab } from "@astravia-org/plugin-sdk";
 import type { TemplateEntry } from "../../../domain/types";
 import type { WorkbenchStore } from "../../../services/store";
@@ -6,6 +6,8 @@ import { Button } from "../../../shared/components/button";
 import { GENERIC_TEMPLATE_HTML } from "../../../reference/generic-template-html.generated";
 import { TemplateCover } from "./template-cover";
 import { SelectInput, TextInput } from "../../../shared/components/field";
+import type { WorkbenchState } from "../../../services/store";
+import { HostResultCard } from "./host-ai-view";
 
 const PLATFORM_LABELS: Record<string, string> = {
   generic: "通用结构",
@@ -16,9 +18,11 @@ const PLATFORM_LABELS: Record<string, string> = {
 
 export function TemplatesPane({
   store,
+  state,
   templates,
 }: {
   store: WorkbenchStore;
+  state: WorkbenchState;
   templates: readonly TemplateEntry[];
 }): ReactElement {
   const [query, setQuery] = useState("");
@@ -27,8 +31,17 @@ export function TemplatesPane({
   const tab = useActivityTab();
   const [previewOpening, setPreviewOpening] = useState<string | null>(null);
   const [generatingId, setGeneratingId] = useState<string | null>(null);
-  const [guideId, setGuideId] = useState<string | null>(null);
+  const [hostGeneratingId, setHostGeneratingId] = useState<string | null>(null);
+  const [guideTemplate, setGuideTemplate] = useState<TemplateEntry | null>(null);
   const [visible, setVisible] = useState(60);
+  useEffect(() => {
+    if (!guideTemplate) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setGuideTemplate(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [guideTemplate]);
   const platforms = useMemo(() => [...new Set(templates.map((t) => t.platform))], [templates]);
   const categories = useMemo(() => {
     const counts = new Map<string, number>();
@@ -67,6 +80,7 @@ export function TemplatesPane({
 
   return (
     <div className="flex flex-col gap-3">
+      <HostResultCard store={store} result={state.hostResult?.kind === "template" ? state.hostResult : null} />
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm">
         <div className="w-full [max-width:20rem]">
           <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索模板：观点解读 / 对比 / 带货 / 教程…" aria-label="搜索模板" />
@@ -99,10 +113,28 @@ export function TemplatesPane({
                 <div className="mt-auto grid gap-1.5 pt-1.5">
                   <Button variant="soft" className="vt-pill w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
                   <Button
+                    variant="primary"
+                    className="vt-pill w-full"
+                    icon="spark"
+                    busy={hostGeneratingId === t.id}
+                    onClick={async () => {
+                      if (hostGeneratingId) return;
+                      setHostGeneratingId(t.id);
+                      try {
+                        await store.sendTemplateToAi(t, tab.cwd ?? "");
+                      } finally {
+                        setHostGeneratingId(null);
+                      }
+                    }}
+                  >
+                    {hostGeneratingId === t.id ? "正在发给宿主 AI…" : "交给宿主 AI 生成图文"}
+                  </Button>
+                  <Button
                     variant="secondary"
                     className="vt-pill w-full"
                     icon="spark"
                     busy={generatingId === t.id}
+                    title="在插件全屏「图文画布」编辑器中生成并打开：可拖拽排版、改字换图、AI 修改与导出"
                     onClick={async () => {
                       if (generatingId) return;
                       setGeneratingId(t.id);
@@ -113,7 +145,7 @@ export function TemplatesPane({
                       }
                     }}
                   >
-                    {generatingId === t.id ? "正在打开画布并生成…" : "用此模板生成可编辑图文"}
+                    {generatingId === t.id ? "正在插件内生成并打开图文画布…" : "插件内生成可编辑图文（图文画布）"}
                   </Button>
                   <Button variant="ghost" className="vt-pill w-full" disabled={Boolean(generatingId)} onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
                   {GENERIC_TEMPLATE_HTML[t.id] ? (
@@ -140,11 +172,9 @@ export function TemplatesPane({
                     </Button>
                   ) : null}
                   {t.guide ? (
-                    <Button variant="ghost" className="vt-pill w-full" onClick={() => setGuideId(guideId === t.id ? null : t.id)}>{guideId === t.id ? "收起完整模板规范" : "查看完整模板规范"}</Button>
+                    <Button variant="ghost" className="vt-pill w-full" onClick={() => setGuideTemplate(t)}>查看完整模板规范</Button>
                   ) : null}
-                  {guideId === t.id && t.guide ? (
-                    <pre className="max-h-56 overflow-auto rounded-2xl border border-border bg-muted/30 p-2.5 font-sans text-[11px] leading-relaxed whitespace-pre-wrap">{t.guide}</pre>
-                  ) : null}
+                  <p className="m-0 px-1 text-center text-[10.5px] leading-relaxed text-muted-foreground">生成后打开全屏「图文画布」编辑器：可拖拽排版、改字换图、AI 修改与导出。</p>
                 </div>
               </div>
             </article>
@@ -156,6 +186,28 @@ export function TemplatesPane({
       {filtered.length > visible ? (
         <div className="flex justify-center">
           <Button variant="secondary" onClick={() => setVisible((v) => v + 60)}>加载更多（已显示 {Math.min(visible, filtered.length)} / {filtered.length}）</Button>
+        </div>
+      ) : null}
+      {guideTemplate ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`模板规范：${guideTemplate.name}`}
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setGuideTemplate(null)}
+        >
+          <div className="flex max-h-[88vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-center gap-2 px-5 pt-4 pb-3">
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-extrabold">完整模板规范 · {guideTemplate.name}</div>
+                <div className="mt-0.5 text-[11.5px] text-muted-foreground">{PLATFORM_LABELS[guideTemplate.platform] ?? guideTemplate.platform} · {guideTemplate.nameEn ?? guideTemplate.id}</div>
+              </div>
+              <Button size="icon" variant="ghost" icon="close" aria-label="关闭模板规范" onClick={() => setGuideTemplate(null)} />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+              <pre className="m-0 rounded-2xl bg-[var(--vt-inset)] p-4 font-sans text-[12px] leading-relaxed whitespace-pre-wrap break-words">{guideTemplate.guide || "该模板暂无完整规范。"}</pre>
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

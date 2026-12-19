@@ -15,6 +15,7 @@ import { MaterialPane } from "./material-pane";
 import { RemakePane } from "./remake-pane";
 import { TemplatesPane } from "./templates-pane";
 import { CarouselEditor } from "./carousel-editor";
+import { HostTaskBanner } from "./host-ai-view";
 
 function useWorkbenchState(store: WorkbenchStore): WorkbenchState {
   return useSyncExternalStore(store.subscribe, store.getState, store.getState);
@@ -212,6 +213,11 @@ export function ViralWorkbench({
           style={{ width: "100%", minHeight: 0, overflowY: "auto", overflowX: "hidden", ...(wide ? {} : { flex: "1 1 auto" }) }}
         >
           {!wide ? sidebar : null}
+          {state.hostTask ? (
+            <div className="px-6 pt-4">
+              <HostTaskBanner store={store} task={state.hostTask} />
+            </div>
+          ) : null}
           {showIntro ? (
             <div className="flex min-h-full w-full min-w-0 flex-col">
               <IntroHero store={store} state={state} />
@@ -321,7 +327,7 @@ export function ViralWorkbench({
                 ) : state.activeTab === "R" ? (
                   <RemakePane store={store} state={state} templates={ALL_TEMPLATES} />
                 ) : (
-                  <TemplatesPane store={store} templates={ALL_TEMPLATES} />
+                  <TemplatesPane store={store} state={state} templates={ALL_TEMPLATES} />
                 )}
               </div>
             </div>

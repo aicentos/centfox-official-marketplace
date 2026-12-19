@@ -284,23 +284,29 @@ export function RemakePane({
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">3</span>
           <h3 className="m-0 text-[14px] font-bold">复刻方案与生成</h3>
-          <span className="text-[11.5px] text-muted-foreground">方案由宿主文本模型生成；可改指令，再一键复制或交给 AI</span>
+          <span className="text-[11.5px] text-muted-foreground">交给 AI（首选）会在宿主对话中完成并把结果自动渲染回本面板；也可选「插件内生成」直接在本面板完成</span>
           <span className="flex-1" />
           <Button icon="copy" onClick={() => void store.copyRemakeInstruction()}>复制指令</Button>
+          <Button variant="secondary" icon="spark" busy={r.busy === "local"} onClick={() => void store.generateRemakeLocally()}>
+            {r.busy === "local" ? "插件内生成中…" : "插件内生成"}
+          </Button>
           <Button variant="primary" icon="spark" busy={r.busy === "ai"} onClick={() => void store.sendRemakeToAi(tab.cwd ?? "")}>
-            {r.busy === "ai" ? "宿主 AI 处理中…" : "交给 AI"}
+            {r.busy === "ai" ? "发送中…" : "交给 AI"}
           </Button>
         </div>
 
         {r.busy === "ai" ? (
-          <FlowProgress label="正在把复刻指令交给宿主 AI" phase="优先直接发送到当前会话；若会话不可用则立即调用你配置的宿主文本模型生成方案" progress={0.4} compact />
+          <FlowProgress label="正在把复刻指令发送给宿主 AI" phase="发送到宿主对话后，结果会自动渲染回本面板" progress={0.4} compact />
+        ) : null}
+        {r.busy === "local" ? (
+          <FlowProgress label="正在插件面板内生成复刻结果" phase="直接调用右上角配置的宿主文本模型，不经过对话" progress={0.5} compact />
         ) : null}
 
         {r.aiResult ? (
           <div className="mb-4 flex flex-col gap-2 rounded-xl border border-[#1638ff]/30 bg-[#eef1ff]/50 p-3 dark:bg-[#161d45]/40">
             <div className="flex flex-wrap items-center gap-2">
-              <b className="text-[12.5px]">宿主 AI 执行结果</b>
-              <span className="text-[11px] text-muted-foreground">使用右上角模型里配置的文本模型直接生成</span>
+              <b className="text-[12.5px]">复刻生成结果</b>
+              <span className="text-[11px] text-muted-foreground">来自宿主 AI 对话或插件内直接生成，已渲染到本面板</span>
               <span className="flex-1" />
               <Button size="sm" icon="copy" onClick={() => void store.copyText(r.aiResult ?? "")}>复制结果</Button>
               <Button size="sm" variant="ghost" icon="close" aria-label="关闭 AI 结果" onClick={() => store.updateRemake({ aiResult: null })} />

@@ -3,7 +3,7 @@ import { ModelPicker } from "@astravia-org/plugin-sdk";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
 import { SelectInput } from "../../../shared/components/field";
-import { LogoMark } from "../../../shared/components/icons";
+import { Icon, LogoMark } from "../../../shared/components/icons";
 import { SolarIcon } from "../../../shared/components/solar-icons";
 
 export function WorkbenchTopbar({
@@ -205,10 +205,23 @@ export function WorkbenchTopbar({
           </Button>
           {open === "model" ? (
             <div role="dialog" aria-label="宿主模型设置" className="absolute right-0 top-full z-40 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-border bg-card p-4 whitespace-normal shadow-2xl" style={{ width: Math.min(388, Math.max(260, containerWidth - 24)) }}>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
+              <div className="mb-2 flex items-center gap-2">
                 <b className="text-[13px]">使用宿主模型</b>
                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
-                <Button size="sm" variant="ghost" icon="refresh" busy={state.modelBusy} className="ml-auto" onClick={() => void store.refreshModels()}>{state.modelBusy ? "读取中…" : "刷新模型"}</Button>
+                <span className="group relative ml-auto inline-flex">
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    icon="refresh"
+                    busy={state.modelBusy}
+                    aria-label="重新获取宿主模型"
+                    title="重新获取宿主模型"
+                    onClick={() => void store.refreshModels()}
+                  />
+                  <span className="pointer-events-none absolute top-full right-0 z-20 mt-1.5 hidden rounded-md bg-foreground px-2 py-1 text-[10.5px] font-semibold whitespace-nowrap text-background shadow-md group-hover:block">
+                    {state.modelBusy ? "正在读取宿主模型…" : "重新获取宿主模型"}
+                  </span>
+                </span>
               </div>
               <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">
                 文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
@@ -285,35 +298,55 @@ export function WorkbenchTopbar({
     </header>
     {tutorialOpen ? (
       <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[130] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
-        <div className="flex max-h-[88vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
           <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
             <SolarIcon name="help" className="size-5" style={{ color: "#22c55e" }} />
             <div className="min-w-0 flex-1">
-              <div className="text-[15px] font-extrabold">使用教程与说明</div>
-              <div className="text-[11.5px] text-muted-foreground">三步跑通：搜集素材 → 出选题 → 做封面 / 图文 / 复刻同款</div>
+              <div className="text-[15px] font-extrabold">使用教程与完整创作流程</div>
+              <div className="text-[11.5px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
             </div>
             <Button size="icon" variant="ghost" icon="close" aria-label="关闭使用教程" onClick={() => setTutorialOpen(false)} />
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 text-[12.5px] leading-relaxed">
+            <div className="vt-tut-flow mb-3.5" aria-label="创作流程动画">
+              <div className="vt-tut-track" aria-hidden="true" />
+              {([
+                { n: "1", title: "搜集素材", desc: "公开网页 / 示例", icon: <SolarIcon name="home" className="size-5" style={{ color: "#4f7cff" }} /> },
+                { n: "2", title: "出选题", desc: "10 个带依据", icon: <SolarIcon name="star" className="size-5" style={{ color: "#f5a524" }} /> },
+                { n: "3", title: "封面 / 图文", desc: "封面 + 图文画布", icon: <SolarIcon name="gallery" className="size-5" style={{ color: "#a855f7" }} /> },
+                { n: "4", title: "复刻同款", desc: "拆解 + 生成", icon: <SolarIcon name="cpu" className="size-5" style={{ color: "#ff7454" }} /> },
+                { n: "5", title: "导出交付", desc: "图片 / ZIP / 剪映", icon: <Icon name="download" className="size-5 text-emerald-600 dark:text-emerald-400" /> },
+              ] as const).map((step, i) => (
+                <div key={step.n} className="vt-tut-node" style={{ animationDelay: `${i * 0.55}s` }}>
+                  <span className="vt-tut-icon">{step.icon}</span>
+                  <b className="text-[12px]">{step.n}. {step.title}</b>
+                  <span className="text-[10.5px] leading-tight text-muted-foreground">{step.desc}</span>
+                </div>
+              ))}
+            </div>
             <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
               <b className="block text-[13px]">1. 搜集对标素材</b>
-              <p className="m-0 mt-1 text-muted-foreground">左侧填写我的定位、赛道关键词、YouTube 对标频道、Reddit 社区；更多平台可填 X 账号、小红书 / 抖音 / 微信视频号关键词。点「开始搜集」抓取公开网页数据；没有网络数据时点「看示例数据」或「导入素材 JSON」也能完整体验。</p>
+              <p className="m-0 mt-1 text-muted-foreground">左侧填写我的定位、赛道关键词、YouTube 对标频道、Reddit 社区；「更多平台对标」可填 X 账号、小红书 / 抖音 / 微信视频号关键词。点「开始搜集」抓取公开网页；没有网络数据时点「示例数据」或「导入素材」也能体验。左侧栏右边缘可拖动调宽并在本地记忆，最小宽度下不换行遮挡。</p>
             </div>
             <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-              <b className="block text-[13px]">2. 生成选题与封面</b>
-              <p className="m-0 mt-1 text-muted-foreground">点「出选题」，宿主文本模型会按真实数据给出 10 个带依据的选题。可收藏选题、复制 Markdown、下载数据；点「出封面」使用右上角「模型」里选中的宿主图片模型生成封面，支持批量排队、随时取消、失败重试，点击缩略图可全屏预览和下载。</p>
+              <b className="block text-[13px]">2. 出选题与交给宿主 AI</b>
+              <p className="m-0 mt-1 text-muted-foreground">在「选题」页点「交给 AI 出选题（首选）」会把任务发送到宿主对话，由宿主已配置的模型完成；完成后结果自动解析并渲染回「选题」面板（若是列表文字也会以结果卡片展示）。也可点「插件内直接生成」不经过对话，直接调用宿主文本模型在面板内出选题。可收藏、复制 Markdown、下载数据。</p>
             </div>
             <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-              <b className="block text-[13px]">3. 生成可编辑图文</b>
-              <p className="m-0 mt-1 text-muted-foreground">选题右侧「做图文」可生成多页可编辑画布：支持拖拽、缩放、裁剪、滤镜、模板、撤销重做、批量生成配图与导出 PNG/JPG/HTML/PDF/ZIP/SVG。点击画布元素可让宿主 AI 局部修改；点击空白处或按 ⌘/Ctrl+A 选中整页，再让 AI 重排或插入真实图片。</p>
+              <b className="block text-[13px]">3. 封面生成</b>
+              <p className="m-0 mt-1 text-muted-foreground">点选题右侧「出封面」展开全宽面板：左侧写画面描述与比例，点「生成封面（宿主图片模型）」；使用右上角「模型」里选中的图片模型。生成中可「停止生成」，失败可重试；批量队列支持排队、取消与清除已完成。生成后的封面并排在图库，点击缩略图全屏预览并下载。</p>
             </div>
             <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-              <b className="block text-[13px]">4. 复刻同款</b>
-              <p className="m-0 mt-1 text-muted-foreground">粘贴抖音、小红书、视频号、X、TikTok、YouTube、B 站等链接到页面顶部搜索框或「复刻」页，解析原帖后生成拆解、保留/换掉、分镜与可编辑指令；也可以不填链接，直接填写内容描述让宿主模型出方案。支持逐镜生图/生视频、字幕样式、配音配乐与导出剪映草稿/SRT/分镜脚本。</p>
+              <b className="block text-[13px]">4. 什么是「图文画布」</b>
+              <p className="m-0 mt-1 text-muted-foreground">「图文画布」就是点「做图文」或「插件内生成可编辑图文（图文画布）」后打开的全屏编辑器：左侧是页面胶片栏（可新增 / 复制 / 上下移 / 删除页，底部图标放不下时收进三个点菜单）；中间是可拖拽、缩放、裁剪、滤镜、对齐与吸附的画布；右侧可改文字/图片/页面/图层，或点元素、点空白处（或 ⌘/Ctrl+A 选整页）让宿主 AI 二次修改并生成真实配图。支持导出 PNG/JPG/SVG/HTML/PDF/ZIP、工程 JSON、系列计划 JSON、交付自检 MD，并可导入工程 JSON。</p>
+            </div>
+            <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
+              <b className="block text-[13px]">5. 复刻同款</b>
+              <p className="m-0 mt-1 text-muted-foreground">粘贴抖音、小红书、视频号、X、TikTok、YouTube、B 站等链接解析原帖；没有链接可在第 1 步填写内容描述直接生成方案。方案生成后可「交给 AI（首选）」让宿主对话继续执行，结果自动渲染回本面板；或点「插件内生成」直接由宿主文本模型完成。支持逐镜生图/生视频、字幕样式、导入/导出 SRT、配音配乐、浏览器合成视频与剪映草稿/分镜脚本/ZIP 导出。</p>
             </div>
             <div className="rounded-xl bg-[var(--vt-inset)] p-3.5">
-              <b className="block text-[13px]">模型与数据说明</b>
-              <p className="m-0 mt-1 text-muted-foreground">所有文本、图片、视频生成都复用 Astravia 已配置的国内/国外模型，不需要在插件里填写任何 Key。素材来自可公开访问的网页，部分平台可能被风控或需要登录；抓取失败会在调用记录中写明原因，不会编造数据。微信视频号通过公开索引与链接解析获取。</p>
+              <b className="block text-[13px]">6. 模型、模板库与数据说明</b>
+              <p className="m-0 mt-1 text-muted-foreground">右上角「模型」弹窗中文本 / 图片 / 视频统一为卡片样式；头部右侧图标按钮可「重新获取宿主模型」，hover 显示文字。所有生成复用 Astravia 已配置的国内外模型，不需要插件 Key；无模型时入口会提示配置路径。模板库支持搜索、平台、分类筛选；点「查看完整模板规范」弹窗阅读；点「在外部浏览器预览原版 HTML」会用响应式缩放修复文字溢出；点「交给宿主 AI 生成图文」会在对话完成后打开图文画布，也可插件内直接生成。素材来自公开网页，失败会在调用记录写明原因，不编造数据。</p>
             </div>
           </div>
         </div>

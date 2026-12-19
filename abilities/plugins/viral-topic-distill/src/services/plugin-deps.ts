@@ -136,6 +136,20 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
         return { ok: false, error: first instanceof Error ? first.message : String(first) };
       }
     },
+    onConversationEvent: (listener) => {
+      try {
+        const disposable = ctx.conversation.on((event) => listener(event as unknown as { type: string; message?: { role?: string; text?: string }; delta?: string }));
+        return () => {
+          try {
+            disposable.dispose();
+          } catch {
+            /* ignore */
+          }
+        };
+      } catch {
+        return undefined;
+      }
+    },
     locale: () => ctx.i18n.locale,
     imageDataUrl: async (url: string) => {
       if (!ctx.permissions.has("network.fetch")) return null;

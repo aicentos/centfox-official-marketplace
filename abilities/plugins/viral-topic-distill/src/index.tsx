@@ -13,7 +13,7 @@ import "./style.css";
 const log = logger.child("viral-topic-distill");
 
 const REQUIRED = ["ui.slot.workspace-view", "ui.slot.activity-tab", "storage.read", "storage.write"] as const;
-const OPTIONAL = ["network.fetch", "ai.complete", "media.generate", "agent.tools.register", "agent.tools.control", "shell.openExternal", "shell.open-external-app", "agent.session.write", "fs.read", "fs.write"] as const;
+const OPTIONAL = ["network.fetch", "ai.complete", "media.generate", "agent.tools.register", "agent.tools.control", "shell.openExternal", "shell.open-external-app", "agent.session.write", "agent.session.read", "fs.read", "fs.write"] as const;
 
 function tabIcon(ctx: PluginContext) {
   if (ctx.plugin.iconUrl) return <img src={ctx.plugin.iconUrl} alt="" className="size-4 shrink-0 object-contain" draggable={false} />;
@@ -34,6 +34,8 @@ export default definePlugin({
     const deps = createAppDeps(ctx);
     const store = new WorkbenchStore(deps);
     const disposables: Disposable[] = [];
+    const stopConversationEvents = deps.onConversationEvent?.((event) => store.handleConversationEvent(event));
+    if (stopConversationEvents) disposables.push({ dispose: stopConversationEvents });
     const step = (label: string, run: () => void) => {
       try {
         run();

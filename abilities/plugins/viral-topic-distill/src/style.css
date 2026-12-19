@@ -197,10 +197,7 @@
   box-shadow: none !important;
 }
 .vt-root .vt-sheet {
-  background:
-    radial-gradient(900px 260px at 88% -12%, color-mix(in oklab, var(--vt-accent-pink) 7%, transparent), transparent 72%),
-    radial-gradient(760px 240px at 8% -10%, color-mix(in oklab, var(--vt-accent-violet) 6%, transparent), transparent 70%),
-    var(--vt-surface);
+  background: var(--vt-surface);
   border-radius: var(--vt-radius-sheet);
   box-shadow: var(--vt-shadow-sheet);
   overflow: auto;
@@ -281,13 +278,7 @@
   box-shadow: var(--vt-shadow-raise) !important;
 }
 .vt-root .vt-kpi {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent) 7%, var(--vt-raised)), var(--vt-raised)) !important;
-}
-.vt-root .vt-kpi:nth-child(3n + 2) {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent-warm) 8%, var(--vt-raised)), var(--vt-raised)) !important;
-}
-.vt-root .vt-kpi:nth-child(3n) {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent-violet) 8%, var(--vt-raised)), var(--vt-raised)) !important;
+  background: var(--vt-raised) !important;
 }
 .vt-root .vt-field-label {
   display: block;
@@ -311,7 +302,7 @@
   transform: translateY(-1px);
 }
 .vt-root .vt-platform-stat[data-active="true"] {
-  background: linear-gradient(180deg, color-mix(in oklab, var(--vt-accent) 14%, var(--vt-raised)), var(--vt-raised));
+  background: color-mix(in oklab, var(--vt-accent) 12%, var(--vt-raised));
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vt-accent) 40%, transparent), var(--vt-shadow-raise);
 }
 .vt-root .vt-platform-stat[data-active="true"] .vt-platform-stat-value {
@@ -365,12 +356,12 @@
 /* 按钮：扁平纸面按钮，主按钮使用宿主强调色；不做渐变与毛玻璃 */
 .vt-root button[data-variant="primary"]:not(.vt-pill) {
   border-color: transparent;
-  background: linear-gradient(135deg, #2f50ff 0%, #6a46f5 56%, var(--vt-accent-pink) 100%);
+  background: var(--vt-accent-strong);
   color: #ffffff;
-  box-shadow: 0 4px 14px -8px color-mix(in oklab, var(--vt-accent-violet) 60%, transparent);
+  box-shadow: var(--vt-shadow-raise);
 }
 .vt-root button[data-variant="primary"]:not(.vt-pill):hover:not(:disabled) {
-  filter: brightness(1.07);
+  background: color-mix(in oklab, var(--vt-accent-strong) 88%, #000000);
 }
 .vt-root button[data-variant="secondary"]:not(.vt-pill) {
   border-color: var(--vt-line-soft);
@@ -392,7 +383,7 @@
   background: color-mix(in oklab, var(--vt-accent) 20%, transparent);
 }
 .vt-root .vt-pill[data-variant="soft"] {
-  background: linear-gradient(135deg, #2f50ff 0%, #6a46f5 56%, var(--vt-accent-pink) 100%) !important;
+  background: var(--vt-accent-strong) !important;
   color: #ffffff !important;
   border-color: transparent !important;
 }
@@ -410,10 +401,6 @@
   flex-shrink: 0;
 }
 
-@keyframes vt-flow {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
 @keyframes vt-pulse-dot {
   0%, 100% { opacity: 0.45; transform: scale(0.9); }
   50% { opacity: 1; transform: scale(1.15); }
@@ -421,19 +408,16 @@
 .vt-flow-card {
   position: relative;
   overflow: hidden;
-  border: 1px solid color-mix(in oklab, var(--vt-accent) 30%, transparent);
+  border: 1px solid color-mix(in oklab, var(--vt-accent) 28%, transparent);
   border-radius: var(--vt-radius-panel);
-  background: color-mix(in oklab, var(--vt-accent) 8%, var(--vt-surface));
-  background-image: linear-gradient(110deg, transparent 20%, color-mix(in oklab, var(--vt-accent) 14%, transparent) 45%, transparent 80%);
-  background-size: 200% 100%;
-  animation: vt-flow 2.2s linear infinite;
+  background: color-mix(in oklab, var(--vt-accent) 7%, var(--vt-surface));
   box-shadow: var(--vt-shadow-raise);
 }
 .vt-flow-bar {
-  background: linear-gradient(90deg, var(--vt-accent-strong), var(--vt-accent-violet), var(--vt-accent-pink));
+  background: var(--vt-accent-strong);
 }
 .vt-flow-dot {
-  background: var(--vt-accent-pink);
+  background: var(--vt-accent-strong);
   animation: vt-pulse-dot 1.1s ease-in-out infinite;
 }
 
@@ -480,4 +464,71 @@
 .vt-root .vt-model-card select.vt-field option {
   background: var(--vt-surface);
   color: var(--vt-ink);
+}
+
+/* 使用教程：mock 动画流程图 */
+.vt-root .vt-tut-flow {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 12px 10px 10px;
+  border-radius: var(--vt-radius-panel);
+  background: var(--vt-well);
+  overflow: hidden;
+}
+.vt-root .vt-tut-track {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  top: 34px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--vt-line);
+  overflow: hidden;
+}
+.vt-root .vt-tut-track::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -35%;
+  width: 35%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--vt-accent-strong);
+  animation: vt-tut-run 3.2s linear infinite;
+}
+.vt-root .vt-tut-node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+  animation: vt-tut-pop 3.2s ease-in-out infinite;
+}
+.vt-root .vt-tut-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--vt-raised);
+  box-shadow: var(--vt-shadow-raise);
+}
+@keyframes vt-tut-run {
+  0% { left: -35%; }
+  100% { left: 100%; }
+}
+@keyframes vt-tut-pop {
+  0%, 72%, 100% { transform: translateY(0); }
+  80% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-root .vt-tut-track::after,
+  .vt-root .vt-tut-node {
+    animation: none !important;
+  }
 }

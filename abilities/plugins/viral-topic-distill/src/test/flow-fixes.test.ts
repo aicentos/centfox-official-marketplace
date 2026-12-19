@@ -79,7 +79,7 @@ describe("remake hand-off to host AI", () => {
     expect(store.getState().remake.busy).toBeNull();
   });
 
-  it("falls back to the configured host text model when the conversation cannot be reached", async () => {
+  it("sends to the host conversation by default and offers an explicit in-panel generation path", async () => {
     const fake = createFakeDeps({
       sendPrompt: async () => ({ ok: false, error: "没有活跃会话" }),
       complete: () => "## 直接可执行的复刻方案\n1. 镜头一：茶庄门口",
@@ -88,8 +88,11 @@ describe("remake hand-off to host AI", () => {
     await store.load();
     store.updateRemake({ url: "https://v.douyin.com/abc/", brief: "茶庄复刻", plan: null });
     await store.sendRemakeToAi("");
+    expect(store.getState().remake.error).toContain("插件内生成");
+    expect(store.getState().remake.aiResult).toBeNull();
+    await store.generateRemakeLocally();
     expect(store.getState().remake.aiResult).toContain("直接可执行的复刻方案");
-    expect(store.getState().remake.message).toContain("宿主模型");
+    expect(store.getState().remake.message).toContain("插件面板内完成");
     expect(fake.state.completeRequests.at(-1)?.modelKey).toBe("text-1");
   });
 

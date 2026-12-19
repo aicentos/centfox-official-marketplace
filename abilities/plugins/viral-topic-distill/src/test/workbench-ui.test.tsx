@@ -73,12 +73,12 @@ describe("Viral Topic Workbench UI", () => {
     await setup();
     await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
     expect(await screen.findByRole("dialog", { name: "使用教程" })).toBeTruthy();
-    expect(screen.getByText(/使用教程与说明/)).toBeTruthy();
+    expect(screen.getByText(/使用教程与完整创作流程/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "关闭使用教程" }));
     await userEvent.click(screen.getByRole("button", { name: /模型/ }));
     const modelDialog = await screen.findByRole("dialog", { name: "宿主模型设置" });
     expect(modelDialog.querySelectorAll(".vt-model-card").length).toBe(3);
-    expect(screen.getByRole("button", { name: /刷新模型/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "重新获取宿主模型" })).toBeTruthy();
     expect(modelDialog.textContent).toContain("图片模型");
     expect(modelDialog.textContent).toContain("视频模型");
   });
