@@ -2452,6 +2452,54 @@
         }
       }
     }
+,
+    {
+      "type": "plugin",
+      "slug": "viral-topic-distill",
+      "name": "Viral Topic Workbench",
+      "description": "Collect viral posts across YouTube, TikTok, Reddit, X, Xiaohongshu and Douyin, generate evidence-based topic ideas and covers, and turn any viral link into a structured remake plan with host-configured models — no plugin API key required.",
+      "version": "0.1.0",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Astravia",
+      "category": "Content Creation",
+      "categoryI18n": {
+        "zh": "内容创作",
+        "en": "Content Creation"
+      },
+      "tags": [
+        "viral",
+        "topics",
+        "remake",
+        "youtube",
+        "tiktok",
+        "reddit",
+        "xiaohongshu",
+        "douyin",
+        "short-video"
+      ],
+      "source": {
+        "path": "abilities/plugins/viral-topic-distill"
+      },
+      "minAppVersion": "0.6.41",
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "爆款选题工作台",
+            "description": "搜集 YouTube、TikTok、Reddit 等平台的爆款，一键出带数据依据的选题与封面；粘贴任意爆款链接即可拆解并复刻同款。全部 AI 生成复用 Astravia 已配置的国内与国外模型，不需要额外填写 Key。",
+            "tags": [
+              "爆款",
+              "选题",
+              "复刻",
+              "YouTube",
+              "TikTok",
+              "小红书",
+              "抖音"
+            ]
+          }
+        }
+      }
+    }
   ],
   "version": "0.4.88"
 }

@@ -1,0 +1,87 @@
+import type { ReactElement } from "react";
+import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import { list } from "../../../domain/format";
+import { Button } from "../../../shared/components/button";
+import { Field, SelectInput, TextInput } from "../../../shared/components/field";
+
+export function SidebarForm({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement {
+  const form = state.settings.form;
+  const kw = list(form.keywords).length;
+  const freeJobs = kw * 2 + (form.channel.trim() ? 1 : 0) + list(form.reddit).length + (form.deep ? (kw || form.channel.trim() ? 3 + 3 : 0) : 0);
+  const paidJobs = list(form.xAccounts).length + list(form.xhsKeywords).length + list(form.douyinKeywords).length;
+  const collecting = state.busy === "collect";
+  const topicBusy = state.busy === "topics";
+  const hasData = Object.values(state.data).some((v) => Array.isArray(v) && v.length > 0);
+
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+            <span>搜什么</span>
+            <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
+          </div>
+          <Field label="我的定位（出选题时参考）">
+            <TextInput value={state.settings.me} onChange={(e) => void store.updateSettings({ me: e.target.value })} placeholder="例：我做 AI 视频教程，发 X 和小红书" />
+          </Field>
+          <Field label="赛道关键词 · YouTube 和 TikTok 都搜">
+            <TextInput value={form.keywords} onChange={(e) => void store.updateForm({ keywords: e.target.value })} placeholder="AI video, AI tools" />
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="YouTube 对标频道">
+              <TextInput value={form.channel} onChange={(e) => void store.updateForm({ channel: e.target.value })} placeholder="@TheoreticallyMedia" />
+            </Field>
+            <Field label="Reddit 社区">
+              <TextInput value={form.reddit} onChange={(e) => void store.updateForm({ reddit: e.target.value })} placeholder="aivideo" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="TikTok 时间">
+              <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
+                <option value="this-week">近一周</option>
+                <option value="this-month">近一个月</option>
+                <option value="">不限</option>
+              </SelectInput>
+            </Field>
+            <label className="flex items-end gap-2 pb-2 text-[12.5px]">
+              <input type="checkbox" checked={form.deep} onChange={(e) => void store.updateForm({ deep: e.target.checked })} className="size-3.5 accent-[#1638ff]" />
+              读开头字幕和热评
+            </label>
+          </div>
+        </section>
+
+        <section className="space-y-2.5 border-t border-border pt-4">
+          <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+            <span>更多平台对标</span>
+            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-400">公开网页 · 失败自动跳过</span>
+          </div>
+          <Field label="X 账号">
+            <TextInput value={form.xAccounts} onChange={(e) => void store.updateForm({ xAccounts: e.target.value })} placeholder="op7418, dotey" />
+          </Field>
+          <Field label="小红书关键词">
+            <TextInput value={form.xhsKeywords} onChange={(e) => void store.updateForm({ xhsKeywords: e.target.value })} placeholder="AI视频教程" />
+          </Field>
+          <Field label="抖音关键词">
+            <TextInput value={form.douyinKeywords} onChange={(e) => void store.updateForm({ douyinKeywords: e.target.value })} placeholder="AI视频教程" />
+          </Field>
+        </section>
+      </div>
+
+      <div className="shrink-0 border-t border-border bg-card px-4 py-3 sm:px-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+          <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
+          <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="primary" size="md" busy={collecting} onClick={() => void store.collect()}>
+            {collecting ? "搜集ing…" : "开始搜集"}
+          </Button>
+          <Button size="md" busy={topicBusy} disabled={!hasData || !state.topics.length && false} onClick={() => void store.generateTopics()}>
+            {topicBusy ? "出选题中…" : "出选题"}
+          </Button>
+        </div>
+        <p className="m-0 mt-2 text-center text-[11px] text-muted-foreground">数据来自可公开访问的网页；AI 生成使用宿主已配置的国内 / 国外模型</p>
+      </div>
+    </div>
+  );
+}

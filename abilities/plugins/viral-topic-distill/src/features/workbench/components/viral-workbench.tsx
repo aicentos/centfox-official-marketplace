@@ -1,0 +1,184 @@
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { ReactElement } from "react";
+import type { SourceKey } from "../../../domain/types";
+import { PLATFORM_META } from "../../../domain/remake-text";
+import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import { ALL_TEMPLATES } from "../../../reference/template-index";
+import { Button } from "../../../shared/components/button";
+import { WorkbenchTopbar } from "./workbench-topbar";
+import { SidebarForm } from "./sidebar-form";
+import { IntroHero } from "./intro-hero";
+import { TopicPane } from "./topic-pane";
+import { MaterialPane } from "./material-pane";
+import { RemakePane } from "./remake-pane";
+import { TemplatesPane } from "./templates-pane";
+
+function useWorkbenchState(store: WorkbenchStore): WorkbenchState {
+  return useSyncExternalStore(store.subscribe, store.getState, store.getState);
+}
+
+function countOf(state: WorkbenchState): number {
+  return (["yt", "tt", "ch", "cm", "rd", "x", "xhs", "dy"] as SourceKey[]).reduce((sum, k) => sum + (state.data[k] as unknown[]).length, 0);
+}
+
+export function ViralWorkbench({
+  store,
+  compact = false,
+}: {
+  store: WorkbenchStore;
+  /** 活动栏 tab 嵌入时用紧凑顶部，不隐藏任何功能。 */
+  compact?: boolean;
+}): ReactElement {
+  const state = useWorkbenchState(store);
+  const [source, setSource] = useState<SourceKey>("yt");
+  const [evidence, setEvidence] = useState<{ i: number; k: SourceKey; why: string } | null>(null);
+  const initialized = useRef(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    store.setTemplateCatalog(ALL_TEMPLATES);
+    if (initialized.current) return;
+    initialized.current = true;
+    void store.load();
+  }, [store]);
+
+  const total = countOf(state);
+  const busy = state.busy !== null;
+  const hasWork = busy || state.demo || total > 0 || state.topics.length > 0 || Boolean(state.runId);
+  const showIntro = !hasWork && state.activeTab === "T";
+  const failed = state.logs.filter((l) => !l.ok).length;
+
+  const tabCounts = useMemo(
+    () => ({
+      T: state.topics.length,
+      M: total,
+      R: state.remakeHistory.length,
+      L: ALL_TEMPLATES.length,
+    }),
+    [state.topics.length, total, state.remakeHistory.length],
+  );
+
+  const showEvidence = (topicIndex: number, sourceKey: string, why: string) => {
+    const k = (Object.keys(PLATFORM_META).includes(sourceKey) ? sourceKey : "yt") as SourceKey;
+    setSource(k);
+    setEvidence({ i: topicIndex, k, why });
+    store.setActiveTab("M");
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+
+  const remakeFromUrl = (url: string) => {
+    store.updateRemake({ url, post: null, plan: null, assets: [], error: null, message: null });
+    store.setActiveTab("R");
+    void store.parseRemake(url);
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+
+  const sidebar = (
+    <aside className="flex min-h-0 shrink-0 flex-col border-b border-border bg-card lg:w-[320px] lg:border-b-0 lg:border-r">
+      {compact ? (
+        <details open>
+          <summary className="cursor-pointer list-none border-b border-border px-4 py-2.5 text-[12.5px] font-semibold">搜集配置</summary>
+          <SidebarForm store={store} state={state} />
+        </details>
+      ) : (
+        <SidebarForm store={store} state={state} />
+      )}
+    </aside>
+  );
+
+  return (
+    <div className={`flex h-full min-h-0 flex-col bg-background text-foreground ${compact ? "" : ""}`}>
+      <WorkbenchTopbar store={store} state={state} compact={compact} />
+
+      <div className={`flex min-h-0 flex-1 flex-col lg:flex-row ${compact ? "overflow-y-auto" : "overflow-hidden"}`}>
+        {compact ? null : sidebar}
+        <div ref={scrollRef} className={`min-h-0 min-w-0 flex-1 ${compact ? "" : "overflow-y-auto"}`}>
+          {compact ? sidebar : null}
+          {showIntro ? (
+            <IntroHero store={store} state={state} />
+          ) : (
+            <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-5">
+              <div className={`${compact ? "mt-3" : ""} flex flex-col gap-3`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="m-0 text-[18px] font-bold tracking-tight">
+                    {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? "正在搜集…" : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
+                  </h1>
+                  {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
+                  <div className="ml-auto flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
+                    <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
+                    <span>· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span>
+                    {state.runId ? <Button size="sm" variant="ghost" onClick={() => store.reset()}>回首页</Button> : null}
+                  </div>
+                </div>
+
+                {state.busy === "collect" ? (
+                  <div className="h-1 overflow-hidden rounded-full bg-muted">
+                    <i className="block h-full w-1/3 animate-pulse rounded-full bg-[#1638ff]" />
+                  </div>
+                ) : null}
+
+                {state.logs.length ? (
+                  <details className="rounded-xl border border-border bg-card">
+                    <summary className="cursor-pointer list-none px-3 py-2 text-[12px] text-muted-foreground">调用记录 · {state.logs.length} 次{failed ? `，${failed} 次失败` : ""}</summary>
+                    <div className="max-h-44 overflow-y-auto border-t border-border px-3 py-2 font-mono text-[11.5px] leading-relaxed">
+                      {state.logs.map((log, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <span className={log.ok ? "text-emerald-600" : "text-red-600"}>{log.ok ? "✓" : "✗"}</span>
+                          <span className="min-w-0 flex-1 truncate">{log.label}</span>
+                          <span className="text-muted-foreground">{log.ok ? `${log.count ?? 0} 条` : (log.err ?? "失败").slice(0, 48)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                ) : null}
+
+                {state.error && state.activeTab !== "T" ? (
+                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.error}</div>
+                ) : null}
+
+                <div className="flex items-end gap-1 border-b border-border">
+                  {([
+                    ["T", `选题 ${tabCounts.T || ""}`],
+                    ["M", `爆款素材 ${tabCounts.M || ""}`],
+                    ["R", "复刻"],
+                    ["L", `模板库 ${tabCounts.L}`],
+                  ] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={state.activeTab === key}
+                      onClick={() => store.setActiveTab(key)}
+                      className={`-mb-px border-b-2 px-3 py-2 text-[13px] font-semibold ${state.activeTab === key ? "border-[#1638ff] text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {state.activeTab === "T" ? (
+                  <TopicPane store={store} state={state} onShowEvidence={showEvidence} />
+                ) : state.activeTab === "M" ? (
+                  <MaterialPane
+                    store={store}
+                    state={state}
+                    source={source}
+                    setSource={(next) => { setSource(next); setEvidence(null); }}
+                    evidence={evidence}
+                    onBackToTopics={() => { setEvidence(null); store.setActiveTab("T"); }}
+                    onRemake={remakeFromUrl}
+                  />
+                ) : state.activeTab === "R" ? (
+                  <RemakePane store={store} state={state} templates={ALL_TEMPLATES} />
+                ) : (
+                  <TemplatesPane store={store} templates={ALL_TEMPLATES} />
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+

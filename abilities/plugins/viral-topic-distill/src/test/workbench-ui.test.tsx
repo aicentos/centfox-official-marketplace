@@ -1,0 +1,47 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it } from "vitest";
+import { ViralWorkbench } from "../features/workbench/components/viral-workbench";
+import { WorkbenchStore } from "../services/store";
+import { createFakeDeps } from "./fake-deps";
+
+afterEach(cleanup);
+
+async function setup() {
+  const fake = createFakeDeps();
+  const store = new WorkbenchStore(fake.deps);
+  await store.load();
+  render(<ViralWorkbench store={store} />);
+  return { store, fake };
+}
+
+describe("Viral Topic Workbench UI", () => {
+  it("renders the topic workbench intro and loads the bundled sample", async () => {
+    await setup();
+    expect(screen.getByText("爆款选题工作台")).toBeTruthy();
+    expect(screen.getByText(/今天该做什么选题/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /看完整示例/ }));
+    await waitFor(() => expect(screen.getByText("示例：AI 视频赛道")).toBeTruthy());
+    expect(screen.getByText("示例数据")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /选题 10/ })).toBeTruthy();
+  });
+
+  it("switches to the Popost template library and searches templates", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await userEvent.click(await screen.findByRole("tab", { name: /模板库/ }));
+    expect(screen.getByText("共 204 个模板 · 来自 Popost 模板库")).toBeTruthy();
+    const input = screen.getByLabelText("搜索模板");
+    await userEvent.type(input, "对比");
+    await waitFor(() => expect(screen.getAllByText(/比较 · 同口径并列/).length).toBeGreaterThan(0));
+    await userEvent.click(screen.getAllByRole("button", { name: /用这个模板/ })[0]!);
+    expect(screen.getByRole("tab", { name: "复刻" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("opens the remake pane and validates an empty link", async () => {
+    const { store } = await setup();
+    store.setActiveTab("R");
+    await userEvent.click(await screen.findByRole("button", { name: "解析原帖" }));
+    await waitFor(() => expect(screen.getByText(/粘贴一条帖子链接或分享文案/)).toBeTruthy());
+  });
+});

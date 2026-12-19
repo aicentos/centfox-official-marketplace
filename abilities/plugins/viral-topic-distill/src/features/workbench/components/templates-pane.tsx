@@ -1,0 +1,92 @@
+import { useMemo, useState, type ReactElement } from "react";
+import type { TemplateEntry } from "../../../domain/types";
+import type { WorkbenchStore } from "../../../services/store";
+import { Button } from "../../../shared/components/button";
+import { SelectInput, TextInput } from "../../../shared/components/field";
+
+const PLATFORM_LABELS: Record<string, string> = {
+  generic: "通用结构",
+  xiaohongshu: "小红书",
+  tiktok: "TikTok",
+  instagram: "Instagram",
+};
+
+export function TemplatesPane({
+  store,
+  templates,
+}: {
+  store: WorkbenchStore;
+  templates: readonly TemplateEntry[];
+}): ReactElement {
+  const [query, setQuery] = useState("");
+  const [platform, setPlatform] = useState("all");
+  const platforms = useMemo(() => [...new Set(templates.map((t) => t.platform))], [templates]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return templates.filter((t) => {
+      if (platform !== "all" && t.platform !== platform) return false;
+      if (!q) return true;
+      const hay = [t.id, t.name, t.nameEn, t.summary, t.summaryEn, t.useWhen, ...t.goals].join(" ").toLowerCase();
+      return q.split(/\s+/).every((word) => hay.includes(word));
+    });
+  }, [templates, query, platform]);
+
+  const use = (t: TemplateEntry) => {
+    store.updateRemake({
+      templateId: t.id,
+      brief: `使用「${t.name}」结构：${t.useWhen}`,
+    });
+    store.setActiveTab("R");
+    store.notify(`已套用模板：${t.name}`);
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm">
+        <div className="w-full sm:w-72">
+          <TextInput value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索模板：观点解读 / 对比 / 带货 / 教程…" aria-label="搜索模板" />
+        </div>
+        <SelectInput value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label="模板平台" className="w-40">
+          <option value="all">全部平台</option>
+          {platforms.map((p) => <option key={p} value={p}>{PLATFORM_LABELS[p] ?? p}</option>)}
+        </SelectInput>
+        <span className="ml-auto text-[11.5px] text-muted-foreground">共 {templates.length} 个模板 · 来自 Popost 模板库</span>
+      </div>
+
+      {filtered.length ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3">
+          {filtered.slice(0, 60).map((t) => (
+            <article key={t.id} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+              {t.previews[0] ? (
+                <div className="aspect-[4/5] max-h-56 overflow-hidden bg-muted">
+                  <img src={t.previews[0]} alt={t.name} loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />
+                </div>
+              ) : (
+                <div className="flex aspect-[4/3] flex-col justify-end gap-1 bg-gradient-to-br from-[#1b2350] to-[#0d0f13] p-3 text-white">
+                  <small className="text-[10px] font-bold tracking-wide opacity-70">{PLATFORM_LABELS[t.platform] ?? t.platform}</small>
+                  <span className="text-[14px] font-bold">{t.name}</span>
+                </div>
+              )}
+              <div className="flex flex-1 flex-col gap-1.5 p-3">
+                <div className="flex items-start gap-2">
+                  <h3 className="m-0 flex-1 text-[13.5px] leading-snug font-semibold">{t.name}</h3>
+                  <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold text-muted-foreground">{PLATFORM_LABELS[t.platform] ?? t.platform}</span>
+                </div>
+                {t.nameEn && t.nameEn !== t.id ? <div className="text-[11px] text-muted-foreground">{t.nameEn}</div> : null}
+                <p className="m-0 text-[12px] leading-relaxed text-foreground/80">{t.summary}</p>
+                <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>适用：</b>{t.useWhen}</p>
+                <p className="m-0 text-[11.5px] leading-relaxed text-muted-foreground"><b>产出：</b>{t.output}</p>
+                <div className="mt-auto pt-1.5">
+                  <Button variant="soft" className="w-full" onClick={() => use(t)}>用这个模板复刻 / 出选题</Button>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border bg-muted/25 px-4 py-10 text-center text-[12.5px] text-muted-foreground">没有匹配的模板，换个关键词试试。</div>
+      )}
+      {filtered.length > 60 ? <p className="m-0 text-center text-[11.5px] text-muted-foreground">只显示前 60 个，输入关键词缩小范围。</p> : null}
+    </div>
+  );
+}

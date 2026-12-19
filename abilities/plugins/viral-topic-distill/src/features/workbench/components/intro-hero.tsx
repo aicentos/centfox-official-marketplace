@@ -1,0 +1,87 @@
+import { useState, type ReactElement } from "react";
+import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import { SAMPLE_DATA } from "../../../reference/sample.generated";
+import { fmt } from "../../../domain/format";
+import { Button } from "../../../shared/components/button";
+import { TextInput } from "../../../shared/components/field";
+import { Icon } from "../../../shared/components/icons";
+
+const PLATFORMS: Array<[string, string, string]> = [
+  ["YouTube", "#ff0033", "免费公开页"],
+  ["TikTok", "#00c2c7", "公开页"],
+  ["Reddit", "#ff4500", "免费"],
+  ["X", "#667085", "公开页"],
+  ["小红书", "#ff2442", "公开页"],
+  ["抖音", "#e5197e", "公开页"],
+];
+
+export function IntroHero({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement {
+  const [url, setUrl] = useState("");
+  const sample = SAMPLE_DATA as unknown as { topics?: Array<{ t: string; why: string; fmt?: string }>; yt?: unknown[]; tt?: unknown[]; ch?: unknown[]; rd?: unknown[]; x?: unknown[]; xhs?: unknown[]; dy?: unknown[] };
+  const topics = sample.topics ?? [];
+  const counts = [sample.yt, sample.tt, sample.ch, sample.rd, sample.x, sample.xhs, sample.dy].map((a) => a?.length ?? 0);
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    const target = url.trim();
+    if (!target) return;
+    store.updateRemake({ url: target });
+    store.setActiveTab("R");
+    void store.parseRemake(target);
+  };
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
+      <h1 className="m-0 text-[clamp(26px,3.2vw,38px)] leading-[1.15] font-extrabold tracking-tight">
+        今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
+      </h1>
+      <p className="mt-3 mb-5 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
+        一次搜完 YouTube、TikTok、Reddit 上你这个赛道的爆款，再一键出 10 个带数据依据的选题；也可以粘贴任意爆款链接，直接拆解并复刻同款。所有 AI 生成走宿主已经配置好的模型，不需要额外填 Key。
+      </p>
+      <div className="mb-5 flex flex-wrap gap-2">
+        {PLATFORMS.map(([name, color, tag]) => (
+          <span key={name} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11.5px] font-semibold">
+            <i className="size-2 rounded-full" style={{ background: color }} />
+            {name}
+            <span className="text-[10px] font-normal text-muted-foreground">{tag}</span>
+          </span>
+        ))}
+      </div>
+
+      <form onSubmit={submit} className="mb-2 flex flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm sm:flex-row sm:items-center">
+        <span className="pl-2 text-[12px] font-bold">复刻爆款</span>
+        <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" className="h-10 flex-1 border-0 bg-transparent text-[13.5px]" />
+        <Button variant="primary" size="md" type="submit">复刻同款</Button>
+      </form>
+      <p className="m-0 mb-6 text-[11.5px] leading-relaxed text-muted-foreground">
+        <b className="text-foreground/80">注意事项</b> 小红书 / 视频号用手机端复制链接；抖音手机端、电脑端都可以；整段分享文案直接粘进来也行，会自动识别链接。
+      </p>
+
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <b className="text-[13.5px]">示例结果：AI 视频赛道</b>
+          <span className="rounded-full bg-[#eef1ff] px-2 py-0.5 text-[10.5px] font-bold text-[#1638ff] dark:bg-[#161d45] dark:text-[#8fa2ff]">真实示例数据</span>
+          <span className="ml-auto text-[11.5px] text-muted-foreground">
+            {counts.reduce((a, b) => a + b, 0)} 条内容 · {topics.length} 个选题
+          </span>
+        </div>
+        <div className="divide-y divide-border">
+          {topics.slice(0, 4).map((topic, index) => (
+            <div key={index} className="flex gap-3 py-2.5">
+              <span className="w-6 shrink-0 font-mono text-[15px] font-extrabold text-[#1638ff]">{String(index + 1).padStart(2, "0")}</span>
+              <div className="min-w-0">
+                <div className="text-[13px] leading-snug font-semibold">{topic.t}</div>
+                <div className="mt-0.5 text-[11.5px] text-muted-foreground">{topic.why}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-2 flex items-center gap-3">
+          <Button variant="primary" icon="play" onClick={() => store.loadDemo()}>看完整示例 →</Button>
+          <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground"><Icon name="check" className="size-3.5" /> 示例数据可直接用来体验出封面、复制 Markdown</span>
+        </div>
+      </div>
+      {state.error ? <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.error}</div> : null}
+    </div>
+  );
+}

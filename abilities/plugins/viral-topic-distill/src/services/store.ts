@@ -1,0 +1,695 @@
+import type { PluginAiModelListResult } from "@astravia-org/plugin-sdk";
+import type {
+  CollectInput,
+  MediaOption,
+  RemakePlan,
+  RemakePost,
+  RemakeRemakeRecord,
+  RunData,
+  RunsLog,
+  StoredRun,
+  TemplateEntry,
+  Topic,
+} from "../domain/types";
+import { EMPTY_RUN } from "../domain/types";
+import { parseSettings, type WorkbenchSettings } from "../domain/settings";
+import { coverPrompt, remakeInstruction, sourceOf } from "../domain/remake-text";
+import { urlIn } from "../domain/format";
+import { collectRun } from "./collectors";
+import { parsePost } from "./post-parser";
+import { generateTopics, planRemake, resolveTextModel } from "./ai";
+import { generateImage, generateVideo, mediaOptions } from "./media";
+import type { AppDeps } from "./deps";
+import { SAMPLE_DATA } from "../reference/sample.generated";
+import { COVER_RATIOS } from "../domain/remake-text";
+
+export type ActiveTab = "T" | "M" | "R" | "L";
+
+export interface RemakeState {
+  url: string;
+  brief: string;
+  targetPlatform: string;
+  language: string;
+  sound: string;
+  templateId: string;
+  post: RemakePost | null;
+  plan: RemakePlan | null;
+  assets: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string }>;
+  busy: null | "parse" | "plan" | "image" | "video" | "shots";
+  error: string | null;
+  message: string | null;
+}
+
+export interface FavoriteTopic {
+  id: string;
+  t: string;
+  why: string;
+  fmt?: string;
+  title?: string;
+  ts: number;
+}
+
+export interface WorkbenchState {
+  loaded: boolean;
+  settings: WorkbenchSettings;
+  models: PluginAiModelListResult | null;
+  imageOptions: MediaOption[];
+  videoOptions: MediaOption[];
+  data: RunData;
+  topics: Topic[];
+  logs: RunsLog[];
+  busy: null | "collect" | "topics" | "cover";
+  progress: { done: number; total: number } | null;
+  error: string | null;
+  demo: boolean;
+  activeTab: ActiveTab;
+  runId: string | null;
+  history: StoredRun[];
+  favorites: FavoriteTopic[];
+  remakeHistory: RemakeRemakeRecord[];
+  remake: RemakeState;
+  covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
+  coverBusy: Record<number, boolean>;
+}
+
+const SETTINGS_FILE = "settings.json";
+const HISTORY_FILE = "history.json";
+const FAVORITES_FILE = "favorites.json";
+const REMAKES_FILE = "remakes.json";
+
+function emptyRemake(): RemakeState {
+  return {
+    url: "",
+    brief: "",
+    targetPlatform: "同原平台",
+    language: "中文",
+    sound: "先问我",
+    templateId: "",
+    post: null,
+    plan: null,
+    assets: [],
+    busy: null,
+    error: null,
+    message: null,
+  };
+}
+
+function initialState(settings: WorkbenchSettings): WorkbenchState {
+  return {
+    loaded: false,
+    settings,
+    models: null,
+    imageOptions: [],
+    videoOptions: [],
+    data: { ...EMPTY_RUN },
+    topics: [],
+    logs: [],
+    busy: null,
+    progress: null,
+    error: null,
+    demo: false,
+    activeTab: "T",
+    runId: null,
+    history: [],
+    favorites: [],
+    remakeHistory: [],
+    remake: emptyRemake(),
+    covers: {},
+    coverBusy: {},
+  };
+}
+
+function nowId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function parseArray<T>(text: string | null): T[] {
+  if (!text) return [];
+  const parsed = safeJson(text);
+  return Array.isArray(parsed) ? (parsed as T[]) : [];
+}
+
+function sampleRunData(): RunData {
+  const s = SAMPLE_DATA as unknown as Partial<RunData>;
+  return {
+    yt: [...(s.yt ?? [])],
+    tt: [...(s.tt ?? [])],
+    ch: [...(s.ch ?? [])],
+    cm: [...(s.cm ?? [])],
+    rd: [...(s.rd ?? [])],
+    x: [...(s.x ?? [])],
+    xhs: [...(s.xhs ?? [])],
+    dy: [...(s.dy ?? [])],
+    runs: [],
+  };
+}
+
+function sampleSettingsForm(): CollectInput {
+  const f = (SAMPLE_DATA as { form?: Record<string, string> }).form ?? {};
+  return {
+    keywords: f.kw ?? "",
+    channel: f.ch ?? "",
+    reddit: f.rd ?? "",
+    tiktokRange: "this-month",
+    deep: true,
+    xAccounts: f.xu ?? "",
+    xhsKeywords: f.xhs ?? "",
+    douyinKeywords: f.dy ?? "",
+  };
+}
+
+export class WorkbenchStore {
+  private state: WorkbenchState;
+  private listeners = new Set<() => void>();
+  private loadOnce: Promise<void> | null = null;
+
+  constructor(private readonly deps: AppDeps) {
+    this.state = initialState(parseSettings(null));
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getState = (): WorkbenchState => this.state;
+
+  private set(patch: Partial<WorkbenchState>): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+
+  private setRemake(patch: Partial<RemakeState>): void {
+    this.set({ remake: { ...this.state.remake, ...patch } });
+  }
+
+  load(): Promise<void> {
+    if (!this.loadOnce) this.loadOnce = this.loadInternal();
+    return this.loadOnce;
+  }
+
+  private async loadInternal(): Promise<void> {
+    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw] = await Promise.all([
+      this.deps.storage.read(SETTINGS_FILE).catch(() => null),
+      this.deps.storage.read(HISTORY_FILE).catch(() => null),
+      this.deps.storage.read(FAVORITES_FILE).catch(() => null),
+      this.deps.storage.read(REMAKES_FILE).catch(() => null),
+    ]);
+    let settings = parseSettings(settingsRaw ? safeJson(settingsRaw) : null);
+    const history = parseArray<StoredRun>(historyRaw).slice(0, 20);
+    const favorites = parseArray<FavoriteTopic>(favoritesRaw).slice(0, 100);
+    const remakeHistory = parseArray<RemakeRemakeRecord>(remakesRaw).slice(0, 20);
+    this.state = {
+      ...initialState(settings),
+      loaded: true,
+      history,
+      favorites,
+      remakeHistory,
+    };
+    this.emit();
+    await this.refreshModels();
+    if (!settings.textModel && this.state.models?.defaultModel) {
+      settings = { ...settings, textModel: this.state.models.defaultModel };
+      this.set({ settings });
+      await this.persistSettings();
+    }
+  }
+
+  private emit(): void {
+    const state = this.state;
+    for (const listener of this.listeners) listener();
+    void state;
+  }
+
+  async refreshModels(): Promise<void> {
+    const [models, providers] = await Promise.all([
+      this.deps.ai.listModels().catch(() => null),
+      this.deps.media.listProviders().catch(() => []),
+    ]);
+    const imageOptions = mediaOptions(providers, "image");
+    const videoOptions = mediaOptions(providers, "video");
+    const settings = this.state.settings;
+    const patch: Partial<WorkbenchSettings> = {};
+    if (!settings.textModel && models) {
+      const resolved = resolveTextModel(models, settings.textModel);
+      if (resolved.modelKey) patch.textModel = resolved.modelKey;
+    }
+    if (!settings.imageProvider && imageOptions[0]) {
+      patch.imageProvider = imageOptions[0].providerId;
+      patch.imageModel = imageOptions[0].modelId ?? "";
+    }
+    if (!settings.videoProvider && videoOptions[0]) {
+      patch.videoProvider = videoOptions[0].providerId;
+      patch.videoModel = videoOptions[0].modelId ?? "";
+    }
+    if (Object.keys(patch).length) {
+      const next = { ...settings, ...patch };
+      this.set({ settings: next, models, imageOptions, videoOptions });
+      await this.persistSettings();
+    } else {
+      this.set({ models, imageOptions, videoOptions });
+    }
+  }
+
+  async updateSettings(patch: Partial<WorkbenchSettings>): Promise<void> {
+    const settings = { ...this.state.settings, ...patch };
+    this.set({ settings });
+    await this.persistSettings();
+  }
+
+  async updateForm(patch: Partial<CollectInput>): Promise<void> {
+    const form = { ...this.state.settings.form, ...patch };
+    this.set({ settings: { ...this.state.settings, form } });
+    await this.persistSettings();
+  }
+
+  private async persistSettings(): Promise<void> {
+    await this.deps.storage.write(SETTINGS_FILE, JSON.stringify(this.state.settings)).catch(() => {});
+  }
+
+  private async persistHistory(): Promise<void> {
+    await this.deps.storage.write(HISTORY_FILE, JSON.stringify(this.state.history.slice(0, 20))).catch(() => {});
+  }
+
+  private async persistFavorites(): Promise<void> {
+    await this.deps.storage.write(FAVORITES_FILE, JSON.stringify(this.state.favorites)).catch(() => {});
+  }
+
+  private async persistRemakes(): Promise<void> {
+    await this.deps.storage.write(REMAKES_FILE, JSON.stringify(this.state.remakeHistory.slice(0, 20))).catch(() => {});
+  }
+
+  setActiveTab(tab: ActiveTab): void {
+    this.set({ activeTab: tab });
+  }
+
+  async collect(): Promise<void> {
+    if (this.state.busy === "collect") return;
+    const form = this.state.settings.form;
+    if (!form.keywords.trim() && !form.channel.trim() && !form.reddit.trim() && !form.xAccounts.trim() && !form.xhsKeywords.trim() && !form.douyinKeywords.trim()) {
+      this.set({ error: "至少填一个赛道关键词、对标频道或社区。" });
+      return;
+    }
+    this.set({
+      busy: "collect",
+      error: null,
+      demo: false,
+      data: { ...EMPTY_RUN },
+      topics: [],
+      covers: {},
+      logs: [],
+      runId: null,
+      activeTab: "T",
+      progress: { done: 0, total: 0 },
+    });
+    try {
+      const data = await collectRun(this.deps, form, {
+        onLog: (entry) => this.set({ logs: [...this.state.logs, entry], progress: { done: this.state.logs.length, total: Math.max(1, this.state.progress?.total ?? 0) } }),
+        onData: (next) => this.set({ data: { ...next } }),
+      });
+      const id = nowId("run");
+      const stored: StoredRun = {
+        id,
+        ts: Date.now(),
+        title: `赛道：${form.keywords || form.channel || form.reddit || "爆款搜集"}`,
+        form,
+        data,
+        topics: [],
+      };
+      const history = [stored, ...this.state.history].slice(0, 20);
+      this.set({ busy: null, data, logs: data.runs, runId: id, history, progress: null });
+      await this.persistHistory();
+    } catch (error) {
+      this.set({ busy: null, error: error instanceof Error ? error.message : String(error), progress: null });
+    }
+  }
+
+  loadDemo(): void {
+    const form = sampleSettingsForm();
+    const sample = SAMPLE_DATA as unknown as { topics?: Topic[] };
+    const data = sampleRunData();
+    this.set({
+      demo: true,
+      data,
+      topics: (sample.topics ?? []).map((t) => ({ ...t })),
+      settings: { ...this.state.settings, me: (SAMPLE_DATA as { form?: Record<string, string> }).form?.me ?? this.state.settings.me, form },
+      activeTab: "T",
+      error: null,
+      logs: [],
+      runId: null,
+    });
+  }
+
+  reset(): void {
+    this.set({ data: { ...EMPTY_RUN }, topics: [], covers: {}, logs: [], activeTab: "T", runId: null, error: null, demo: false, progress: null });
+  }
+
+  async generateTopics(): Promise<void> {
+    if (this.state.busy) return;
+    const { data, settings } = this.state;
+    const total = Object.values(data).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0);
+    if (!total) {
+      this.set({ error: "还没有数据。先点「开始搜集」或「看示例」。", activeTab: "T" });
+      return;
+    }
+    this.set({ busy: "topics", error: null, activeTab: "T" });
+    try {
+      const result = await generateTopics(this.deps, this.state.models, settings.textModel, data, settings.form, settings.me);
+      if (!result.topics.length) throw new Error("模型没有返回可解析的选题，请再试一次或换一个文本模型。");
+      const history = this.state.history.map((run) => (run.id === this.state.runId ? { ...run, topics: result.topics } : run));
+      this.set({ busy: null, topics: result.topics, history });
+      await this.persistHistory();
+    } catch (error) {
+      this.set({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  async generateCover(topicIndex: number, ratio: string, prompt?: string): Promise<void> {
+    const topic = this.state.topics[topicIndex];
+    if (!topic) return;
+    if (this.state.coverBusy[topicIndex]) return;
+    this.set({ coverBusy: { ...this.state.coverBusy, [topicIndex]: true }, error: null });
+    try {
+      const option = this.state.imageOptions.find(
+        (o) => o.providerId === this.state.settings.imageProvider && (!this.state.settings.imageModel || o.modelId === this.state.settings.imageModel),
+      ) ?? this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
+      const image = await generateImage(this.deps, {
+        prompt: prompt?.trim() || coverPrompt(topic.t),
+        options: this.state.imageOptions,
+        providerId: option?.providerId,
+        modelId: option?.modelId,
+        aspectRatio: ratio,
+        dimensions: COVER_RATIOS[ratio]?.dims,
+      });
+      const covers = { ...this.state.covers, [topicIndex]: [{ url: image.url, ratio, blobId: image.blobId }, ...(this.state.covers[topicIndex] ?? [])] };
+      this.set({ covers, coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
+    } catch (error) {
+      this.set({ error: error instanceof Error ? error.message : String(error), coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
+    }
+  }
+
+  toggleFavorite(topic: Topic, index: number): void {
+    const id = `${this.state.runId ?? (this.state.demo ? "demo" : "tmp")}-${index}`;
+    const exists = this.state.favorites.some((f) => f.id === id);
+    const favorites = exists
+      ? this.state.favorites.filter((f) => f.id !== id)
+      : [{ id, t: topic.t, why: topic.why, fmt: topic.fmt, title: this.state.settings.form.keywords, ts: Date.now() }, ...this.state.favorites];
+    this.set({ favorites });
+    void this.persistFavorites();
+  }
+
+  isFavorite(index: number): boolean {
+    const id = `${this.state.runId ?? (this.state.demo ? "demo" : "tmp")}-${index}`;
+    return this.state.favorites.some((f) => f.id === id);
+  }
+
+  async removeFavorite(id: string): Promise<void> {
+    this.set({ favorites: this.state.favorites.filter((f) => f.id !== id) });
+    await this.persistFavorites();
+  }
+
+  openRun(id: string): void {
+    const run = this.state.history.find((r) => r.id === id);
+    if (!run) return;
+    this.set({ runId: run.id, data: run.data, topics: run.topics, settings: { ...this.state.settings, form: run.form }, activeTab: "T", demo: false, error: null });
+  }
+
+  async deleteRun(id: string): Promise<void> {
+    this.set({ history: this.state.history.filter((r) => r.id !== id) });
+    await this.persistHistory();
+  }
+
+
+  notify(message: string, error?: unknown): void {
+    this.deps.notify(message, error);
+  }
+
+  async copyText(text: string): Promise<boolean> {
+    const ok = await this.deps.copyText(text);
+    if (ok) this.notify("已复制到剪贴板");
+    return ok;
+  }
+
+  openExternal(url: string): void {
+    this.deps.openExternal(url);
+  }
+
+  insertPrompt(text: string): void {
+    this.deps.insertPrompt(text);
+    this.notify("已把提示词放进当前会话输入框，确认后发送。");
+  }
+
+  async exportBackup(): Promise<string> {
+    return JSON.stringify(
+      {
+        date: new Date().toISOString(),
+        settings: this.state.settings,
+        history: this.state.history,
+        favorites: this.state.favorites,
+        remakeHistory: this.state.remakeHistory,
+      },
+      null,
+      2,
+    );
+  }
+
+  async importBackup(raw: string): Promise<boolean> {
+    const parsed = safeJson(raw) as Partial<{
+      settings: WorkbenchSettings;
+      history: StoredRun[];
+      favorites: FavoriteTopic[];
+      remakeHistory: RemakeRemakeRecord[];
+    }> | null;
+    if (!parsed) {
+      this.notify("导入失败：不是有效的备份 JSON");
+      return false;
+    }
+    const settings = parseSettings(parsed.settings ?? null);
+    const history = Array.isArray(parsed.history) ? parsed.history.slice(0, 20) : this.state.history;
+    const favorites = Array.isArray(parsed.favorites) ? parsed.favorites.slice(0, 100) : this.state.favorites;
+    const remakeHistory = Array.isArray(parsed.remakeHistory) ? parsed.remakeHistory.slice(0, 20) : this.state.remakeHistory;
+    this.set({ settings, history, favorites, remakeHistory });
+    await Promise.all([this.persistSettings(), this.persistHistory(), this.persistFavorites(), this.persistRemakes()]);
+    this.notify("备份已导入");
+    return true;
+  }
+
+  // ---------- 复刻 ----------
+  getTemplate(id: string, templates: readonly TemplateEntry[]): TemplateEntry | undefined {
+    return templates.find((t) => t.id === id);
+  }
+
+  async parseRemake(urlText?: string): Promise<void> {
+    const raw = (urlText ?? this.state.remake.url).trim();
+    const url = urlIn(raw) || raw;
+    if (!url) {
+      this.setRemake({ error: "粘贴一条帖子链接或分享文案。" });
+      return;
+    }
+    this.setRemake({ url, busy: "parse", error: null, message: null });
+    try {
+      const post = await parsePost(this.deps, url);
+      this.setRemake({ post, busy: null, message: "解析完成", templateId: this.state.remake.templateId });
+    } catch (error) {
+      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  updateRemake(form: Partial<RemakeState>): void {
+    const patch = { ...form };
+    if ("templateId" in form) {
+      const t = form.templateId ? this.findTemplateEntry(form.templateId) : undefined;
+      if (t && !form.brief && !this.state.remake.brief) patch.brief = `${t.useWhen} ${t.instructions}`;
+    }
+    this.setRemake({ ...patch, error: null, message: null });
+  }
+
+  private templates: readonly TemplateEntry[] = [];
+
+  setTemplateCatalog(templates: readonly TemplateEntry[]): void {
+    this.templates = templates;
+  }
+
+  private findTemplateEntry(id: string): TemplateEntry | undefined {
+    return this.templates.find((t) => t.id === id);
+  }
+
+  async planRemake(): Promise<void> {
+    if (this.state.remake.busy) return;
+    let post = this.state.remake.post;
+    if (!post) {
+      await this.parseRemake();
+      post = this.state.remake.post;
+      if (!post) return;
+    }
+    const r = this.state.remake;
+    this.setRemake({ busy: "plan", error: null, message: null });
+    try {
+      const template = r.templateId ? this.findTemplateEntry(r.templateId) : undefined;
+      const result = await planRemake(this.deps, this.state.models, this.state.settings.textModel, {
+        post,
+        brief: r.brief,
+        targetPlatform: r.targetPlatform,
+        language: r.language,
+        sound: r.sound,
+        template,
+      });
+      const plan = { ...result.plan };
+      if (!plan.instruction) {
+        plan.instruction = remakeInstruction({
+          url: post.url,
+          platform: post.platform,
+          brief: r.brief,
+          targetPlatform: r.targetPlatform,
+          language: r.language,
+          sound: r.sound,
+          isImages: post.kind === "images",
+        });
+      }
+      const id = nowId("remake");
+      const record: RemakeRemakeRecord = {
+        id,
+        ts: Date.now(),
+        url: post.url,
+        platform: post.platform,
+        brief: r.brief,
+        targetPlatform: r.targetPlatform,
+        language: r.language,
+        sound: r.sound,
+        templateId: r.templateId || undefined,
+        post,
+        plan,
+        assets: r.assets,
+      };
+      const remakeHistory = [record, ...this.state.remakeHistory].slice(0, 20);
+      this.setRemake({ plan, busy: null, message: `方案已生成（${result.modelKey}）` });
+      this.set({ remakeHistory });
+      await this.persistRemakes();
+    } catch (error) {
+      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  editInstruction(instruction: string): void {
+    const plan = this.state.remake.plan;
+    if (!plan) return;
+    this.setRemake({ plan: { ...plan, instruction } });
+  }
+
+  async generateRemakeMedia(kind: "image" | "video", prompt?: string): Promise<void> {
+    const r = this.state.remake;
+    if (r.busy) return;
+    if (!r.post) {
+      this.setRemake({ error: "先解析原帖或生成复刻方案。" });
+      return;
+    }
+    const basePrompt = prompt?.trim() || r.plan?.mediaPrompt || r.plan?.shots?.[0]?.visualPrompt || r.plan?.instruction || r.brief;
+    if (!basePrompt) {
+      this.setRemake({ error: "先生成复刻方案，或填写你的内容描述。" });
+      return;
+    }
+    this.setRemake({ busy: kind, error: null, message: null });
+    try {
+      const isImage = kind === "image";
+      const option = isImage
+        ? this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0]
+        : this.state.videoOptions.find((o) => o.providerId === this.state.settings.videoProvider) ?? this.state.videoOptions[0];
+      if (!option) {
+        throw new Error(isImage ? "宿主里没有可用的图片模型，请先在 Astravia 设置里配置。" : "宿主里没有可用的视频模型，请先在 Astravia 设置里配置。");
+      }
+      const aspect = r.targetPlatform === "小红书图文" ? "3:4" : r.targetPlatform === "X" ? "16:9" : "9:16";
+      if (isImage) {
+        const result = await generateImage(this.deps, {
+          prompt: basePrompt,
+          options: this.state.imageOptions,
+          providerId: option.providerId,
+          modelId: option.modelId,
+          aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
+        });
+        this.setRemake({
+          busy: null,
+          message: "图片已生成",
+          assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: basePrompt }, ...r.assets],
+        });
+      } else {
+        const result = await generateVideo(this.deps, {
+          prompt: basePrompt,
+          options: this.state.videoOptions,
+          providerId: option.providerId,
+          modelId: option.modelId,
+          aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
+          durationSeconds: option.durations[0],
+        });
+        this.setRemake({
+          busy: null,
+          message: "视频已生成",
+          assets: [{ kind: "video", url: result.url, blobId: result.blobId, prompt: basePrompt }, ...r.assets],
+        });
+      }
+    } catch (error) {
+      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  async generateShotImage(index: number): Promise<void> {
+    const r = this.state.remake;
+    const shot = r.plan?.shots[index];
+    if (!shot || r.busy) return;
+    this.setRemake({ busy: "shots", error: null });
+    try {
+      const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
+      if (!option) throw new Error("宿主里没有可用的图片模型，请先在 Astravia 设置里配置。");
+      const result = await generateImage(this.deps, {
+        prompt: shot.visualPrompt,
+        options: this.state.imageOptions,
+        providerId: option.providerId,
+        modelId: option.modelId,
+        aspectRatio: option.aspectRatios.includes("9:16") ? "9:16" : option.aspectRatios[0],
+      });
+      this.setRemake({
+        busy: null,
+        message: `第 ${shot.no} 镜图片已生成`,
+        assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: shot.visualPrompt }, ...r.assets],
+      });
+    } catch (error) {
+      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  openRemakeRecord(id: string): void {
+    const rec = this.state.remakeHistory.find((item) => item.id === id);
+    if (!rec) return;
+    this.setRemake({
+      url: rec.url,
+      brief: rec.brief,
+      targetPlatform: rec.targetPlatform,
+      language: rec.language,
+      sound: rec.sound,
+      templateId: rec.templateId ?? "",
+      post: rec.post ?? null,
+      plan: rec.plan ?? null,
+      assets: rec.assets ?? [],
+      error: null,
+      message: null,
+      busy: null,
+    });
+    this.set({ activeTab: "R" });
+  }
+
+  async deleteRemakeRecord(id: string): Promise<void> {
+    this.set({ remakeHistory: this.state.remakeHistory.filter((r) => r.id !== id) });
+    await this.persistRemakes();
+  }
+}
+
+export function topicSource(why: string, data: RunData): string {
+  return sourceOf(why, data);
+}
