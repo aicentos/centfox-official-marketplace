@@ -121,7 +121,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 12px;
+  padding: 0 2px;
   background: transparent;
   min-width: 0;
 }
@@ -407,17 +407,15 @@
   min-height: 0;
   min-width: 0;
   gap: 6px;
-  padding: 4px 8px 8px 8px;
+  padding: 2px;
 }
 /* 活动栏 tab：统一 8px 外边距。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
-  padding-left: 8px;
-  padding-right: 8px;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {
-  padding-left: 8px !important;
-  padding-right: 8px !important;
-  padding-bottom: 8px;
+  padding: 2px !important;
 }
 .vt-root .vt-workbench-body > .vt-rail-card {
   flex-shrink: 0;
