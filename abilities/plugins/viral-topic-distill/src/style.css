@@ -442,7 +442,7 @@
 }
 /* 活动栏 tab：Logo 与插件侧栏卡片和左右边界仅保留 2px。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
-  padding-left: 2px;
+  padding-left: 7px;
   padding-right: 2px;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {
