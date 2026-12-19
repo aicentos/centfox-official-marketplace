@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseBrowserText } from "../services/collectors";
 import { buildCapCutMeta, buildVoiceScript } from "../services/exporter";
+import { buildConcatList } from "../services/ffmpeg-export";
 import { WorkbenchStore } from "../services/store";
 import { createFakeDeps } from "./fake-deps";
 import { ALL_TEMPLATES } from "../reference/template-index";
@@ -37,6 +38,38 @@ describe("browser snapshot parser and extra exports", () => {
     const meta = JSON.parse(buildCapCutMeta("测试", 7_000_000));
     expect(meta.draft_name).toBe("测试");
     expect(meta.draft_timeline_duration).toBe(7_000_000);
+  });
+
+  it("builds an ffmpeg concat list and auto-times shots from dialogue length", async () => {
+    const list = buildConcatList([{ file: "a.png", duration: 3 }, { file: "b.png", duration: 4 }]);
+    expect(list).toBe("file 'a.png'\nduration 3.000\nfile 'b.png'\nduration 4.000\nfile 'b.png'\n");
+    const fake = createFakeDeps();
+    const store = new WorkbenchStore(fake.deps);
+    store.setTemplateCatalog(ALL_TEMPLATES);
+    await store.load();
+    store.updateRemake({
+      url: "https://v.douyin.com/x",
+      brief: "",
+      targetPlatform: "同原平台",
+      language: "中文",
+      sound: "先问我",
+      templateId: "",
+      post: { url: "https://v.douyin.com/x", platform: "抖音", kind: "video", images: [] },
+      plan: {
+        analysis: {},
+        keep: [],
+        swap: [],
+        shots: [
+          { no: 1, seconds: 3, visualPrompt: "a", dialogue: "这是一句比较长的台词，需要多拍几秒钟才能说完" },
+          { no: 2, seconds: 3, visualPrompt: "b", dialogue: "短句" },
+        ],
+        instruction: "",
+      },
+    });
+    store.autoTimeShots();
+    const shots = store.getState().remake.plan?.shots ?? [];
+    expect((shots[0]?.seconds ?? 0)).toBeGreaterThan(3);
+    expect((shots[1]?.seconds ?? 0)).toBeLessThanOrEqual(3);
   });
 
   it("duplicates a carousel project in the library", async () => {

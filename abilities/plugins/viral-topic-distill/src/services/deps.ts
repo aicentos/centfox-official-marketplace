@@ -33,6 +33,16 @@ export interface AppDeps {
   locale(): string;
   /** 可选：通过宿主浏览器渲染页面后读取文本（public 页被 JS/风控挡住时的回退）。 */
   browserText?: (url: string, hosts: readonly string[]) => Promise<string>;
+  /** 可选：宿主文件与命令能力（用于可选的原生 FFmpeg MP4 导出）。 */
+  fs?: {
+    writeFile(path: string, content: string, encoding?: "utf8" | "base64"): Promise<void>;
+    readBinaryFile(path: string): Promise<{ data: string; mimeType: string; size: number }>;
+    createDirectory(path: string): Promise<void>;
+    delete(path: string): Promise<void>;
+  };
+  command?: {
+    run(file: string, args: string[], options?: { cwd?: string; timeoutMs?: number }): Promise<{ stdout: string; stderr: string; exitCode: number | null }>;
+  };
 }
 
 export async function fetchJson<T>(deps: AppDeps, url: string, headers?: Record<string, string>): Promise<T> {

@@ -8,6 +8,7 @@ import { Icon } from "../../../shared/components/icons";
 import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
 import { renderStoryboardVideo } from "../../../services/video-render";
 import { useState } from "react";
+import { useActivityTab } from "@astravia-org/plugin-sdk";
 
 function PostPreview({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement | null {
   const post = state.remake.post;
@@ -73,6 +74,7 @@ export function RemakePane({
   templates: readonly TemplateEntry[];
 }): ReactElement {
   const r = state.remake;
+  const tab = useActivityTab();
   const [rendering, setRendering] = useState<string>("");
   const busy = r.busy !== null;
   const plan = r.plan;
@@ -102,6 +104,26 @@ export function RemakePane({
     utterance.lang = r.language === "英文" ? "en-US" : "zh-CN";
     utterance.rate = 1.05;
     speechSynthesis.speak(utterance);
+  };
+  const exportFfmpeg = async () => {
+    if (!plan || rendering) return;
+    setRendering("正在调用本机 FFmpeg 导出 MP4…");
+    try {
+      const width = 1080;
+      const height = /9:16|TikTok|抖音|Shorts/.test(`${r.targetPlatform} ${r.post?.platform ?? ""}`) ? 1920 : 1440;
+      const result = await store.ffmpegExport(
+        tab.cwd ?? "",
+        plan,
+        r.assets,
+        { voiceover: r.voiceover, music: r.music, musicVolume: r.musicVolume },
+        width,
+        height,
+      );
+      downloadBlob(result.filename, result.blob);
+      setRendering("FFmpeg MP4 导出完成");
+    } catch (error) {
+      setRendering(`${error instanceof Error ? error.message : String(error)}（可改用浏览器合成）`);
+    }
   };
   const exportFiles = async (kind: "srt" | "md" | "json" | "zip" | "capcut" | "voice") => {
     if (!plan) return;
@@ -295,6 +317,7 @@ export function RemakePane({
                   逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒
                   <span className="flex-1" />
                   <Button size="sm" variant="secondary" onClick={() => store.addShot()}>+ 添加镜头</Button>
+                  <Button size="sm" variant="secondary" onClick={() => store.autoTimeShots()}>按台词自动配时</Button>
                   <Button size="sm" icon="image" busy={r.busy === "image" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
                   <Button size="sm" icon="video" busy={r.busy === "video" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
                   {busy && r.message?.includes("镜") ? <Button size="sm" variant="ghost" onClick={() => store.cancelBatch()}>取消批量</Button> : null}
@@ -433,7 +456,8 @@ export function RemakePane({
               <Button size="sm" variant="primary" icon="download" onClick={() => void exportFiles("zip")}>素材包 ZIP</Button>
               <Button size="sm" icon="download" onClick={() => void exportFiles("capcut")}>剪映草稿 JSON</Button>
               <Button size="sm" icon="copy" onClick={() => void store.copyText(buildSrt(plan.shots ?? []))}>复制字幕</Button>
-              <Button size="sm" icon="play" busy={Boolean(rendering) && !/完成|失败|不支持|无法/.test(rendering)} onClick={() => void renderWebm()}>合成成片（MP4/WebM）</Button>
+              <Button size="sm" icon="play" busy={Boolean(rendering) && !/完成|失败|不支持|无法|可用|权限|导出|ffmpeg/.test(rendering)} onClick={() => void renderWebm()}>浏览器合成（MP4/WebM）</Button>
+              <Button size="sm" icon="video" busy={rendering.startsWith("正在调用")} onClick={() => void exportFfmpeg()}>FFmpeg 导出 MP4</Button>
               <span className="text-[10.5px] text-muted-foreground">{rendering || "ZIP 含分镜脚本、字幕、时间线、工程与可读取的生成素材"}</span>
             </div>
 

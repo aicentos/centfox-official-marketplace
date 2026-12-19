@@ -92,6 +92,23 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       }
     },
     locale: () => ctx.i18n.locale,
+    ...(ctx.permissions.has("fs.read") && ctx.permissions.has("fs.write")
+      ? {
+          fs: {
+            writeFile: (path: string, content: string, encoding?: "utf8" | "base64") => ctx.fs.writeFile(path, content, encoding),
+            readBinaryFile: (path: string) => ctx.fs.readBinaryFile(path),
+            createDirectory: (path: string) => ctx.fs.createDirectory(path).catch(() => undefined),
+            delete: (path: string) => ctx.fs.delete(path),
+          },
+        }
+      : {}),
+    ...(ctx.permissions.has("agent.command.run")
+      ? {
+          command: {
+            run: (file: string, args: string[], options?: { cwd?: string; timeoutMs?: number }) => ctx.command.run(file, args, options),
+          },
+        }
+      : {}),
     ...(ctx.permissions.has("browser.read")
       ? {
           browserText: async (url: string, hosts: readonly string[]) => {

@@ -30,6 +30,7 @@ import { insightsPrompt, parseInsights } from "../domain/insights";
 import { parsePost } from "./post-parser";
 import { generateTopics, planRemake, resolveTextModel } from "./ai";
 import { generateImage, generateVideo, mediaOptions } from "./media";
+import { exportWithFfmpeg } from "./ffmpeg-export";
 import type { AppDeps } from "./deps";
 import { SAMPLE_DATA } from "../reference/sample.generated";
 import { COVER_RATIOS } from "../domain/remake-text";
@@ -974,6 +975,25 @@ export class WorkbenchStore {
       if (this.state.error) break;
     }
     this.set({ carouselBusy: null, cancelRequested: false });
+  }
+
+  async ffmpegExport(cwd: string, plan: RemakePlan, assets: RemakeState["assets"], audio: { voiceover: RemakeState["voiceover"]; music: RemakeState["music"]; musicVolume: number }, width: number, height: number): Promise<{ blob: Blob; filename: string }> {
+    return exportWithFfmpeg(this.deps, { cwd, title: plan.title || this.state.remake.post?.title || "复刻成片", plan, assets, audio, width, height });
+  }
+
+  autoTimeShots(): void {
+    const plan = this.state.remake.plan;
+    if (!plan) return;
+    const shots = (plan.shots ?? []).map((shot) => {
+      const text = (shot.dialogue || shot.subtitle || "").trim();
+      if (!text) return { ...shot, seconds: shot.seconds ?? 3 };
+      const cjk = (text.match(/[\u4e00-\u9fff]/g) ?? []).length;
+      const words = (text.replace(/[\u4e00-\u9fff]/g, " ").match(/[A-Za-z0-9']+/g) ?? []).length;
+      const seconds = Math.min(20, Math.max(2, Math.ceil(cjk / 4 + words / 2.6 + 0.6)));
+      return { ...shot, seconds };
+    });
+    this.setRemake({ plan: { ...plan, shots }, message: "已按台词长度自动分配镜头时长" });
+    this.persistRemakePlan({ ...plan, shots });
   }
 
   // ---------- 图文画布 / 轮播 ----------

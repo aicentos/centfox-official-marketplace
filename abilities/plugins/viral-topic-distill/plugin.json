@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.9",
+  "version": "0.2.10",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -27,7 +27,8 @@
     "fs.read",
     "fs.write",
     "shell.openExternal",
-    "browser.read"
+    "browser.read",
+    "agent.command.run"
   ],
   "network": {
     "allowedHosts": [
@@ -131,5 +132,8 @@
       "m.tiktok.com",
       "www.redditmedia.com"
     ]
-  }
+  },
+  "commands": [
+    "ffmpeg"
+  ]
 }
