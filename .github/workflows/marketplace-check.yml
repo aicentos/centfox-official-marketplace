@@ -3,7 +3,7 @@ name: Marketplace checks
 on:
   push:
     branches: [centfox]
-    paths: [".centfox/**", "abilities/**", "scripts/**", ".github/workflows/marketplace-check.yml"]
+    paths: [".centfox/**", "abilities/**", "scripts/**", "tests/**", ".github/workflows/marketplace-check.yml"]
   pull_request:
     branches: [centfox]
   workflow_dispatch:
