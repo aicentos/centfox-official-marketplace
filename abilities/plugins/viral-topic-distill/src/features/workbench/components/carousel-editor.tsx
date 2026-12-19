@@ -228,12 +228,21 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     setScale(Math.max(0.12, Math.min(1, Math.min(width / draftRef.current.width, height / draftRef.current.height))));
   }, []);
   useEffect(() => {
+    const el = stageRef.current;
     const timer = setTimeout(fitScale, 60);
-    const onResize = () => fitScale();
-    window.addEventListener("resize", onResize);
+    let raf = 0;
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => fitScale());
+    };
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
+    if (el && observer) observer.observe(el);
+    window.addEventListener("resize", schedule);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener("resize", onResize);
+      cancelAnimationFrame(raf);
+      observer?.disconnect();
+      window.removeEventListener("resize", schedule);
     };
   }, [fitScale, doc.id]);
   const selected = page.blocks.find((b) => b.id === selectedId) ?? null;
@@ -658,7 +667,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     <div className="vt-carousel-root vt-root absolute inset-0 z-[120] flex min-w-0 flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
-        <span className="shrink-0 rounded-md bg-[var(--vt-accent-soft)] px-2 py-1 text-[11px] font-bold text-[var(--vt-accent-ink)]">图文画布</span>
+        <span className="vt-editor-badge shrink-0 rounded-md bg-[var(--vt-accent-soft)] px-2 py-1 text-[11px] font-bold text-[var(--vt-accent-ink)]">图文画布</span>
         <TextInput
           value={draft.title}
           onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}

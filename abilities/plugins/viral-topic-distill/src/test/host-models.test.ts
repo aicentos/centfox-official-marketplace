@@ -109,5 +109,13 @@ describe("host model discovery", () => {
     expect(workbench).toContain("vt-body-wide");
     expect(workbench).toContain("--vt-sidebar-w");
     expect(css).toContain(".vt-workbench-body.vt-body-wide");
+    // 图文画布：容器查询自适应 + 顶栏换行 + 舞台 ResizeObserver 重新 fit。
+    expect(css).toContain(".vt-carousel-root");
+    expect(css).toContain(".vt-carousel-root > header");
+    expect(css).toContain("@container (max-width: 860px)");
+    const editor = readFileSync(join(root, "src", "features", "workbench", "components", "carousel-editor.tsx"), "utf8");
+    expect(editor).toContain("vt-editor-film");
+    expect(editor).toContain("vt-editor-inspector");
+    expect(editor).toContain("ResizeObserver(schedule)");
   });
 });
