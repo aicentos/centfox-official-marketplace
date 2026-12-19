@@ -3,6 +3,7 @@ import { useActivityTab } from "@astravia-org/plugin-sdk";
 import type { TemplateEntry } from "../../../domain/types";
 import type { WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
+import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { GENERIC_TEMPLATE_HTML } from "../../../reference/generic-template-html.generated";
 import { TemplateCover } from "./template-cover";
 import { SelectInput, TextInput } from "../../../shared/components/field";
@@ -189,14 +190,15 @@ export function TemplatesPane({
         </div>
       ) : null}
       {guideTemplate ? (
+        <PluginPortal>
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`模板规范：${guideTemplate.name}`}
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/75 p-4"
           onClick={() => setGuideTemplate(null)}
         >
-          <div className="flex max-h-[88vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="flex max-h-[88vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[10px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2 px-5 pt-4 pb-3">
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[15px] font-extrabold">完整模板规范 · {guideTemplate.name}</div>
@@ -209,6 +211,7 @@ export function TemplatesPane({
             </div>
           </div>
         </div>
+        </PluginPortal>
       ) : null}
     </div>
   );

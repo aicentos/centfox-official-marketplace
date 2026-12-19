@@ -5,6 +5,7 @@ import { PLATFORM_META, metricOf } from "../../../domain/remake-text";
 import { fmt, mmss } from "../../../domain/format";
 import { channelInsights, groupComments } from "../../../domain/insights";
 import { Button } from "../../../shared/components/button";
+import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { ChannelScatter } from "./channel-scatter";
 import { PlatformIcon } from "../../../shared/components/platform-icon";
 import { Icon } from "../../../shared/components/icons";
@@ -336,8 +337,9 @@ export function MaterialPane({
         </div>
       ) : null}
       {previewItem ? (
-        <div role="dialog" aria-modal="true" aria-label="素材预览" className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-4" onClick={() => setPreviewItem(null)}>
-          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <PluginPortal>
+        <div role="dialog" aria-modal="true" aria-label="素材预览" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/80 p-4" onClick={() => setPreviewItem(null)}>
+          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[10px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
@@ -374,6 +376,7 @@ export function MaterialPane({
             </div>
           </div>
         </div>
+        </PluginPortal>
       ) : null}
     </div>
   );

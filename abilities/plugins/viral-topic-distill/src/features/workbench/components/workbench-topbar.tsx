@@ -5,20 +5,18 @@ import { Button } from "../../../shared/components/button";
 import { SelectInput } from "../../../shared/components/field";
 import { Icon, LogoMark } from "../../../shared/components/icons";
 import { SolarIcon } from "../../../shared/components/solar-icons";
+import { PluginPortal } from "../../../shared/components/plugin-portal";
 
 export function WorkbenchTopbar({
   store,
   state,
   compact = false,
   containerWidth = 640,
-  slot,
 }: {
   store: WorkbenchStore;
   state: WorkbenchState;
   compact?: boolean;
   containerWidth?: number;
-  /** "left" / "right" 用于渲染进宿主工作区页头的左右插槽；省略则渲染活动栏内的完整报头。 */
-  slot?: "left" | "right";
 }): ReactElement {
   const [open, setOpen] = useState<null | "history" | "model">(null);
   const [tutorialOpen, setTutorialOpen] = useState(false);
@@ -75,7 +73,7 @@ export function WorkbenchTopbar({
 
   const brandNode = (
         <div className="vt-masthead-brand">
-          <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[10px] shadow-sm">
+          <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] shadow-sm">
             <LogoMark className="size-8" />
           </span>
           <div className="min-w-0 leading-tight">
@@ -305,73 +303,6 @@ export function WorkbenchTopbar({
         </div>
   );
 
-  if (slot === "left") {
-    return <div ref={box} className="vt-root vt-header-slot">{brandNode}</div>;
-  }
-  if (slot === "right") {
-    return (
-      <div ref={box} className="vt-root vt-header-slot">
-        {actionsNode}
-      {tutorialOpen ? (
-        <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
-          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
-              <SolarIcon name="help" className="size-5" />
-              <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-extrabold">使用教程与完整创作流程</div>
-                <div className="text-[11.5px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
-              </div>
-              <Button size="icon" variant="ghost" icon="close" aria-label="关闭使用教程" onClick={() => setTutorialOpen(false)} />
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 text-[12.5px] leading-relaxed">
-              <div className="vt-tut-flow mb-3.5" aria-label="创作流程动画">
-                <div className="vt-tut-track" aria-hidden="true" />
-                {([
-                  { n: "1", title: "搜集素材", desc: "公开网页 / 示例", icon: <SolarIcon name="home" className="size-5" /> },
-                  { n: "2", title: "出选题", desc: "10 个带依据", icon: <SolarIcon name="star" className="size-5" /> },
-                  { n: "3", title: "封面 / 图文", desc: "封面 + 图文画布", icon: <SolarIcon name="gallery" className="size-5" /> },
-                  { n: "4", title: "复刻同款", desc: "拆解 + 生成", icon: <SolarIcon name="cpu" className="size-5" /> },
-                  { n: "5", title: "导出交付", desc: "图片 / ZIP / 剪映", icon: <Icon name="download" className="size-5 text-emerald-600 dark:text-emerald-400" /> },
-                ] as const).map((step, i) => (
-                  <div key={step.n} className="vt-tut-node" style={{ animationDelay: `${i * 0.55}s` }}>
-                    <span className="vt-tut-icon">{step.icon}</span>
-                    <b className="text-[12px]">{step.n}. {step.title}</b>
-                    <span className="text-[10.5px] leading-tight text-muted-foreground">{step.desc}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-                <b className="block text-[13px]">1. 搜集对标素材</b>
-                <p className="m-0 mt-1 text-muted-foreground">左侧填写我的定位、赛道关键词、YouTube 对标频道、Reddit 社区；「更多平台对标」可填 X 账号、小红书 / 抖音 / 微信视频号关键词。点「开始搜集」抓取公开网页；没有网络数据时点「示例数据」或「导入素材」也能体验。左侧栏右边缘可拖动调宽并在本地记忆，最小宽度下不换行遮挡。</p>
-              </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-                <b className="block text-[13px]">2. 出选题与交给宿主 AI</b>
-                <p className="m-0 mt-1 text-muted-foreground">在「选题」页点「交给 AI 出选题（首选）」会把任务发送到宿主对话，由宿主已配置的模型完成；完成后结果自动解析并渲染回「选题」面板（若是列表文字也会以结果卡片展示）。也可点「插件内直接生成」不经过对话，直接调用宿主文本模型在面板内出选题。可收藏、复制 Markdown、下载数据。</p>
-              </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-                <b className="block text-[13px]">3. 封面生成</b>
-                <p className="m-0 mt-1 text-muted-foreground">点选题右侧「出封面」展开全宽面板：左侧写画面描述与比例，点「生成封面（宿主图片模型）」；使用右上角「模型」里选中的图片模型。生成中可「停止生成」，失败可重试；批量队列支持排队、取消与清除已完成。生成后的封面并排在图库，点击缩略图全屏预览并下载。</p>
-              </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-                <b className="block text-[13px]">4. 什么是「图文画布」</b>
-                <p className="m-0 mt-1 text-muted-foreground">「图文画布」就是点「做图文」或「插件内生成可编辑图文（图文画布）」后打开的全屏编辑器：左侧是页面胶片栏（可新增 / 复制 / 上下移 / 删除页，底部图标放不下时收进三个点菜单）；中间是可拖拽、缩放、裁剪、滤镜、对齐与吸附的画布；右侧可改文字/图片/页面/图层，或点元素、点空白处（或 ⌘/Ctrl+A 选整页）让宿主 AI 二次修改并生成真实配图。支持导出 PNG/JPG/SVG/HTML/PDF/ZIP、工程 JSON、系列计划 JSON、交付自检 MD，并可导入工程 JSON。</p>
-              </div>
-              <div className="mb-3 rounded-xl bg-[var(--vt-inset)] p-3.5">
-                <b className="block text-[13px]">5. 复刻同款</b>
-                <p className="m-0 mt-1 text-muted-foreground">粘贴抖音、小红书、视频号、X、TikTok、YouTube、B 站等链接解析原帖；没有链接可在第 1 步填写内容描述直接生成方案。方案生成后可「交给 AI（首选）」让宿主对话继续执行，结果自动渲染回本面板；或点「插件内生成」直接由宿主文本模型完成。支持逐镜生图/生视频、字幕样式、导入/导出 SRT、配音配乐、浏览器合成视频与剪映草稿/分镜脚本/ZIP 导出。</p>
-              </div>
-              <div className="rounded-xl bg-[var(--vt-inset)] p-3.5">
-                <b className="block text-[13px]">6. 模型、模板库与数据说明</b>
-                <p className="m-0 mt-1 text-muted-foreground">右上角「模型」弹窗中文本 / 图片 / 视频统一为卡片样式；头部右侧图标按钮可「重新获取宿主模型」，hover 显示文字。所有生成复用 Astravia 已配置的国内外模型，不需要插件 Key；无模型时入口会提示配置路径。模板库支持搜索、平台、分类筛选；点「查看完整模板规范」弹窗阅读；点「在外部浏览器预览原版 HTML」会用响应式缩放修复文字溢出；点「交给宿主 AI 生成图文」会在对话完成后打开图文画布，也可插件内直接生成。素材来自公开网页，失败会在调用记录写明原因，不编造数据。</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
-      </div>
-    );
-  }
-
   return (
     <>
       <header className="vt-masthead min-w-0 shrink-0 flex-nowrap overflow-visible" ref={box}>
@@ -379,8 +310,9 @@ export function WorkbenchTopbar({
         {actionsNode}
       </header>
       {tutorialOpen ? (
-        <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
-          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[14px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <PluginPortal>
+          <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
+          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[10px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
               <SolarIcon name="help" className="size-5" />
               <div className="min-w-0 flex-1">
@@ -433,6 +365,7 @@ export function WorkbenchTopbar({
             </div>
           </div>
         </div>
+        </PluginPortal>
       ) : null}
     </>
   );

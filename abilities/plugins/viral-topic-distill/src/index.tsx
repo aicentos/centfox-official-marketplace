@@ -1,7 +1,6 @@
 import { definePlugin, type Disposable, type PluginContext } from "@astravia-org/plugin-sdk";
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { ViralWorkbench } from "./features/workbench/components/viral-workbench";
-import { WorkspaceHeaderActions, WorkspaceHeaderBrand } from "./features/workbench/components/workspace-header";
 import { PanelBoundary } from "./features/workbench/components/panel-boundary";
 import { LogoMark } from "./shared/components/icons";
 import { ACTIVITY_TAB_ID, PLUGIN_ID, WORKSPACE_VIEW_ID } from "./plugin-ids";
@@ -46,8 +45,9 @@ export default definePlugin({
     };
 
     // 工作台整页视图：爆款选题蒸馏 + 复刻同款。
+    // 顶部操作栏由插件自己渲染在 .vt-root 内，保证在任何宿主版本里都能显示、可点击、
+    // 并使用插件自己的作用域样式；宿主页头只隐藏标题，不把插件 React 节点塞进宿主页头。
     step("workspace view", () => {
-      const headerInHost = typeof ctx.ui.setWorkspaceViewHeader === "function";
       disposables.push(
         ctx.ui.registerWorkspaceView({
           id: WORKSPACE_VIEW_ID,
@@ -57,19 +57,13 @@ export default definePlugin({
           iconTint: false,
           component: () => (
             <PanelBoundary>
-              <ViralWorkbench store={store} headerInHost={headerInHost} />
+              <ViralWorkbench store={store} />
             </PanelBoundary>
           ),
         }),
       );
-      // 参考 GitHub / 宿主全局顶栏：品牌与操作直接注册进宿主页头（与红绿灯、侧栏伸缩按钮同一行），
-      // 插件侧栏 + 主纸面整体位于该全局顶栏下方，不再额外叠加第二条报头。
-      if (headerInHost) {
-        ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, {
-          hideTitle: true,
-          left: <WorkspaceHeaderBrand store={store} />,
-          right: <WorkspaceHeaderActions store={store} />,
-        });
+      if (typeof ctx.ui.setWorkspaceViewHeader === "function") {
+        ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, { hideTitle: true });
         disposables.push({ dispose: () => ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, null) });
       }
     });

@@ -16,8 +16,8 @@ async function setup() {
   const fake = createFakeDeps();
   const store = new WorkbenchStore(fake.deps);
   await store.load();
-  render(<ViralWorkbench store={store} />);
-  return { store, fake };
+  const view = render(<ViralWorkbench store={store} />);
+  return { store, fake, container: view.container };
 }
 
 describe("Viral Topic Workbench UI", () => {
@@ -41,6 +41,22 @@ describe("Viral Topic Workbench UI", () => {
     await waitFor(() => expect(screen.getAllByText(/比较 · 同口径并列/).length).toBeGreaterThan(0));
     await userEvent.click(screen.getAllByRole("button", { name: /用这个模板/ })[0]!);
     expect(screen.getByRole("tab", { name: "复刻" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("opens favorites from the topbar even on an empty workbench", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: /收藏/ }));
+    expect(await screen.findByText(/我的选题收藏/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /使用教程/ })).toBeTruthy();
+  });
+
+  it("renders the tutorial dialog in a body portal so host chrome cannot mix into it", async () => {
+    const { container } = await setup();
+    await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
+    const dialog = await screen.findByRole("dialog", { name: "使用教程" });
+    expect(container.contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "关闭使用教程" }));
   });
 
   it("omits the inline masthead when the workspace header is rendered in the host page header", async () => {

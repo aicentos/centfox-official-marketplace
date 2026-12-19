@@ -3,6 +3,7 @@ import type { Topic } from "../../../domain/types";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { COVER_RATIOS, PLATFORM_META, coverDef, coverPrompt, sourceOf } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
+import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { SelectInput, TextArea } from "../../../shared/components/field";
 import { FlowProgress } from "./flow-progress";
 import { SmartImage } from "../../../shared/components/smart-image";
@@ -200,11 +201,12 @@ function TopicRow({
         </div>
       ) : null}
       {previewCover ? (
+        <PluginPortal>
         <div
           role="dialog"
           aria-modal="true"
           aria-label="封面预览"
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/72 p-4"
+          className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/72 p-4"
           onClick={() => setPreviewCover(null)}
         >
           <div className="relative flex max-h-[92vh] max-w-[94vw] flex-col gap-3 rounded-2xl border border-white/15 bg-black/55 p-3 shadow-2xl" onClick={(event) => event.stopPropagation()}>
@@ -225,6 +227,7 @@ function TopicRow({
             </div>
           </div>
         </div>
+        </PluginPortal>
       ) : null}
     </div>
   );

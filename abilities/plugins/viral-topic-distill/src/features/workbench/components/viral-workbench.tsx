@@ -132,7 +132,7 @@ export function ViralWorkbench({
   const total = countOf(state);
   const busy = state.busy !== null;
   const hasWork = busy || state.demo || total > 0 || state.topics.length > 0 || Boolean(state.runId);
-  const showIntro = !hasWork && state.activeTab === "T";
+  const showIntro = !hasWork && state.activeTab === "T" && !state.favoritesOpen;
   const failed = state.logs.filter((l) => !l.ok).length;
 
   const tabCounts = useMemo(
@@ -193,8 +193,8 @@ export function ViralWorkbench({
         className="vt-workbench-body min-w-0"
         style={
           wide
-            ? { display: "grid", gridTemplateColumns: `${sidebarWidth}px 10px minmax(0, 1fr)`, columnGap: 0, rowGap: 0, flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
-            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 12, paddingLeft: 8 }
+            ? { display: "grid", gridTemplateColumns: `${sidebarWidth}px 6px minmax(0, 1fr)`, columnGap: 0, rowGap: 0, flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
+            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 12, paddingLeft: 12 }
         }
       >
         {wide ? sidebar : null}
