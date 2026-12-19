@@ -8,7 +8,6 @@ import { channelInsights, groupComments } from "../../../domain/insights";
 import { fmt } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
 import { WorkbenchTopbar } from "./workbench-topbar";
-import { WorkspaceHeaderBridge, type WorkspaceHostHeader } from "./workspace-header";
 import { SidebarForm } from "./sidebar-form";
 import { IntroHero } from "./intro-hero";
 import { TopicPane } from "./topic-pane";
@@ -29,16 +28,10 @@ function countOf(state: WorkbenchState): number {
 export function ViralWorkbench({
   store,
   compact = false,
-  headerInHost = false,
-  setWorkspaceHeader,
 }: {
   store: WorkbenchStore;
   /** 活动栏 tab 嵌入时用紧凑顶部，不隐藏任何功能。 */
   compact?: boolean;
-  /** 工作区视图已把品牌与顶部操作注册进宿主页头，内容区不再重复渲染报头。 */
-  headerInHost?: boolean;
-  /** 工作区视图把页头节点注册进宿主页头；组件挂载期间生效，卸载自动撤销。 */
-  setWorkspaceHeader?: (header: WorkspaceHostHeader | null) => void;
 }): ReactElement {
   const state = useWorkbenchState(store);
   const [source, setSource] = useState<SourceKey>("yt");
@@ -67,9 +60,9 @@ export function ViralWorkbench({
     }
   }, [sidebarWidth]);
 
-  // 老宿主不支持工作区页头插槽时：仅在内容区保留自带报头，并只隐藏宿主 h1，绝不移除整条页头。
+  // 仅隐藏宿主页头标题文字，绝不移除整条页头（窗口控件/侧栏按钮仍由宿主提供）。
   useEffect(() => {
-    if (compact || headerInHost) return;
+    if (compact) return;
     const style = document.createElement("style");
     style.dataset.vtHostHeader = "true";
     style.textContent = 'html.vt-hide-host-title [data-theme-surface-root="app.pageHeader"] h1{display:none!important}';
@@ -79,7 +72,7 @@ export function ViralWorkbench({
       document.documentElement.classList.remove("vt-hide-host-title");
       style.remove();
     };
-  }, [compact, headerInHost]);
+  }, [compact]);
 
   const startSidebarResize = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!wide) return;
@@ -188,12 +181,10 @@ export function ViralWorkbench({
   return (
     <div
       ref={rootRef}
-      className={`vt-root vt-workbench relative flex min-w-0 flex-col${compact ? " vt-compact" : " vt-workspace-view"}`}
-      data-host-sidebar={!compact && Boolean(state.hostSidebar?.visible) ? "true" : "false"}
+      className={`vt-root vt-workbench relative flex min-w-0 flex-col${compact ? " vt-compact" : ""}`}
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden", flex: "1 1 auto" }}
     >
-      {headerInHost && setWorkspaceHeader ? <WorkspaceHeaderBridge store={store} setHeader={setWorkspaceHeader} /> : null}
-      {compact || !headerInHost ? <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || (compact ? 360 : 640)} /> : null}
+      <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || (compact ? 360 : 640)} />
 
       <div
         className="vt-workbench-body min-w-0"

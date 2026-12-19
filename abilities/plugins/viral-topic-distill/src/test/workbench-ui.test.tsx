@@ -63,53 +63,6 @@ describe("Viral Topic Workbench UI", () => {
     await userEvent.click(screen.getByRole("button", { name: "关闭使用教程" }));
   });
 
-  it("marks workspace spacing when the host sidebar is visible and uses compact tab spacing", async () => {
-    const fake = createFakeDeps();
-    const store = new WorkbenchStore(fake.deps);
-    await store.load();
-    store.setHostSidebar({ collapsed: false, narrow: false, visible: true });
-    const view = render(<ViralWorkbench store={store} />);
-    const root = view.container.querySelector(".vt-workbench") as HTMLElement;
-    expect(root.getAttribute("data-host-sidebar")).toBe("true");
-    expect(root.className).not.toContain("vt-compact");
-    view.unmount();
-    const tab = render(<ViralWorkbench store={store} compact />);
-    const tabRoot = tab.container.querySelector(".vt-workbench") as HTMLElement;
-    expect(tabRoot.className).toContain("vt-compact");
-    expect(tabRoot.getAttribute("data-host-sidebar")).toBe("false");
-  });
-
-  it("publishes header content to the host and keeps it interactive with no-drag", async () => {
-    const fake = createFakeDeps();
-    const store = new WorkbenchStore(fake.deps);
-    await store.load();
-    type CapturedHeader = { hideTitle?: boolean; left?: React.ReactNode; right?: React.ReactNode };
-    const captured: { current: CapturedHeader | null } = { current: null };
-    const setHeader = (next: CapturedHeader | null) => { captured.current = next; };
-    render(<ViralWorkbench store={store} headerInHost setWorkspaceHeader={setHeader} />);
-    const header = captured.current;
-    expect(header?.hideTitle).toBe(true);
-    expect(header?.left).toBeTruthy();
-    expect(header?.right).toBeTruthy();
-    const host = document.createElement("div");
-    document.body.appendChild(host);
-    render(<>{header?.right}</>, { container: host });
-    const headerRoot = host.firstElementChild as HTMLElement;
-    expect(headerRoot.className).toContain("vt-header-slot");
-    expect(headerRoot.className).toContain("no-drag");
-    await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
-    expect(await screen.findByRole("dialog", { name: "使用教程" })).toBeTruthy();
-  });
-
-  it("omits the inline masthead when the workspace header is rendered in the host page header", async () => {
-    const fake = createFakeDeps();
-    const store = new WorkbenchStore(fake.deps);
-    await store.load();
-    render(<ViralWorkbench store={store} headerInHost />);
-    expect(screen.queryByText("爆款选题")).toBeNull();
-    expect(document.head.querySelector('style[data-vt-host-header="true"]')).toBeNull();
-  });
-
   it("opens the full template guide in a modal dialog instead of inline", async () => {
     const { store } = await setup();
     store.loadDemo();

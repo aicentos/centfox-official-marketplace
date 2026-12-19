@@ -409,17 +409,7 @@
   gap: 6px;
   padding: 4px 8px 8px 8px;
 }
-/* 工作区视图：宿主侧栏在位时仍保持与活动栏一致的 8px 外边距。 */
-.vt-root.vt-workbench[data-host-sidebar="true"] .vt-workbench-body,
-[data-sidebar-visible="true"] .vt-root.vt-workbench.vt-workspace-view .vt-workbench-body {
-  padding-left: 8px !important;
-}
-/* 宿主页头自身已有 12px 左内边距，品牌不再做负偏移，Logo 保留边距。 */
-[data-sidebar-visible="true"] .vt-root.vt-header-brand {
-  padding-left: 0;
-  margin-left: -4px;
-}
-/* 活动栏 tab：与工作区保持同一套 8px 外边距。 */
+/* 活动栏 tab：统一 8px 外边距。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
   padding-left: 8px;
   padding-right: 8px;
@@ -608,35 +598,4 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .vt-root .vt-canvas-gen { animation: none !important; }
-}
-
-/* 工作区视图：品牌与顶部操作注册进宿主页头后的插槽样式（单行、与红绿灯/侧栏按钮同排） */
-.vt-root.vt-header-slot {
-  -webkit-app-region: no-drag;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 100%;
-  min-width: 0;
-  background: transparent !important;
-  color: var(--vt-ink);
-  font-size: 13px;
-  overflow: visible;
-}
-.vt-root.vt-header-slot .vt-masthead-actions {
-  overflow: visible;
-}
-.vt-root.vt-header-slot button,
-.vt-root.vt-header-slot a,
-.vt-root.vt-header-slot input,
-.vt-root.vt-header-slot select,
-.vt-root.vt-header-slot label {
-  -webkit-app-region: no-drag;
-}
-.vt-root.vt-header-slot .vt-masthead-brand {
-  flex: 0 1 auto;
-  gap: 9px;
-}
-.vt-root.vt-header-slot .vt-masthead-actions {
-  margin-left: 0;
 }

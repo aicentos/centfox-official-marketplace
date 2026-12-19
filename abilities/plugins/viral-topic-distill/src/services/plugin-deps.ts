@@ -136,26 +136,6 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
         return { ok: false, error: first instanceof Error ? first.message : String(first) };
       }
     },
-    ...(typeof ctx.ui.getSidebarState === "function"
-      ? {
-          sidebar: {
-            get: () => {
-              const state = ctx.ui.getSidebarState();
-              return { collapsed: state.collapsed, narrow: state.narrow, visible: state.visible };
-            },
-            subscribe: (listener: (state: { collapsed: boolean; narrow: boolean; visible: boolean }) => void) => {
-              const disposable = ctx.ui.onSidebarStateChanged((state) => listener({ collapsed: state.collapsed, narrow: state.narrow, visible: state.visible }));
-              return () => {
-                try {
-                  disposable.dispose();
-                } catch {
-                  /* ignore */
-                }
-              };
-            },
-          },
-        }
-      : {}),
     onConversationEvent: (listener) => {
       try {
         const disposable = ctx.conversation.on((event) => listener(event as unknown as { type: string; message?: { role?: string; text?: string }; delta?: string }));

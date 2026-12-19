@@ -77,14 +77,16 @@ describe("host model discovery", () => {
     expect(state.settings.videoProvider).toBe("host-video");
   });
 
-  it("declares the host model permissions and keeps the official workspace icon untinted", () => {
+  it("declares host model permissions, keeps the activity tab, and does not register a workspace view", () => {
     const root = process.cwd();
     const manifest = JSON.parse(readFileSync(join(root, "plugin.json"), "utf8")) as { permissions: string[] };
     expect(manifest.permissions).toContain("ai.complete");
     expect(manifest.permissions).toContain("media.generate");
     expect(manifest.permissions).not.toContain("secrets.read");
+    expect(manifest.permissions).toContain("ui.slot.activity-tab");
+    expect(manifest.permissions).not.toContain("ui.slot.workspace-view");
     const index = readFileSync(join(root, "src", "index.tsx"), "utf8");
-    expect(index).toContain("iconTint: false");
+    expect(index).not.toContain("registerWorkspaceView");
     const topbar = readFileSync(join(root, "src", "features", "workbench", "components", "workbench-topbar.tsx"), "utf8");
     expect(topbar).toContain("ModelPicker");
   });
