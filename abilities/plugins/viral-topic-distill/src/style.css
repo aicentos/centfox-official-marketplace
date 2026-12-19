@@ -790,6 +790,9 @@
   .vt-root .vt-carousel-root {
     container-type: inline-size !important;
   }
+  .vt-root .vt-editor-title {
+    width: 168px !important;
+  }
   /* 顶栏控件多：窄宽度改为可换行（不再横向挤出/裁掉按钮），两行时仍保持右侧缩放/导出组靠右。 */
   .vt-root .vt-carousel-root > header {
     height: auto !important;
@@ -802,7 +805,7 @@
   }
   @container (max-width: 1040px) {
     .vt-root .vt-editor-film {
-      width: 112px !important;
+      width: 132px !important;
     }
     .vt-root .vt-editor-inspector {
       width: 224px !important;
@@ -821,13 +824,39 @@
     .vt-root .vt-editor-title {
       width: 104px !important;
     }
-    .vt-root .vt-editor-badge {
-      display: none !important;
-    }
   }
   @container (max-width: 620px) {
     .vt-root .vt-editor-inspector {
       width: 184px !important;
     }
+  }
+
+  /* 图文画布：标题输入（无框、hover/focus 才显底色）与选中块控制点 */
+  .vt-root .vt-carousel-root .vt-editor-title-input {
+    height: 22px !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    padding: 0 6px !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+  }
+  .vt-root .vt-carousel-root .vt-editor-title-input:hover {
+    background: var(--vt-inset) !important;
+  }
+  .vt-root .vt-carousel-root .vt-editor-title-input:focus {
+    background: var(--vt-inset) !important;
+    border-color: transparent !important;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 22%, transparent) !important;
+  }
+  .vt-root .vt-block-handle {
+    position: absolute !important;
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 2px !important;
+    background: var(--vt-accent-strong) !important;
+    border: 1.5px solid var(--vt-card) !important;
+    pointer-events: none !important;
+    z-index: 4 !important;
   }
 }

@@ -659,69 +659,100 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   };
 
   const pageStyle: CSSProperties = { width: draft.width, height: draft.height, background: page.background };
+  const goPage = (delta: number) => {
+    setPageIndex((i) => Math.max(0, Math.min(draft.pages.length - 1, i + delta)));
+    setSelectedId(null);
+    setPageSelected(false);
+    setEditingId(null);
+    setAiOpen(false);
+  };
+  const HANDLE_POSITIONS: CSSProperties[] = [
+    { left: -4, top: -4 }, { left: "50%", top: -4, marginLeft: -4 }, { right: -4, top: -4 },
+    { left: -4, top: "50%", marginTop: -4 }, { right: -4, top: "50%", marginTop: -4 },
+    { left: -4, bottom: -4 }, { left: "50%", bottom: -4, marginLeft: -4 },
+  ];
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
   const pageJob = state.carouselPageJobs[page.id];
   const pageGenerating = state.carouselBusy === "plan" || state.carouselBusy === "image" || Boolean(pageJob) || Boolean(state.carouselPageBusy[page.id]);
 
   return (
     <div className="vt-carousel-root vt-root absolute inset-0 z-[120] flex min-w-0 flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
-        <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
-        <span className="vt-editor-badge shrink-0 rounded-md bg-[var(--vt-accent-soft)] px-2 py-1 text-[11px] font-bold text-[var(--vt-accent-ink)]">图文画布</span>
-        <TextInput
-          value={draft.title}
-          onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
-          aria-label="图文画布标题"
-          className="vt-editor-title h-8 w-40 min-w-0 shrink px-2 text-[13px] font-semibold"
-        />
+      <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 whitespace-nowrap [scrollbar-width:none]">
+        <Button size="icon" variant="ghost" icon="close" title="关闭画布（自动保存）" aria-label="关闭图文画布" onClick={() => store.closeCarousel()} />
+        <div className="vt-editor-title flex min-w-0 shrink flex-col justify-center">
+          <TextInput
+            value={draft.title}
+            onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
+            aria-label="图文画布标题"
+            className="vt-editor-title-input w-full min-w-0"
+          />
+          <span className="mt-0.5 w-full truncate px-1.5 text-[10.5px] leading-none text-muted-foreground">
+            {draft.pages.length} 页 · {draft.ratio} · 自动保存
+          </span>
+        </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon" variant="ghost" icon="arrowUp" title="上一页" aria-label="上一页" disabled={pageIndex <= 0} onClick={() => { setPageIndex((i) => Math.max(0, i - 1)); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }} className="rotate-[-90deg]" />
+          <Button size="icon" variant="ghost" icon="arrowUp" title="上一页" aria-label="上一页" disabled={pageIndex <= 0} onClick={() => goPage(-1)} className="rotate-[-90deg]" />
           <span className="min-w-8 text-center font-mono text-[11px] text-muted-foreground">{pageIndex + 1}/{draft.pages.length}</span>
-          <Button size="icon" variant="ghost" icon="arrowDown" title="下一页" aria-label="下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => { setPageIndex((i) => Math.min(draft.pages.length - 1, i + 1)); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }} className="rotate-[-90deg]" />
+          <Button size="icon" variant="ghost" icon="arrowDown" title="下一页" aria-label="下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => goPage(1)} className="rotate-[-90deg]" />
           <Button size="icon" variant="ghost" icon="plus" title="添加新页面" aria-label="添加新页面" onClick={() => addPage(pageIndex)} />
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
           <Button size="icon" variant="ghost" icon="history" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
           <Button size="icon" variant="ghost" icon="refresh" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
         </div>
-        <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="w-24">
+        <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="h-7 w-20 px-2 text-[11.5px]">
           {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
         </SelectInput>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <Button size="icon" variant="ghost" title="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} aria-label="缩小">−</Button>
-          <span className="w-10 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
-          <Button size="icon" variant="ghost" title="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} aria-label="放大">＋</Button>
-          <Button size="icon" variant="ghost" onClick={fitScale} title="适应画布" aria-label="适应画布">⤢</Button>
+          <div className="flex items-center gap-0.5 rounded-[6px] bg-[var(--vt-inset)] p-0.5">
+            <Button size="icon" variant="ghost" title="缩小" aria-label="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
+            <span className="w-9 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
+            <Button size="icon" variant="ghost" title="放大" aria-label="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
+            <Button size="icon" variant="ghost" title="适合窗口" aria-label="适应画布" onClick={fitScale}>⤢</Button>
+          </div>
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
       </header>
 
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* filmstrip */}
-        <aside className="vt-editor-film flex w-32 shrink-0 flex-col gap-2 overflow-y-auto bg-card p-2">
-          {draft.pages.map((p, i) => {
-            const heading = (p.blocks.find((b) => b.type === "text") as TextBlock | undefined)?.text ?? "";
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => { setPageIndex(i); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }}
-                className="vt-film-item group flex w-full flex-col gap-1 rounded-lg p-1 text-left transition-colors hover:bg-[var(--vt-wash)]"
-                aria-current={i === pageIndex ? "true" : undefined}
-                title={`${i + 1}. ${heading}`}
-              >
-                <div className="relative">
-                  <PageMiniPreview doc={draft} page={p} width={96} />
-                  <span className="absolute bottom-1 left-1 rounded bg-black/75 px-1 font-mono text-[11px] font-bold text-white">{i + 1}</span>
-                </div>
-                <span className="w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">{heading || `第 ${i + 1} 页`}</span>
-              </button>
-            );
-          })}
-          <div className="mt-1 pt-1">
+        <aside className="vt-editor-film flex w-36 shrink-0 flex-col border-r border-[var(--vt-line-soft)] bg-[var(--vt-surface)]">
+          <div className="flex h-9 shrink-0 items-center gap-2 px-3">
+            <span className="text-[12px] font-bold">页面</span>
+            <span className="font-mono text-[11px] text-muted-foreground">{draft.pages.length}</span>
+            <span className="ml-auto flex items-center gap-0.5">
+              <Button size="icon" variant="ghost" icon="plus" title="新增页面" aria-label="新增页面" onClick={() => addPage(pageIndex)} />
+              <Button size="icon" variant="ghost" icon="duplicate" title="复制当前页" aria-label="复制当前页" onClick={() => duplicatePage(pageIndex)} />
+            </span>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2.5 pb-2">
+            {draft.pages.map((p, i) => {
+              const heading = (p.blocks.find((b) => b.type === "text") as TextBlock | undefined)?.text ?? "";
+              const active = i === pageIndex;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => { setPageIndex(i); setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); }}
+                  className="vt-film-item group flex w-full flex-col gap-1 rounded-lg p-1 text-left transition-colors hover:bg-[var(--vt-wash)]"
+                  aria-current={active ? "true" : undefined}
+                  title={`${i + 1}. ${heading}`}
+                >
+                  <div className="relative overflow-hidden rounded-[6px]">
+                    <PageMiniPreview doc={draft} page={p} width={104} />
+                    {active ? <span className="absolute top-1 left-1 rounded bg-primary px-1 py-0.5 font-mono text-[10px] leading-none font-bold text-white">{String(i + 1).padStart(2, "0")}</span> : null}
+                  </div>
+                  <span className="flex w-full items-center gap-1.5 px-0.5 text-[11px] leading-tight">
+                    <span className={`font-mono ${active ? "text-[var(--vt-accent-ink)]" : "text-muted-foreground"}`}>{String(i + 1).padStart(2, "0")}</span>
+                    <span className={`min-w-0 flex-1 truncate ${active ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{heading || `第 ${i + 1} 页`}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="shrink-0 border-t border-[var(--vt-line-soft)] px-2 py-1.5">
             <PageActionBar
               actions={[
-                { key: "add", label: "新增页面", icon: "plus", onClick: () => addPage(pageIndex) },
                 { key: "duplicate", label: "复制当前页", icon: "duplicate", onClick: () => duplicatePage(pageIndex) },
                 { key: "up", label: "上移当前页", icon: "arrowUp", disabled: pageIndex === 0, onClick: () => movePage(pageIndex, -1) },
                 { key: "down", label: "下移当前页", icon: "arrowDown", disabled: pageIndex === draft.pages.length - 1, onClick: () => movePage(pageIndex, 1) },
@@ -735,7 +766,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           ref={stageRef}
-          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-well)] p-4 sm:p-6"
+          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-canvas)] p-4 sm:p-6"
           onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -757,8 +788,25 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               />
             </div>
           ) : null}
+          {!aiOpen ? (
+            <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-[6px] border border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-2.5 py-1.5 text-[11px] leading-none text-muted-foreground">
+              <span className="font-mono">{Math.round(scale * 100)}%</span>
+              <span className="opacity-40">|</span>
+              <span className="font-mono">{draft.width} × {draft.height}</span>
+              <span className="opacity-40">|</span>
+              <span className="min-w-0 truncate">
+                {selected
+                  ? selected.type === "text"
+                    ? `已选文字：${selected.text.slice(0, 14) || "空白"}`
+                    : `已选图片：${selected.alt || selected.prompt || "图片"}`
+                  : pageSelected
+                    ? "已选整页"
+                    : "点击元素编辑 · 双击改字"}
+              </span>
+            </div>
+          ) : null}
           <div
-            className={`relative mx-auto ${pageSelected ? "vt-page-selected" : ""}`}
+            className={`relative mx-auto overflow-hidden rounded-[10px] ${pageSelected ? "vt-page-selected" : ""}`}
             style={{
               width: draft.width * scale,
               height: draft.height * scale,
@@ -864,11 +912,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       block.text
                     )}
                     {isSelected && editingId !== block.id ? (
-                      <span
-                        role="presentation"
-                        onPointerDown={(event) => startDrag(event, block, "resize")}
-                        style={{ position: "absolute", right: -8, bottom: -8, width: 18, height: 18, borderRadius: 4, background: "var(--primary)", border: "2px solid white", cursor: "nwse-resize", opacity: 0.9 }}
-                      />
+                      <>
+                        {HANDLE_POSITIONS.map((pos, hi) => (
+                          <span key={hi} className="vt-block-handle" style={pos} aria-hidden="true" />
+                        ))}
+                        <span
+                          role="presentation"
+                          className="vt-block-handle"
+                          onPointerDown={(event) => startDrag(event, block, "resize")}
+                          style={{ right: -4, bottom: -4, cursor: "nwse-resize", pointerEvents: "auto" }}
+                        />
+                      </>
                     ) : null}
                   </div>
                 );
@@ -932,11 +986,25 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </div>
 
         {/* inspector */}
-        <aside className="vt-editor-inspector flex w-60 shrink-0 flex-col bg-card">
+        <aside className="vt-editor-inspector flex w-64 shrink-0 flex-col border-l border-[var(--vt-line-soft)] bg-[var(--vt-surface)]">
           <div role="tablist" aria-label="属性面板" className="vt-tabs mx-2 mt-2 flex min-w-0 shrink-0 gap-0.5 rounded-lg p-1">
             {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={panel === key} onClick={() => setPanel(key)} className={`min-w-0 flex-1 rounded-md px-1 py-1.5 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${panel === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>
             ))}
+          </div>
+          <div className="flex min-w-0 shrink-0 items-center gap-2 px-3.5 pt-2.5 text-[11px] text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate">
+              {selected
+                ? selected.type === "text"
+                  ? `选中元素 · 文字「${selected.text.slice(0, 14) || "空白"}」`
+                  : `选中元素 · 图片「${selected.alt || selected.prompt || "图片"}」`
+                : pageSelected
+                  ? "选中元素 · 整页"
+                  : "未选择元素 · 点击舞台中的文字或图片"}
+            </span>
+            {selected ? (
+              <span className="shrink-0 rounded-[4px] bg-[var(--vt-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--vt-accent-ink)]">{selected.type === "text" ? "文字" : "图片"}</span>
+            ) : null}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-3">
             {panel === "text" ? (
@@ -1226,9 +1294,13 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               </div>
             )}
           </div>
-          {notice ? <p className="m-0 shrink-0 border-t border-border px-3 py-2 text-[12px] text-muted-foreground">{notice}</p> : null}
         </aside>
       </div>
+      <footer className="flex h-8 min-w-0 shrink-0 items-center gap-3 overflow-hidden border-t border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 text-[11px] leading-none text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate">{notice || "修改自动保存在本地 · 可随时返回继续编辑"}</span>
+        <span className="hidden shrink-0 sm:inline">拖拽移动 · 拖动角点缩放</span>
+        <span className="hidden shrink-0 lg:inline">导出 PNG / JPG / SVG / HTML / PDF / ZIP · 工程 JSON</span>
+      </footer>
     </div>
   );
 }
