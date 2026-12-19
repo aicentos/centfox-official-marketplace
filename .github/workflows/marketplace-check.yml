@@ -1,6 +1,9 @@
 name: Marketplace checks
 
 on:
+  push:
+    branches: [centfox]
+    paths: [".centfox/**", "abilities/**", "scripts/**", ".github/workflows/marketplace-check.yml"]
   pull_request:
     branches: [centfox]
   workflow_dispatch:
@@ -19,6 +22,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22.21.1
+      - run: node scripts/check-sync-guards.mjs
       - run: node scripts/marketplace.mjs check
       # 构建候选制品前必须先备好 tooling：@astravia-org/plugin-{sdk,vite} 未发布到 npm，
       # 插件 package-lock 里指向 .tooling/open-astravia；缺失时 npm ci 会静默跳过这两个包，
