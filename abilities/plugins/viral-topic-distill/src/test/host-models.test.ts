@@ -57,15 +57,11 @@ describe("host model discovery", () => {
     const fake = createFakeDeps();
     const original = fake.deps.ai.listModels;
     const originalMedia = fake.deps.media.listProviders;
-    fake.deps.ai.listModels = async () => {
-      throw new Error("Plugin permission denied: ai.models.list");
-    };
     fake.deps.media.listProviders = async () => {
       throw new Error("Plugin permission denied: media.generate");
     };
     const store = new WorkbenchStore(fake.deps);
     await store.load();
-    expect(store.getState().modelErrors.ai).toContain("ai.models.list");
     expect(store.getState().modelErrors.media).toContain("media.generate");
     expect(store.getState().imageOptions).toHaveLength(0);
 
@@ -75,7 +71,6 @@ describe("host model discovery", () => {
     const state = store.getState();
     expect(state.modelErrors).toEqual({ ai: null, media: null });
     expect(state.models?.models).toHaveLength(1);
-    expect(state.settings.textModel).toBe("text-1");
     expect(state.imageOptions[0]?.providerId).toBe("host-image");
     expect(state.videoOptions[0]?.providerId).toBe("host-video");
     expect(state.settings.imageProvider).toBe("host-image");
@@ -85,11 +80,12 @@ describe("host model discovery", () => {
   it("declares the host model permissions and keeps the official workspace icon untinted", () => {
     const root = process.cwd();
     const manifest = JSON.parse(readFileSync(join(root, "plugin.json"), "utf8")) as { permissions: string[] };
-    expect(manifest.permissions).toContain("ai.models.list");
     expect(manifest.permissions).toContain("ai.complete");
     expect(manifest.permissions).toContain("media.generate");
     expect(manifest.permissions).not.toContain("secrets.read");
     const index = readFileSync(join(root, "src", "index.tsx"), "utf8");
     expect(index).toContain("iconTint: false");
+    const topbar = readFileSync(join(root, "src", "features", "workbench", "components", "workbench-topbar.tsx"), "utf8");
+    expect(topbar).toContain("ModelPicker");
   });
 });

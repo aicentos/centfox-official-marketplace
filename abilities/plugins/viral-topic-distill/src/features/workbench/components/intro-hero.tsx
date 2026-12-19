@@ -31,7 +31,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   };
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6 @2xl:px-8 @2xl:py-10">
+    <div className="w-full min-w-0 max-w-none px-4 py-6 @2xl:px-8 @2xl:py-10">
       <h1 className="m-0 text-[clamp(24px,4cqw,38px)] leading-[1.15] font-extrabold tracking-tight">
         今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
       </h1>

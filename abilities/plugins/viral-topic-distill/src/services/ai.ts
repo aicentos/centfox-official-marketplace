@@ -30,15 +30,14 @@ export async function generateTopics(
   count = 10,
 ): Promise<{ topics: Topic[]; modelKey: string }> {
   const resolved = resolveTextModel(models, preferred);
-  if (!resolved.modelKey) throw new Error(NO_MODEL_TEXT);
   const prompt = topicPrompt(digest(run, input), me, count);
-  const result = await deps.ai.complete({ modelKey: resolved.modelKey, prompt, temperature: 0.7, maxTokens: 2400 });
+  const result = await deps.ai.complete({ ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}), prompt, temperature: 0.7, maxTokens: 2400 });
   const topics = parseTopics(result.text);
   if (!topics.length && result.text.trim()) {
     const { fallback } = parseRemakePlan(result.text);
     void fallback;
   }
-  return { topics: topics.length ? topics : parseTopics(answerOf(result.text)), modelKey: resolved.modelKey };
+  return { topics: topics.length ? topics : parseTopics(answerOf(result.text)), modelKey: resolved.modelKey ?? result.modelKey };
 }
 
 export async function planRemake(
@@ -55,14 +54,13 @@ export async function planRemake(
   },
 ): Promise<{ plan: RemakePlan; modelKey: string }> {
   const resolved = resolveTextModel(models, preferred);
-  if (!resolved.modelKey) throw new Error(NO_MODEL_TEXT);
   const prompt = remakePlanPrompt(input);
-  const result = await deps.ai.complete({ modelKey: resolved.modelKey, prompt, temperature: 0.6, maxTokens: 3600 });
+  const result = await deps.ai.complete({ ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}), prompt, temperature: 0.6, maxTokens: 3600 });
   const parsed = parseRemakePlan(result.text);
   if (!parsed.plan) {
     // 模型没按 JSON 输出时仍然交付一份可编辑的文字方案，而不是把内容丢掉。
     return {
-      modelKey: resolved.modelKey,
+      modelKey: resolved.modelKey ?? result.modelKey,
       plan: {
         analysis: {},
         keep: [],
@@ -73,5 +71,5 @@ export async function planRemake(
     };
   }
   const plan: RemakePlan = { ...parsed.plan, instruction: parsed.plan.instruction || parsed.fallback || result.text };
-  return { plan, modelKey: resolved.modelKey };
+  return { plan, modelKey: resolved.modelKey ?? result.modelKey };
 }

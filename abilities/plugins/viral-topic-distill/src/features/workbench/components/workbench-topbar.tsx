@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import { ModelPicker } from "@astravia-org/plugin-sdk";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
 import { SelectInput } from "../../../shared/components/field";
@@ -31,7 +32,6 @@ export function WorkbenchTopbar({
     };
   }, [open]);
 
-  const models = state.models?.models ?? [];
   const imageModelValue = `${state.settings.imageProvider}::${state.settings.imageModel}`;
   const videoModelValue = `${state.settings.videoProvider}::${state.settings.videoModel}`;
   const imageChoices = state.imageOptions.map((o) => ({ value: `${o.providerId}::${o.modelId ?? ""}`, label: `${o.providerName}${o.modelName ? ` · ${o.modelName}` : ""}` }));
@@ -175,24 +175,27 @@ export function WorkbenchTopbar({
                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
               </div>
               <p className="m-0 mb-3 text-[11.5px] leading-relaxed text-muted-foreground">
-                AI 文本与图片/视频都走 Astravia 已经配置好的国内外模型，插件不保存任何密钥。
+                AI 文本与图片/视频都走 Astravia 已经配置好的国内外模型，插件不保存任何密钥。宿主媒体提供方：已发现 {state.mediaProviderCount} 个，图片模型 {imageChoices.length} 个，视频模型 {videoChoices.length} 个。
               </p>
-              {state.modelErrors.ai || state.modelErrors.media ? (
+              {state.modelErrors.media ? (
                 <div className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-red-600 dark:text-red-400">
-                  {state.modelErrors.ai ? <div>文本模型读取失败：{state.modelErrors.ai}{/permission|权限/i.test(state.modelErrors.ai) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div> : null}
-                  {state.modelErrors.media ? <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div> : null}
+                  <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div>
                 </div>
               ) : null}
               <div className="flex flex-col gap-2.5">
-                <label className="flex flex-col gap-1">
-                  <span className="text-[11.5px] text-muted-foreground">文本模型（出选题 / 复刻方案 / 洞察）{models.length ? ` · 已读取 ${models.length} 个` : ""}</span>
-                  <SelectInput
-                    value={state.settings.textModel}
-                    onChange={(e) => void store.updateSettings({ textModel: e.target.value })}
-                  >
-                    {models.length ? models.map((m) => <option key={m.modelKey} value={m.modelKey}>{m.name} · {m.provider}</option>) : <option value={state.settings.textModel}>{state.settings.textModel ? `上次选择：${state.settings.textModel}` : "未读取到宿主文本模型"}</option>}
-                  </SelectInput>
-                </label>
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11.5px] text-muted-foreground">文本模型（出选题 / 复刻方案 / 洞察）· 使用宿主模型选择器</span>
+                  <ModelPicker
+                    value={state.settings.textModel || null}
+                    onChange={(modelKey) => void store.updateSettings({ textModel: modelKey ?? "" })}
+                    emptyOption={{ label: "跟随宿主默认模型" }}
+                    placeholder="跟随宿主默认模型"
+                    ariaLabel="文本模型"
+                    variant="field"
+                    className="w-full"
+                    menuClassName="z-[70]"
+                  />
+                </div>
                 <label className="flex flex-col gap-1">
                   <span className="text-[11.5px] text-muted-foreground">图片模型（封面 / 分镜图）{imageChoices.length ? ` · 已读取 ${imageChoices.length} 个` : ""}</span>
                   <SelectInput

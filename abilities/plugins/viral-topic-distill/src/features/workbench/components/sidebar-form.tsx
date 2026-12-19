@@ -15,8 +15,8 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="min-w-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 @2xl:px-5">
-        <section className="space-y-2.5">
+      <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] @2xl:px-5">
+        <section className="min-w-0 space-y-2.5">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>搜什么</span>
             <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
@@ -50,7 +50,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           </div>
         </section>
 
-        <section className="space-y-2.5 border-t border-border pt-4">
+        <section className="min-w-0 space-y-2.5 border-t border-border pt-4">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>更多平台对标</span>
             <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 · 失败自动跳过</span>

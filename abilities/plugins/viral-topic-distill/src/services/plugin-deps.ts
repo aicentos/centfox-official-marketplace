@@ -46,11 +46,17 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       };
     },
     ai: {
-      listModels: () => ctx.ai.listModels(),
+      // 文本模型选择改用宿主的 ModelPicker（与会话输入栏同一份目录），不依赖 ai.models.list 权限。
+      listModels: async () => ({ defaultModel: null, models: [] }),
       complete: (request) => ctx.ai.complete(request),
     },
     media: {
-      listProviders: () => ctx.media.listProviders(),
+      listProviders: () => {
+        if (!ctx.permissions.has("media.generate")) {
+          throw new Error("插件缺少 media.generate 权限，无法读取宿主图片/视频模型。请在 设置 → 能力 → 插件 里重新授权。");
+        }
+        return ctx.media.listProviders();
+      },
       submit: (request) => ctx.media.submit(request),
       wait: (job) => ctx.jobs.wait(job),
       persist: async (artifact) => {

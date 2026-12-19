@@ -12,28 +12,78 @@ function modesOf(cap: Cap): string[] {
   return cap.operation === "generate" && Array.isArray(cap.modes) ? [...cap.modes] : [];
 }
 
+type LooseCapability = {
+  operation?: string;
+  kind?: string;
+  modes?: readonly string[];
+  aspectRatios?: readonly string[];
+  resolutions?: readonly string[];
+  durationsSeconds?: readonly number[];
+  models?: ReadonlyArray<{
+    id?: string;
+    displayName?: string;
+    modes?: readonly string[];
+    aspectRatios?: readonly string[];
+    resolutions?: readonly string[];
+  }>;
+};
+
+function capabilityMatches(cap: LooseCapability, kind: "image" | "video"): boolean {
+  if (cap.operation && cap.operation !== "generate") return false;
+  if (cap.kind) return cap.kind === kind;
+  // 部分宿主描述符省略 kind，只给 modes；从 modes 推断。
+  const modes = Array.isArray(cap.modes) ? cap.modes : [];
+  return modes.some((mode) => mode.endsWith(kind));
+}
+
+/**
+ * 把宿主媒体 Provider 描述符投影成可选项。
+ * 容错：provider.capabilities 可能缺失、cap.kind 可能省略、模型目录可能位于 provider 级。
+ */
 export function mediaOptions(providers: readonly PluginMediaProviderDescriptor[], kind: "image" | "video"): MediaOption[] {
   const out: MediaOption[] = [];
   const seen = new Set<string>();
-  for (const provider of providers ?? []) {
-    for (const cap of provider.capabilities ?? []) {
-      if (!hasGenerate(cap, kind)) continue;
-      if (cap.operation !== "generate") continue;
+  const providerList = providers as unknown as readonly PluginMediaProviderDescriptor[] | { providers?: readonly PluginMediaProviderDescriptor[] };
+  const rawProviders = Array.isArray(providerList)
+    ? providerList
+    : providerList && typeof providerList === "object" && Array.isArray((providerList as { providers?: unknown }).providers)
+      ? ((providerList as { providers?: readonly PluginMediaProviderDescriptor[] }).providers ?? [])
+      : [];
+  for (const provider of rawProviders) {
+    if (!provider || typeof provider !== "object") continue;
+    const providerAny = provider as unknown as {
+      id?: string;
+      displayName?: string;
+      capabilities?: readonly LooseCapability[];
+      models?: LooseCapability["models"];
+    };
+    const providerId = String(providerAny.id ?? "");
+    if (!providerId) continue;
+    const providerName = String(providerAny.displayName ?? providerId);
+    const capabilities = Array.isArray(providerAny.capabilities) ? providerAny.capabilities : [];
+    const capabilityList: LooseCapability[] = capabilities.length
+      ? capabilities
+      : Array.isArray(providerAny.models)
+        ? [{ operation: "generate", modes: providerAny.models.flatMap((m) => m.modes ?? []), models: providerAny.models }]
+        : [];
+    for (const cap of capabilityList) {
+      if (!capabilityMatches(cap, kind)) continue;
+      const capModes = Array.isArray(cap.modes) ? [...cap.modes] : [];
       const models = Array.isArray(cap.models) && cap.models.length > 0 ? cap.models : [null];
       for (const model of models) {
         const modelId = model?.id ?? undefined;
-        const key = `${provider.id}::${modelId ?? ""}`;
+        const key = `${providerId}::${modelId ?? ""}`;
         if (seen.has(key)) continue;
         seen.add(key);
         out.push({
-          providerId: provider.id,
-          providerName: provider.displayName ?? provider.id,
+          providerId,
+          providerName,
           ...(modelId ? { modelId } : {}),
-          ...(model?.displayName || provider.displayName ? { modelName: model?.displayName ?? provider.displayName ?? modelId } : {}),
+          ...(model?.displayName || providerName ? { modelName: model?.displayName ?? providerName } : {}),
           aspectRatios: [...(model?.aspectRatios ?? cap.aspectRatios ?? [])],
           resolutions: [...(model?.resolutions ?? cap.resolutions ?? [])],
-          durations: [...(cap.durationsSeconds ?? [])],
-          modes: [...(model?.modes ?? cap.modes ?? [])],
+          durations: [...(Array.isArray(cap.durationsSeconds) ? cap.durationsSeconds : [])],
+          modes: [...(model?.modes ?? capModes)],
         });
       }
     }

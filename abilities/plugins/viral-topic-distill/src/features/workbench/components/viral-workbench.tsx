@@ -48,9 +48,17 @@ export function ViralWorkbench({
   }, [store]);
 
   useEffect(() => {
+    const timer = setInterval(() => {
+      const current = store.getState();
+      if (!current.imageOptions.length || !current.videoOptions.length) void store.refreshModels();
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [store]);
+
+  useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    const measure = () => setContainerWidth(el.clientWidth);
+    const measure = () => setContainerWidth(el.getBoundingClientRect().width || el.clientWidth);
     measure();
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", measure);
@@ -61,7 +69,7 @@ export function ViralWorkbench({
     return () => observer.disconnect();
   }, []);
 
-  const wide = containerWidth >= 1024;
+  const wide = containerWidth >= 860;
 
   const total = countOf(state);
   const busy = state.busy !== null;
@@ -95,7 +103,10 @@ export function ViralWorkbench({
   };
 
   const sidebar = (
-    <aside className={`flex min-h-0 shrink-0 flex-col bg-card ${wide ? "w-[320px] border-r border-border" : "w-full border-b border-border"}`}>
+    <aside
+      className={`flex min-h-0 shrink-0 flex-col bg-card ${wide ? "border-r border-border" : "border-b border-border"}`}
+      style={{ width: wide ? 320 : "100%" }}
+    >
       {!wide ? (
         <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-[11.5px] text-muted-foreground">
           <span className="shrink-0 font-bold text-foreground">搜集配置</span>
@@ -110,14 +121,16 @@ export function ViralWorkbench({
     <div ref={rootRef} className="relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background text-foreground @container">
       <WorkbenchTopbar store={store} state={state} compact={compact} />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden @5xl:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden" style={{ flexDirection: wide ? "row" : "column" }}>
         {wide ? sidebar : null}
-        <div ref={scrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <div ref={scrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden" style={{ width: wide ? undefined : "100%" }}>
           {!wide ? sidebar : null}
           {showIntro ? (
-            <IntroHero store={store} state={state} />
+            <div className="flex min-h-full w-full min-w-0 flex-col">
+              <IntroHero store={store} state={state} />
+            </div>
           ) : (
-            <div className="mx-auto w-full min-w-0 max-w-6xl px-3 py-4 @2xl:px-6 @2xl:py-5">
+            <div className="w-full min-w-0 max-w-none px-3 py-4 @2xl:px-6 @2xl:py-5">
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
                   <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">

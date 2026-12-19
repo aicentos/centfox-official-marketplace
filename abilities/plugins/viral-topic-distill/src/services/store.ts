@@ -96,6 +96,7 @@ export interface WorkbenchState {
   insightsError: string | null;
   modelErrors: { ai: string | null; media: string | null };
   modelBusy: boolean;
+  mediaProviderCount: number;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -157,6 +158,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     insightsError: null,
     modelErrors: { ai: null, media: null },
     modelBusy: false,
+    mediaProviderCount: 0,
   };
 }
 
@@ -282,7 +284,9 @@ export class WorkbenchStore {
     this.set({ modelBusy: true });
     const [aiResult, mediaResult] = await Promise.allSettled([this.deps.ai.listModels(), this.deps.media.listProviders()]);
     const models = aiResult.status === "fulfilled" ? aiResult.value : null;
-    const providers = mediaResult.status === "fulfilled" ? mediaResult.value : [];
+    const providers = mediaResult.status === "fulfilled"
+      ? (Array.isArray(mediaResult.value) ? mediaResult.value : ((mediaResult.value as unknown as { providers?: unknown[] })?.providers ?? []))
+      : [];
     const aiError = aiResult.status === "rejected" ? errorText(aiResult.reason) : null;
     const mediaError = mediaResult.status === "rejected" ? errorText(mediaResult.reason) : null;
     const imageOptions = mediaOptions(providers, "image");
@@ -309,6 +313,7 @@ export class WorkbenchStore {
       videoOptions,
       modelErrors: { ai: aiError, media: mediaError },
       modelBusy: false,
+      mediaProviderCount: Array.isArray(providers) ? providers.length : 0,
     });
     if (Object.keys(patch).length) await this.persistSettings();
     const missing = !models?.models?.length || !imageOptions.length || !videoOptions.length;
@@ -322,7 +327,7 @@ export class WorkbenchStore {
   private scheduleModelRetries(): void {
     if (this.retryStarted) return;
     this.retryStarted = true;
-    for (const delay of [500, 1500, 3500, 7000]) {
+    for (const delay of [500, 1500, 3500, 7000, 12000]) {
       setTimeout(() => {
         const s = this.state;
         const complete = Boolean(s.models?.models?.length && s.imageOptions.length && s.videoOptions.length);
@@ -568,9 +573,8 @@ export class WorkbenchStore {
     this.set({ insightsBusy: true, insightsError: null });
     try {
       const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
-      if (!resolved.modelKey) throw new Error("宿主里还没有可用的文本模型，请先在模型设置里配置。");
       const result = await this.deps.ai.complete({
-        modelKey: resolved.modelKey,
+        ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
         prompt: insightsPrompt(data, this.state.settings.me),
         temperature: 0.5,
         maxTokens: 1800,
@@ -626,14 +630,10 @@ export class WorkbenchStore {
     const shot = plan?.shots?.[index];
     if (!plan || !shot) return;
     const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
-    if (!resolved.modelKey) {
-      this.setRemake({ error: "宿主里还没有可用的文本模型。" });
-      return;
-    }
     this.setRemake({ busy: "plan", error: null, message: `正在重写第 ${shot.no} 镜提示词…` });
     try {
       const result = await this.deps.ai.complete({
-        modelKey: resolved.modelKey,
+        ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
         prompt: `你是短视频分镜师。请把下面这个镜头改写成更具体、可生成、可拍到的画面提示词，并给一句更自然的台词/字幕；中文，不要解释，只输出 JSON：{"visualPrompt":"","camera":"","dialogue":"","subtitle":"","sound":""}
 原镜头：${JSON.stringify(shot)}
 用户主题：${r.brief}
@@ -983,11 +983,11 @@ export class WorkbenchStore {
     let doc: CarouselDoc | null = null;
     if (input.useAi !== false) {
       const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
-      if (resolved.modelKey) {
+      {
         this.set({ carouselBusy: "plan", error: null });
         try {
           const result = await this.deps.ai.complete({
-            modelKey: resolved.modelKey,
+            ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
             prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文" }),
             temperature: 0.6,
             maxTokens: 3200,
