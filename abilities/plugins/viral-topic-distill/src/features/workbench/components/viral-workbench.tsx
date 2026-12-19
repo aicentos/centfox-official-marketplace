@@ -4,6 +4,8 @@ import type { SourceKey } from "../../../domain/types";
 import { PLATFORM_META } from "../../../domain/remake-text";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { ALL_TEMPLATES } from "../../../reference/template-index";
+import { channelInsights, groupComments } from "../../../domain/insights";
+import { fmt } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
 import { WorkbenchTopbar } from "./workbench-topbar";
 import { SidebarForm } from "./sidebar-form";
@@ -108,9 +110,34 @@ export function ViralWorkbench({
                   <div className="ml-auto flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
                     <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
                     <span>· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span>
+                    {state.lastCarousel && !state.carousel ? <Button size="sm" variant="soft" icon="spark" onClick={() => state.lastCarousel && store.openCarousel(state.lastCarousel)}>继续上次图文</Button> : null}
                     {state.runId ? <Button size="sm" variant="ghost" onClick={() => store.reset()}>回首页</Button> : null}
                   </div>
                 </div>
+
+                {total > 0 || state.topics.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {(() => {
+                      const platformKeys = (["yt", "tt", "ch", "rd", "x", "xhs", "dy"] as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
+                      const topKey = platformKeys.sort((a, b) => (state.data[b] as unknown[]).length - (state.data[a] as unknown[]).length)[0];
+                      const ch = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
+                      const groups = state.data.cm.length ? groupComments(state.data.cm) : [];
+                      const topGroup = groups[0];
+                      return [
+                        { label: "内容总数", value: String(total), hint: `${platformKeys.length} 个平台有数据` },
+                        { label: "最高平台", value: topKey ? topKey.toUpperCase() : "—", hint: topKey ? `${(state.data[topKey] as unknown[]).length} 条` : "暂无" },
+                        { label: "对标频道短视频中位数", value: ch ? fmt(ch.shortMedian) : "—", hint: ch ? `长视频 ${fmt(ch.longMedian)}` : "未填频道" },
+                        { label: "评论区首要需求", value: topGroup ? topGroup.label : "—", hint: topGroup ? `${topGroup.count} 条 · ${fmt(topGroup.likes)} 赞` : "未抓取热评" },
+                      ];
+                    })().map((kpi) => (
+                      <div key={kpi.label} className="rounded-xl border border-border bg-card px-3 py-2 shadow-sm">
+                        <div className="text-[11px] text-muted-foreground">{kpi.label}</div>
+                        <div className="mt-0.5 font-mono text-[18px] leading-none font-extrabold">{kpi.value}</div>
+                        <div className="mt-1 truncate text-[10.5px] text-muted-foreground">{kpi.hint}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
 
                 {state.busy === "collect" ? (
                   <div className="h-1 overflow-hidden rounded-full bg-muted">

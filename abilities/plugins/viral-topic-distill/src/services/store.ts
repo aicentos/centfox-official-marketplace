@@ -26,6 +26,7 @@ import { parseSettings, type WorkbenchSettings } from "../domain/settings";
 import { coverPrompt, remakeInstruction, sourceOf } from "../domain/remake-text";
 import { urlIn } from "../domain/format";
 import { collectRun } from "./collectors";
+import { insightsPrompt, parseInsights } from "../domain/insights";
 import { parsePost } from "./post-parser";
 import { generateTopics, planRemake, resolveTextModel } from "./ai";
 import { generateImage, generateVideo, mediaOptions } from "./media";
@@ -81,9 +82,13 @@ export interface WorkbenchState {
   covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
   coverBusy: Record<number, boolean>;
   carousel: CarouselDoc | null;
+  lastCarousel: CarouselDoc | null;
   carouselBusy: null | "plan" | "image";
   carouselPageBusy: Record<string, boolean>;
   shotBusy: Record<number, boolean>;
+  insights: Array<{ h: string; p: string }>;
+  insightsBusy: boolean;
+  insightsError: string | null;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -131,9 +136,13 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     covers: {},
     coverBusy: {},
     carousel: null,
+    lastCarousel: null,
     carouselBusy: null,
     carouselPageBusy: {},
     shotBusy: {},
+    insights: [],
+    insightsBusy: false,
+    insightsError: null,
   };
 }
 
@@ -215,11 +224,12 @@ export class WorkbenchStore {
   }
 
   private async loadInternal(): Promise<void> {
-    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw] = await Promise.all([
+    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw, carouselRaw] = await Promise.all([
       this.deps.storage.read(SETTINGS_FILE).catch(() => null),
       this.deps.storage.read(HISTORY_FILE).catch(() => null),
       this.deps.storage.read(FAVORITES_FILE).catch(() => null),
       this.deps.storage.read(REMAKES_FILE).catch(() => null),
+      this.deps.storage.read("last-carousel.json").catch(() => null),
     ]);
     let settings = parseSettings(settingsRaw ? safeJson(settingsRaw) : null);
     const history = parseArray<StoredRun>(historyRaw).slice(0, 20);
@@ -231,6 +241,7 @@ export class WorkbenchStore {
       history,
       favorites,
       remakeHistory,
+      lastCarousel: carouselRaw ? (safeJson(carouselRaw) as CarouselDoc | null) : null,
     };
     this.emit();
     await this.refreshModels();
@@ -327,6 +338,8 @@ export class WorkbenchStore {
       runId: null,
       activeTab: "T",
       progress: { done: 0, total: 0 },
+      insights: [],
+      insightsError: null,
     });
     try {
       const data = await collectRun(this.deps, form, {
@@ -498,6 +511,100 @@ export class WorkbenchStore {
     await Promise.all([this.persistSettings(), this.persistHistory(), this.persistFavorites(), this.persistRemakes()]);
     this.notify("备份已导入");
     return true;
+  }
+
+  async generateInsights(): Promise<void> {
+    if (this.state.insightsBusy) return;
+    const data = this.state.data;
+    const total = Object.values(data).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
+    if (!total) {
+      this.set({ insightsError: "还没有数据，先搜集素材或看示例。" });
+      return;
+    }
+    this.set({ insightsBusy: true, insightsError: null });
+    try {
+      const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+      if (!resolved.modelKey) throw new Error("宿主里还没有可用的文本模型，请先在模型设置里配置。");
+      const result = await this.deps.ai.complete({
+        modelKey: resolved.modelKey,
+        prompt: insightsPrompt(data, this.state.settings.me),
+        temperature: 0.5,
+        maxTokens: 1800,
+      });
+      const insights = parseInsights(result.text);
+      this.set({ insightsBusy: false, insights: insights.length ? insights : [{ h: "模型返回为空", p: result.text.slice(0, 200) }] });
+    } catch (error) {
+      this.set({ insightsBusy: false, insightsError: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  addShot(): void {
+    const plan = this.state.remake.plan;
+    if (!plan) return;
+    const shots = plan.shots ?? [];
+    const next = { no: (shots.at(-1)?.no ?? shots.length) + 1, seconds: 3, visualPrompt: "新的镜头画面", subtitle: "", dialogue: "", camera: "", sound: "" };
+    this.setRemake({ plan: { ...plan, shots: [...shots, next] } });
+    this.persistRemakePlan({ ...plan, shots: [...shots, next] });
+  }
+
+  removeShot(index: number): void {
+    const plan = this.state.remake.plan;
+    if (!plan) return;
+    const shots = (plan.shots ?? []).filter((_, i) => i !== index).map((s, i) => ({ ...s, no: i + 1 }));
+    this.setRemake({ plan: { ...plan, shots } });
+    this.persistRemakePlan({ ...plan, shots });
+  }
+
+  moveShot(index: number, delta: number): void {
+    const plan = this.state.remake.plan;
+    if (!plan) return;
+    const shots = [...(plan.shots ?? [])];
+    const to = index + delta;
+    if (to < 0 || to >= shots.length) return;
+    const [item] = shots.splice(index, 1);
+    shots.splice(to, 0, item!);
+    const renumbered = shots.map((s, i) => ({ ...s, no: i + 1 }));
+    this.setRemake({ plan: { ...plan, shots: renumbered } });
+    this.persistRemakePlan({ ...plan, shots: renumbered });
+  }
+
+  private persistRemakePlan(plan: RemakePlan): void {
+    const latest = this.state.remakeHistory[0];
+    if (latest && latest.url === this.state.remake.url) {
+      this.set({ remakeHistory: [{ ...latest, plan }, ...this.state.remakeHistory.slice(1)] });
+      void this.persistRemakes();
+    }
+  }
+
+  async rewriteShotPrompt(index: number): Promise<void> {
+    const r = this.state.remake;
+    const plan = r.plan;
+    const shot = plan?.shots?.[index];
+    if (!plan || !shot) return;
+    const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+    if (!resolved.modelKey) {
+      this.setRemake({ error: "宿主里还没有可用的文本模型。" });
+      return;
+    }
+    this.setRemake({ busy: "plan", error: null, message: `正在重写第 ${shot.no} 镜提示词…` });
+    try {
+      const result = await this.deps.ai.complete({
+        modelKey: resolved.modelKey,
+        prompt: `你是短视频分镜师。请把下面这个镜头改写成更具体、可生成、可拍到的画面提示词，并给一句更自然的台词/字幕；中文，不要解释，只输出 JSON：{"visualPrompt":"","camera":"","dialogue":"","subtitle":"","sound":""}
+原镜头：${JSON.stringify(shot)}
+用户主题：${r.brief}
+原帖/平台：${r.post?.platform ?? ""} ${r.post?.title ?? ""}`,
+        temperature: 0.7,
+        maxTokens: 800,
+      });
+      const start = result.text.indexOf("{");
+      const end = result.text.lastIndexOf("}");
+      const patch = start >= 0 && end > start ? (JSON.parse(result.text.slice(start, end + 1)) as Partial<RemakeShot>) : {};
+      const shots = (plan.shots ?? []).map((s, i) => (i === index ? { ...s, ...patch } : s));
+      this.setRemake({ busy: null, message: `第 ${shot.no} 镜已重写`, plan: { ...plan, shots } });
+    } catch (error) {
+      this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    }
   }
 
   // ---------- 复刻 ----------
@@ -687,6 +794,11 @@ export class WorkbenchStore {
     if (!plan) return;
     const shots = (plan.shots ?? []).map((shot, i) => (i === index ? { ...shot, ...patch } : shot));
     this.setRemake({ plan: { ...plan, shots } });
+    const latest = this.state.remakeHistory[0];
+    if (latest && latest.url === this.state.remake.url) {
+      this.set({ remakeHistory: [{ ...latest, plan: { ...plan, shots } }, ...this.state.remakeHistory.slice(1)] });
+      void this.persistRemakes();
+    }
   }
 
   async generateShotVideo(index: number): Promise<void> {
@@ -750,7 +862,8 @@ export class WorkbenchStore {
 
   async saveCarousel(doc: CarouselDoc): Promise<void> {
     const next = { ...doc, updatedAt: Date.now() };
-    this.set({ carousel: next });
+    this.set({ carousel: next, lastCarousel: next });
+    await this.deps.storage.write("last-carousel.json", JSON.stringify(next)).catch(() => {});
   }
 
   closeCarousel(): void {

@@ -22,6 +22,7 @@ export function TemplatesPane({
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("all");
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [guideId, setGuideId] = useState<string | null>(null);
   const platforms = useMemo(() => [...new Set(templates.map((t) => t.platform))], [templates]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -84,6 +85,12 @@ export function TemplatesPane({
                   <Button variant="ghost" className="w-full" onClick={() => void store.createCarouselFromTemplate(t, false)}>用此模板快速草稿</Button>
                   {GENERIC_TEMPLATE_HTML[t.id] ? (
                     <Button variant="ghost" className="w-full" onClick={() => setPreviewId(previewId === t.id ? null : t.id)}>预览 Popost 原版 HTML 版式</Button>
+                  ) : null}
+                  {t.guide ? (
+                    <Button variant="ghost" className="w-full" onClick={() => setGuideId(guideId === t.id ? null : t.id)}>{guideId === t.id ? "收起完整模板规范" : "查看完整模板规范"}</Button>
+                  ) : null}
+                  {guideId === t.id && t.guide ? (
+                    <pre className="max-h-56 overflow-auto rounded-lg border border-border bg-muted/30 p-2 font-sans text-[11px] leading-relaxed whitespace-pre-wrap">{t.guide}</pre>
                   ) : null}
                   {previewId === t.id && GENERIC_TEMPLATE_HTML[t.id] ? (
                     <iframe title={`${t.name} 原版预览`} srcDoc={GENERIC_TEMPLATE_HTML[t.id]} sandbox="" className="h-72 w-full rounded-lg border border-border bg-white" />

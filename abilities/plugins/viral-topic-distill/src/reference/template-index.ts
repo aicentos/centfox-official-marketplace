@@ -1,6 +1,7 @@
 import type { GenericTemplate, TemplateEntry } from "../domain/types";
 import { GENERIC_TEMPLATES } from "./generic-templates.generated";
 import { TEMPLATE_CATALOG } from "./templates.generated";
+import { TEMPLATE_GUIDES } from "./template-guides.generated";
 
 /** 把 Popost 的 5 个通用结构模板也折成同一张目录，供 UI 选择与检索。 */
 function genericEntry(t: GenericTemplate): TemplateEntry {
@@ -17,10 +18,11 @@ function genericEntry(t: GenericTemplate): TemplateEntry {
     output: "按该结构生成可编辑图文",
     previews: [],
     goals: t.tags,
+    guide: t.scenario,
   };
 }
 
 export const ALL_TEMPLATES: readonly TemplateEntry[] = [
   ...GENERIC_TEMPLATES.map(genericEntry),
-  ...TEMPLATE_CATALOG,
+  ...TEMPLATE_CATALOG.map((t) => ({ ...t, guide: TEMPLATE_GUIDES[t.id] ?? "" })),
 ];

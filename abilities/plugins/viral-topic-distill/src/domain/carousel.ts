@@ -274,7 +274,7 @@ export function carouselFromPages(pages: CarouselPagePlan[], opts: { title: stri
 export function carouselPrompt(input: { title: string; source?: string; template?: TemplateEntry; pageCount?: number; language?: string }): string {
   const t = input.template;
   return `你是社媒图文（轮播图）编辑。主题：${input.title}
-${input.source ? `素材/依据：\n${String(input.source).slice(0, 2000)}\n` : ""}${t ? `参考模板：${t.name}（${t.summary}）；使用场景：${t.useWhen}；制作说明：${t.instructions.slice(0, 600)}；产出：${t.output}\n` : ""}
+${input.source ? `素材/依据：\n${String(input.source).slice(0, 2000)}\n` : ""}${t ? `参考模板：${t.name}（${t.summary}）；使用场景：${t.useWhen}；制作说明：${t.instructions.slice(0, 600)}；产出：${t.output}\n${t.guide ? `模板完整规范：\n${t.guide.slice(0, 1400)}\n` : ""}` : ""}
 请输出 ${input.pageCount ?? 6} 页左右的图文轮播方案，${input.language ?? "中文"}。
 每页负责一个新信息，有封面钩子与结尾行动/总结；不要编造数据；图片只写画面提示词；文字精炼适合手机阅读。
 只输出 JSON：{"title":"标题","subtitle":"副标题","caption":"发布文案","hashtags":["#话题"],"pages":[{"heading":"页标题","body":"正文","bullets":["要点"],"imagePrompt":"配图画面提示词","layout":"cover|statement|list|comparison|steps|quote|closing"}]}`;

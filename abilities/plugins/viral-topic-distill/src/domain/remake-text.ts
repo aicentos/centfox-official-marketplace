@@ -195,7 +195,9 @@ export function remakePlanPrompt(input: {
 目标平台：${input.targetPlatform}
 语言：${input.language}
 原片声音处理：${input.sound}
-${input.template ? `参考模板：${input.template.name}（${input.template.summary}）；使用条件：${input.template.useWhen}；说明：${input.template.instructions}；产出：${input.template.output}` : ""}
+${input.template ? `参考模板：${input.template.name}（${input.template.summary}）；使用条件：${input.template.useWhen}；说明：${input.template.instructions}；产出：${input.template.output}${input.template.guide ? `
+模板完整规范：
+${input.template.guide.slice(0, 1400)}` : ""}` : ""}
 
 请只输出 JSON（不要 Markdown 代码块），字段：
 {

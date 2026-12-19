@@ -3,6 +3,7 @@ import type { SourceKey, VideoItem, RedditItem } from "../../../domain/types";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { PLATFORM_META, metricOf } from "../../../domain/remake-text";
 import { fmt, mmss } from "../../../domain/format";
+import { channelInsights, groupComments } from "../../../domain/insights";
 import { Button } from "../../../shared/components/button";
 import { Icon } from "../../../shared/components/icons";
 
@@ -37,6 +38,8 @@ export function MaterialPane({
 }): ReactElement {
   const [view, setView] = useState<"card" | "list">("card");
   const [expanded, setExpanded] = useState(false);
+  const chInsights = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
+  const commentGroups = state.data.cm.length ? groupComments(state.data.cm) : [];
   const keys = (Object.keys(PLATFORM_META) as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
   const active = keys.includes(source) ? source : keys[0] ?? "yt";
   const meta = PLATFORM_META[active];
@@ -82,6 +85,95 @@ export function MaterialPane({
           <span className="min-w-0 flex-1">{evidence.why}</span>
           <Button variant="secondary" onClick={onBackToTopics}>← 回到选题</Button>
         </div>
+      ) : null}
+
+      {state.data.ch.length || state.data.cm.length || state.data.rd.length || state.insights.length || state.error ? (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-[15px] font-semibold">赛道洞察</h2>
+            <span className="text-[11.5px] text-muted-foreground">用宿主文本模型把素材总结成可执行洞察</span>
+            <span className="ml-auto" />
+            <Button variant="primary" icon="spark" busy={state.insightsBusy} onClick={() => void store.generateInsights()}>
+              {state.insights.length ? "重新生成洞察" : "生成 AI 洞察"}
+            </Button>
+          </div>
+          {state.insightsError ? <div className="mb-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.insightsError}</div> : null}
+          {state.insights.length ? (
+            <div className="grid gap-2 md:grid-cols-2">
+              {state.insights.map((item, i) => (
+                <div key={i} className="rounded-xl border border-[#1638ff]/20 bg-[#eef1ff]/70 p-3 dark:bg-[#161d45]/70">
+                  <div className="text-[12.5px] font-bold leading-snug"><span className="mr-1.5 font-mono text-[#1638ff]">{String(i + 1).padStart(2, "0")}</span>{item.h}</div>
+                  <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{item.p}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">
+              {state.data.ch.length ? `已识别对标频道 ${chInsights?.name}：短视频 ${chInsights?.shortCount} 条、长视频 ${chInsights?.longCount} 条，可生成频道蒸馏与评论区需求洞察。` : "搜集素材后点「生成 AI 洞察」，会结合频道、热评和 Reddit 给出带数据的结论。"}
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {active === "ch" && chInsights ? (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-[15px] font-semibold">频道蒸馏 · {chInsights.name}</h2>
+            <span className="text-[11.5px] text-muted-foreground">{chInsights.count} 条视频 · 按 7 分钟分界看长短视频播放中位数</span>
+          </div>
+          <div className="mb-3 grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-muted/40 p-3">
+              <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.shortMedian)}</b>
+              <span className="mt-1 block text-[11.5px] text-muted-foreground">7 分钟以内 {chInsights.shortCount} 条 · 播放中位数</span>
+            </div>
+            <div className="rounded-xl bg-muted/40 p-3">
+              <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.longMedian)}</b>
+              <span className="mt-1 block text-[11.5px] text-muted-foreground">更长的 {chInsights.longCount} 条 · 播放中位数</span>
+            </div>
+          </div>
+          {chInsights.topKeywords.length ? (
+            <div className="mb-3">
+              <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">标题高频词</div>
+              <div className="flex flex-wrap gap-1.5">
+                {chInsights.topKeywords.map((k) => (
+                  <span key={k.word} className="rounded-full bg-muted px-2 py-0.5 text-[11.5px]">{k.word} <b className="font-mono text-muted-foreground">{k.count}</b></span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {chInsights.openingSamples.length ? (
+            <div>
+              <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">开头字幕 / 文案样本</div>
+              <div className="flex flex-col gap-1.5">
+                {chInsights.openingSamples.slice(0, 3).map((sample, i) => (
+                  <p key={i} className="m-0 border-l-2 border-[#1638ff]/50 pl-2 text-[12px] leading-relaxed text-foreground/80">{sample}</p>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {active === "cm" && commentGroups.length ? (
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h2 className="m-0 text-[15px] font-semibold">评论区需求归类</h2>
+            <span className="text-[11.5px] text-muted-foreground">按提问 / 抱怨 / 求推荐 / 想要更多归类，带点赞与原话</span>
+          </div>
+          <div className="grid gap-2 md:grid-cols-2">
+            {commentGroups.map((g) => (
+              <div key={g.key} className="rounded-xl border border-border bg-muted/25 p-3">
+                <div className="mb-1.5 flex items-center gap-2 text-[12.5px] font-bold">
+                  <span>{g.label}</span>
+                  <span className="rounded-full bg-card px-2 py-0.5 text-[10.5px] text-muted-foreground">{g.count} 条 · {fmt(g.likes)} 赞</span>
+                </div>
+                {g.quotes.map((q, i) => (
+                  <p key={i} className="m-0 mt-1 border-l-2 border-border pl-2 text-[11.5px] leading-relaxed text-muted-foreground">“{q.text}” · {q.likes} 赞</p>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
       ) : null}
 
       {keys.length ? (

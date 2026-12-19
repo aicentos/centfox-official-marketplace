@@ -263,6 +263,7 @@ export function RemakePane({
                 <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted/30 px-3 py-2 text-[11.5px] font-bold text-muted-foreground">
                   逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒
                   <span className="flex-1" />
+                  <Button size="sm" variant="secondary" onClick={() => store.addShot()}>+ 添加镜头</Button>
                   <Button size="sm" icon="image" busy={r.busy === "image" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("image")}>全部生成图片</Button>
                   <Button size="sm" icon="video" busy={r.busy === "video" && r.message?.includes("镜")} onClick={() => void store.generateAllShots("video")}>全部生成视频</Button>
                 </div>
@@ -306,6 +307,12 @@ export function RemakePane({
                         <div className="flex flex-col items-stretch gap-1.5">
                           <Button size="sm" icon="image" busy={r.busy === "shots"} onClick={() => void store.generateShotImage(i)}>生成此镜图</Button>
                           <Button size="sm" icon="video" busy={r.busy === "video"} onClick={() => void store.generateShotVideo(i)}>生成此镜视频</Button>
+                          <Button size="sm" variant="secondary" icon="spark" busy={r.busy === "plan"} onClick={() => void store.rewriteShotPrompt(i)}>AI 重写本镜</Button>
+                          <div className="flex gap-1">
+                            <Button size="sm" variant="ghost" className="flex-1" disabled={i === 0} onClick={() => store.moveShot(i, -1)}>↑</Button>
+                            <Button size="sm" variant="ghost" className="flex-1" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)}>↓</Button>
+                            <Button size="sm" variant="ghost" className="flex-1" onClick={() => store.removeShot(i)}>删</Button>
+                          </div>
                         </div>
                       </div>
                     );

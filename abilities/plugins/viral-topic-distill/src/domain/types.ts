@@ -161,6 +161,8 @@ export interface TemplateEntry {
   output: string;
   previews: string[];
   goals: string[];
+  /** Popost 社区模板的完整 TEMPLATE.md 规范（通用模板放 scenario）。 */
+  guide?: string;
 }
 
 export interface GenericTemplate {
