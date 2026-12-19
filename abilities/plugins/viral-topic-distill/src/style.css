@@ -121,7 +121,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 2px;
+  padding: 0 16px;
   background: transparent;
   min-width: 0;
 }
@@ -150,6 +150,7 @@
   min-width: 0;
   align-items: center;
   gap: 3px;
+  padding-right: 4px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -411,9 +412,9 @@
 }
 /* 活动栏 tab：统一 8px 外边距。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
-  /* Logo 与左侧分栏对齐后再向右偏移 8px，避免视觉贴边。 */
-  padding-left: 10px;
-  padding-right: 2px;
+  /* 顶栏左右保留可见留白，右侧按钮不贴边。 */
+  padding-left: 16px;
+  padding-right: 16px;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {
   padding: 2px !important;
