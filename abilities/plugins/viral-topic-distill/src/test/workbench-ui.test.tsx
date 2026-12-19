@@ -124,10 +124,22 @@ describe("Viral Topic Workbench UI", () => {
     await userEvent.click(screen.getByRole("button", { name: "关闭使用教程" }));
     await userEvent.click(screen.getByRole("button", { name: /模型/ }));
     const modelDialog = await screen.findByRole("dialog", { name: "宿主模型设置" });
-    expect(modelDialog.querySelectorAll(".vt-model-card").length).toBe(3);
+    expect(modelDialog.querySelectorAll(".vt-model-row").length).toBe(3);
     expect(screen.getByRole("button", { name: "重新获取宿主模型" })).toBeTruthy();
     expect(modelDialog.textContent).toContain("图片模型");
     expect(modelDialog.textContent).toContain("视频模型");
+  });
+
+  it("opens the image/video model list in a portal with the same option-list style", async () => {
+    await setup();
+    await userEvent.click(screen.getByRole("button", { name: /模型/ }));
+    const dialog = await screen.findByRole("dialog", { name: "宿主模型设置" });
+    expect(dialog).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "图片模型" }));
+    const listbox = await screen.findByRole("listbox", { name: "图片模型" });
+    expect(listbox).toBeTruthy();
+    expect(listbox.closest("[data-astravia-plugin-root]")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
   });
 
   it("opens the remake pane and validates an empty link", async () => {

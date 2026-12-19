@@ -2,10 +2,112 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { ModelPicker } from "@astravia-org/plugin-sdk";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
-import { SelectInput } from "../../../shared/components/field";
 import { Icon, LogoMark } from "../../../shared/components/icons";
 import { SolarIcon } from "../../../shared/components/solar-icons";
 import { PluginPortal } from "../../../shared/components/plugin-portal";
+
+interface ModelChoice { value: string; label: string }
+
+/** 媒体模型选择器：触发器与展开列表沿用宿主文本模型选择器的视觉（字段 + 浮层选项列表）。 */
+function EntityModelSelect({
+  value,
+  choices,
+  fallbackLabel,
+  onChange,
+  ariaLabel,
+}: {
+  value: string;
+  choices: ModelChoice[];
+  fallbackLabel: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+}): ReactElement {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const current = choices.find((choice) => choice.value === value);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (triggerRef.current?.contains(target as Node)) return;
+      if (target?.closest?.("[data-vt-model-menu]")) return;
+      setMenuOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    const onResize = () => setMenuOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [menuOpen]);
+
+  const toggle = () => {
+    if (menuOpen) { setMenuOpen(false); return; }
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const viewportWidth = typeof window === "undefined" ? 1024 : window.innerWidth;
+      const viewportHeight = typeof window === "undefined" ? 768 : window.innerHeight;
+      const width = Math.max(200, Math.min(rect.width, viewportWidth - 16));
+      const left = Math.max(8, Math.min(rect.left, viewportWidth - width - 8));
+      const below = viewportHeight - rect.bottom - 8;
+      const above = rect.top - 8;
+      const openUp = below < 180 && above > below;
+      const maxHeight = Math.max(140, Math.min(260, openUp ? above : below));
+      setMenuStyle({ left, top: openUp ? Math.max(8, rect.top - maxHeight - 4) : rect.bottom + 4, width, maxHeight });
+    }
+    setMenuOpen(true);
+  };
+
+  return (
+    <div className="relative min-w-0">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="vt-model-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={menuOpen}
+        aria-label={ariaLabel}
+        onClick={toggle}
+      >
+        <span className="min-w-0 flex-1 truncate">{current ? current.label : fallbackLabel}</span>
+        <Icon name="chevron" className="size-3.5 shrink-0 opacity-70" />
+      </button>
+      {menuOpen && menuStyle ? (
+        <PluginPortal>
+          <div
+            data-vt-model-menu
+            role="listbox"
+            aria-label={ariaLabel}
+            className="vt-model-menu"
+            style={{ left: menuStyle.left, top: menuStyle.top, width: menuStyle.width, maxHeight: menuStyle.maxHeight }}
+          >
+            {choices.length ? choices.map((choice) => (
+              <button
+                key={choice.value}
+                type="button"
+                role="option"
+                aria-selected={choice.value === value}
+                className="vt-model-option"
+                onClick={() => { onChange(choice.value); setMenuOpen(false); }}
+              >
+                <span className="min-w-0 flex-1 truncate">{choice.label}</span>
+                {choice.value === value ? <Icon name="check" className="size-3.5 shrink-0" /> : null}
+              </button>
+            )) : (
+              <div className="px-2 py-2 text-[12px] text-muted-foreground">未读取到宿主媒体模型</div>
+            )}
+          </div>
+        </PluginPortal>
+      ) : null}
+    </div>
+  );
+}
 
 export function WorkbenchTopbar({
   store,
@@ -228,93 +330,102 @@ export function WorkbenchTopbar({
             ) : null}
           </div>
           <div className="relative">
-            <Button size="sm" className="px-1.5" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={(e) => { if (open !== "model") void store.refreshModels(); togglePopover("model", e.currentTarget); }}>
+            <Button size="sm" className="px-1.5" variant="ghost" title="选择宿主已配置的文本 / 图片 / 视频模型" aria-haspopup="dialog" aria-expanded={open === "model"} onClick={() => { if (open === "model") { setOpen(null); return; } setPopoverStyle(null); setOpen("model"); void store.refreshModels(); }}>
               <SolarIcon name="cpu" className="size-4 shrink-0" />
               {containerWidth >= 520 ? <span>模型</span> : null}
             </Button>
-            {open === "model" && popoverStyle ? (
+            {open === "model" ? (
               <PluginPortal>
-              <div data-vt-popover role="dialog" aria-label="宿主模型设置" className="overflow-y-auto rounded-xl border border-border bg-card p-3 whitespace-normal shadow-2xl" style={{ position: "fixed", left: popoverStyle.left, top: popoverStyle.top, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 2147000000 }}>
-                <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
-                  <b className="min-w-0 text-[13px] break-words">使用宿主模型</b>
-                  <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
-                  <span className="group relative ml-auto inline-flex">
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      icon="refresh"
-                      busy={state.modelBusy}
-                      aria-label="重新获取宿主模型"
-                      title="重新获取宿主模型"
-                      onClick={() => void store.refreshModels()}
-                    />
-                    <span className="pointer-events-none absolute top-full right-0 z-20 mt-1.5 hidden rounded-md bg-foreground px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-background shadow-md group-hover:block">
-                      {state.modelBusy ? "正在读取宿主模型…" : "重新获取宿主模型"}
-                    </span>
-                  </span>
-                  <Button size="icon" variant="ghost" icon="close" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
+                <div
+                  data-vt-popover
+                  className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/60 p-4"
+                  onClick={() => setOpen(null)}
+                >
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="宿主模型设置"
+                    className="vt-model-dialog flex min-w-0 flex-col"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <div className="flex min-w-0 items-center gap-2 border-b border-border px-4 pt-3.5 pb-3">
+                      <b className="min-w-0 truncate text-[13px] font-bold">使用宿主模型</b>
+                      <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
+                      <span className="ml-auto flex shrink-0 items-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          icon="refresh"
+                          busy={state.modelBusy}
+                          aria-label="重新获取宿主模型"
+                          title="重新获取宿主模型"
+                          onClick={() => void store.refreshModels()}
+                        />
+                        <Button size="icon" variant="ghost" icon="close" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
+                      </span>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
+                      <p className="m-0 pt-3 pb-1 text-[12px] leading-relaxed break-words text-muted-foreground">
+                        文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
+                      </p>
+                      {state.modelErrors.media ? (
+                        <div className="mb-1 mt-2 rounded-[6px] border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive">
+                          <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div>
+                        </div>
+                      ) : null}
+                      <div className="flex flex-col">
+                        <div className="vt-model-row">
+                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="vt-model-label">文本模型</span>
+                            <span className="vt-model-hint">出选题 / 复刻方案 / 洞察</span>
+                          </div>
+                          <ModelPicker
+                            value={state.settings.textModel || null}
+                            onChange={(modelKey) => void store.updateSettings({ textModel: modelKey ?? "" })}
+                            emptyOption={{ label: "跟随宿主默认模型" }}
+                            placeholder="跟随宿主默认模型"
+                            ariaLabel="文本模型"
+                            variant="field"
+                            className="vt-model-control w-full"
+                            menuClassName="z-[2147000001]"
+                          />
+                        </div>
+                        <div className="vt-model-row">
+                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="vt-model-label">图片模型</span>
+                            <span className="vt-model-hint">封面 / 分镜图{imageChoices.length ? ` · 已读取 ${imageChoices.length} 个` : ""}</span>
+                          </div>
+                          <EntityModelSelect
+                            value={imageModelValue}
+                            choices={imageChoices}
+                            fallbackLabel={state.settings.imageProvider ? `上次选择：${state.settings.imageProvider}${state.settings.imageModel ? ` / ${state.settings.imageModel}` : ""}` : "未读取到宿主图片模型"}
+                            ariaLabel="图片模型"
+                            onChange={(next) => {
+                              const [providerId = "", modelId = ""] = next.split("::");
+                              void store.updateSettings({ imageProvider: providerId, imageModel: modelId });
+                            }}
+                          />
+                        </div>
+                        <div className="vt-model-row">
+                          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                            <span className="vt-model-label">视频模型</span>
+                            <span className="vt-model-hint">复刻视频{videoChoices.length ? ` · 已读取 ${videoChoices.length} 个` : ""}</span>
+                          </div>
+                          <EntityModelSelect
+                            value={videoModelValue}
+                            choices={videoChoices}
+                            fallbackLabel={state.settings.videoProvider ? `上次选择：${state.settings.videoProvider}${state.settings.videoModel ? ` / ${state.settings.videoModel}` : ""}` : "未读取到宿主视频模型"}
+                            ariaLabel="视频模型"
+                            onChange={(next) => {
+                              const [providerId = "", modelId = ""] = next.split("::");
+                              void store.updateSettings({ videoProvider: providerId, videoModel: modelId });
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <p className="m-0 mb-3 text-[12px] leading-relaxed break-words text-muted-foreground">
-                  文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
-                </p>
-                {state.modelErrors.media ? (
-                  <div className="mb-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-[11px] leading-relaxed text-red-600 dark:text-red-400">
-                    <div>媒体模型读取失败：{state.modelErrors.media}{/permission|权限/i.test(state.modelErrors.media) ? "（请到 设置 → 能力 → 插件 里重新授权）" : ""}</div>
-                  </div>
-                ) : null}
-                <div className="flex flex-col gap-2">
-                  <div className="vt-model-card">
-                    <div className="flex items-center gap-2">
-                      <span className="vt-model-label">文本模型</span>
-                      <span className="vt-model-hint">出选题 / 复刻方案 / 洞察</span>
-                    </div>
-                    <ModelPicker
-                      value={state.settings.textModel || null}
-                      onChange={(modelKey) => void store.updateSettings({ textModel: modelKey ?? "" })}
-                      emptyOption={{ label: "跟随宿主默认模型" }}
-                      placeholder="跟随宿主默认模型"
-                      ariaLabel="文本模型"
-                      variant="field"
-                      className="vt-model-control w-full"
-                      menuClassName="z-[70]"
-                    />
-                  </div>
-                  <div className="vt-model-card">
-                    <div className="flex items-center gap-2">
-                      <span className="vt-model-label">图片模型</span>
-                      <span className="vt-model-hint">封面 / 分镜图{imageChoices.length ? ` · 已读取 ${imageChoices.length} 个` : ""}</span>
-                    </div>
-                    <SelectInput
-                      value={imageModelValue}
-                      aria-label="图片模型"
-                      className="vt-model-control w-full"
-                      onChange={(e) => {
-                        const [providerId = "", modelId = ""] = e.target.value.split("::");
-                        void store.updateSettings({ imageProvider: providerId, imageModel: modelId });
-                      }}
-                    >
-                      {imageChoices.length ? imageChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value={imageModelValue}>{state.settings.imageProvider ? `上次选择：${state.settings.imageProvider}${state.settings.imageModel ? ` / ${state.settings.imageModel}` : ""}` : "未读取到宿主图片模型"}</option>}
-                    </SelectInput>
-                  </div>
-                  <div className="vt-model-card">
-                    <div className="flex items-center gap-2">
-                      <span className="vt-model-label">视频模型</span>
-                      <span className="vt-model-hint">复刻视频{videoChoices.length ? ` · 已读取 ${videoChoices.length} 个` : ""}</span>
-                    </div>
-                    <SelectInput
-                      value={videoModelValue}
-                      aria-label="视频模型"
-                      className="vt-model-control w-full"
-                      onChange={(e) => {
-                        const [providerId = "", modelId = ""] = e.target.value.split("::");
-                        void store.updateSettings({ videoProvider: providerId, videoModel: modelId });
-                      }}
-                    >
-                      {videoChoices.length ? videoChoices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>) : <option value={videoModelValue}>{state.settings.videoProvider ? `上次选择：${state.settings.videoProvider}${state.settings.videoModel ? ` / ${state.settings.videoModel}` : ""}` : "未读取到宿主视频模型"}</option>}
-                    </SelectInput>
-                  </div>
-                </div>
-              </div>
               </PluginPortal>
             ) : null}
           </div>

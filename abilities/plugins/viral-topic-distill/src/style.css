@@ -24,18 +24,24 @@
   /* 单一颜色来源：宿主语义 token（随 data-theme / data-mode 实时切换，不再用 light-dark 自造色）。 */
   --vt-canvas: var(--background);
   --vt-surface: var(--card);
-  --vt-raised: color-mix(in oklab, var(--card) 94%, var(--foreground) 6%);
-  --vt-inset: color-mix(in oklab, var(--card) 88%, var(--background));
-  --vt-well: color-mix(in oklab, var(--card) 92%, var(--background));
+  --vt-raised: light-dark(var(--popover), color-mix(in oklab, var(--card) 86%, var(--foreground) 14%));
+  --vt-inset: light-dark(
+    color-mix(in oklab, var(--card) 94%, var(--foreground) 6%),
+    color-mix(in oklab, var(--background) 90%, var(--foreground) 10%)
+  );
+  --vt-well: light-dark(
+    color-mix(in oklab, var(--card) 88%, var(--foreground) 12%),
+    color-mix(in oklab, var(--background) 80%, var(--card) 20%)
+  );
   --vt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
   --vt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
 
   --vt-ink: var(--foreground);
   --vt-ink-soft: color-mix(in oklab, var(--foreground) 78%, var(--card));
   --vt-ink-faint: var(--muted-foreground);
-  --vt-line-soft: color-mix(in oklab, var(--border) 65%, transparent);
+  --vt-line-soft: color-mix(in oklab, var(--border) 82%, transparent);
   --vt-line: var(--border);
-  --vt-line-strong: color-mix(in oklab, var(--border) 72%, var(--foreground));
+  --vt-line-strong: color-mix(in oklab, var(--border) 70%, var(--foreground));
 
   /* 主强调色完全跟随宿主主题 primary；辅助装饰色复用宿主 chart token。 */
   --vt-accent: var(--primary);
@@ -51,9 +57,9 @@
   --vt-radius-panel: 8px;
   --vt-radius-sheet: 8px;
 
-  --vt-shadow-raise: var(--shadow-sm);
-  --vt-shadow-pop: var(--shadow-lg);
-  --vt-shadow-sheet: var(--shadow-md);
+  --vt-shadow-raise: 0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent), 0 6px 14px -12px color-mix(in oklab, var(--foreground) 22%, transparent);
+  --vt-shadow-pop: 0 12px 30px -14px color-mix(in oklab, var(--foreground) 35%, transparent);
+  --vt-shadow-sheet: 0 8px 24px -18px color-mix(in oklab, var(--foreground) 28%, transparent);
 
   font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
   font-size: 14px;
@@ -189,6 +195,7 @@
 
 .vt-root .vt-rail-card {
   background: var(--vt-raised) !important;
+  border: 1px solid var(--vt-line) !important;
   border-radius: var(--vt-radius-panel) !important;
   box-shadow: var(--vt-shadow-raise) !important;
   overflow: hidden;
@@ -199,6 +206,7 @@
 }
 .vt-root .vt-sheet {
   background: var(--vt-surface);
+  border: 1px solid var(--vt-line);
   border-radius: var(--vt-radius-sheet);
   box-shadow: var(--vt-shadow-sheet);
   overflow: auto;
@@ -265,7 +273,7 @@
 }
 .vt-root [class~="bg-card"]:not(button):not(input):not(select):not(textarea):not(label) {
   background: var(--vt-raised) !important;
-  border-color: transparent !important;
+  border-color: var(--vt-line) !important;
   box-shadow: var(--vt-shadow-raise);
 }
 .vt-root article[class~="bg-card"] {
@@ -343,7 +351,7 @@
 
 /* 表单：内嵌槽，不靠描边 */
 .vt-root .vt-field {
-  border: 1px solid transparent !important;
+  border: 1px solid var(--vt-line-soft) !important;
   border-radius: var(--vt-radius-control) !important;
   background: var(--vt-inset) !important;
   box-shadow: none !important;
@@ -445,64 +453,26 @@
   animation: vt-pulse-dot 1.1s ease-in-out infinite;
 }
 
-/* 模型弹窗：文本 / 图片 / 视频统一卡片样式 */
-.vt-root .vt-model-card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 10px 6px;
-  border-radius: var(--vt-radius-panel);
-  background: var(--vt-raised);
-  box-shadow: var(--vt-shadow-raise);
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-}
-.vt-root .vt-model-card > div {
-  min-width: 0;
-  flex-wrap: wrap;
-}
-.vt-root .vt-model-card select,
-.vt-root .vt-model-card input,
-.vt-root .vt-model-control {
-  min-width: 0 !important;
-  max-width: 100% !important;
-  width: 100%;
-  text-overflow: ellipsis;
-}
-.vt-root .vt-model-card + .vt-model-card {
-  margin-top: 0;
-}
+/* 模型弹窗：文本 / 图片 / 视频统一扁平行 + 同一套字段触发器 */
 .vt-root .vt-model-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--vt-ink);
 }
 .vt-root .vt-model-hint {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--vt-ink-faint);
   overflow-wrap: anywhere;
 }
-.vt-root .vt-model-card .vt-model-control,
-.vt-root .vt-model-card select.vt-field,
-.vt-root .vt-model-card .vt-model-control input {
-  height: 30px !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  border: 0 !important;
+.vt-root .vt-model-control,
+.vt-root .vt-model-control input {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 32px !important;
   border-radius: var(--vt-radius-control) !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  font-size: 12.5px !important;
-  font-weight: 600;
-  color: var(--vt-ink) !important;
-}
-.vt-root .vt-model-card select.vt-field {
-  cursor: pointer;
-}
-.vt-root .vt-model-card select.vt-field option {
-  background: var(--vt-surface);
-  color: var(--vt-ink);
+  font-size: 12px !important;
+  text-overflow: ellipsis;
 }
 
 /* 使用教程：mock 动画流程图 */
@@ -611,4 +581,79 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .vt-root .vt-canvas-gen { animation: none !important; }
+}
+
+
+/* 模型设置弹窗：单面板 + 扁平列表，不复用嵌套圆角卡片 */
+.vt-root .vt-model-dialog {
+  width: min(460px, calc(100vw - 24px));
+  max-height: min(78vh, 720px);
+  overflow: hidden;
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius-panel);
+  background: var(--card);
+  box-shadow: var(--vt-shadow-pop);
+}
+.vt-root .vt-model-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+}
+.vt-root .vt-model-row + .vt-model-row {
+  border-top: 1px solid var(--vt-line-soft);
+}
+.vt-root .vt-model-trigger {
+  display: flex;
+  height: 32px;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--vt-line-soft);
+  border-radius: var(--vt-radius-control);
+  background: var(--vt-inset);
+  padding: 0 10px;
+  color: var(--vt-ink);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.vt-root .vt-model-trigger:hover {
+  border-color: var(--vt-line);
+  background: var(--vt-well);
+}
+.vt-root .vt-model-trigger[aria-expanded="true"] {
+  border-color: var(--vt-primary, var(--primary));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary) 20%, transparent);
+}
+.vt-root .vt-model-menu {
+  position: fixed;
+  overflow-y: auto;
+  border: 1px solid var(--vt-line);
+  border-radius: var(--vt-radius-panel);
+  background: var(--vt-raised);
+  padding: 4px;
+  box-shadow: var(--vt-shadow-pop);
+  z-index: 2147000001;
+}
+.vt-root .vt-model-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--vt-radius-control);
+  padding: 6px 8px;
+  color: var(--vt-ink);
+  font-size: 12px;
+  text-align: left;
+}
+.vt-root .vt-model-option:hover {
+  background: var(--vt-wash);
+}
+.vt-root .vt-model-option[aria-selected="true"] {
+  background: var(--vt-accent-soft);
+  color: var(--vt-accent-ink);
+  font-weight: 600;
 }
