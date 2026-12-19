@@ -15,7 +15,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
   const stats = Object.entries(post.stats ?? {}).filter(([, v]) => v != null);
   const label: Record<string, string> = { views: "播放", likes: "赞", saves: "收藏", comments: "评论", shares: "转发" };
   return (
-    <div className="grid gap-4 rounded-xl border border-border bg-muted/30 p-3 @3xl:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
+    <div className="grid gap-4 rounded-xl border border-border bg-muted/30 p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
       <div className="flex flex-col gap-2">
         <div className="flex max-h-[26rem] items-center justify-center overflow-hidden rounded-lg bg-black/90">
           {post.videoUrl ? (
@@ -138,7 +138,7 @@ export function RemakePane({
   const emptyCatalog = templates.length === 0;
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm @2xl:p-5">
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="flex size-8 items-center justify-center rounded-lg bg-[#eef1ff] text-[#1638ff] dark:bg-[#161d45]"><Icon name="copy" className="size-4" /></span>
           <div>
@@ -146,7 +146,7 @@ export function RemakePane({
             <p className="m-0 text-[11.5px] text-muted-foreground">抖音、小红书、X、TikTok、YouTube、B 站等链接都行，不用先搜集爆款。解析后用宿主模型做拆解与生成。</p>
           </div>
         </div>
-        <div className="flex flex-col gap-2 @2xl:flex-row">
+        <div className="flex flex-wrap gap-2">
           <TextInput
             value={r.url}
             onChange={(e) => store.updateRemake({ url: e.target.value })}
@@ -166,13 +166,13 @@ export function RemakePane({
         {r.message ? <p className="mt-2 mb-0 text-[12px] text-emerald-600 dark:text-emerald-400">{r.message}</p> : null}
       </section>
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm @2xl:p-5">
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">1</span>
           <h3 className="m-0 text-[14px] font-bold">我的内容与目标</h3>
           <span className="text-[11.5px] text-muted-foreground">写清楚主题、人物或产品；比例、时长和交付物会跟着目标平台走</span>
         </div>
-        <div className="grid gap-3 @3xl:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))]">
           <TextArea
             value={r.brief}
             onChange={(e) => store.updateRemake({ brief: e.target.value })}
@@ -216,7 +216,7 @@ export function RemakePane({
       </section>
 
       {r.post ? (
-        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm @2xl:p-5">
+        <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
           <div className="mb-3 flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">2</span>
             <h3 className="m-0 text-[14px] font-bold">原帖解析预览</h3>
@@ -225,7 +225,7 @@ export function RemakePane({
         </section>
       ) : null}
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm @2xl:p-5">
+      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm p-5">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <span className="flex size-7 items-center justify-center rounded-md bg-foreground font-mono text-[11px] font-bold text-background">3</span>
           <h3 className="m-0 text-[14px] font-bold">复刻方案与生成</h3>
@@ -238,7 +238,7 @@ export function RemakePane({
         {plan ? (
           <div className="flex flex-col gap-4">
             {plan.analysis && Object.values(plan.analysis).some((v) => (Array.isArray(v) ? v.length : Boolean(v))) ? (
-              <div className="grid gap-3 @3xl:grid-cols-2">
+              <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
                 <div className="rounded-xl border border-border bg-muted/25 p-3">
                   <h4 className="m-0 mb-1.5 text-[11.5px] font-bold tracking-wide text-muted-foreground">拆解 · 第一印象与钩子</h4>
                   {plan.analysis.firstImpression ? <p className="m-0 text-[12.5px] leading-relaxed">{plan.analysis.firstImpression}</p> : null}
@@ -279,7 +279,7 @@ export function RemakePane({
                   {plan.shots.map((shot, i) => {
                     const shotAssets = r.assets.filter((a) => a.shot === shot.no || (a.shot == null && a.prompt === shot.visualPrompt));
                     return (
-                      <div key={i} className="grid gap-2 px-3 py-3 text-[12px] @2xl:grid-cols-[42px_minmax(0,1fr)_auto]">
+                      <div key={i} className="grid gap-2 px-3 py-3 text-[12px] [grid-template-columns:auto_minmax(0,1fr)]">
                         <div className="font-mono font-bold text-[#1638ff]">
                           {String(shot.no).padStart(2, "0")}
                           <input
@@ -295,7 +295,7 @@ export function RemakePane({
                         </div>
                         <div className="min-w-0 space-y-1.5">
                           <label className="block text-[10.5px] text-muted-foreground">画面提示词<TextArea value={shot.visualPrompt} onChange={(e) => store.updateShot(i, { visualPrompt: e.target.value })} rows={2} className="min-h-12 py-1 text-[11.5px]" /></label>
-                          <div className="grid gap-1.5 @2xl:grid-cols-2">
+                          <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))]">
                             <label className="block text-[10.5px] text-muted-foreground">运镜<TextInput value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} className="h-7 text-[11.5px]" /></label>
                             <label className="block text-[10.5px] text-muted-foreground">台词<TextInput value={shot.dialogue ?? ""} onChange={(e) => store.updateShot(i, { dialogue: e.target.value })} className="h-7 text-[11.5px]" /></label>
                             <label className="block text-[10.5px] text-muted-foreground">字幕<TextInput value={shot.subtitle ?? ""} onChange={(e) => store.updateShot(i, { subtitle: e.target.value })} className="h-7 text-[11.5px]" /></label>

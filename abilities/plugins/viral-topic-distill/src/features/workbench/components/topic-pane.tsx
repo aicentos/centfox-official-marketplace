@@ -28,7 +28,7 @@ function TopicRow({
   const meta = PLATFORM_META[src];
 
   return (
-    <div className={`border-t border-border px-4 py-3.5 first:border-t-0 @2xl:px-5 ${favorite ? "bg-amber-500/[0.03]" : ""}`}>
+    <div className={`border-t border-border px-4 py-3.5 first:border-t-0 px-4 ${favorite ? "bg-amber-500/[0.03]" : ""}`}>
       <div className="flex items-start gap-3">
         <span className="w-7 shrink-0 pt-0.5 font-mono text-[16px] leading-tight font-extrabold text-[#1638ff]">{String(index + 1).padStart(2, "0")}</span>
         <div className="min-w-0 flex-1">
@@ -83,15 +83,15 @@ function TopicRow({
             </div>
           ) : null}
         </div>
-        <div className="flex shrink-0 flex-col gap-1 @2xl:flex-row">
+        <div className="flex shrink-0 flex-wrap justify-end gap-1">
           <Button variant="ghost" icon={favorite ? "starOn" : "star"} className={favorite ? "text-amber-500" : ""} onClick={() => store.toggleFavorite(topic, index)}>
-            <span className="hidden @2xl:inline">{favorite ? "已收藏" : "收藏"}</span>
+            <span className="inline">{favorite ? "已收藏" : "收藏"}</span>
           </Button>
           <Button variant="ghost" icon="image" onClick={() => setCoverOpen((v) => !v)}>
-            <span className="hidden @2xl:inline">出封面</span>
+            <span className="inline">出封面</span>
           </Button>
           <Button variant="ghost" icon="spark" busy={state.carouselBusy === "plan"} onClick={() => void store.createCarouselFromTopic(index, true)}>
-            <span className="hidden @2xl:inline">做图文</span>
+            <span className="inline">做图文</span>
           </Button>
         </div>
       </div>

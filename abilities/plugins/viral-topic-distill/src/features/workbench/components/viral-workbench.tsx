@@ -118,8 +118,8 @@ export function ViralWorkbench({
   );
 
   return (
-    <div ref={rootRef} className="relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background text-foreground @container">
-      <WorkbenchTopbar store={store} state={state} compact={compact} />
+    <div ref={rootRef} className="vt-root relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background text-foreground">
+      <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} />
 
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden" style={{ flexDirection: wide ? "row" : "column" }}>
         {wide ? sidebar : null}
@@ -130,7 +130,7 @@ export function ViralWorkbench({
               <IntroHero store={store} state={state} />
             </div>
           ) : (
-            <div className="w-full min-w-0 max-w-none px-3 py-4 @2xl:px-6 @2xl:py-5">
+            <div className="w-full min-w-0 max-w-none px-3 py-4 px-5 py-4">
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
                   <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">
@@ -139,14 +139,14 @@ export function ViralWorkbench({
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
                   <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[11.5px] whitespace-nowrap text-muted-foreground">
                     <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
-                    <span className="hidden @2xl:inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span>
+                    <span className="inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span>
                     {state.lastCarousel && !state.carousel ? <Button size="sm" variant="soft" icon="spark" onClick={() => state.lastCarousel && store.openCarousel(state.lastCarousel)}>继续上次图文</Button> : null}
                     {state.runId ? <Button size="sm" variant="ghost" onClick={() => store.reset()}>回首页</Button> : null}
                   </div>
                 </div>
 
                 {total > 0 || state.topics.length > 0 ? (
-                  <div className="grid min-w-0 grid-cols-2 gap-2 @3xl:grid-cols-4">
+                  <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]">
                     {(() => {
                       const platformKeys = (["yt", "tt", "ch", "rd", "x", "xhs", "dy"] as SourceKey[]).filter((k) => (state.data[k] as unknown[]).length > 0);
                       const topKey = platformKeys.sort((a, b) => (state.data[b] as unknown[]).length - (state.data[a] as unknown[]).length)[0];

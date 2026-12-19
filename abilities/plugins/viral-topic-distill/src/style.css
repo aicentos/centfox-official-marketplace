@@ -11,3 +11,38 @@
   --vt-green: #08784a;
   --vt-amber: #a35b00;
 }
+
+/* 字体与字重：对齐 viral-topic-distill 的 Inter / 系统中文字体与 700–800 粗体层级。 */
+.vt-root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  font-synthesis-weight: auto;
+}
+.vt-root h1,
+.vt-root h2,
+.vt-root h3,
+.vt-root h4 {
+  font-family: inherit;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.vt-root b,
+.vt-root strong {
+  font-weight: 700;
+}
+.vt-root button {
+  font-family: inherit;
+}
+.vt-root input,
+.vt-root select,
+.vt-root textarea {
+  font-family: inherit;
+}
+
+.vt-root .font-semibold {
+  font-weight: 700;
+}
+.vt-root .font-medium {
+  font-weight: 500;
+}

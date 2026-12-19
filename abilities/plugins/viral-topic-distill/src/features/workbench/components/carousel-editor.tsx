@@ -359,14 +359,14 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
 
   return (
-    <div className="@container absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
+    <div className="vt-root absolute inset-0 z-50 flex min-w-0 flex-col bg-background text-foreground">
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-border bg-card px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button variant="ghost" icon="close" onClick={() => store.closeCarousel()}>关闭</Button>
         <input
           value={draft.title}
           onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
           aria-label="图文标题"
-          className="h-8 w-32 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-[#1638ff] @2xl:w-56"
+          className="h-8 w-32 min-w-0 shrink rounded-md border border-border bg-muted/40 px-2 text-[13px] font-semibold outline-none focus:border-[#1638ff] w-48"
         />
         <div className="flex items-center gap-1">
           <Button size="icon" variant="ghost" icon="history" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
@@ -385,7 +385,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
 
       <div className="flex min-h-0 min-w-0 flex-1">
         {/* filmstrip */}
-        <aside className="flex w-20 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card p-2 @2xl:w-28">
+        <aside className="flex w-24 shrink-0 flex-col gap-2 overflow-y-auto border-r border-border bg-card p-2">
           {draft.pages.map((p, i) => (
             <button
               key={p.id}
@@ -493,7 +493,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </div>
 
         {/* inspector */}
-        <aside className="flex w-60 shrink-0 flex-col border-l border-border bg-card @3xl:w-72">
+        <aside className="flex w-64 shrink-0 flex-col border-l border-border bg-card">
           <div className="flex shrink-0 gap-0.5 border-b border-border px-2 pt-2">
             {([["text", "文本"], ["image", "图片"], ["page", "页面"], ["layers", "图层"], ["export", "导出"]] as const).map(([key, label]) => (
               <button key={key} type="button" onClick={() => setPanel(key)} className={`rounded-t-md px-2.5 py-2 text-[12px] font-semibold ${panel === key ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>

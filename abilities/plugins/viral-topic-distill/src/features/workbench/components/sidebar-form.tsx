@@ -15,7 +15,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] @2xl:px-5">
+      <div className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))] px-4">
         <section className="min-w-0 space-y-2.5">
           <div className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground">
             <span>搜什么</span>
@@ -27,7 +27,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           <Field label="赛道关键词 · YouTube 和 TikTok 都搜">
             <TextInput value={form.keywords} onChange={(e) => void store.updateForm({ keywords: e.target.value })} placeholder="AI video, AI tools" />
           </Field>
-          <div className="grid min-w-0 grid-cols-1 gap-2 @lg:grid-cols-2">
+          <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))]">
             <Field label="YouTube 对标频道">
               <TextInput value={form.channel} onChange={(e) => void store.updateForm({ channel: e.target.value })} placeholder="@TheoreticallyMedia" />
             </Field>
@@ -35,7 +35,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
               <TextInput value={form.reddit} onChange={(e) => void store.updateForm({ reddit: e.target.value })} placeholder="aivideo" />
             </Field>
           </div>
-          <div className="grid min-w-0 grid-cols-1 gap-2 @lg:grid-cols-2">
+          <div className="grid min-w-0 gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))]">
             <Field label="TikTok 时间">
               <SelectInput value={form.tiktokRange} onChange={(e) => void store.updateForm({ tiktokRange: e.target.value })}>
                 <option value="this-week">近一周</option>
@@ -67,7 +67,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         </section>
       </div>
 
-      <div className="min-w-0 shrink-0 border-t border-border bg-card px-4 py-3 @2xl:px-5">
+      <div className="min-w-0 shrink-0 border-t border-border bg-card px-4 py-3 px-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
           <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
           <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>

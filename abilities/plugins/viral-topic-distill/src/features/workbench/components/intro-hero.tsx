@@ -31,8 +31,8 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   };
 
   return (
-    <div className="w-full min-w-0 max-w-none px-4 py-6 @2xl:px-8 @2xl:py-10">
-      <h1 className="m-0 text-[clamp(24px,4cqw,38px)] leading-[1.15] font-extrabold tracking-tight">
+    <div className="w-full min-w-0 max-w-none px-4 py-6 px-6 py-8">
+      <h1 className="m-0 text-[clamp(26px,3.2vw,40px)] leading-[1.15] font-extrabold tracking-tight">
         今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
       </h1>
       <p className="mt-3 mb-5 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
@@ -48,7 +48,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         ))}
       </div>
 
-      <form onSubmit={submit} className="mb-2 flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm @2xl:flex-row @2xl:items-center">
+      <form onSubmit={submit} className="mb-2 flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm">
         <span className="pl-2 text-[12px] font-bold">复刻爆款</span>
         <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" className="h-10 flex-1 border-0 bg-transparent text-[13.5px]" />
         <Button variant="primary" size="md" type="submit">复刻同款</Button>

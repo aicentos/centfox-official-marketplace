@@ -9,10 +9,12 @@ export function WorkbenchTopbar({
   store,
   state,
   compact = false,
+  containerWidth = 640,
 }: {
   store: WorkbenchStore;
   state: WorkbenchState;
   compact?: boolean;
+  containerWidth?: number;
 }): ReactElement {
   const [open, setOpen] = useState<null | "history" | "model">(null);
   const [historyTab, setHistoryTab] = useState<"S" | "R" | "C">("S");
@@ -54,22 +56,22 @@ export function WorkbenchTopbar({
   };
 
   return (
-    <header className="flex h-14 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-visible border-b border-border bg-card px-3 @2xl:gap-3 @2xl:px-5" ref={box}>
+    <header className="flex h-14 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-visible border-b border-border bg-card px-4" ref={box}>
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <LogoMark className="size-8 shrink-0" />
         <div className="min-w-0 leading-tight">
           <div className="truncate text-[15px] font-extrabold tracking-tight whitespace-nowrap">爆款选题工作台</div>
-          {compact ? null : <div className="hidden truncate text-[11.5px] text-muted-foreground @2xl:block">搜集各平台爆款，一键出选题 · 复刻同款</div>}
+          {compact ? null : <div className="truncate text-[11.5px] text-muted-foreground">搜集各平台爆款，一键出选题 · 复刻同款</div>}
         </div>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         <div className="relative">
           <Button size="sm" variant="secondary" icon="history" onClick={() => setOpen(open === "history" ? null : "history")} aria-expanded={open === "history"}>
-            <span className="hidden @lg:inline">历史记录</span>
+            <span>历史记录</span>
             <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
           </Button>
           {open === "history" ? (
-            <div className="absolute right-0 top-full z-40 mt-2 w-[min(92cqw,34rem)] rounded-2xl border border-border bg-card p-0 shadow-2xl">
+            <div className="absolute right-0 top-full z-40 mt-2 rounded-2xl border border-border bg-card p-0 shadow-2xl" style={{ width: Math.min(544, Math.max(280, containerWidth - 24)) }}>
               <div className="flex items-center gap-2 border-b border-border px-4 py-3">
                 <b className="text-[13px]">历史记录</b>
                 <span className="text-[11.5px] text-muted-foreground">存在插件存储里</span>
@@ -155,7 +157,7 @@ export function WorkbenchTopbar({
                     <div key={f.id} className="flex items-center gap-2 py-0.5 text-[12px]">
                       <span className="text-amber-500">★</span>
                       <span className="min-w-0 flex-1 truncate font-medium">{f.t}</span>
-                      <span className="hidden max-w-32 truncate text-muted-foreground @2xl:inline">{f.title}</span>
+                      <span className="max-w-32 truncate text-muted-foreground">{f.title}</span>
                       <Button size="sm" variant="ghost" onClick={() => void store.removeFavorite(f.id)}>取消</Button>
                     </div>
                   ))}
@@ -166,10 +168,10 @@ export function WorkbenchTopbar({
         </div>
         <div className="relative">
           <Button size="sm" variant="secondary" icon="settings" onClick={() => { if (open !== "model") void store.refreshModels(); setOpen(open === "model" ? null : "model"); }} aria-expanded={open === "model"}>
-            <span className="hidden @lg:inline">模型</span>
+            <span>模型</span>
           </Button>
           {open === "model" ? (
-            <div className="absolute right-0 top-full z-40 mt-2 w-[min(92cqw,23rem)] rounded-2xl border border-border bg-card p-4 shadow-2xl">
+            <div className="absolute right-0 top-full z-40 mt-2 rounded-2xl border border-border bg-card p-4 shadow-2xl" style={{ width: Math.min(368, Math.max(260, containerWidth - 24)) }}>
               <div className="mb-1 flex items-center gap-2">
                 <b className="text-[13px]">使用宿主模型</b>
                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
@@ -228,7 +230,7 @@ export function WorkbenchTopbar({
           ) : null}
         </div>
         <Button size="sm" variant={state.activeTab === "L" ? "primary" : "secondary"} icon="spark" onClick={() => store.setActiveTab(state.activeTab === "L" ? "T" : "L")}>
-          <span className="hidden @lg:inline">模板库</span>
+          <span>模板库</span>
         </Button>
       </div>
     </header>

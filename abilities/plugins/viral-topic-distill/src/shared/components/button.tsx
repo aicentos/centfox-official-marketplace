@@ -13,7 +13,7 @@ export function Button({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; icon?: IconName; busy?: boolean; size?: "sm" | "md" | "icon" }): ReactElement {
   const base =
-    "inline-flex items-center justify-center gap-1.5 rounded-lg border text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1638ff]/40";
+    "inline-flex items-center justify-center gap-1.5 rounded-lg border text-[12.5px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1638ff]/40";
   const styles: Record<Variant, string> = {
     primary: "border-[#1638ff] bg-[#1638ff] text-white hover:bg-[#0e2be6]",
     secondary: "border-border bg-card text-foreground hover:bg-muted/70",
