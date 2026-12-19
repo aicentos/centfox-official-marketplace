@@ -392,11 +392,11 @@ export function WorkbenchTopbar({
       ) : null;
 
   if (slot === "left") {
-    return <div ref={box} className="vt-root vt-header-slot no-drag">{brandNode}</div>;
+    return <div ref={box} className="vt-root vt-header-slot vt-header-brand no-drag">{brandNode}</div>;
   }
   if (slot === "right") {
     return (
-      <div ref={box} className="vt-root vt-header-slot no-drag">
+      <div ref={box} className="vt-root vt-header-slot vt-header-actions no-drag">
         {actionsNode}
         {tutorialDialog}
       </div>

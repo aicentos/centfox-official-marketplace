@@ -429,18 +429,23 @@
   gap: 6px;
   padding: 6px 10px 10px 12px;
 }
-/* 工作区视图且宿主侧栏在位：给宿主侧栏和插件侧栏之间留出呼吸间距。 */
-.vt-root.vt-workbench[data-host-sidebar="true"] .vt-workbench-body {
-  padding-left: 18px;
+/* 工作区视图且宿主侧栏在位：宿主根节点 data-sidebar-visible=true 作为权威信号，
+   同时兼容插件自己订阅到的 hostSidebar，双重命中给宿主侧栏和插件侧栏之间留足间距。 */
+.vt-root.vt-workbench[data-host-sidebar="true"] .vt-workbench-body,
+[data-sidebar-visible="true"] .vt-root.vt-workbench.vt-workspace-view .vt-workbench-body {
+  padding-left: 24px !important;
+}
+[data-sidebar-visible="true"] .vt-root.vt-header-brand {
+  padding-left: 10px;
 }
 /* 活动栏 tab：插件卡片与宿主对话区/面板左边界之间留边距，Logo 不再贴边线。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
-  padding-left: 16px;
-  padding-right: 12px;
+  padding-left: 20px;
+  padding-right: 14px;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {
-  padding-left: 16px;
-  padding-right: 12px;
+  padding-left: 20px !important;
+  padding-right: 14px !important;
   padding-bottom: 12px;
 }
 .vt-root .vt-workbench-body > .vt-rail-card {

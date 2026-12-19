@@ -188,7 +188,7 @@ export function ViralWorkbench({
   return (
     <div
       ref={rootRef}
-      className={`vt-root vt-workbench relative flex min-w-0 flex-col${compact ? " vt-compact" : ""}`}
+      className={`vt-root vt-workbench relative flex min-w-0 flex-col${compact ? " vt-compact" : " vt-workspace-view"}`}
       data-host-sidebar={!compact && Boolean(state.hostSidebar?.visible) ? "true" : "false"}
       style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden", flex: "1 1 auto" }}
     >
@@ -200,7 +200,7 @@ export function ViralWorkbench({
         style={
           wide
             ? { display: "grid", gridTemplateColumns: `${sidebarWidth}px 6px minmax(0, 1fr)`, columnGap: 0, rowGap: 0, flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
-            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 12, paddingLeft: 12 }
+            : { display: "flex", flexDirection: "column", gap: 8, flex: "1 1 auto", minHeight: 0, overflow: "hidden", overflowY: "auto", paddingRight: 14, paddingLeft: 20 }
         }
       >
         {wide ? sidebar : null}
