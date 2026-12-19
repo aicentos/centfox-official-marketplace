@@ -104,8 +104,8 @@ export function ViralWorkbench({
 
   const sidebar = (
     <aside
-      className={`flex min-h-0 shrink-0 flex-col bg-card ${wide ? "border-r border-border" : "border-b border-border"}`}
-      style={{ width: wide ? 320 : "100%" }}
+      className={`flex min-w-0 flex-col bg-card ${wide ? "border-r border-border" : "border-b border-border"}`}
+      style={{ width: "100%", minHeight: 0 }}
     >
       {!wide ? (
         <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-[11.5px] text-muted-foreground">
@@ -118,12 +118,27 @@ export function ViralWorkbench({
   );
 
   return (
-    <div ref={rootRef} className="vt-root relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background text-foreground">
+    <div
+      ref={rootRef}
+      className="vt-root relative flex min-w-0 flex-col bg-background text-foreground"
+      style={{ width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}
+    >
       <WorkbenchTopbar store={store} state={state} compact={compact} containerWidth={containerWidth || 640} />
 
-      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden" style={{ flexDirection: wide ? "row" : "column" }}>
+      <div
+        className="min-w-0"
+        style={
+          wide
+            ? { display: "grid", gridTemplateColumns: "320px minmax(0, 1fr)", flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
+            : { display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, overflow: "hidden" }
+        }
+      >
         {wide ? sidebar : null}
-        <div ref={scrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden" style={{ width: wide ? undefined : "100%" }}>
+        <div
+          ref={scrollRef}
+          className="min-w-0"
+          style={{ width: "100%", minHeight: 0, overflowY: "auto", overflowX: "hidden" }}
+        >
           {!wide ? sidebar : null}
           {showIntro ? (
             <div className="flex min-h-full w-full min-w-0 flex-col">
