@@ -180,6 +180,7 @@ export function remakePlanPrompt(input: {
   targetPlatform: string;
   language: string;
   sound: string;
+  continuity?: string;
   template?: TemplateEntry;
 }): string {
   const p = input.post;
@@ -200,6 +201,7 @@ export function remakePlanPrompt(input: {
 目标平台：${input.targetPlatform}
 语言：${input.language}
 原片声音处理：${input.sound}
+全片连贯性设定（人物 / 服装 / 场景 / 道具）：${input.continuity?.trim() ? `${input.continuity.trim()}（用户已填写，请沿用并在需要时细化）` : "（用户未填写，请结合原帖与我的内容给出一套可直接使用的推荐）"}
 ${input.template ? `参考模板：${input.template.name}（${input.template.summary}）；使用条件：${input.template.useWhen}；说明：${input.template.instructions}；产出：${input.template.output}${input.template.guide ? `
 模板完整规范：
 ${input.template.guide.slice(0, 1400)}` : ""}` : ""}
@@ -214,7 +216,8 @@ ${input.template.guide.slice(0, 1400)}` : ""}` : ""}
   "caption": "发布文案",
   "hashtags": ["#话题"],
   "instruction": "给制作人员的完整中文复刻指令，包含拆解、保留/换掉、逐镜头方案、目标平台规格、声音与语言要求",
-  "mediaPrompt": "用于文生视频/图生视频的一段整合画面提示词"
+  "mediaPrompt": "用于文生视频/图生视频的一段整合画面提示词",
+  "continuity": "全片连贯性推荐设定：固定的人物形象、服装、场景、关键道具与色调等跨镜头一致要素（1-2 句中文，可直接粘贴使用）"
 }`;
 }
 
@@ -247,6 +250,7 @@ export function parseRemakePlan(raw: string): { plan?: Omit<import("./types").Re
           // 指令缺失时不要回退成整段原始 JSON；由调用方按表单字段生成干净指令。
           instruction: obj.instruction ? String(obj.instruction).trim() : "",
           mediaPrompt: obj.mediaPrompt ? String(obj.mediaPrompt) : undefined,
+          continuity: obj.continuity ? String(obj.continuity).trim() : obj.continuitySetting ? String(obj.continuitySetting).trim() : undefined,
         },
         fallback: text,
       };

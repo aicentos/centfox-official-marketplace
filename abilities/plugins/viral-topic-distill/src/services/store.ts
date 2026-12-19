@@ -1203,12 +1203,14 @@ export class WorkbenchStore {
     this.setRemake({ busy: "plan", error: null, message: null });
     try {
       const template = r.templateId ? this.findTemplateEntry(r.templateId) : undefined;
+      const previousAutoContinuity = r.plan?.continuity?.trim() ?? "";
       const result = await planRemake(this.deps, this.state.models, this.state.settings.textModel, {
         post,
         brief: r.brief,
         targetPlatform: r.targetPlatform,
         language: r.language,
         sound: r.sound,
+        continuity: r.continuity,
         template,
       });
       const plan = { ...result.plan };
@@ -1242,7 +1244,16 @@ export class WorkbenchStore {
         assets: r.assets,
       };
       const remakeHistory = [record, ...this.state.remakeHistory].slice(0, 20);
-      this.setRemake({ plan, busy: null, message: `方案已生成（${result.modelKey}）` });
+      // AI 推荐的全片连贯性：输入框为空或仍是上一次 AI 推荐值时自动填入；用户手改过则保留用户内容。
+      const currentContinuity = r.continuity.trim();
+      const autoContinuity = plan.continuity?.trim() ?? "";
+      const shouldFillContinuity = Boolean(autoContinuity) && (!currentContinuity || currentContinuity === previousAutoContinuity);
+      this.setRemake({
+        plan,
+        busy: null,
+        ...(shouldFillContinuity ? { continuity: autoContinuity } : {}),
+        message: `方案已生成（${result.modelKey}）${shouldFillContinuity ? "，已带出 AI 推荐的连贯性设定" : ""}`,
+      });
       this.set({ remakeHistory });
       await this.persistRemakes();
     } catch (error) {
@@ -1496,7 +1507,17 @@ export class WorkbenchStore {
     if (plan) {
       const latest = this.state.remakeHistory[0];
       await done({ activeTab: "R", hostResult: null });
-      this.updateRemake({ plan, aiResult: text, message: "宿主 AI 已完成复刻方案，结果已渲染到复刻面板", error: null });
+      const autoContinuity = plan.continuity?.trim() ?? "";
+      const currentContinuity = this.state.remake.continuity.trim();
+      const previousAuto = this.state.remake.plan?.continuity?.trim() ?? "";
+      const shouldFillContinuity = Boolean(autoContinuity) && (!currentContinuity || currentContinuity === previousAuto);
+      this.updateRemake({
+        plan,
+        aiResult: text,
+        message: `宿主 AI 已完成复刻方案，结果已渲染到复刻面板${shouldFillContinuity ? "（已带出 AI 推荐的连贯性设定）" : ""}`,
+        error: null,
+        ...(shouldFillContinuity ? { continuity: autoContinuity } : {}),
+      });
       if (latest && latest.url === this.state.remake.url) {
         this.set({ remakeHistory: [{ ...latest, plan }, ...this.state.remakeHistory.slice(1)] });
         void this.persistRemakes();

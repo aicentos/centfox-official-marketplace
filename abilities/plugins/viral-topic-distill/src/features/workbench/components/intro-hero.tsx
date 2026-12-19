@@ -68,7 +68,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
 
       <form onSubmit={submit} className="mb-2 flex min-w-0 flex-wrap items-center gap-2 rounded-xl bg-card p-2">
         <span className="pl-2 text-[12px] font-bold">复刻爆款</span>
-        <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" className="h-10 flex-1 border-0 bg-transparent text-[13.5px]" />
+        <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" aria-label="粘贴爆款链接" className="h-10 flex-1 text-[13.5px]" />
         <Button variant="primary" size="md" type="submit">复刻同款</Button>
       </form>
       <p className="m-0 mb-4 text-[12px] leading-relaxed text-muted-foreground">

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { extractEmbeddedCover, parseDouyinPostHtml, parsePost, parseWeixinChannelsPayload, parseWeixinCountText, weixinChannelsShortUri } from "../services/post-parser";
+import { extractEmbeddedCover, parseDouyinPostHtml, parsePost, parseWeixinChannelsPayload, parseWeixinChannelsRenderedText, parseWeixinCountText, weixinChannelsShortUri } from "../services/post-parser";
 import { parseBingWechatResults } from "../services/collectors";
 import { parseRemakePlan } from "../domain/remake-text";
 import { WorkbenchStore } from "../services/store";
-import { createFakeDeps } from "./fake-deps";
+import { createFakeDeps, REMAKE_PLAN_JSON } from "./fake-deps";
 
 const DY_HTML = `<html><body><script>window._ROUTER_DATA = ${JSON.stringify({
   loaderData: {
@@ -116,6 +116,53 @@ describe("Douyin post cover parsing and WeChat Channels", () => {
       fetch: async () => ({ ok: true, status: 201, statusText: "Created", headers: {}, body: JSON.stringify({ errCode: 0, data: { feedInfo: {} }, errMsg: "" }) }),
     });
     await expect(parsePost(fake.deps, "https://weixin.qq.com/sph/INVALID123")).rejects.toThrow(/视频号解析失败/);
+  });
+
+  it("falls back to the host browser (rendered page) when the get_feed_info API times out", async () => {
+    const rendered = [
+      "视频号 视频号 碎纸机也靠不住了😱 #碎纸机 #人工智能 2026年12月16日 高老师的分享局 8705 2.7万 3501 633 可前往微信观看此内容 取消 前往微信",
+    ].join(" ");
+    expect(parseWeixinChannelsRenderedText(rendered, "https://weixin.qq.com/sph/Arls2Oc1Ya")).toMatchObject({
+      platform: "视频号",
+      title: "碎纸机也靠不住了😱",
+      author: { name: "高老师的分享局" },
+      stats: { saves: 8705, shares: 27000, likes: 3501, comments: 633 },
+      tags: ["碎纸机", "人工智能"],
+    });
+    const fake = createFakeDeps({
+      fetch: async () => {
+        throw new Error("Plugin network request timed out");
+      },
+    });
+    fake.deps.browserText = async (url) => {
+      expect(url).toContain("/finder-preview/pages/sph?id=Arls2Oc1Ya");
+      return rendered;
+    };
+    const post = await parsePost(fake.deps, "https://weixin.qq.com/sph/Arls2Oc1Ya");
+    expect(post.platform).toBe("视频号");
+    expect(post.author?.name).toBe("高老师的分享局");
+    expect(post.title).toBe("碎纸机也靠不住了😱");
+  });
+
+  it("auto-fills AI-recommended continuity when generating a remake plan, but keeps user edits", async () => {
+    const prompts: string[] = [];
+    const fake = createFakeDeps({
+      complete: (req) => {
+        prompts.push(req.prompt);
+        return JSON.stringify({ ...JSON.parse(REMAKE_PLAN_JSON), continuity: "女主小雨，米色针织衫；老街茶庄，木质门头" });
+      },
+    });
+    const store = new WorkbenchStore(fake.deps);
+    await store.load();
+    store.updateRemake({ url: "", brief: "老街茶庄的新茶", targetPlatform: "小红书图文", language: "中文", sound: "" });
+    await store.planRemake();
+    expect(prompts[0]).toContain('"continuity"');
+    expect(store.getState().remake.plan?.continuity).toBe("女主小雨，米色针织衫；老街茶庄，木质门头");
+    expect(store.getState().remake.continuity).toBe("女主小雨，米色针织衫；老街茶庄，木质门头");
+
+    store.updateRemake({ continuity: "我自己写的连贯性设定" });
+    await store.planRemake();
+    expect(store.getState().remake.continuity).toBe("我自己写的连贯性设定");
   });
 
   it("does not leak raw plan JSON into the remake instruction", () => {

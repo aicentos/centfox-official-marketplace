@@ -69,6 +69,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
           </div>
         ) : null}
         {post.title ? <h3 className="m-0 text-[15px] leading-snug font-bold break-words">{post.title}</h3> : null}
+        {post.createdAt && Number.isFinite(post.createdAt) && post.createdAt > 0 ? <div className="text-[11px] text-muted-foreground">发布于 {new Date(post.createdAt).toLocaleDateString("zh-CN")}</div> : null}
         {post.text ? <p className="m-0 max-h-52 overflow-y-auto text-[12.5px] leading-relaxed whitespace-pre-wrap break-words text-foreground/85">{post.text}</p> : null}
         {stats.length ? (
           <div className="mt-auto flex flex-wrap gap-2">
@@ -296,10 +297,29 @@ export function RemakePane({
             </label>
           </div>
         </div>
-        <label className="mt-3 flex flex-col gap-1">
-          <span className="text-[12px] font-semibold text-muted-foreground break-words">全片连贯性设定（人物 / 服装 / 场景 / 道具，生成每个镜头时会自动带上）</span>
-          <TextArea value={r.continuity} onChange={(e) => store.updateRemake({ continuity: e.target.value })} rows={2} placeholder="例：女主小雨，米色针织衫；老街茶庄，木质门头；所有镜头同一只青瓷茶杯" />
-        </label>
+        <div className="mt-3 flex flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="min-w-0 text-[12px] font-semibold break-words text-muted-foreground">全片连贯性设定（人物 / 服装 / 场景 / 道具，生成每个镜头时会自动带上）</span>
+            {plan?.continuity ? (
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                {r.continuity.trim() === plan.continuity.trim() ? (
+                  <span className="rounded-full bg-[var(--vt-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--vt-accent-ink)]">已采用 AI 推荐</span>
+                ) : (
+                  <Button size="sm" variant="secondary" icon="spark" title="把 AI 推荐的连贯性设定填回输入框" onClick={() => store.updateRemake({ continuity: plan.continuity ?? "" })}>
+                    恢复 AI 推荐
+                  </Button>
+                )}
+              </span>
+            ) : null}
+          </div>
+          <TextArea
+            value={r.continuity}
+            onChange={(e) => store.updateRemake({ continuity: e.target.value })}
+            rows={2}
+            aria-label="全片连贯性设定"
+            placeholder="生成复刻方案后会自动带出 AI 推荐，可直接修改；例：女主小雨，米色针织衫；老街茶庄，木质门头；所有镜头同一只青瓷茶杯"
+          />
+        </div>
       </section>
 
       {r.post ? (
@@ -432,7 +452,7 @@ export function RemakePane({
                           </Field>
                           <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">
                             <Field label="运镜">
-                              <TextInput value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} placeholder="如：中景平推，跟随手部动作" />
+                              <TextArea value={shot.camera ?? ""} onChange={(e) => store.updateShot(i, { camera: e.target.value })} rows={2} placeholder="如：中景平推，跟随手部动作" className="min-h-14 py-1.5 leading-relaxed" />
                             </Field>
                             <Field label="镜头运动">
                               <SelectInput value={shot.motion ?? "push-in"} onChange={(e) => store.updateShot(i, { motion: e.target.value })}>
@@ -442,7 +462,7 @@ export function RemakePane({
                               </SelectInput>
                             </Field>
                             <Field label="声音">
-                              <TextInput value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} placeholder="如：静音 / 纯配乐 / 旁白" />
+                              <TextArea value={shot.sound ?? ""} onChange={(e) => store.updateShot(i, { sound: e.target.value })} rows={2} placeholder="如：静音 / 纯配乐 / 旁白" className="min-h-14 py-1.5 leading-relaxed" />
                             </Field>
                           </div>
                           <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]">

@@ -936,6 +936,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       )
                     ) : editingId === block.id ? (
                       <textarea
+                        data-block-textarea
                         autoFocus
                         value={block.text}
                         onChange={(e) => updateBlock(block.id, { text: e.target.value }, false)}

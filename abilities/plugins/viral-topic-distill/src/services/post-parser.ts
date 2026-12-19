@@ -228,13 +228,87 @@ export function parseWeixinChannelsPayload(payload: unknown, url: string): Remak
     videoUrl,
     stats: Object.values(stats).some((v) => v != null) ? stats : undefined,
     tags: [...desc.matchAll(/#([^\s#]+)/g)].map((m) => m[1] ?? "").filter(Boolean),
-    createdAt: createtime ? createtime * 1000 : undefined,
-  } as RemakePost;
+    createdAt: createtime && Number.isFinite(createtime) ? createtime * 1000 : undefined,
+  };
 }
 
-async function parseWeixinChannels(deps: AppDeps, url: string): Promise<RemakePost> {
-  const shortUri = weixinChannelsShortUri(url);
-  if (!shortUri) throw new Error("没有从链接里识别到视频号短链 ID，请粘贴完整的视频号分享链接。");
+/** 解析浏览器渲染后的视频号预览页可见文本（get_feed_info 接口不可用时的兜底）。 */
+export function parseWeixinChannelsRenderedText(raw: string, url: string): RemakePost | null {
+  const text = String(raw ?? "")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
+  if (!text) return null;
+  const dateMatch = /\d{4}年\d{1,2}月\d{1,2}日/.exec(text);
+  let description = "";
+  let authorName = "";
+  let tail = "";
+  if (dateMatch && dateMatch.index > 0) {
+    description = text.slice(0, dateMatch.index).replace(/^\s*(视频号\s*)+/i, "").trim();
+    tail = text.slice(dateMatch.index + dateMatch[0].length);
+    const authorMatch = /^\s*([^\s]{1,40})/.exec(tail);
+    authorName = authorMatch?.[1]?.trim() ?? "";
+  } else {
+    description = text.replace(/^\s*(视频号\s*)+/i, "").split(/\s{2,}/)[0]?.trim() ?? "";
+  }
+  description = description.replace(/\s*(?:可前往微信观看此内容|取消|前往微信).*$/s, "").trim();
+  if (!description && !authorName) return null;
+  const stats: NonNullable<RemakePost["stats"]> = {};
+  // 有文字标签的渲染（aria snapshot 等）优先按标签取值。
+  for (const m of text.matchAll(/(点赞|赞|收藏|转发|分享|评论)\s*[:：]?\s*(\d[\d,.]*\s*(?:万|亿|[wW])?)/g)) {
+    const label = m[1];
+    const value = parseWeixinCountText(m[2]?.replace(/\s+/g, ""));
+    if (value == null) continue;
+    if (label.includes("赞")) stats.likes = value;
+    else if (label.includes("收藏")) stats.saves = value;
+    else if (label.includes("转发") || label.includes("分享")) stats.shares = value;
+    else if (label.includes("评论")) stats.comments = value;
+  }
+  if (Object.keys(stats).length < 4 && authorName) {
+    const authorAt = text.indexOf(authorName, dateMatch ? dateMatch.index + dateMatch[0].length - 1 : 0);
+    const countText = authorAt >= 0 ? text.slice(authorAt + authorName.length) : tail;
+    const nums: number[] = [];
+    for (const m of countText.matchAll(/(\d[\d,.]*\s*(?:万|亿|[wW])?)/g)) {
+      const value = parseWeixinCountText(m[1]?.replace(/\s+/g, ""));
+      if (value != null) nums.push(value);
+      if (nums.length >= 4) break;
+    }
+    // 预览页操作栏顺序：收藏(thumb) → 转发(share) → 点赞(heart) → 评论(bubble)
+    if (nums.length >= 4) {
+      stats.saves ??= nums[0];
+      stats.shares ??= nums[1];
+      stats.likes ??= nums[2];
+      stats.comments ??= nums[3];
+    }
+  }
+  const titleLine = description.split(/\r?\n/)[0]?.trim() ?? "";
+  return {
+    url,
+    platform: "视频号",
+    kind: "video",
+    title: titleLine.replace(/#[^\s#]+/g, "").trim().slice(0, 120) || titleLine.slice(0, 120) || undefined,
+    text: description || undefined,
+    author: authorName ? { name: authorName } : undefined,
+    images: [],
+    stats: Object.values(stats).some((v) => v != null) ? stats : undefined,
+    tags: [...description.matchAll(/#([^\s#]+)/g)].map((m) => m[1] ?? "").filter(Boolean),
+  };
+}
+
+function weixinApiError(payload: unknown): string {
+  const record = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+  const msg = record.errMsg;
+  if (typeof msg === "string" && msg.trim()) return msg.trim();
+  if (msg && typeof msg === "object") {
+    const inner = (msg as Record<string, unknown>).message ?? (msg as Record<string, unknown>).msg;
+    if (typeof inner === "string" && inner.trim()) return inner.trim();
+  }
+  return "";
+}
+
+async function fetchWeixinFeed(deps: AppDeps, shortUri: string, url: string, timeoutMs: number): Promise<RemakePost> {
+  // get_feed_info 要求同时携带 Origin 与 Referer（否则 401 permission verification failed），不可省略。
   const res = await deps.fetchText("https://channels.weixin.qq.com/finder-preview/api/feed/get_feed_info", {
     method: "POST",
     headers: {
@@ -245,20 +319,45 @@ async function parseWeixinChannels(deps: AppDeps, url: string): Promise<RemakePo
       "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
     },
     json: { baseReq: { generalToken: "" }, shortUri },
-    timeoutMs: 20_000,
+    timeoutMs,
   });
-  if (!res.ok) throw new Error(`视频号接口返回 HTTP ${res.status} ${res.statusText}`.trim());
+  if (!res.ok) throw new Error(`接口返回 HTTP ${res.status} ${res.statusText}`.trim());
   let payload: unknown;
   try {
     payload = JSON.parse(res.body);
   } catch {
-    throw new Error("视频号接口返回的不是有效 JSON，可能被风控拦截，请稍后重试或改用分享文案。");
+    throw new Error("接口返回的不是有效 JSON");
   }
   const parsed = parseWeixinChannelsPayload(payload, url);
   if (parsed) return parsed;
-  const msg = (payload as Record<string, unknown>)?.errMsg;
-  const detail = typeof msg === "string" && msg.trim() ? `：${msg}` : "";
-  throw new Error(`视频号解析失败${detail}。链接可能已过期或被限制访问，请改用「复制链接/分享文案」里的完整文本重试。`);
+  const detail = weixinApiError(payload);
+  throw new Error(detail ? `接口未返回内容：${detail}` : "接口未返回视频号内容（链接可能已过期）");
+}
+
+async function parseWeixinChannels(deps: AppDeps, url: string): Promise<RemakePost> {
+  const shortUri = weixinChannelsShortUri(url);
+  if (!shortUri) throw new Error("没有从链接里识别到视频号短链 ID，请粘贴完整的视频号分享链接。");
+  let apiError = "";
+  // 主路径：预览页自身使用的 get_feed_info 接口。宿主网络栈超时（常见于代理/跨境网络）时 10s 即切换兜底，不干等。
+  try {
+    return await fetchWeixinFeed(deps, shortUri, url, 10_000);
+  } catch (error) {
+    apiError = error instanceof Error ? error.message : String(error);
+  }
+  // 兜底：用宿主浏览器渲染预览页（SPA 会在页内完成同一接口调用），再从可见文本里提取描述 / 作者 / 互动数据。
+  if (deps.browserText) {
+    try {
+      const previewUrl = `https://channels.weixin.qq.com/finder-preview/pages/sph?id=${encodeURIComponent(shortUri)}`;
+      const rendered = await deps.browserText(previewUrl, ["channels.weixin.qq.com", "weixin.qq.com"]);
+      const parsed = parseWeixinChannelsRenderedText(rendered, url);
+      if (parsed) return parsed;
+    } catch {
+      /* 兜底也失败时给出下面的统一错误 */
+    }
+  }
+  throw new Error(
+    `视频号解析失败${apiError ? `：${apiError}` : ""}。已尝试浏览器渲染兜底仍未拿到内容；链接可能已过期，或当前网络/代理无法访问微信视频号。可把视频号分享文案或主题填到第 1 步「我的内容是」后直接生成方案。`,
+  );
 }
 
 export async function parsePost(deps: AppDeps, rawUrl: string): Promise<RemakePost> {

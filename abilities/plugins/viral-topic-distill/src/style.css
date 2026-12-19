@@ -273,12 +273,14 @@
   }
   .vt-root button:focus-visible,
   .vt-root a:focus-visible,
-  .vt-root input:focus-visible,
-  .vt-root select:focus-visible,
-  .vt-root textarea:focus-visible,
-  .vt-root summary:focus-visible {
+  .vt-root summary:focus-visible,
+  .vt-root :where(input, select, textarea):not(.vt-field):not([data-block-textarea]):focus-visible {
     outline: 1px solid var(--vt-line-strong) !important;
     outline-offset: 1px !important;
+  }
+  .vt-root input[type="range"],
+  .vt-root input[type="checkbox"] {
+    accent-color: var(--primary) !important;
   }
   .vt-root button:not(:disabled),
   .vt-root summary,
@@ -408,16 +410,35 @@
   .vt-root .vt-field:hover {
     border-color: var(--vt-line) !important;
   }
-  .vt-root .vt-field:focus {
+  /* 所有输入控件点击 / 聚焦后的样式统一：强调色描边 + 2px 柔光环 + 纸面底，外加无关 outline */
+  .vt-root .vt-field:focus,
+  .vt-root .vt-field:focus-visible {
+    outline: none !important;
     border-color: var(--vt-accent) !important;
     background: var(--vt-surface) !important;
-    box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 18%, transparent) !important;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 22%, transparent) !important;
   }
   .vt-root input.vt-field.border-0,
   .vt-root textarea.vt-field.border-0 {
     background: transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;
+  }
+  .vt-root input.vt-field.border-0:focus,
+  .vt-root textarea.vt-field.border-0:focus,
+  .vt-root input.vt-field.border-0:focus-visible,
+  .vt-root textarea.vt-field.border-0:focus-visible {
+    background: var(--vt-surface) !important;
+    border-color: var(--vt-accent) !important;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 22%, transparent) !important;
+  }
+  .vt-root textarea.vt-field::-webkit-resizer {
+    background: linear-gradient(135deg, transparent 50%, var(--vt-line-strong) 50%, var(--vt-line-strong) 60%, transparent 60%, transparent 70%, var(--vt-line-strong) 70%, var(--vt-line-strong) 80%, transparent 80%) !important;
+  }
+  .vt-root .vt-model-control:focus-visible {
+    outline: none !important;
+    border-color: var(--vt-accent) !important;
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--vt-accent) 22%, transparent) !important;
   }
 
   /* 按钮：扁平纸面按钮，主按钮使用宿主强调色；不做渐变与毛玻璃 */
