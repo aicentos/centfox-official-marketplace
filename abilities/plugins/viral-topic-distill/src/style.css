@@ -427,28 +427,28 @@
   min-height: 0;
   min-width: 0;
   gap: 6px;
-  padding: 6px 12px 12px 12px;
+  padding: 4px 8px 8px 8px;
 }
 /* 工作区视图且宿主侧栏在位：宿主根节点 data-sidebar-visible=true 作为权威信号，
    同时兼容插件自己订阅到的 hostSidebar，双重命中给宿主侧栏和插件侧栏之间留足间距。 */
 .vt-root.vt-workbench[data-host-sidebar="true"] .vt-workbench-body,
 [data-sidebar-visible="true"] .vt-root.vt-workbench.vt-workspace-view .vt-workbench-body {
-  padding-left: 12px !important;
+  padding-left: 8px !important;
 }
 /* 宿主页头自身已有 12px 左内边距，品牌不再做负偏移，Logo 保留边距。 */
 [data-sidebar-visible="true"] .vt-root.vt-header-brand {
   padding-left: 0;
-  margin-left: 0;
+  margin-left: -4px;
 }
 /* 活动栏 tab：Logo 与插件侧栏卡片和左右边界仅保留 2px。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
-  padding-left: 12px;
-  padding-right: 12px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  padding-bottom: 12px;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  padding-bottom: 8px;
 }
 .vt-root .vt-workbench-body > .vt-rail-card {
   flex-shrink: 0;
