@@ -149,7 +149,7 @@ export function ViralWorkbench({
               <div className="flex min-w-0 flex-col gap-3">
                 <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-hidden">
                   <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">
-                    {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? "正在搜集…" : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
+                    {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? `正在搜集…（已返回 ${state.logs.length} 项）` : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
                   </h1>
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
                   <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[11.5px] whitespace-nowrap text-muted-foreground">
@@ -190,8 +190,17 @@ export function ViralWorkbench({
                   </div>
                 ) : null}
 
+                {state.error ? <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</div> : null}
+
+                {!busy && state.logs.length && total === 0 && state.activeTab === "T" ? (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-700 dark:text-amber-400">
+                    <span className="min-w-0 flex-1">本次没有取到任何内容：请展开下面的调用记录查看每个平台的具体失败原因（常见为网络无法直连、页面被风控或需要登录）。</span>
+                    <Button size="sm" variant="secondary" onClick={() => void store.collect()}>重新搜集</Button>
+                  </div>
+                ) : null}
+
                 {state.logs.length ? (
-                  <details className="rounded-xl border border-border bg-card">
+                  <details className="rounded-xl border border-border bg-card" open={state.busy === "collect" ? true : undefined}>
                     <summary className="cursor-pointer list-none px-3 py-2 text-[12px] text-muted-foreground">调用记录 · {state.logs.length} 次{failed ? `，${failed} 次失败` : ""}</summary>
                     <div className="max-h-44 overflow-y-auto border-t border-border px-3 py-2 font-mono text-[11.5px] leading-relaxed">
                       {state.logs.map((log, i) => (
@@ -203,10 +212,6 @@ export function ViralWorkbench({
                       ))}
                     </div>
                   </details>
-                ) : null}
-
-                {state.error && state.activeTab !== "T" ? (
-                  <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.error}</div>
                 ) : null}
 
                 <div className="flex min-w-0 flex-nowrap items-end gap-1 overflow-x-auto whitespace-nowrap border-b border-border [scrollbar-width:none]">

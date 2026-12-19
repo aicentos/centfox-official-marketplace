@@ -31,10 +31,14 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       const response = await ctx.network.request<string>({
         url,
         method: init?.method ?? "GET",
-        headers: init?.headers,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+          "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+          ...(init?.headers ?? {}),
+        },
         ...(init?.json === undefined ? {} : { body: { type: "json" as const, value: init.json } }),
         responseType: "text",
-        timeoutMs: init?.timeoutMs ?? 30_000,
+        timeoutMs: init?.timeoutMs ?? 15_000,
       });
       const body = typeof response.body === "string" ? response.body : JSON.stringify(response.body ?? "");
       return {

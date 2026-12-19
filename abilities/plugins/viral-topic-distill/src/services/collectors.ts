@@ -350,6 +350,19 @@ export function parseXiaohongshuHtml(html: string, keyword: string): VideoItem[]
   return dedupeBy(out, (x) => x.url);
 }
 
+export function parseYouTubeRss(xml: string): VideoItem[] {
+  const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map((m) => m[1] ?? "");
+  return entries
+    .map((entry) => {
+      const id = /<yt:videoId>([^<]+)<\/yt:videoId>/.exec(entry)?.[1] ?? "";
+      const title = decodeHtml(/<title>([^<]*)<\/title>/.exec(entry)?.[1] ?? "");
+      const channel = decodeHtml(/<name>([^<]*)<\/name>/.exec(entry)?.[1] ?? "");
+      const published = /<published>([^<]+)<\/published>/.exec(entry)?.[1]?.slice(0, 10) ?? "";
+      return { id, title, ch: channel, url: id ? `https://www.youtube.com/watch?v=${id}` : "", date: published };
+    })
+    .filter((item) => item.id && item.url);
+}
+
 async function pool<T>(tasks: Array<() => Promise<T>>, concurrency = 3): Promise<T[]> {
   const queue = [...tasks];
   const results: T[] = [];
@@ -389,6 +402,10 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
         await new Promise((resolve) => setTimeout(resolve, 800));
         items = await run();
       }
+      if (!items.length) {
+        log({ label, source, ok: false, count: 0, err: "没有解析到内容（页面可能是 JS 渲染、登录墙或被风控）", ms: Date.now() - started });
+        return [];
+      }
       log({ label, source, ok: true, count: items.length, ms: Date.now() - started });
       return items;
     } catch (error) {
@@ -409,11 +426,20 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     tasks.push(async () => {
       data.yt.push(
         ...(await track(`YouTube 搜「${kw}」`, "yt", async () => {
-          const res = await deps.fetchText(`https://www.youtube.com/results?search_query=${encodeURIComponent(kw)}&hl=zh-CN&gl=CN`, {
-            headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" },
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return youtubeVideosFromHtml(res.body).map((x) => ({ ...x, q: kw }));
+          const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(kw)}&hl=zh-CN&gl=CN`;
+          const res = await deps.fetchText(url, { headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" } });
+          let items = res.ok ? youtubeVideosFromHtml(res.body).map((x) => ({ ...x, q: kw })) : [];
+          if (!items.length) {
+            const mobile = await deps.fetchText(`https://m.youtube.com/results?search_query=${encodeURIComponent(kw)}&hl=zh-CN`, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+                "Accept-Language": "zh-CN,zh;q=0.9",
+              },
+            });
+            if (mobile.ok) items = youtubeVideosFromHtml(mobile.body).map((x) => ({ ...x, q: kw }));
+          }
+          if (!items.length) throw new Error(res.ok ? "YouTube 搜索页没有解析到视频" : `YouTube HTTP ${res.status}`);
+          return items;
         })),
       );
       options.onData?.({ ...data });
@@ -421,11 +447,17 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     tasks.push(async () => {
       data.tt.push(
         ...(await track(`TikTok 搜「${kw}」`, "tt", async () => {
-          const res = await deps.fetchText(`https://www.tiktok.com/search/video?q=${encodeURIComponent(kw)}`, {
-            headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" },
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return parseTikTokHtml(res.body, kw).map((x) => ({ ...x, q: kw }));
+          let items: VideoItem[] = [];
+          for (const url of [
+            `https://www.tiktok.com/search/video?q=${encodeURIComponent(kw)}`,
+            `https://www.tiktok.com/search?q=${encodeURIComponent(kw)}`,
+          ]) {
+            const res = await deps.fetchText(url, { headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" } });
+            if (res.ok) items = parseTikTokHtml(res.body, kw).map((x) => ({ ...x, q: kw }));
+            if (items.length) break;
+          }
+          if (!items.length) throw new Error("TikTok 搜索页没有返回视频（可能被风控，需登录）");
+          return items;
         })),
       );
       options.onData?.({ ...data });
@@ -440,9 +472,16 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             headers: { "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8" },
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const info = youtubeChannelInfo(res.body);
-          void info;
-          return youtubeVideosFromHtml(res.body);
+          let items = youtubeVideosFromHtml(res.body);
+          if (!items.length) {
+            const channelId = /"externalId":"(UC[\w-]{10,})"/.exec(res.body)?.[1] ?? (/^UC[\w-]+$/.test(channel) ? channel : "");
+            if (channelId) {
+              const rss = await deps.fetchText(`https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`);
+              if (rss.ok) items = parseYouTubeRss(rss.body);
+            }
+          }
+          if (!items.length) throw new Error("频道页没有解析到视频（可能需要登录或频道不存在）");
+          return items;
         })),
       );
       options.onData?.({ ...data });
@@ -453,10 +492,21 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
       const clean = sub.replace(/^\/?r\//, "");
       data.rd.push(
         ...(await track(`Reddit r/${clean}`, "rd", async () => {
-          const json = await fetchJson<unknown>(deps, `https://www.reddit.com/r/${encodeURIComponent(clean)}/hot.json?limit=25&raw_json=1`, {
-            "User-Agent": "viral-topic-distill/1.0",
-          });
-          return parseRedditListing(json);
+          let items: RedditItem[] = [];
+          for (const host of ["www.reddit.com", "old.reddit.com"]) {
+            try {
+              const json = await fetchJson<unknown>(deps, `https://${host}/r/${encodeURIComponent(clean)}/hot.json?limit=25&raw_json=1`, {
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                Accept: "application/json",
+              });
+              items = parseRedditListing(json);
+              if (items.length) break;
+            } catch {
+              /* try next host */
+            }
+          }
+          if (!items.length) throw new Error("Reddit 没有返回热帖（可能被限流或社区不存在）");
+          return items;
         })),
       );
       options.onData?.({ ...data });

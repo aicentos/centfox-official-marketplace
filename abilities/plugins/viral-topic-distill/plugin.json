@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -62,7 +62,10 @@
       "linkedin.com",
       "www.lemon8-app.com",
       "lemon8-app.com",
-      "static.popost.ai"
+      "static.popost.ai",
+      "m.youtube.com",
+      "m.tiktok.com",
+      "www.redditmedia.com"
     ]
   },
   "agent": {

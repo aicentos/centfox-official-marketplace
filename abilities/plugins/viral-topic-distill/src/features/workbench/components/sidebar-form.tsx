@@ -74,12 +74,13 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         </div>
         <div className="grid min-w-0 grid-cols-2 gap-2">
           <Button variant="primary" size="md" busy={collecting} onClick={() => void store.collect()}>
-            {collecting ? "搜集ing…" : "开始搜集"}
+            {collecting ? "收集中…" : "开始搜集"}
           </Button>
           <Button size="md" busy={topicBusy} disabled={!hasData || topicBusy} onClick={() => void store.generateTopics()}>
             {topicBusy ? "出选题中…" : "出选题"}
           </Button>
         </div>
+        {state.error ? <p className="m-0 mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
         <p className="m-0 mt-2 text-center text-[11px] text-muted-foreground">数据来自可公开访问的网页；AI 生成使用宿主已配置的国内 / 国外模型</p>
       </div>
     </div>

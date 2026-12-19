@@ -131,9 +131,6 @@ export function TopicPane({
           <Button icon="download" onClick={download}>下载数据</Button>
         </div>
       ) : null}
-      {state.error && state.activeTab === "T" ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div>
-      ) : null}
       <div className="overflow-hidden rounded-2xl border border-border bg-card">
         {topics.length ? (
           topics.map((topic, index) => <TopicRow key={index} store={store} state={state} topic={topic} index={index} onShowEvidence={onShowEvidence} />)

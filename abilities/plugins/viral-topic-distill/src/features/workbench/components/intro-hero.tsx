@@ -32,6 +32,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
 
   return (
     <div className="w-full min-w-0 max-w-none px-4 py-6 px-6 py-8">
+      {state.error ? <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div> : null}
       <h1 className="m-0 text-[clamp(26px,3.2vw,40px)] leading-[1.15] font-extrabold tracking-tight">
         今天该做什么选题？<br /><em className="not-italic text-[#1638ff]">让数据告诉你。</em>
       </h1>
@@ -81,7 +82,7 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
           <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground"><Icon name="check" className="size-3.5" /> 示例数据可直接用来体验出封面、复制 Markdown</span>
         </div>
       </div>
-      {state.error ? <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12px] text-red-600 dark:text-red-400">{state.error}</div> : null}
+
     </div>
   );
 }

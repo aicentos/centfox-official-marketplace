@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRedditListing, parseTikTokHtml, parseYouTubeComments, parseYouTubeInitialData, youtubeVideosFromHtml } from "../services/collectors";
+import { parseRedditListing, parseTikTokHtml, parseYouTubeComments, parseYouTubeInitialData, parseYouTubeRss, youtubeVideosFromHtml } from "../services/collectors";
 import { parseTopics, parseRemakePlan, digest, findTemplate, remakeInstruction } from "../domain/remake-text";
 import { ALL_TEMPLATES } from "../reference/template-index";
 import { YT_SEARCH_HTML, REDDIT_JSON, TIKTOK_HTML, REMAKE_PLAN_JSON } from "./fake-deps";
@@ -32,6 +32,11 @@ describe("collector parsers", () => {
     const items = parseTikTokHtml(TIKTOK_HTML, "this-month");
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ id: "7400000000000000001", title: "Three AI video tricks #ai", ch: "creator_tt", views: 900000, likes: 12000, dur: 42 });
+  });
+
+  it("parses YouTube RSS entries as a channel fallback", () => {
+    const xml = `<feed><entry><yt:videoId>vid123</yt:videoId><title>RSS Video</title><author><name>RSS Channel</name></author><published>2026-12-01T00:00:00Z</published></entry></feed>`;
+    expect(parseYouTubeRss(xml)).toEqual([{ id: "vid123", title: "RSS Video", ch: "RSS Channel", url: "https://www.youtube.com/watch?v=vid123", date: "2026-12-01" }]);
   });
 
   it("parses both comment shapes from YouTube watch pages", () => {
