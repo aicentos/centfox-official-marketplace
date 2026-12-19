@@ -96,8 +96,8 @@ export function WorkbenchTopbar({
 
   const brandNode = (
         <div className="vt-masthead-brand">
-          <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px] shadow-sm">
-            <LogoMark className="size-8" />
+          <span className="flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-[3px] shadow-sm">
+            <LogoMark className="size-4" />
           </span>
           {containerWidth < 380 ? null : (
             <div className="min-w-0 leading-tight">
@@ -337,7 +337,7 @@ export function WorkbenchTopbar({
           <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
           <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[10px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
-              <SolarIcon name="help" className="size-5" />
+              <SolarIcon name="help" className="size-4" />
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-extrabold">使用教程与完整创作流程</div>
                 <div className="text-[11.5px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
@@ -348,10 +348,10 @@ export function WorkbenchTopbar({
               <div className="vt-tut-flow mb-3.5" aria-label="创作流程动画">
                 <div className="vt-tut-track" aria-hidden="true" />
                 {([
-                  { n: "1", title: "搜集素材", desc: "公开网页 / 示例", icon: <SolarIcon name="home" className="size-5" /> },
-                  { n: "2", title: "出选题", desc: "10 个带依据", icon: <SolarIcon name="star" className="size-5" /> },
-                  { n: "3", title: "封面 / 图文", desc: "封面 + 图文画布", icon: <SolarIcon name="gallery" className="size-5" /> },
-                  { n: "4", title: "复刻同款", desc: "拆解 + 生成", icon: <SolarIcon name="cpu" className="size-5" /> },
+                  { n: "1", title: "搜集素材", desc: "公开网页 / 示例", icon: <SolarIcon name="home" className="size-4" /> },
+                  { n: "2", title: "出选题", desc: "10 个带依据", icon: <SolarIcon name="star" className="size-4" /> },
+                  { n: "3", title: "封面 / 图文", desc: "封面 + 图文画布", icon: <SolarIcon name="gallery" className="size-4" /> },
+                  { n: "4", title: "复刻同款", desc: "拆解 + 生成", icon: <SolarIcon name="cpu" className="size-4" /> },
                   { n: "5", title: "导出交付", desc: "图片 / ZIP / 剪映", icon: <Icon name="download" className="size-5 text-emerald-600 dark:text-emerald-400" /> },
                 ] as const).map((step, i) => (
                   <div key={step.n} className="vt-tut-node" style={{ animationDelay: `${i * 0.55}s` }}>

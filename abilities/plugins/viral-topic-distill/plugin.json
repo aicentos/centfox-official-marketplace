@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.40",
+  "version": "0.2.41",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
