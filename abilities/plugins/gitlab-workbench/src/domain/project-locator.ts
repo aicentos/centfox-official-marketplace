@@ -1,7 +1,7 @@
 import { trimTrailingSeparators } from "../shared/state/platform";
 import type { GlabClient } from "./glab-client";
 import { parseGitConfigRemotes, preferOrigin } from "./git-config";
-import { DEFAULT_HOST, type RemoteTarget, normalizeHost, parseGitlabRemote } from "./instance";
+import { DEFAULT_HOST, isForeignForgeHost, type RemoteTarget, looksLikeMirroredPath, normalizeHost, parseGitlabRemote } from "./instance";
 
 /* ------------------------------------------------------------------------------------------------
  * 从 git 读出「这个目录属于哪个 GitLab 项目」
@@ -116,12 +116,6 @@ async function remoteUrlsFromDisk(fs: RepoFileReader, startDir: string): Promise
  * 会把别的代码托管服务上的克隆当成 self-hosted 项目，而这正是最不该出错的那个判断。
  * 自建实例的克隆在用户把它加进设置之前，本来就无从得知。
  */
-/** 明确不是 GitLab 的托管服务：未配置它们的地址时不当作 GitLab 项目。 */
-const OTHER_FORGES = ["github.com", "bitbucket.org", "gitee.com", "codeberg.org", "coding.net", "dev.azure.com", "git.sr.ht"];
-
-function isOtherForge(host: string): boolean {
-    return OTHER_FORGES.some((forge) => host === forge || host.endsWith(`.${forge}`));
-}
 
 function allowedHosts(hosts: readonly string[]): string[] {
     const explicit = hosts.map((host) => normalizeHost(host)).filter((host): host is string => Boolean(host));
@@ -145,7 +139,7 @@ export async function projectFromGitFiles(fs: RepoFileReader, startDir: string, 
     }
     for (const url of urls) {
         const target = parseGitlabRemote(url);
-        if (target && !isOtherForge(target.host)) return { kind: "project", target, matched: false };
+        if (target && !isForeignForgeHost(target.host) && !looksLikeMirroredPath(target.path)) return { kind: "project", target, matched: false };
     }
     return { kind: "no-remote" };
 }
@@ -190,7 +184,7 @@ export function pickRemote(remotes: string, hosts: readonly string[] = []): { ta
         const url = line.split(/\s+/)[1];
         if (!url) continue;
         const target = parseGitlabRemote(url);
-        if (target && !isOtherForge(target.host)) return { target, matched: false };
+        if (target && !isForeignForgeHost(target.host) && !looksLikeMirroredPath(target.path)) return { target, matched: false };
     }
     return null;
 }

@@ -73,6 +73,43 @@ export interface RemoteTarget {
     path: string;
 }
 
+/** 已知不是 GitLab 的代码托管服务 / 镜像主机名里的标记。 */
+const FOREIGN_FORGE_MARKERS = [
+    "github",
+    "githubusercontent",
+    "gitee",
+    "bitbucket",
+    "codeberg",
+    "sr.ht",
+    "azure",
+    "ghfast",
+    "ghproxy",
+    "fastgit",
+    "kkgithub",
+    "gitclone",
+    "jsdelivr",
+];
+
+/** host 是否明显属于别的代码托管服务或 GitHub 代理镜像。 */
+export function isForeignForgeHost(host: string): boolean {
+    const name = hostName(normalizeHost(host) ?? host).toLowerCase();
+    if (!name) return false;
+    return FOREIGN_FORGE_MARKERS.some((marker) => name === marker || name.includes(marker) || name.endsWith(`.${marker}`));
+}
+
+/**
+ * 代理/镜像克隆会把整条 URL 塞进仓库路径（`ghfast.top/https/github.com/owner/repo`）。
+ * 这种路径不是 GitLab 的项目路径，必须拒绝，否则 GitHub 克隆会被当成 GitLab 项目。
+ */
+export function looksLikeMirroredPath(path: string): boolean {
+    const normalized = normalizeProjectPath(path);
+    if (!normalized) return false;
+    const first = normalized.split("/")[0]?.toLowerCase() ?? "";
+    if (/^(?:https?|ssh|git)$/.test(first)) return true;
+    if (normalized.includes("://")) return true;
+    return /(?:^|\/)(?:github\.com|gitee\.com|bitbucket\.org|codeberg\.org|gitlab\.com)\//i.test(normalized);
+}
+
 /**
  * 解析一条 git remote 地址。
  *
@@ -108,6 +145,7 @@ function buildTarget(rawHost: string, rawPath: string, expectedHost?: string, ke
     const path = normalizeProjectPath(rawPath);
     if (!parsedHost || !path) return null;
     if (expectedHost && parsedHost !== normalizeHost(expectedHost)) return null;
+    if (isForeignForgeHost(parsedHost) || looksLikeMirroredPath(path)) return null;
     return { host: parsedHost, path };
 }
 

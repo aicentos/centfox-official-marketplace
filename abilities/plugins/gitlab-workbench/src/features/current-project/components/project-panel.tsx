@@ -108,6 +108,10 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
             setRows(cached.rows);
             setOverview(cached.overview);
             setMrForBranch(cached.mrForBranch);
+        } else {
+            setRows([]);
+            setOverview(null);
+            setMrForBranch(null);
         }
         setLoading(!cached);
         setError(null);
@@ -167,6 +171,11 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         return () => clearInterval(timer);
     }, [active, reload, target, deps.store]);
 
+    const cacheKey = target ? `${target.host}:${target.path}` : null;
+    const cached = cacheKey ? PANEL_CACHE.get(cacheKey) : undefined;
+    const shownOverview = overview ?? cached?.overview ?? null;
+    const shownMrForBranch = mrForBranch ?? cached?.mrForBranch ?? null;
+
     if (!cwd) {
         return <EmptyState title={t("repo.noFolder.title")}>{t("repo.noFolder.body")}</EmptyState>;
     }
@@ -211,24 +220,24 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
-                {error && !overview ? (
+                {error && !shownOverview ? (
                     <p className="m-0 px-2 py-2 text-[11px] text-destructive">{error instanceof Error ? error.message : String(error)}</p>
                 ) : (
                     <>
-                        {overview ? (
+                        {shownOverview ? (
                             <div className="flex flex-col gap-2">
                                 <ProjectStatsCard
                                 baseUrl={`${webBase(publicHost(target.host, deps.store.getSettings().instances))}/${target.path}`}
-                                openMergeRequests={overview.openMrs}
-                                assignedToMe={overview.assigned}
-                                openIssues={overview.openIssues}
-                                members={overview.members}
-                                stars={overview.stars}
-                                forks={overview.forks}
+                                openMergeRequests={shownOverview.openMrs}
+                                assignedToMe={shownOverview.assigned}
+                                openIssues={shownOverview.openIssues}
+                                members={shownOverview.members}
+                                stars={shownOverview.stars}
+                                forks={shownOverview.forks}
                                 locale={locale}
                                 onOpen={deps.openExternal}
                             />
-                                <BranchCard deps={deps} target={target} mr={mrForBranch} cwd={cwd} defaultBranch={overview.defaultBranch} />
+                                <BranchCard deps={deps} target={target} mr={shownMrForBranch} cwd={cwd} defaultBranch={shownOverview.defaultBranch} refreshKey={tick} />
                             </div>
                         ) : (
                             <DetailSkeleton />

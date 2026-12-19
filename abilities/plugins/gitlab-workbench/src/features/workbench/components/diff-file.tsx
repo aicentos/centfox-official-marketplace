@@ -21,54 +21,51 @@ export function DiffFile({ file, onOpen }: { file: FileDiff; onOpen?: (path: str
     const language = useMemo(() => languageOf(path), [path]);
 
     return (
-        <div className="group overflow-hidden rounded-lg border border-border/40 bg-card/40">
-            <button
-                type="button"
-                onClick={() => setOpen((value) => !value)}
-                aria-expanded={open}
-                className="flex w-full items-center gap-1.5 px-2 py-1 font-mono text-[10.5px] text-muted-foreground hover:bg-accent/40"
-            >
-                <span aria-hidden="true" className={cn("icon-[solar--alt-arrow-down-linear] size-3 shrink-0 transition-transform", open ? "" : "-rotate-90")} />
-                <span className="min-w-0 flex-1 truncate text-left" title={path}>
-                    {path}
-                </span>
+        <div data-diff-file="" className="group overflow-hidden rounded-lg border border-border/40 bg-card/40">
+            <div className="flex w-full items-center gap-1.5 px-2 py-1 font-mono text-[10.5px] text-muted-foreground hover:bg-accent/40">
+                <button
+                    type="button"
+                    onClick={() => setOpen((value) => !value)}
+                    aria-expanded={open}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <span aria-hidden="true" className={cn("icon-[solar--alt-arrow-down-linear] size-3 shrink-0 transition-transform", open ? "" : "-rotate-90")} />
+                    <span className="min-w-0 flex-1 truncate" title={path}>
+                        {path}
+                    </span>
+                </button>
                 <span className="shrink-0 text-emerald-600 tabular-nums dark:text-emerald-400">+{stat.added}</span>
                 <span className="shrink-0 text-red-600 tabular-nums dark:text-red-400">−{stat.removed}</span>
-                {/* 每个文件单独给一个外部打开入口：比在一处堆「链接」更直接。 */}
+                {/* 每个文件单独给一个外部打开入口：与展开按钮分开，避免嵌套按钮吞掉点击。 */}
                 {onOpen ? (
-                    <span
-                        role="button"
-                        tabIndex={0}
+                    <button
+                        type="button"
                         aria-label={`在 GitLab 中打开 ${path}`}
                         title={`在 GitLab 中打开 ${path}`}
-                        onClick={(event) => {
-                            event.stopPropagation();
-                            onOpen(path);
-                        }}
-                        onKeyDown={(event) => {
-                            if (event.key !== "Enter" && event.key !== " ") return;
-                            event.preventDefault();
-                            event.stopPropagation();
-                            onOpen(path);
-                        }}
-                        className="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground group-hover:opacity-100"
+                        onClick={() => onOpen(path)}
+                        className="ml-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground opacity-60 hover:bg-accent hover:text-foreground hover:opacity-100"
                     >
                         <span aria-hidden="true" className="icon-[solar--square-arrow-right-up-linear] size-3" />
-                    </span>
+                    </button>
                 ) : null}
-            </button>
+            </div>
             {open ? (
                 <div className="max-h-[28rem] overflow-auto border-t border-border/40 font-mono text-[10.5px] leading-relaxed">
                     {hunks.length ? (
                         hunks.map((hunk, hunkIndex) => (
                             <div key={hunkIndex}>
-                                <div className="sticky top-0 bg-muted/60 px-2 py-0.5 text-[10px] text-muted-foreground backdrop-blur-sm">{hunk.header}</div>
+                                <div className="sticky top-0 z-[1] bg-muted/90 px-2 py-0.5 text-[10px] text-muted-foreground backdrop-blur-sm">{hunk.header}</div>
                                 {hunk.lines.map((line, lineIndex) => (
                                     <div
                                         key={lineIndex}
+                                        data-kind={line.kind}
                                         className={cn(
-                                            "flex",
-                                            line.kind === "add" ? "bg-emerald-500/10" : line.kind === "remove" ? "bg-red-500/10" : "",
+                                            "flex border-l-2",
+                                            line.kind === "add"
+                                                ? "border-emerald-500 bg-emerald-500/15"
+                                                : line.kind === "remove"
+                                                  ? "border-red-500 bg-red-500/15"
+                                                  : "border-transparent",
                                         )}
                                     >
                                         <span className="w-9 shrink-0 select-none px-1 text-right text-muted-foreground/40 tabular-nums">{line.oldNumber ?? ""}</span>
@@ -76,14 +73,17 @@ export function DiffFile({ file, onOpen }: { file: FileDiff; onOpen?: (path: str
                                         <span
                                             aria-hidden="true"
                                             className={cn(
-                                                "w-3 shrink-0 select-none text-center",
+                                                "w-3 shrink-0 select-none text-center font-semibold",
                                                 line.kind === "add" ? "text-emerald-600 dark:text-emerald-400" : line.kind === "remove" ? "text-red-600 dark:text-red-400" : "text-muted-foreground/30",
                                             )}
                                         >
                                             {line.kind === "add" ? "+" : line.kind === "remove" ? "-" : " "}
                                         </span>
                                         <span
-                                            className="min-w-0 flex-1 whitespace-pre pr-2 text-foreground/85"
+                                            className={cn(
+                                                "min-w-0 flex-1 whitespace-pre pr-2",
+                                                line.kind === "add" ? "text-emerald-950 dark:text-emerald-50" : line.kind === "remove" ? "text-red-950 dark:text-red-50" : "text-foreground/85",
+                                            )}
                                             // hljs 已对源码做转义，这里只把 token 类名换成行内颜色。
                                             dangerouslySetInnerHTML={{ __html: highlightToHtml(line.text, language) }}
                                         />

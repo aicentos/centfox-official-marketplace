@@ -2,6 +2,7 @@ import { useTranslation } from "@astravia-org/plugin-sdk";
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { PLUGIN_SCOPE_PROPS } from "../state/plugin-scope";
 
 /**
  * A dialog that lives inside the plugin's own subtree.
@@ -94,5 +95,5 @@ export function PluginDialog({
     if (contained) return content;
 
     // 插件作用域挂在 body 上的一层 wrapper，保证 Tailwind 与主题变量仍然生效。
-    return createPortal(<div data-astravia-plugin-root="">{content}</div>, document.body);
+    return createPortal(<div {...PLUGIN_SCOPE_PROPS}>{content}</div>, document.body);
 }

@@ -40,6 +40,17 @@ describe("settings healing", () => {
         expect(healed.projectPaths).toEqual({ "git.example.com:group/proj": "/code/proj" });
     });
 
+    it("drops mappings for GitHub mirrors and ssh aliases that are not GitLab clones", () => {
+        const healed = parseSettings({
+            projectPaths: {
+                "ghfast.top:https/github.com/maomaochong-ai/open-astravia": "/Users/me/open-astravia",
+                "github-maomaochong-ai:maomaochong-ai/open-ai-canvas": "/Users/me/open-ai-canvas",
+                "gitlab.example.com:group/proj": "/Users/me/proj",
+            },
+        });
+        expect(healed.projectPaths).toEqual({ "gitlab.example.com:group/proj": "/Users/me/proj" });
+    });
+
     it("keeps a clean configuration untouched", () => {
         const settings = healSettings({
             instances: ["gitlab.com"],

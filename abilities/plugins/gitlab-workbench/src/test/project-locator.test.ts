@@ -87,6 +87,13 @@ describe("pickFromRemoteOutput", () => {
         expect(pickFromRemoteOutput("origin\tgit@github.com:acme/proj.git (fetch)")).toBeNull();
         expect(pickFromRemoteOutput("origin\tgit@gitlab.com:g/p.git (fetch)")).toEqual({ host: "gitlab.com", path: "g/p" });
     });
+
+    it("does not turn GitHub mirrors or ssh aliases into GitLab projects", () => {
+        // 实测脏数据：ghfast 镜像与 GitHub 的 ssh 别名被识别成了 GitLab 克隆。
+        expect(pickFromRemoteOutput("origin\thttps://ghfast.top/https://github.com/acme/proj.git (fetch)")).toBeNull();
+        expect(pickFromRemoteOutput("origin\tgit@github-maomaochong-ai:acme/proj.git (fetch)")).toBeNull();
+        expect(pickFromRemoteOutput("origin\tgit@github.com:acme/proj.git (fetch)", ["gitlab.com"])).toBeNull();
+    });
 });
 
 describe("projectAtPath", () => {
@@ -130,6 +137,10 @@ describe("projectFromGitFiles", () => {
     it("separates a non-GitLab repo from a folder with no git", async () => {
         const other = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = git@github.com:acme/proj.git\n' });
         await expect(projectFromGitFiles(other, "/code/proj")).resolves.toEqual({ kind: "no-remote" });
+        const mirror = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = https://ghfast.top/https://github.com/acme/proj.git\n' });
+        await expect(projectFromGitFiles(mirror, "/code/proj")).resolves.toEqual({ kind: "no-remote" });
+        const alias = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = git@github-maomaochong-ai:acme/proj.git\n' });
+        await expect(projectFromGitFiles(alias, "/code/proj")).resolves.toEqual({ kind: "no-remote" });
         // 未知的自建地址：仍解析出目标，但标成未匹配，好让界面提示「加为实例」。
         const unknown = fakeFiles({ "/code/proj/.git/config": '[remote "origin"]\n\turl = http://10.0.0.9:8080/g/p.git\n' });
         await expect(projectFromGitFiles(unknown, "/code/proj")).resolves.toEqual({

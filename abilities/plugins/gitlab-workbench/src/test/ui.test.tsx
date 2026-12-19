@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../locales/en.json";
@@ -65,8 +65,8 @@ describe("project activity tab", () => {
             login: vi.fn(),
             version: "0.1.2",
         };
-        render(<ProjectPanel deps={deps} />);
-        return { deps, fake };
+        const view = render(<ProjectPanel deps={deps} />);
+        return { deps, fake, container: view.container };
     }
 
     it("lists the project's open merge requests", async () => {
@@ -83,6 +83,13 @@ describe("project activity tab", () => {
         await userEvent.click(button);
         expect(deps.openWorkbench).toHaveBeenCalled();
         expect(deps.store.getState().focusProject).toBe("gitlab.com:group/proj");
+    });
+
+    it("stops the branch card skeleton instead of pulsing forever when git status is unavailable", async () => {
+        const { container } = setup();
+        expect(await screen.findByText("Speed up startup", {}, { timeout: 5000 })).toBeTruthy();
+        await waitFor(() => expect(container.querySelector(".animate-pulse.rounded-2xl")).toBeNull());
+        expect(container.querySelector(".animate-pulse")).toBeNull();
     });
 
     it("says the folder could not be read instead of claiming it is not a project", async () => {

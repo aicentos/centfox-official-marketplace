@@ -14,11 +14,11 @@ import { LoginDialog } from "./login-dialog";
 const POLL_OPTIONS = [0, 5, 15, 30, 60];
 
 /** 一张软卡片，装一组相关设置。 */
-function Card({ icon, title, hint, action, children }: { icon: string; title: string; hint?: string; action?: ReactNode; children: ReactNode }): ReactElement {
+function Card({ icon, title, hint, action, children }: { icon?: string; title: string; hint?: string; action?: ReactNode; children: ReactNode }): ReactElement {
     return (
         <section aria-label={title} className="flex flex-col gap-3 rounded-2xl bg-muted/30 p-4">
             <div className="flex items-start gap-2">
-                <span aria-hidden="true" className={`${icon} mt-0.5 size-4 shrink-0 text-muted-foreground`} />
+                {icon ? <span aria-hidden="true" className={`${icon} mt-0.5 size-4 shrink-0 text-muted-foreground`} /> : null}
                 <div className="min-w-0 flex-1">
                     <h4 className="m-0 text-[13px] font-medium">{title}</h4>
                     {hint ? <p className="m-0 mt-1 text-[11px] leading-relaxed text-muted-foreground">{hint}</p> : null}
@@ -296,7 +296,7 @@ export function SettingsDialog({ deps, onClose }: { deps: WorkbenchDeps; onClose
                         />
                     </Card>
 
-                    <Card icon="icon-[solar--link-linear]" title={t("settings.mappings")} hint={t("settings.mappings.hint")}>
+                    <Card title={t("settings.mappings")} hint={t("settings.mappings.hint")}>
                         {mappings.length ? (
                             <ul className="m-0 flex max-h-56 list-none flex-col gap-1 overflow-y-auto p-0">
                                 {mappings.map(([project, path]) => (

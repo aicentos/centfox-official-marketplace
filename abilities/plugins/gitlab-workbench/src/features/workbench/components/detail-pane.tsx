@@ -12,7 +12,7 @@ import { publicHost, rewriteWebUrl } from "../../../domain/web-links";
 import { DetailSkeleton } from "../../../shared/components/column-skeletons";
 import { ItemKindIcon, LabelChip } from "../../../shared/components/item-kind-icon";
 import { SectionHeading } from "../../../shared/components/section-heading";
-import { highlightToHtml, languageOf } from "../services/syntax-highlight";
+import { DiffFile } from "./diff-file";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
@@ -434,48 +434,6 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                 </div>
             ) : null}
         </aside>
-    );
-}
-
-/**
- * 一个文件的 diff：折叠头 + 点击展开。
- *
- * 高亮按文件后缀选语言；hljs 的输出把颜色写成行内样式（插件 CSS 是全局的，不能靠 `hljs-*` 类）。
- */
-function DiffFile({ file }: { file: FileDiff }) {
-    const [open, setOpen] = useState(false);
-    const language = languageOf(file.new_path);
-    const html = useMemo(() => highlightToHtml(file.diff.slice(0, 20000), language), [file.diff, language]);
-    const counts = useMemo(() => {
-        const lines = file.diff.split("\n");
-        return {
-            added: lines.filter((line) => line.startsWith("+") && !line.startsWith("+++")).length,
-            removed: lines.filter((line) => line.startsWith("-") && !line.startsWith("---")).length,
-        };
-    }, [file.diff]);
-
-    return (
-        <div className="rounded-lg border border-border/40 bg-card/40">
-            <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpen((value) => !value)}
-                className="flex w-full items-center gap-1.5 px-2 py-1 text-left font-mono text-[10.5px] text-muted-foreground hover:bg-accent/40"
-            >
-                <span aria-hidden="true" className={`icon-[solar--alt-arrow-right-linear] size-3 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
-                <span className="min-w-0 flex-1 truncate" title={file.new_path}>
-                    {file.new_path}
-                </span>
-                <span className="shrink-0 text-emerald-600 dark:text-emerald-400">+{counts.added}</span>
-                <span className="shrink-0 text-red-600 dark:text-red-400">−{counts.removed}</span>
-            </button>
-            {open ? (
-                <pre
-                    className="m-0 max-h-64 overflow-auto border-t border-border/40 px-2 py-1 font-mono text-[10.5px] leading-relaxed"
-                    dangerouslySetInnerHTML={{ __html: html }}
-                />
-            ) : null}
-        </div>
     );
 }
 
