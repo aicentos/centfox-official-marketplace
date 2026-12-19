@@ -93,7 +93,7 @@ export function WorkbenchTopbar({
 
   const brandNode = (
         <div className="vt-masthead-brand">
-          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[5px] shadow-sm">
+          <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[4px] shadow-sm">
             <LogoMark className="size-6" />
           </span>
           {containerWidth < 380 ? null : (
@@ -132,7 +132,7 @@ export function WorkbenchTopbar({
               <div data-vt-popover role="dialog" aria-label="历史记录" className="overflow-y-auto rounded-xl border border-border bg-card p-0 whitespace-normal shadow-2xl" style={{ position: "fixed", left: popoverStyle.left, top: popoverStyle.top, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 2147000000 }}>
                 <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2.5">
                   <b className="text-[13px]">历史记录</b>
-                  <span className="text-[11.5px] text-muted-foreground">存在插件存储里</span>
+                  <span className="text-[12px] text-muted-foreground">存在插件存储里</span>
                   <span className="flex-1" />
                   <Button size="icon" variant="ghost" icon="close" aria-label="关闭历史记录" onClick={() => setOpen(null)} />
                   <Button size="sm" variant="secondary" onClick={() => void exportBackup()}>导出备份</Button>
@@ -237,7 +237,7 @@ export function WorkbenchTopbar({
               <div data-vt-popover role="dialog" aria-label="宿主模型设置" className="overflow-y-auto rounded-xl border border-border bg-card p-3 whitespace-normal shadow-2xl" style={{ position: "fixed", left: popoverStyle.left, top: popoverStyle.top, width: popoverStyle.width, maxHeight: popoverStyle.maxHeight, zIndex: 2147000000 }}>
                 <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2">
                   <b className="min-w-0 text-[13px] break-words">使用宿主模型</b>
-                  <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
+                  <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">无需插件 Key</span>
                   <span className="group relative ml-auto inline-flex">
                     <Button
                       size="icon"
@@ -248,13 +248,13 @@ export function WorkbenchTopbar({
                       title="重新获取宿主模型"
                       onClick={() => void store.refreshModels()}
                     />
-                    <span className="pointer-events-none absolute top-full right-0 z-20 mt-1.5 hidden rounded-md bg-foreground px-2 py-1 text-[10.5px] font-semibold whitespace-nowrap text-background shadow-md group-hover:block">
+                    <span className="pointer-events-none absolute top-full right-0 z-20 mt-1.5 hidden rounded-md bg-foreground px-2 py-1 text-[11px] font-semibold whitespace-nowrap text-background shadow-md group-hover:block">
                       {state.modelBusy ? "正在读取宿主模型…" : "重新获取宿主模型"}
                     </span>
                   </span>
                   <Button size="icon" variant="ghost" icon="close" aria-label="关闭宿主模型设置" onClick={() => setOpen(null)} />
                 </div>
-                <p className="m-0 mb-3 text-[11.5px] leading-relaxed break-words text-muted-foreground">
+                <p className="m-0 mb-3 text-[12px] leading-relaxed break-words text-muted-foreground">
                   文本与图片/视频都走 Astravia 已配置的国内外模型，插件不保存任何密钥。宿主媒体提供方 {state.mediaProviderCount} 个 · 图片模型 {imageChoices.length} 个 · 视频模型 {videoChoices.length} 个。
                 </p>
                 {state.modelErrors.media ? (
@@ -332,12 +332,12 @@ export function WorkbenchTopbar({
   const tutorialDialog = tutorialOpen ? (
         <PluginPortal>
           <div role="dialog" aria-modal="true" aria-label="使用教程" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/70 p-4" onClick={() => setTutorialOpen(false)}>
-          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[10px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[8px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-center gap-2.5 px-5 pt-4 pb-3">
               <SolarIcon name="help" className="size-4" />
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-extrabold">使用教程与完整创作流程</div>
-                <div className="text-[11.5px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
+                <div className="text-[12px] text-muted-foreground">搜集素材 → 生成选题 → 封面 / 图文画布 → 复刻同款 → 导出交付</div>
               </div>
               <Button size="icon" variant="ghost" icon="close" aria-label="关闭使用教程" onClick={() => setTutorialOpen(false)} />
             </div>
@@ -354,7 +354,7 @@ export function WorkbenchTopbar({
                   <div key={step.n} className="vt-tut-node" style={{ animationDelay: `${i * 0.55}s` }}>
                     <span className="vt-tut-icon">{step.icon}</span>
                     <b className="text-[12px]">{step.n}. {step.title}</b>
-                    <span className="text-[10.5px] leading-tight text-muted-foreground">{step.desc}</span>
+                    <span className="text-[11px] leading-tight text-muted-foreground">{step.desc}</span>
                   </div>
                 ))}
               </div>

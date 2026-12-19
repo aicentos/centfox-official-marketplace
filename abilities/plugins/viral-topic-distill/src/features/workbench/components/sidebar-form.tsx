@@ -27,9 +27,9 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
     <div className="vt-rail-card flex h-full min-h-0 flex-col">
       <div className="grid min-w-0 flex-1 grid-cols-1 content-start gap-4 overflow-x-hidden overflow-y-auto px-4 py-4">
         <section className="min-w-0 space-y-2.5">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] font-bold tracking-wide text-muted-foreground">
             <span>搜什么</span>
-            <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
+            <span className="shrink-0 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400">宿主已配模型</span>
           </div>
           <Field label="我的定位（出选题时参考）">
             <TextInput value={state.settings.me} onChange={(e) => void store.updateSettings({ me: e.target.value })} placeholder="例：我做 AI 视频教程，发 X 和小红书" />
@@ -63,9 +63,9 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
         </section>
 
         <section className="min-w-0 space-y-2.5 pt-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11.5px] font-bold tracking-wide text-muted-foreground">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-[12px] font-bold tracking-wide text-muted-foreground">
             <span>更多平台对标</span>
-            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 + B 站 / 视频号索引</span>
+            <span className="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-amber-700 dark:text-amber-400">公开网页 + B 站 / 视频号索引</span>
           </div>
           <Field label={<span className="flex min-w-0 flex-wrap items-center gap-1">{iconLabel("x", "X 账号")}</span>}>
             <TextInput value={form.xAccounts} onChange={(e) => void store.updateForm({ xAccounts: e.target.value })} placeholder="op7418, dotey" />
@@ -87,7 +87,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
       </div>
 
       <div className="vt-rail-foot min-w-0 shrink-0 px-4 py-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11.5px] text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
           <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
           <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
         </div>
@@ -100,8 +100,8 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
           </Button>
         </div>
         {state.error ? <p className="m-0 mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-2 py-1.5 text-[11px] leading-relaxed text-red-600 dark:text-red-400">{state.error}</p> : null}
-        <div className="mt-2 grid grid-cols-2 gap-2 text-[11.5px]">
-          <label title="导入素材 JSON" className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-1.5 text-[11.5px] font-bold whitespace-nowrap text-muted-foreground hover:bg-muted/70">
+        <div className="mt-2 grid grid-cols-2 gap-2 text-[12px]">
+          <label title="导入素材 JSON" className="inline-flex h-7 cursor-pointer items-center justify-center rounded-lg border border-border bg-card px-1.5 text-[12px] font-bold whitespace-nowrap text-muted-foreground hover:bg-muted/70">
             导入素材
             <input
               type="file"
@@ -115,7 +115,7 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
               }}
             />
           </label>
-          <Button size="sm" variant="secondary" icon="spark" className="!px-1.5 text-[11.5px]" title="看示例数据" onClick={() => store.loadDemo()}>看示例数据</Button>
+          <Button size="sm" variant="secondary" icon="spark" className="!px-1.5 text-[12px]" title="看示例数据" onClick={() => store.loadDemo()}>看示例数据</Button>
         </div>
       </div>
     </div>

@@ -53,7 +53,7 @@
   --vt-shadow-pop: var(--shadow-lg);
   --vt-shadow-sheet: var(--shadow-md);
 
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
   font-size: 14px;
   line-height: 1.55;
   font-synthesis-weight: auto;
@@ -411,7 +411,8 @@
 }
 /* 活动栏 tab：统一 8px 外边距。 */
 .vt-root.vt-workbench.vt-compact .vt-masthead {
-  padding-left: 2px;
+  /* Logo 与左侧分栏对齐后再向右偏移 8px，避免视觉贴边。 */
+  padding-left: 10px;
   padding-right: 2px;
 }
 .vt-root.vt-workbench.vt-compact .vt-workbench-body {

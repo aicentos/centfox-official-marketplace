@@ -99,7 +99,7 @@ export function MaterialPane({
       <HostResultCard store={store} result={state.hostResult?.kind === "materials" ? state.hostResult : null} />
       {evidence ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2.5 text-[12.5px] text-foreground/85 dark:bg-primary/15">
-          <span className="rounded bg-primary px-2 py-0.5 text-[10.5px] font-bold text-white">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
+          <span className="rounded bg-primary px-2 py-0.5 text-[11px] font-bold text-white">选题 {String(evidence.i + 1).padStart(2, "0")} 的依据</span>
           <span className="min-w-0 flex-1">{evidence.why}</span>
           <Button variant="secondary" onClick={onBackToTopics}>← 回到选题</Button>
         </div>
@@ -109,7 +109,7 @@ export function MaterialPane({
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[15px] font-semibold">赛道洞察</h2>
-            <span className="text-[11.5px] text-muted-foreground">首选交给宿主 AI 在对话中分析，结果自动渲染回这里；也可直接在插件面板内生成</span>
+            <span className="text-[12px] text-muted-foreground">首选交给宿主 AI 在对话中分析，结果自动渲染回这里；也可直接在插件面板内生成</span>
             <span className="ml-auto" />
             <Button variant="primary" icon="spark" onClick={() => void store.sendMaterialsToAi(tab.cwd ?? "")}>交给 AI 深挖素材</Button>
             <Button variant="secondary" icon="spark" busy={state.insightsBusy} onClick={() => void store.generateInsights()}>
@@ -122,7 +122,7 @@ export function MaterialPane({
               {state.insights.map((item, i) => (
                 <div key={i} className="rounded-xl border border-primary/20 bg-primary/10 p-3 dark:bg-primary/15">
                   <div className="text-[12.5px] font-bold leading-snug"><span className="mr-1.5 font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{item.h}</div>
-                  <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{item.p}</p>
+                  <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{item.p}</p>
                 </div>
               ))}
             </div>
@@ -138,35 +138,35 @@ export function MaterialPane({
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[15px] font-semibold">频道蒸馏 · {chInsights.name}</h2>
-            <span className="text-[11.5px] text-muted-foreground">{chInsights.count} 条视频 · 按 7 分钟分界看长短视频播放中位数</span>
+            <span className="text-[12px] text-muted-foreground">{chInsights.count} 条视频 · 按 7 分钟分界看长短视频播放中位数</span>
           </div>
           <div className="mb-3 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-muted/40 p-3">
               <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.shortMedian)}</b>
-              <span className="mt-1 block text-[11.5px] text-muted-foreground">7 分钟以内 {chInsights.shortCount} 条 · 播放中位数</span>
+              <span className="mt-1 block text-[12px] text-muted-foreground">7 分钟以内 {chInsights.shortCount} 条 · 播放中位数</span>
             </div>
             <div className="rounded-xl bg-muted/40 p-3">
               <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.longMedian)}</b>
-              <span className="mt-1 block text-[11.5px] text-muted-foreground">更长的 {chInsights.longCount} 条 · 播放中位数</span>
+              <span className="mt-1 block text-[12px] text-muted-foreground">更长的 {chInsights.longCount} 条 · 播放中位数</span>
             </div>
           </div>
           {chInsights.topKeywords.length ? (
             <div className="mb-3">
-              <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">标题高频词</div>
+              <div className="mb-1.5 text-[12px] font-bold text-muted-foreground">标题高频词</div>
               <div className="flex flex-wrap gap-1.5">
                 {chInsights.topKeywords.map((k) => (
-                  <span key={k.word} className="rounded-full bg-muted px-2 py-0.5 text-[11.5px]">{k.word} <b className="font-mono text-muted-foreground">{k.count}</b></span>
+                  <span key={k.word} className="rounded-full bg-muted px-2 py-0.5 text-[12px]">{k.word} <b className="font-mono text-muted-foreground">{k.count}</b></span>
                 ))}
               </div>
             </div>
           ) : null}
           <div className="mb-3">
-            <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">时长 × 播放量散点</div>
+            <div className="mb-1.5 text-[12px] font-bold text-muted-foreground">时长 × 播放量散点</div>
             <ChannelScatter items={state.data.ch} />
           </div>
           {chInsights.openingSamples.length ? (
             <div>
-              <div className="mb-1.5 text-[11.5px] font-bold text-muted-foreground">开头字幕 / 文案样本</div>
+              <div className="mb-1.5 text-[12px] font-bold text-muted-foreground">开头字幕 / 文案样本</div>
               <div className="flex flex-col gap-1.5">
                 {chInsights.openingSamples.slice(0, 3).map((sample, i) => (
                   <p key={i} className="m-0 border-l-2 border-primary/50 pl-2 text-[12px] leading-relaxed text-foreground/80">{sample}</p>
@@ -181,17 +181,17 @@ export function MaterialPane({
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[15px] font-semibold">评论区需求归类</h2>
-            <span className="text-[11.5px] text-muted-foreground">按提问 / 抱怨 / 求推荐 / 想要更多归类，带点赞与原话</span>
+            <span className="text-[12px] text-muted-foreground">按提问 / 抱怨 / 求推荐 / 想要更多归类，带点赞与原话</span>
           </div>
           <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
             {commentGroups.map((g) => (
               <div key={g.key} className="rounded-xl border border-border bg-muted/25 p-3">
                 <div className="mb-1.5 flex items-center gap-2 text-[12.5px] font-bold">
                   <span>{g.label}</span>
-                  <span className="rounded-full bg-card px-2 py-0.5 text-[10.5px] text-muted-foreground">{g.count} 条 · {fmt(g.likes)} 赞</span>
+                  <span className="rounded-full bg-card px-2 py-0.5 text-[11px] text-muted-foreground">{g.count} 条 · {fmt(g.likes)} 赞</span>
                 </div>
                 {g.quotes.map((q, i) => (
-                  <p key={i} className="m-0 mt-1 border-l-2 border-border pl-2 text-[11.5px] leading-relaxed text-muted-foreground">“{q.text}” · {q.likes} 赞</p>
+                  <p key={i} className="m-0 mt-1 border-l-2 border-border pl-2 text-[12px] leading-relaxed text-muted-foreground">“{q.text}” · {q.likes} 赞</p>
                 ))}
               </div>
             ))}
@@ -214,13 +214,13 @@ export function MaterialPane({
                 onClick={() => { setSource(k); setExpanded(false); setPreviewItem(null); }}
                 className="vt-platform-stat min-w-[132px] flex-1 basis-[132px] px-3 py-2.5 text-left"
               >
-                <span className="flex items-center gap-1.5 text-[11.5px] font-bold">
+                <span className="flex items-center gap-1.5 text-[12px] font-bold">
                   <PlatformIcon source={k} size={16} />
                   <span className="min-w-0 flex-1 truncate">{m?.label ?? k}</span>
-                  <span className="font-mono text-[10.5px] font-medium text-muted-foreground">{list.length}</span>
+                  <span className="font-mono text-[11px] font-medium text-muted-foreground">{list.length}</span>
                 </span>
                 <span className="vt-platform-stat-value mt-1 block font-mono text-[17px] leading-none font-extrabold">{fmt(top)}</span>
-                <span className="mt-1 block text-[10.5px] text-muted-foreground">最高{m?.metric}</span>
+                <span className="mt-1 block text-[11px] text-muted-foreground">最高{m?.metric}</span>
               </button>
             );
           })}
@@ -233,7 +233,7 @@ export function MaterialPane({
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[15px] font-semibold">{meta?.label ?? active} 爆款</h2>
-            <span className="text-[11.5px] text-muted-foreground">
+            <span className="text-[12px] text-muted-foreground">
               {active === "tt" ? "按播放量排序，带开头字幕的会显示前几句" : active === "dy" ? "按点赞排序（抖音不返回播放量）· 绿色：收藏比点赞多 · 橙色：评论比点赞多" : active === "rd" ? "按点赞排序" : active === "x" ? "按浏览量排序" : active === "wx" ? "来自 Bing 公开索引，点击卡片可打开原链接；也可在复刻页粘贴视频号链接解析" : active === "cm" ? "热门视频下点赞最高的评论" : "按" + (meta?.metric ?? "数据") + "排序"}
             </span>
             <span className="ml-auto flex items-center gap-2">
@@ -278,7 +278,7 @@ export function MaterialPane({
                   </div>
                   <div className="text-right">
                     <b className="block font-mono text-[13.5px]">{fmt(item.metric)}</b>
-                    <span className="text-[10.5px] text-muted-foreground">{item.metricLabel}</span>
+                    <span className="text-[11px] text-muted-foreground">{item.metricLabel}</span>
                   </div>
                 </button>
               ))}
@@ -289,7 +289,7 @@ export function MaterialPane({
                 <div key={`${item.title}-${i}`} className="flex flex-col overflow-hidden rounded-xl border border-border bg-card transition-shadow hover:shadow-md">
                   <button type="button" onClick={() => setPreviewItem(item)} aria-label={`预览：${item.title}`} className="relative block aspect-video w-full cursor-zoom-in overflow-hidden bg-gradient-to-br from-[var(--vt-inset)] to-[var(--vt-well)] text-left">
                     <span className="absolute inset-0 flex flex-col justify-end gap-1 bg-gradient-to-t from-black/70 via-black/10 to-transparent p-3 text-[12px] font-bold text-white">
-                      <small className="text-[10px] font-semibold opacity-70">{meta?.label}</small>
+                      <small className="text-[11px] font-semibold opacity-70">{meta?.label}</small>
                       <span className="line-clamp-3">{item.title.slice(0, 70)}</span>
                     </span>
                     <SmartImage
@@ -301,17 +301,17 @@ export function MaterialPane({
                       className="absolute inset-0 size-full object-cover transition-transform duration-200 hover:scale-[1.03]"
                     />
                     <span className="absolute top-2 left-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[11px] font-bold text-white">{i + 1}</span>
-                    {item.dur ? <span className="absolute right-2 bottom-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[10.5px] text-white">{mmss(item.dur)}</span> : null}
+                    {item.dur ? <span className="absolute right-2 bottom-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[11px] text-white">{mmss(item.dur)}</span> : null}
                   </button>
                   <div className="flex flex-1 flex-col gap-1.5 p-2.5">
                     <button type="button" onClick={() => setPreviewItem(item)} className="line-clamp-2 cursor-pointer text-left text-[12.5px] leading-snug font-semibold hover:underline">{item.title}</button>
-                    {item.open ? <div className="line-clamp-3 border-l-2 border-border pl-2 text-[11.5px] text-muted-foreground">{item.open}</div> : null}
+                    {item.open ? <div className="line-clamp-3 border-l-2 border-border pl-2 text-[12px] text-muted-foreground">{item.open}</div> : null}
                     {item.chips?.length ? (
                       <div className="flex flex-wrap gap-1">
-                        {item.chips.map((chip) => <span key={chip} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">{chip}</span>)}
+                        {item.chips.map((chip) => <span key={chip} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{chip}</span>)}
                       </div>
                     ) : null}
-                    <div className="mt-auto flex items-baseline gap-1 text-[11.5px] text-muted-foreground">
+                    <div className="mt-auto flex items-baseline gap-1 text-[12px] text-muted-foreground">
                       <b className="font-mono text-[14px] font-extrabold text-foreground">{fmt(item.metric)}</b>
                       {item.metricLabel}
                       <span className="ml-auto truncate">{item.sub}</span>
@@ -339,7 +339,7 @@ export function MaterialPane({
       {previewItem ? (
         <PluginPortal>
         <div role="dialog" aria-modal="true" aria-label="素材预览" className="fixed inset-0 z-[2147000000] flex items-center justify-center bg-black/80 p-4" onClick={() => setPreviewItem(null)}>
-          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[10px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="flex max-h-[90vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[8px] bg-card shadow-2xl" onClick={(event) => event.stopPropagation()}>
             <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
@@ -348,7 +348,7 @@ export function MaterialPane({
                   {previewItem.dur ? <span>· {mmss(previewItem.dur)}</span> : null}
                 </div>
                 <h3 className="m-0 mt-1 text-[14px] leading-snug font-bold break-words">{previewItem.title}</h3>
-                {previewItem.sub ? <div className="mt-0.5 text-[11.5px] text-muted-foreground">{previewItem.sub}</div> : null}
+                {previewItem.sub ? <div className="mt-0.5 text-[12px] text-muted-foreground">{previewItem.sub}</div> : null}
               </div>
               <Button size="icon" variant="ghost" icon="close" aria-label="关闭素材预览" onClick={() => setPreviewItem(null)} />
             </div>

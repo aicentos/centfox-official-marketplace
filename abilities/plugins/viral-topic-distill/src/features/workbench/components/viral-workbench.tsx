@@ -229,8 +229,8 @@ export function ViralWorkbench({
                   <h1 className="m-0 min-w-0 truncate text-[18px] font-bold tracking-tight whitespace-nowrap">
                     {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? `正在搜集…（已返回 ${state.logs.length} 项）` : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
                   </h1>
-                  {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
-                  <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[11.5px] whitespace-nowrap text-muted-foreground">
+                  {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
+                  <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[12px] whitespace-nowrap text-muted-foreground">
                     <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
                     {containerWidth >= 640 ? <span className="inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span> : null}
                     {state.lastCarousel && !state.carousel ? <Button size="sm" variant="soft" icon="spark" onClick={() => state.lastCarousel && store.openCarousel(state.lastCarousel)}>继续上次图文</Button> : null}
@@ -256,7 +256,7 @@ export function ViralWorkbench({
                       <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl border border-border bg-card px-3 py-2.5 shadow-sm">
                         <div className="truncate text-[11px] text-muted-foreground">{kpi.label}</div>
                         <div className="mt-0.5 font-mono text-[18px] leading-none font-extrabold">{kpi.value}</div>
-                        <div className="mt-1 truncate text-[10.5px] text-muted-foreground">{kpi.hint}</div>
+                        <div className="mt-1 truncate text-[11px] text-muted-foreground">{kpi.hint}</div>
                       </div>
                     ))}
                   </div>
@@ -280,7 +280,7 @@ export function ViralWorkbench({
                 {state.logs.length ? (
                   <details className="rounded-xl border border-border bg-card" open={state.busy === "collect" ? true : undefined}>
                     <summary className="cursor-pointer list-none px-3 py-2 text-[12px] text-muted-foreground">调用记录 · {state.logs.length} 次{failed ? `，${failed} 次失败` : ""}</summary>
-                    <div className="max-h-44 overflow-y-auto border-t border-border px-3 py-2 font-mono text-[11.5px] leading-relaxed">
+                    <div className="max-h-44 overflow-y-auto border-t border-border px-3 py-2 font-mono text-[12px] leading-relaxed">
                       {state.logs.map((log, i) => (
                         <div key={i} className="flex items-center gap-2">
                           <span className={log.ok ? "text-emerald-600" : "text-red-600"}>{log.ok ? "✓" : "✗"}</span>

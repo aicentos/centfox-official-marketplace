@@ -37,7 +37,7 @@ export function HostResultCard({ store, result }: { store: WorkbenchStore; resul
   return (
     <section className="mb-3 rounded-2xl border border-[var(--vt-accent)]/25 bg-card p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-[var(--vt-accent-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--vt-accent-ink)]">宿主 AI 结果</span>
+        <span className="rounded-full bg-[var(--vt-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--vt-accent-ink)]">宿主 AI 结果</span>
         <b className="text-[13.5px]">{result.label}</b>
         <span className="text-[11px] text-muted-foreground">来自宿主对话，已自动渲染到插件面板</span>
         <span className="ml-auto flex items-center gap-1.5">
@@ -53,7 +53,7 @@ export function HostResultCard({ store, result }: { store: WorkbenchStore; resul
                 <span className="mr-1.5 font-mono text-[11px] text-[var(--vt-accent-strong)]">{String(i + 1).padStart(2, "0")}</span>
                 {item.title}
               </div>
-              {item.body ? <p className="m-0 mt-1 text-[11.5px] leading-relaxed whitespace-pre-wrap break-words text-muted-foreground">{item.body}</p> : null}
+              {item.body ? <p className="m-0 mt-1 text-[12px] leading-relaxed whitespace-pre-wrap break-words text-muted-foreground">{item.body}</p> : null}
             </div>
           ))}
         </div>

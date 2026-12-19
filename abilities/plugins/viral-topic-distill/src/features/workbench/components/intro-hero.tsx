@@ -37,11 +37,11 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
   return (
     <div className="w-full min-w-0 max-w-none px-6 py-5">
       {state.error ? <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-400">{state.error}</div> : null}
-      <div className="relative mb-4 overflow-hidden rounded-[18px] bg-[var(--vt-inset)] shadow-sm">
+      <div className="relative mb-4 overflow-hidden rounded-[8px] bg-[var(--vt-inset)] shadow-sm">
         <img src={heroBanner} alt="把爆款拆成选题，把灵感变成作品" className="h-36 w-full object-cover object-center sm:h-44 md:h-48" />
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(4,7,18,0.92)_0%,rgba(5,9,24,0.72)_38%,rgba(5,9,24,0.18)_72%,rgba(5,9,24,0)_100%)]" />
         <div className="absolute inset-0 flex flex-col justify-end gap-2 p-5 text-white sm:p-7">
-          <span className="w-fit rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[10.5px] font-bold tracking-wide">数据 × 灵感 × 宿主模型</span>
+          <span className="w-fit rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-[11px] font-bold tracking-wide">数据 × 灵感 × 宿主模型</span>
           <h2 className="m-0 max-w-[34rem] text-[clamp(20px,2.4vw,32px)] leading-[1.15] font-extrabold tracking-tight text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.45)]">
             把爆款拆成选题，<br className="sm:hidden" />把灵感变成作品
           </h2>
@@ -58,10 +58,10 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
       </p>
       <div className="mb-4 flex min-w-0 flex-wrap items-center gap-2">
         {PLATFORMS.map(([name, key, color, tag]) => (
-          <span key={name} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[11.5px] font-semibold whitespace-nowrap">
+          <span key={name} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[12px] font-semibold whitespace-nowrap">
             <PlatformIcon source={key} size={16} />
             <span className="text-foreground/80" style={{ color }}>{name}</span>
-            <span className="text-[10px] font-normal text-muted-foreground">{tag}</span>
+            <span className="text-[11px] font-normal text-muted-foreground">{tag}</span>
           </span>
         ))}
       </div>
@@ -71,15 +71,15 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
         <TextInput value={url} onChange={(e) => setUrl(e.target.value)} placeholder="已经有想做的爆款？粘贴抖音、小红书、X、TikTok、YouTube 等链接" className="h-10 flex-1 border-0 bg-transparent text-[13.5px]" />
         <Button variant="primary" size="md" type="submit">复刻同款</Button>
       </form>
-      <p className="m-0 mb-4 text-[11.5px] leading-relaxed text-muted-foreground">
+      <p className="m-0 mb-4 text-[12px] leading-relaxed text-muted-foreground">
         <b className="text-foreground/80">注意事项</b> 小红书 / 视频号用手机端复制链接；抖音手机端、电脑端都可以；整段分享文案直接粘进来也行，会自动识别链接。
       </p>
 
       <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <b className="text-[13.5px]">示例结果：AI 视频赛道</b>
-          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10.5px] font-bold text-primary dark:bg-primary/15 dark:text-primary">真实示例数据</span>
-          <span className="ml-auto text-[11.5px] text-muted-foreground">
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary dark:bg-primary/15 dark:text-primary">真实示例数据</span>
+          <span className="ml-auto text-[12px] text-muted-foreground">
             {counts.reduce((a, b) => a + b, 0)} 条内容 · {topics.length} 个选题
           </span>
         </div>
@@ -89,14 +89,14 @@ export function IntroHero({ store, state }: { store: WorkbenchStore; state: Work
               <span className="w-6 shrink-0 font-mono text-[15px] font-extrabold text-primary">{String(index + 1).padStart(2, "0")}</span>
               <div className="min-w-0">
                 <div className="text-[13px] leading-snug font-semibold">{topic.t}</div>
-                <div className="mt-0.5 text-[11.5px] text-muted-foreground">{topic.why}</div>
+                <div className="mt-0.5 text-[12px] text-muted-foreground">{topic.why}</div>
               </div>
             </div>
           ))}
         </div>
         <div className="mt-2 flex items-center gap-3">
           <Button variant="primary" icon="play" onClick={() => store.loadDemo()}>看完整示例 →</Button>
-          <span className="flex items-center gap-1 text-[11.5px] text-muted-foreground"><Icon name="check" className="size-3.5" /> 示例数据可直接用来体验出封面、复制 Markdown</span>
+          <span className="flex items-center gap-1 text-[12px] text-muted-foreground"><Icon name="check" className="size-3.5" /> 示例数据可直接用来体验出封面、复制 Markdown</span>
         </div>
       </div>
 

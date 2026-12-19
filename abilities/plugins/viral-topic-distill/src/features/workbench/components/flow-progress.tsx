@@ -33,7 +33,7 @@ export function FlowProgress({
         <div className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1 break-words"><b>{label}失败：</b>{error}</span>
           {onRetry ? (
-            <button type="button" onClick={onRetry} className="shrink-0 rounded-md border border-red-500/40 bg-card px-2 py-1 text-[11.5px] font-bold text-foreground hover:bg-muted/70">
+            <button type="button" onClick={onRetry} className="shrink-0 rounded-md border border-red-500/40 bg-card px-2 py-1 text-[12px] font-bold text-foreground hover:bg-muted/70">
               重试
             </button>
           ) : null}
@@ -46,7 +46,7 @@ export function FlowProgress({
       <div className="flex flex-wrap items-center gap-2 text-[12px]">
         <span className="vt-flow-dot inline-flex size-2 rounded-full bg-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate font-bold text-foreground">{label}</span>
-        <span className="shrink-0 font-mono text-[11.5px] text-primary">{pct}%</span>
+        <span className="shrink-0 font-mono text-[12px] text-primary">{pct}%</span>
         {startedAt ? <span className="shrink-0 font-mono text-[11px] text-muted-foreground">已用时 {elapsed}s</span> : null}
         {onCancel ? (
           <button type="button" onClick={onCancel} className="shrink-0 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted/70">

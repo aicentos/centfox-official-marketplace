@@ -32,12 +32,12 @@ export function TemplateCover({ template, store }: { template: TemplateEntry; st
         <div className="absolute inset-4 flex flex-col justify-center gap-2 rounded-xl border border-white/20 bg-black/45 p-3 shadow-lg">
           <div className="flex items-center gap-1.5">
             <i className="size-2.5 rounded-full" style={{ background: mock.accent }} />
-            <span className="text-[9px] font-bold tracking-wide text-white/70 uppercase">{template.nameEn || template.id}</span>
+            <span className="text-[11px] font-bold tracking-wide text-white/70 uppercase">{template.nameEn || template.id}</span>
           </div>
           <div className={template.id === "comparison" || template.id === "commerce-sell" ? "flex gap-2" : "flex flex-col gap-1.5"}>
             {mock.rows.map((row, i) => (
               <div key={i} className="flex items-center justify-center rounded-md" style={{ width: row.w, height: row.h + 10, background: i >= mock.rows.length - 2 && template.id === "commerce-sell" ? mock.accent : "rgba(255,255,255,0.88)" }}>
-                {row.label ? <span className="text-[9px] font-extrabold" style={{ color: template.id === "commerce-sell" && i === mock.rows.length - 1 ? "#fff" : "#111827" }}>{row.label}</span> : null}
+                {row.label ? <span className="text-[11px] font-extrabold" style={{ color: template.id === "commerce-sell" && i === mock.rows.length - 1 ? "#fff" : "#111827" }}>{row.label}</span> : null}
               </div>
             ))}
           </div>
@@ -45,8 +45,8 @@ export function TemplateCover({ template, store }: { template: TemplateEntry; st
       ) : null}
       <div className="absolute inset-x-0 bottom-0 p-3 text-white">
         <div className="mb-1 flex items-center gap-1.5">
-          <span className="rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold">{label}</span>
-          {template.categories?.slice(0, 2).map((c) => <span key={c} className="rounded-full bg-black/40 px-2 py-0.5 text-[9px]">{c}</span>)}
+          <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold">{label}</span>
+          {template.categories?.slice(0, 2).map((c) => <span key={c} className="rounded-full bg-black/40 px-2 py-0.5 text-[11px]">{c}</span>)}
         </div>
         <div className="line-clamp-2 text-[13.5px] leading-snug font-extrabold drop-shadow">{template.name}</div>
       </div>

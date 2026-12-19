@@ -23,24 +23,24 @@ export function Switch({ checked, onChange, label, disabled = false }: { checked
 export function Field({ label, children, hint }: { label: ReactNode; children: ReactNode; hint?: string }): ReactElement {
   return (
     <label className="flex min-w-0 flex-col gap-1">
-      <span className="vt-field-label text-[11.5px] font-medium text-muted-foreground">{label}</span>
+      <span className="vt-field-label text-[12px] font-medium text-muted-foreground">{label}</span>
       {children}
-      {hint ? <span className="text-[10.5px] leading-snug text-muted-foreground/75">{hint}</span> : null}
+      {hint ? <span className="text-[11px] leading-snug text-muted-foreground/75">{hint}</span> : null}
     </label>
   );
 }
 
 const INPUT_CLASS =
-  "vt-field w-full rounded-lg border border-border bg-muted/40 px-2.5 text-[12.5px] text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-border focus:border-primary focus:bg-card focus:ring-2 focus:ring-ring/20";
+  "vt-field !h-8 w-full !rounded-[6px] !border !border-transparent !bg-[var(--vt-inset)] !px-2.5 !text-[12.5px] !text-foreground outline-none transition-colors placeholder:!text-muted-foreground/70 hover:!border-border focus:!border-primary focus:!bg-card focus:!ring-2 focus:!ring-ring/20";
 
 export function TextInput(props: InputHTMLAttributes<HTMLInputElement>): ReactElement {
-  return <HostTextInput {...props} className={cn("h-8", INPUT_CLASS, props.className)} />;
+  return <HostTextInput {...props} className={cn(INPUT_CLASS, props.className)} />;
 }
 
 export function TextArea(props: TextareaHTMLAttributes<HTMLTextAreaElement>): ReactElement {
-  return <textarea {...props} className={`min-h-20 resize-y py-2 leading-relaxed ${INPUT_CLASS} ${props.className ?? ""}`} />;
+  return <textarea {...props} className={`min-h-20 resize-y !py-2 leading-relaxed ${INPUT_CLASS} ${props.className ?? ""}`} />;
 }
 
 export function SelectInput(props: SelectHTMLAttributes<HTMLSelectElement>): ReactElement {
-  return <select {...props} className={`h-8 cursor-pointer ${INPUT_CLASS} ${props.className ?? ""}`} />;
+  return <select {...props} className={`cursor-pointer !pr-7 ${INPUT_CLASS} ${props.className ?? ""}`} />;
 }
