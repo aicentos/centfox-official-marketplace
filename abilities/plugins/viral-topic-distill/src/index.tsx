@@ -58,6 +58,11 @@ export default definePlugin({
           ),
         }),
       );
+      // 工作区整页视图不再显示宿主页头的 “Astravia” 标题，页面顶部直接呈现插件自己的工作台顶栏。
+      if (typeof ctx.ui.setWorkspaceViewHeader === "function") {
+        ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, { hideTitle: true });
+        disposables.push({ dispose: () => ctx.ui.setWorkspaceViewHeader(WORKSPACE_VIEW_ID, null) });
+      }
     });
 
     // 活动栏 tab：同一套工作台界面，紧凑布局嵌入活动面板。
