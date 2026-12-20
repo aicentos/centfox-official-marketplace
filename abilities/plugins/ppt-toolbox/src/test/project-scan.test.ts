@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginFsApi } from "@astravia-org/plugin-sdk";
 import {
 	listPptProjects,
@@ -14,8 +14,10 @@ import {
 	parseSpecLockFacts,
 } from "../domain/project";
 import { inlineSvgAssets, slideTitleFromSvg, svgToDataUrl } from "../domain/svg-slide";
+import { confirmResultMatchesStage, waitForPptConfirmStage } from "../domain/confirm-wait";
 import { clearPptToolboxRuntime, setPptToolboxRuntime, type PptToolboxRuntime } from "../runtime";
 import { createPptBrowserServiceTool } from "../tools/ppt-browser-service";
+import { createPptWaitConfirmationTool } from "../tools/ppt-wait-confirmation";
 import { createPptShowWorkspaceTool } from "../tools/ppt-show-workspace";
 import {
 	announcePptToolboxRefresh,
@@ -350,21 +352,33 @@ describe("browser service and workspace tools", () => {
 	const openWorkspaceView = vi.fn();
 	const notify = vi.fn();
 	const previewFile = vi.fn();
-	const insertPrompt = vi.fn();
+
+	function setRuntime(fs: PluginFsApi) {
+		const runtime: PptToolboxRuntime = {
+			fs,
+			notify,
+			openWorkspaceView,
+			previewFile,
+		};
+		setPptToolboxRuntime(runtime);
+		return runtime;
+	}
 
 	beforeEach(() => {
 		openWorkspaceView.mockClear();
 		notify.mockClear();
 		previewFile.mockClear();
-		insertPrompt.mockClear();
-		const runtime: PptToolboxRuntime = {
-			fs: memoryFs(sampleFiles(false, false)),
+		setRuntime(memoryFs(sampleFiles(false, false)));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		clearPptToolboxRuntime({
+			fs: memoryFs({}),
 			notify,
 			openWorkspaceView,
 			previewFile,
-			insertPrompt,
-		};
-		setPptToolboxRuntime(runtime);
+		});
 	});
 
 	it("reports the confirmation URL without opening the browser itself", async () => {
@@ -377,20 +391,16 @@ describe("browser service and workspace tools", () => {
 		expect(result.service).toBe("confirm");
 		expect(result.url).toBe("http://127.0.0.1:5050");
 		expect(result.userMessage).toContain("http://127.0.0.1:5050");
-		expect(result.instructions).toContain("URL");
+		expect(result.instructions).toContain("ppt_wait_confirmation");
+		expect(result.awaitingStage).toBe("stage1");
 		expect(result).not.toHaveProperty("opened");
+		expect(result).not.toHaveProperty("autoResume");
 		expect(openWorkspaceView).not.toHaveBeenCalled();
 		expect(notify).not.toHaveBeenCalled();
 	});
 
 	it("rejects with a clear error when no browser service is running", async () => {
-		setPptToolboxRuntime({
-			fs: memoryFs({ [`${projectRoot}/design_spec.md`]: { content: designSpec } }),
-			notify,
-			openWorkspaceView,
-			previewFile,
-			insertPrompt,
-		});
+		setRuntime(memoryFs({ [`${projectRoot}/design_spec.md`]: { content: designSpec } }));
 		const tool = createPptBrowserServiceTool();
 		await expect(
 			tool.handler({
@@ -398,6 +408,105 @@ describe("browser service and workspace tools", () => {
 				trigger: { input: { project: "q4-review" } },
 			}),
 		).rejects.toThrow(/No confirmation or live-preview browser service is running/);
+	});
+
+	it("keeps the session waiting inside the tool until the stage is confirmed", async () => {
+		vi.useFakeTimers();
+		const fs = memoryFs(sampleFiles(false, false));
+		setRuntime(fs);
+		const tool = createPptWaitConfirmationTool();
+		const pending = tool.handler({
+			session: { cwd },
+			trigger: { input: { project: "q4-review" } },
+		});
+		await vi.advanceTimersByTimeAsync(0);
+		await fs.writeFile(
+			`${projectRoot}/confirm_ui/result.json`,
+			JSON.stringify({ stage: "stage1", status: "stage1-confirmed" }),
+		);
+		await vi.advanceTimersByTimeAsync(1100);
+		const result = (await pending) as {
+			ok: boolean;
+			status: string;
+			stage: string;
+			instructions: string;
+		};
+		expect(result.ok).toBe(true);
+		expect(result.status).toBe("confirmed");
+		expect(result.stage).toBe("stage1");
+		expect(result.instructions).toContain("recommendations.stage2.json");
+		expect(result.instructions).toContain("ppt_wait_confirmation");
+		expect(result.instructions).toContain("Never use terminal --wait / --wait-only");
+	});
+
+	it("returns a timeout result instead of blocking terminal hosts", async () => {
+		vi.useFakeTimers();
+		const fs = memoryFs(sampleFiles(false, false));
+		setRuntime(fs);
+		const tool = createPptWaitConfirmationTool();
+		const pending = tool.handler({
+			session: { cwd },
+			trigger: { input: { project: "q4-review", timeoutSeconds: 30 } },
+		});
+		await vi.advanceTimersByTimeAsync(30_000);
+		const result = (await pending) as { ok: boolean; status: string; stage: string; instructions: string };
+		expect(result.ok).toBe(false);
+		expect(result.status).toBe("timeout");
+		expect(result.stage).toBe("stage1");
+		expect(result.instructions).toContain("still open");
+		expect(result.instructions).toContain("Do not switch to terminal --wait");
+	});
+
+	it("polls result.json again on the next interval when the first read is empty", async () => {
+		let now = 0;
+		const fs = memoryFs({});
+		const outcome = waitForPptConfirmStage(fs, projectRoot, "stage1", {
+			timeoutMs: 5000,
+			pollIntervalMs: 1000,
+			now: () => now,
+			sleep: async (ms) => {
+				now += ms;
+				await fs.writeFile(
+					`${projectRoot}/confirm_ui/result.json`,
+					JSON.stringify({ stage: "stage1", status: "stage1-confirmed" }),
+				);
+			},
+		});
+		await expect(outcome).resolves.toEqual({ status: "confirmed" });
+		expect(now).toBe(1000);
+	});
+
+	it("returns alreadyConfirmed when the final confirmation is already saved", async () => {
+		setRuntime(memoryFs(sampleFiles(true, false)));
+		const tool = createPptWaitConfirmationTool();
+		const result = (await tool.handler({
+			session: { cwd },
+			trigger: { input: { project: "q4-review" } },
+		})) as { ok: boolean; status: string; stage: string; alreadyConfirmed?: boolean; instructions: string };
+		expect(result.ok).toBe(true);
+		expect(result.status).toBe("confirmed");
+		expect(result.stage).toBe("final");
+		expect(result.alreadyConfirmed).toBe(true);
+		expect(result.instructions).toContain("--shutdown");
+	});
+
+	it("rejects when the project has no active confirmation stage", async () => {
+		setRuntime(memoryFs({ [`${projectRoot}/design_spec.md`]: { content: designSpec } }));
+		const tool = createPptWaitConfirmationTool();
+		await expect(
+			tool.handler({
+				session: { cwd },
+				trigger: { input: { project: "q4-review" } },
+			}),
+		).rejects.toThrow(/No confirmation stage is awaiting submission/);
+	});
+
+	it("recognizes the final confirmation result", () => {
+		expect(confirmResultMatchesStage('{"stage":"stage1","status":"stage1-confirmed"}', "stage1")).toBe(true);
+		expect(confirmResultMatchesStage('{"stage":"stage2","status":"stage2-confirmed"}', "stage2")).toBe(true);
+		expect(confirmResultMatchesStage('{"stage":"final","status":"confirmed"}', "final")).toBe(true);
+		expect(confirmResultMatchesStage('{"stage":"stage3","status":"confirmed"}', "final")).toBe(false);
+		expect(confirmResultMatchesStage("not json", "stage1")).toBe(false);
 	});
 
 	it("opens the workspace view focused on the project", async () => {
@@ -425,12 +534,5 @@ describe("browser service and workspace tools", () => {
 		}
 		announcePptToolboxRefresh("test");
 		expect(refreshes).toBe(1);
-		clearPptToolboxRuntime({
-			fs: memoryFs({}),
-			notify,
-			openWorkspaceView,
-			previewFile,
-			insertPrompt,
-		});
 	});
 });

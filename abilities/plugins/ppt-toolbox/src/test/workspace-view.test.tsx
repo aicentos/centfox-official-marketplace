@@ -70,19 +70,22 @@ const files = {
 const notify = vi.fn();
 const previewFile = vi.fn();
 const openWorkspaceView = vi.fn();
-const insertPrompt = vi.fn();
+const writeText = vi.fn(async (_text: string) => undefined);
+Object.defineProperty(navigator, "clipboard", {
+	value: { writeText },
+	configurable: true,
+});
 
 beforeEach(() => {
 	notify.mockClear();
 	previewFile.mockClear();
 	openWorkspaceView.mockClear();
-	insertPrompt.mockClear();
+	writeText.mockClear();
 	const runtime: PptToolboxRuntime = {
 		fs: memoryFs(files),
 		notify,
 		openWorkspaceView,
 		previewFile,
-		insertPrompt,
 	};
 	setPptToolboxRuntime(runtime);
 });
@@ -94,7 +97,6 @@ afterEach(() => {
 		notify,
 		openWorkspaceView,
 		previewFile,
-		insertPrompt,
 	});
 });
 
@@ -130,7 +132,8 @@ describe("PPT Toolkit workspace view", () => {
 		expect(await screen.findByText("Updated notes.")).toBeTruthy();
 
 		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.edit"]) }));
-		expect(insertPrompt).toHaveBeenCalledTimes(1);
-		expect(insertPrompt.mock.calls[0]?.[0]).toContain("Q4 Business Review");
+		await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+		expect(writeText.mock.calls[0]?.[0]).toContain("Q4 Business Review");
+		expect(notify).toHaveBeenCalledWith({ message: en["view.editPromptCopied"], variant: "success" });
 	});
 });

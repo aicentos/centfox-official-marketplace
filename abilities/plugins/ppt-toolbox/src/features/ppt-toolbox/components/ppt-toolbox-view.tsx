@@ -205,10 +205,16 @@ export function PptToolboxView() {
 		}
 	};
 
-	const handleEdit = (): void => {
+	const handleEdit = async (): Promise<void> => {
 		const runtime = getPptToolboxRuntime();
 		if (!runtime || !selectedProject) return;
-		runtime.insertPrompt(t("view.editPrompt", { title: selectedProject.title || selectedProject.name }));
+		const prompt = t("view.editPrompt", { title: selectedProject.title || selectedProject.name });
+		try {
+			await navigator.clipboard.writeText(prompt);
+			runtime.notify({ message: t("view.editPromptCopied"), variant: "success" });
+		} catch (cause) {
+			runtime.notify({ message: t("view.editPromptCopyFailed"), variant: "warning", error: cause });
+		}
 	};
 
 	let main: ReactNode;

@@ -51,6 +51,12 @@ describe("插件清单与 Skill 展示", () => {
 		expect(readFileSync(resolve(process.cwd(), "src/tools/register-tools.ts"), "utf8")).not.toContain(
 			"registerSystemPromptProvider",
 		);
+		for (const file of ["src/index.tsx", "src/runtime.ts", "src/tools/ppt-wait-confirmation.ts"]) {
+			const source = readFileSync(resolve(process.cwd(), file), "utf8");
+			expect(source, file).not.toContain("ctx.conversation");
+			expect(source, file).not.toContain("sendPrompt");
+			expect(source, file).not.toContain("insertText");
+		}
 	});
 
 	it("默认公开 ppt-master 入口，ppt-authoring 由主技能按需加载", () => {

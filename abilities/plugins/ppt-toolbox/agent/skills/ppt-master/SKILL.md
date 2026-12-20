@@ -13,7 +13,7 @@ metadata:
 
 # PPT Master Skill
 
-> **This is the default PPT route.** Any request to make / regenerate / template-fill / enhance a presentation or PPT (including vague ones like "做一份 PPT") starts here, not with the low-level `ppt-authoring` python-pptx scripts. The pipeline owns the user gates: the browser confirmation page (`scripts/confirm_ui/server.py`, auto-opens the browser), the SVG slide authoring, the live preview (`server/preview-studio/server.mjs --daemon`, auto-opens the browser), and the final PPTX export. Do not skip the confirmation page or the preview page.
+> **This is the default PPT route.** Any request to make / regenerate / template-fill / enhance a presentation or PPT (including vague ones like "做一份 PPT") starts here, not with the low-level `ppt-authoring` python-pptx scripts. The pipeline owns the user gates: the browser confirmation page (`scripts/confirm_ui/server.py --daemon`, auto-opens the browser), the SVG slide authoring, the live preview (`server/preview-studio/server.mjs --daemon`, auto-opens the browser), and the final PPTX export. Do not skip the confirmation page or the preview page.
 
 PPT Master is a routed presentation workflow. This entry owns global execution discipline and route selection only; each selected route owns its procedure.
 
@@ -64,17 +64,19 @@ All routes follow the Astravia host integration rules above for browser URLs and
 
 ## Astravia Host Integration (workspace view & browser service URL)
 
-This skill runs inside the PPT Toolkit plugin in Astravia, which exposes three host tools alongside the scripts:
+This skill runs inside the PPT Toolkit plugin in Astravia, which exposes four host tools alongside the scripts:
 
 - `ppt_browser_service` — reads the running `confirm_ui` or `preview_studio` service lock for the project and returns its exact `url` plus a ready-to-send `userMessage`. The service launcher opens the browser itself; the tool never opens or reopens it.
+- `ppt_wait_confirmation` — keeps the Astravia conversation waiting inside the plugin handler while the user submits the current confirmation stage, then returns the confirmed stage (or a timeout). No terminal command is involved.
 - `ppt_project_status` — reports a project's stage, confirmed design summary, browser services, slides and exports.
 - `ppt_show_workspace` — opens the PPT Toolkit workspace view focused on the project.
 
 Required host behaviour:
 
-1. **Always report the browser URL in the chat reply.** After starting `confirm_ui/server.py --daemon --wait` or `server/preview-studio/server.mjs --daemon` (and after an in-browser editor launch), call `ppt_browser_service` with the project path and include the exact URL it returns in your reply, in the user's language. Tell the user they can open that page to confirm or modify the design before slides are generated. Never omit the URL, never replace it with a vague "open the browser", and call the tool again if the service restarted on a new port. If the tool is unavailable (running outside Astravia), report the URL printed by the launch log instead.
+1. **Always report the browser URL in the chat reply.** Start the confirmation page with `confirm_ui/server.py <project_path> --daemon` and the live preview with `server/preview-studio/server.mjs <project_path> --daemon` (never `--wait` / `--wait-only` in Astravia: the terminal host interrupts long-blocking commands and the conversation stops). After starting a service (and after an in-browser editor launch), call `ppt_browser_service` with the project path and include the exact URL it returns in your reply, in the user's language. Tell the user they can open that page to confirm or modify the design before slides are generated. Never omit the URL, never replace it with a vague "open the browser", and call the tool again if the service restarted on a new port. For the confirmation service, call `ppt_wait_confirmation` right after writing the URL: it keeps this conversation waiting in the plugin handler and returns as soon as the user submits the current stage (or after the timeout). Do not wait in the terminal and do not end the turn before the tool returns. When it returns `status: confirmed`, read `confirm_ui/result.json` and continue the workflow in the same turn. If the tool is unavailable (running outside Astravia), report the URL printed by the launch log instead.
 2. **Keep the workspace view in sync.** Call `ppt_show_workspace` after creating the project directory, after final confirmation is received, and after exporting the PPTX, so the user sees the project's stage, design summary, slides and exports in the workspace view.
-3. **Do not bypass the user's confirmation.** `ppt_browser_service` only reports the running page URL; the design confirmation gate (`⛔ BLOCKING`) still requires the user to submit it themselves.
+3. **Do not bypass the user's confirmation.** `ppt_wait_confirmation` only observes `confirm_ui/result.json`; the design confirmation gate (`⛔ BLOCKING`) still requires the user to submit it themselves on the page.
+4. **Non-blocking terminal flow.** Never invoke `confirm_ui/server.py` with `--wait` or `--wait-only`, and never poll in a terminal loop. Launch with `--daemon`, call `ppt_browser_service`, report the URL, then call `ppt_wait_confirmation` and keep the conversation waiting until it returns. If it returns `status: timeout`, ask the user to finish on the still-open page and call `ppt_wait_confirmation` again.
 
 ## Repository Compatibility
 

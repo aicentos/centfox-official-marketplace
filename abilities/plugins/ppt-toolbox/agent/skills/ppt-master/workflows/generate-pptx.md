@@ -188,7 +188,7 @@ The core first chooses the proposed Stage 2 source ids. Load the image module be
 
 ⛔ **BLOCKING**: Unless explicitly delegated, final confirmation is the single always-on user gate. An enabled `refine_spec` adds the one conditional chat gate after Design Spec Gate 1. Keep Stage 1/2 handoffs in one turn; after each wait, author the next stage without chat. Author each stage once; submitted values—including blanks or unusual overrides—are authoritative.
 
-**Confirmation ownership and surface**: Only the user confirms. Default Stage 1 is `--daemon --wait`; use chat only by explicit chat-only/delegation or after launch failure/timeout plus a `result.json` re-check. Chat tools do not replace launch. The agent may write recommendations, operate the server, and read state, but MUST NOT call `/api/confirm`, automate submission, synthesize a payload, or write/replace `result.json`. Delegation applies only to this run: show the complete three-stage summary and never fabricate UI results. Silence confirms nothing.
+**Confirmation ownership and surface**: Only the user confirms. In Astravia launch the confirmation page with `--daemon` only — **never** run `--wait` or `--wait-only` in the terminal; those commands block for minutes, get interrupted by the terminal host, and discard the conversation. After `ppt_browser_service`, report the URL and call `ppt_wait_confirmation`; the tool handler polls `confirm_ui/result.json` inside the plugin and keeps the conversation waiting without a terminal command. Its return is the resume signal for that stage.
 
 | Stage file (the active unconfirmed stage may be overwritten) | Strategist writes | Completion evidence |
 |---|---|---|
@@ -198,27 +198,19 @@ The core first chooses the proposed Stage 2 source ids. Load the image module be
 
 If the user rejects the current recommendation before confirming it, regenerate by overwriting that same stage file and have the page refresh; do not create revision-suffixed files. This never authorizes one stage file to carry another stage's payload.
 
-1. Create `confirm_ui/recommendations.stage1.json` per the Confirm UI contract, then launch and wait:
+1. Create `confirm_ui/recommendations.stage1.json` per the Confirm UI contract, then launch non-blocking:
 
    ```bash
-   python3 ${SKILL_DIR}/scripts/confirm_ui/server.py <project_path> --daemon --wait
+   python3 ${SKILL_DIR}/scripts/confirm_ui/server.py <project_path> --daemon
    ```
 
-   Immediately call `ppt_browser_service` (project: `<project_path>`, service: `confirm`) and include the exact URL it returns in your reply, in the user's language, so the user can open the confirmation page. Call `ppt_show_workspace` to show the project in the workspace view.
+   Immediately call `ppt_browser_service` (project: `<project_path>`, service: `confirm`) and include the exact URL it returns in your reply, in the user's language, so the user can open the confirmation page. Call `ppt_show_workspace` to show the project in the workspace view. Then call `ppt_wait_confirmation` (project: `<project_path>`) — do not wait in the terminal and do not end the turn. The tool keeps this conversation waiting and returns when Stage 1 is submitted (or times out).
 
-2. Read the Stage 1 result. Derive proposed image sources in core and load `strategist-image.md` before constructing Stage 2 when its trigger fires; apply `strategist-template.md` when active. Create `confirm_ui/recommendations.stage2.json` without changing Stage 1, then wait:
+2. When `ppt_wait_confirmation` reports Stage 1 confirmed, read the Stage 1 result. Derive proposed image sources in core and load `strategist-image.md` before constructing Stage 2 when its trigger fires; apply `strategist-template.md` when active. Create `confirm_ui/recommendations.stage2.json` without changing Stage 1, then call `ppt_browser_service` (project: `<project_path>`, service: `confirm`), reply with the current URL if the service changed, and call `ppt_wait_confirmation` again for Stage 2. Do not run `--wait-only`.
 
-   ```bash
-   python3 ${SKILL_DIR}/scripts/confirm_ui/server.py <project_path> --wait-only --wait-stage stage2
-   ```
+3. When `ppt_wait_confirmation` reports Stage 2 confirmed, read the Stage 2 result, create `confirm_ui/recommendations.stage3.json` without changing either earlier stage, then call `ppt_browser_service`, reply with the URL if needed, and call `ppt_wait_confirmation` again for the final confirmation. Do not run `--wait-only`.
 
-3. Read the Stage 2 result, create `confirm_ui/recommendations.stage3.json` without changing either earlier stage, then perform the final blocking wait:
-
-   ```bash
-   python3 ${SKILL_DIR}/scripts/confirm_ui/server.py <project_path> --wait-only
-   ```
-
-4. After the final wait returns, read the complete `result.json` exactly once and retain that object through Design Spec authoring and its fidelity audit. Proceed only when it carries `stage: final` and `status: confirmed`. Do not reopen the file during normal lock authoring or downstream execution. On a non-zero wait, this same single read determines whether the persisted result succeeded before using the documented chat fallback. A stage-skip result returns to the missing stage; it is not a browser failure.
+4. When `ppt_wait_confirmation` reports the final confirmation confirmed (or after a manual resume), read the complete `result.json` exactly once
 
 5. After final confirmation or chat fallback, always release the server:
 
