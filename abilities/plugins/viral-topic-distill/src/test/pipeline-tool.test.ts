@@ -88,6 +88,7 @@ describe("viral_pipeline closed loop", () => {
     expect(written.some((path) => path.endsWith("remake-plan.md"))).toBe(true);
     expect(written.some((path) => path.endsWith("subtitles.srt"))).toBe(true);
     expect(written.some((path) => path.endsWith("delivery-checklist.md"))).toBe(true);
+    expect(written.some((path) => path.endsWith("media-manifest.json"))).toBe(true);
     const settings = JSON.parse(fake.state.files["settings.json"] ?? "{}");
     expect(settings.form.keywords).toBe("AI 视频教程");
     expect(settings.me.length).toBeGreaterThan(0);

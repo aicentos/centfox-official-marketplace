@@ -5,6 +5,13 @@ import { fetchJson, type AppDeps } from "./deps";
 
 type Obj = Record<string, unknown>;
 
+export function friendlyNetworkError(message: string): string {
+  if (/Error invoking remote method|Couldn't connect|Failed to connect|ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ETIMEOUT|fetch failed|network|socket hang up|connect timeout|aborted/i.test(message)) {
+    return "网络连接失败：无法连通该平台（海外平台通常需要开启 VPN/代理后重试；国内平台可稍后重试或改用链接解析）。";
+  }
+  return message;
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -355,15 +362,17 @@ export function parseXiaohongshuHtml(html: string, keyword: string): VideoItem[]
 }
 
 /** 从宿主浏览器快照/文本里按平台 URL 形态提取可见条目（渲染后页面的兜底）。 */
-export function parseBrowserText(content: string, platform: "tt" | "xhs" | "dy" | "yt" | "x", keyword: string): VideoItem[] {
+export function parseBrowserText(content: string, platform: "tt" | "xhs" | "dy" | "yt" | "x" | "bili" | "wx", keyword: string): VideoItem[] {
   const out: VideoItem[] = [];
   const lines = String(content ?? "").split(/\r?\n/);
   const patterns: Record<string, RegExp> = {
     yt: /https?:\/\/(?:www\.)?youtube\.com\/watch\?v=([\w-]+)/i,
     tt: /https?:\/\/(?:www\.)?tiktok\.com\/@([\w.-]+)\/video\/(\d+)/i,
-    xhs: /https?:\/\/(?:www\.)?xiaohongshu\.com\/explore\/([\w]+)/i,
-    dy: /https?:\/\/(?:www\.)?douyin\.com\/video\/(\d+)/i,
+    xhs: /https?:\/\/(?:www\.)?xiaohongshu\.com\/(?:explore|discovery\/item)\/([\w]+)/i,
+    dy: /https?:\/\/(?:www\.)?douyin\.com\/(?:video|note)\/(\d+)/i,
     x: /https?:\/\/(?:www\.|x\.)?(?:x\.com|twitter\.com)\/([\w]+)\/status\/(\d+)/i,
+    bili: /https?:\/\/(?:www\.|m\.)?bilibili\.com\/video\/(BV[0-9A-Za-z]+)/i,
+    wx: /https?:\/\/(?:channels\.weixin\.qq\.com|mp\.weixin\.qq\.com|weixin\.qq\.com)\//i,
   };
   const re = patterns[platform];
   if (!re) return [];
@@ -482,6 +491,138 @@ export function parseBingWechatResults(html: string, keyword: string): VideoItem
   return dedupeBy(dedupeBy(out, (x) => x.url), (x) => x.title);
 }
 
+/** 解析 Bing 公开搜索结果里的指定平台条目（小红书 / 抖音 / B 站 / 视频号兜底）。 */
+export function parseBingPlatformResults(html: string, platform: "xhs" | "dy" | "bili" | "wx", keyword: string): VideoItem[] {
+  const blocks = html.match(/<li[^>]*class="[^"]*b_algo[^"]*"[^>]*>[\s\S]*?<\/li>/gi) ?? [];
+  const patterns: Record<string, RegExp> = {
+    xhs: /https?:\/\/(?:www\.)?xiaohongshu\.com\/(?:explore|discovery\/item)\/([0-9a-zA-Z]+)/i,
+    dy: /https?:\/\/(?:www\.)?douyin\.com\/(?:video|note)\/(\d+)/i,
+    bili: /https?:\/\/(?:www\.|m\.)?bilibili\.com\/video\/(BV[0-9A-Za-z]+)/i,
+    wx: /https?:\/\/(?:channels\.weixin\.qq\.com|mp\.weixin\.qq\.com|weixin\.qq\.com)\//i,
+  };
+  const re = patterns[platform];
+  const out: VideoItem[] = [];
+  for (const block of blocks) {
+    const titleMatch = /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i.exec(block);
+    if (!titleMatch?.[1]) continue;
+    const url = decodeHtml(titleMatch[1]);
+    if (!/^https?:\/\//i.test(url) || /bing\.com|microsoft\.com|msn\.com/i.test(url)) continue;
+    const match = re.exec(url);
+    if (!match) continue;
+    const id = platform === "wx" ? url : match[1] ?? "";
+    if (platform !== "wx" && !id) continue;
+    const rawTitle = decodeHtml(String(titleMatch[2] ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+    if (!rawTitle) continue;
+    const cleanTitle = rawTitle
+      .replace(/\s*[-_|—]\s*(小红书|抖音|哔哩哔哩|bilibili|微信视频号).*$/i, "")
+      .replace(/\s*[-_|—]\s*(小红书|抖音|bilibili).*$/i, "")
+      .trim();
+    const snippet = /<p[^>]*>([\s\S]*?)<\/p>/i.exec(block)?.[1]?.replace(/<[^>]+>/g, " ").trim();
+    let host = "";
+    try {
+      host = new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      host = platform === "xhs" ? "xiaohongshu.com" : platform === "dy" ? "douyin.com" : platform === "bili" ? "bilibili.com" : "视频号";
+    }
+    const normUrl = platform === "xhs" ? `https://www.xiaohongshu.com/explore/${id}` : platform === "dy" ? `https://www.douyin.com/video/${id}` : platform === "bili" ? `https://www.bilibili.com/video/${id}` : url;
+    out.push({
+      id,
+      title: cleanTitle.slice(0, 120),
+      ch: platform === "wx" ? host || "视频号" : host,
+      url: normUrl,
+      q: keyword,
+      open: snippet ? decodeHtml(snippet).slice(0, 140) : undefined,
+    });
+  }
+  return dedupeBy(dedupeBy(out, (x) => x.url), (x) => x.title);
+}
+
+/** 获取 B 站匿名 buvid 指纹 Cookie（公开搜索接口缺少该 Cookie 时常返回 HTTP 412 风控）。 */
+export async function fetchBilibiliCookie(deps: AppDeps): Promise<string> {
+  try {
+    const spi = await fetchJson<{ code?: number; data?: { b_3?: string; b_4?: string } }>(deps, "https://api.bilibili.com/x/frontend/finger/spi", {
+      Referer: "https://www.bilibili.com/",
+      Accept: "application/json, text/plain, */*",
+    });
+    const b3 = spi?.data?.b_3;
+    const b4 = spi?.data?.b_4;
+    if (b3) return `buvid3=${b3}${b4 ? `; buvid4=${b4}` : ""}`;
+  } catch {
+    /* 指纹接口失败时仍可尝试不带 Cookie 的请求 */
+  }
+  return "";
+}
+
+/** 解析 B 站搜索结果页内嵌 JSON（API 被风控时的 HTML 兜底）。 */
+export function parseBilibiliHtmlSearch(html: string, keyword: string): VideoItem[] {
+  const out: VideoItem[] = [];
+  const candidates: unknown[] = [];
+  const state = /(?:window\.)?__INITIAL_STATE__\s*=\s*([\s\S]*?)(?:<\/script>|;\s*$)/i.exec(html);
+  if (state?.[1]) {
+    try {
+      candidates.push(JSON.parse(state[1].replace(/undefined/g, "null")));
+    } catch {
+      /* ignore */
+    }
+  }
+  for (const data of candidates) {
+    for (const node of deepFind(data, (o) => typeof o.bvid === "string" && typeof o.title === "string")) {
+      const bvid = String(node.bvid);
+      const strip = (value: unknown) => decodeHtml(String(value ?? "").replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim();
+      out.push({
+        id: bvid,
+        title: strip(node.title) || "(无标题)",
+        ch: node.author ? strip(node.author) : undefined,
+        views: Number(node.play ?? (isObj(node.stat) ? node.stat.view : 0) ?? 0) || undefined,
+        url: `https://www.bilibili.com/video/${bvid}`,
+        q: keyword,
+      });
+    }
+  }
+  if (out.length) return dedupeBy(out, (x) => x.url);
+  // 极简 HTML：只抓 bvid + 附近的 title，保证至少能给出可点击的候选。
+  const seen = new Set<string>();
+  for (const match of html.matchAll(/"bvid"\s*:\s*"(BV[0-9A-Za-z]+)"/g)) {
+    const bvid = match[1]!;
+    if (seen.has(bvid)) continue;
+    seen.add(bvid);
+    const around = html.slice(Math.max(0, (match.index ?? 0) - 800), (match.index ?? 0) + 800);
+    const titleMatch = /"title"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(around);
+    const title = titleMatch?.[1] ? decodeHtml(titleMatch[1].replace(/\\"/g, '"').replace(/<[^>]+>/g, "")).trim() : keyword;
+    out.push({ id: bvid, title: title.slice(0, 120) || "(无标题)", url: `https://www.bilibili.com/video/${bvid}`, q: keyword });
+  }
+  return dedupeBy(out, (x) => x.url);
+}
+
+/** 用 Bing 公开索引兜底搜索指定平台内容（国内平台页面需要登录或 JS 渲染时的可用路径）。 */
+export async function bingPlatformSearch(deps: AppDeps, platform: "xhs" | "dy" | "bili" | "wx", keyword: string, timeoutMs = 12_000): Promise<VideoItem[]> {
+  const query =
+    platform === "xhs"
+      ? `site:xiaohongshu.com/explore OR site:xiaohongshu.com/discovery/item ${keyword}`
+      : platform === "dy"
+        ? `site:douyin.com/video ${keyword}`
+        : platform === "bili"
+          ? `site:bilibili.com/video ${keyword}`
+          : `site:weixin.qq.com OR site:channels.weixin.qq.com ${keyword}`;
+  const headers = {
+    "Accept-Language": "zh-CN,zh;q=0.9",
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    Accept: "text/html,application/xhtml+xml",
+  };
+  for (const host of ["www.bing.com", "cn.bing.com"]) {
+    try {
+      const res = await deps.fetchText(`https://${host}/search?q=${encodeURIComponent(query)}&setlang=zh-CN&count=20`, { headers, timeoutMs });
+      if (!res.ok) continue;
+      const items = platform === "wx" ? parseBingWechatResults(res.body, keyword) : parseBingPlatformResults(res.body, platform, keyword);
+      const filtered = platform === "wx" ? items.filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url)) : items;
+      if (filtered.length) return filtered;
+    } catch {
+      /* try next host */
+    }
+  }
+  return [];
+}
+
 export interface CollectOptions {
   onLog?: (log: RunsLog) => void;
   onData?: (data: RunData) => void;
@@ -494,9 +635,9 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     options.onLog?.(entry);
     options.onData?.({ ...data });
   };
-  const browserFallback = async (url: string, platform: "tt" | "xhs" | "dy" | "yt" | "x", keyword: string): Promise<VideoItem[]> => {
+  const browserFallback = async (url: string, platform: "tt" | "xhs" | "dy" | "yt" | "x" | "bili" | "wx", keyword: string): Promise<VideoItem[]> => {
     if (!deps.browserText) return [];
-    const hosts = ["www.youtube.com", "m.youtube.com", "www.tiktok.com", "www.xiaohongshu.com", "www.douyin.com", "x.com", "twitter.com", "channels.weixin.qq.com", "mp.weixin.qq.com"];
+    const hosts = ["www.youtube.com", "m.youtube.com", "www.tiktok.com", "www.xiaohongshu.com", "www.douyin.com", "search.bilibili.com", "www.bilibili.com", "x.com", "twitter.com", "channels.weixin.qq.com", "mp.weixin.qq.com"];
     try {
       const text = await deps.browserText(url, hosts);
       return parseBrowserText(text, platform, keyword);
@@ -514,7 +655,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
         items = await run();
       } catch (first) {
         const message = errorText(first);
-        if (!/429|5\d\d|timeout|temporar|fetch failed|network|ECONN|enotfound/i.test(message)) throw first;
+        if (!/429|5\d\d|timeout|temporar|fetch failed|network|ECONN|enotfound|Error invoking remote method|Failed to connect|socket|aborted/i.test(message)) throw first;
         await new Promise((resolve) => setTimeout(resolve, 800));
         items = await run();
       }
@@ -525,7 +666,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
       log({ label, source, ok: true, count: items.length, ms: Date.now() - started });
       return items;
     } catch (error) {
-      log({ label, source, ok: false, err: errorText(error), ms: Date.now() - started });
+      log({ label, source, ok: false, err: friendlyNetworkError(errorText(error)), ms: Date.now() - started });
       return [];
     }
   };
@@ -565,13 +706,49 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     tasks.push(async () => {
       data.bili.push(
         ...(await track(`B 站搜「${kw}」`, "bili", async () => {
-          const json = await fetchJson<unknown>(deps, `https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(kw)}&page=1`, {
+          const headers: Record<string, string> = {
             Referer: "https://search.bilibili.com/",
             Origin: "https://search.bilibili.com",
-          });
-          const items = parseBilibiliSearch(json).map((x) => ({ ...x, q: kw }));
-          if (!items.length) throw new Error("B 站搜索没有返回视频");
-          return items;
+            Accept: "application/json, text/plain, */*",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+            "Accept-Language": "zh-CN,zh;q=0.9",
+          };
+          const cookie = await fetchBilibiliCookie(deps);
+          if (cookie) headers.Cookie = cookie;
+          let items: VideoItem[] = [];
+          let status = 0;
+          try {
+            const res = await deps.fetchText(`https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(kw)}&page=1`, { headers, timeoutMs: 15_000 });
+            status = res.status;
+            if (res.ok) {
+              try {
+                const json = JSON.parse(res.body) as unknown;
+                items = parseBilibiliSearch(json).map((x) => ({ ...x, q: kw }));
+              } catch {
+                items = [];
+              }
+            }
+          } catch {
+            items = [];
+          }
+          if (!items.length) {
+            // HTTP 412/风控时尝试搜索 HTML 页与宿主浏览器兜底
+            try {
+              const htmlRes = await deps.fetchText(`https://search.bilibili.com/all?keyword=${encodeURIComponent(kw)}`, {
+                headers: { ...headers, Accept: "text/html,application/xhtml+xml" },
+                timeoutMs: 15_000,
+              });
+              if (htmlRes.ok) items = parseBilibiliHtmlSearch(htmlRes.body, kw).map((x) => ({ ...x, q: kw }));
+            } catch {
+              /* ignore html fallback error */
+            }
+          }
+          if (!items.length) items = await browserFallback(`https://search.bilibili.com/all?keyword=${encodeURIComponent(kw)}`, "bili", kw);
+          if (!items.length) items = await bingPlatformSearch(deps, "bili", kw);
+          if (!items.length) {
+            throw new Error(status === 412 ? "B 站搜索被风控（HTTP 412），且浏览器/公开索引兜底未取到结果，请稍后重试或改用链接解析" : "B 站搜索没有返回视频（可检查网络或授予 browser.read 使用宿主浏览器兜底）");
+          }
+          return dedupeBy(items, (x) => x.url);
         })),
       );
       options.onData?.({ ...data });
@@ -652,7 +829,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
           const res = await deps.fetchText(`https://syndication.twitter.com/srv/timeline-profile/screen-name/${encodeURIComponent(handle)}`, {
             headers: { "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9" },
           });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          if (!res.ok) throw new Error(`X @${handle} HTTP ${res.status}（syndication 无需登录的公开时间线被限制）`);
           let items = parseSyndicationTweets(res.body, handle);
           if (!items.length) {
             const jsonRes = await deps.fetchText(`https://cdn.syndication.twimg.com/timeline/profile?screen_name=${encodeURIComponent(handle)}`, {
@@ -692,13 +869,28 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     tasks.push(async () => {
       data.xhs.push(
         ...(await track(`小红书搜「${kw}」`, "xhs", async () => {
-          const res = await deps.fetchText(`https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(kw)}`, {
-            headers: { "Accept-Language": "zh-CN,zh;q=0.9" },
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          let items = [...parseXiaohongshuHtml(res.body, kw), ...parseGenericCards(res.body, "xhs", kw)];
+          let items: VideoItem[] = [];
+          let status = 0;
+          try {
+            const res = await deps.fetchText(`https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(kw)}&source=web_search_result_notes`, {
+              headers: {
+                "Accept-Language": "zh-CN,zh;q=0.9",
+                Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                Referer: "https://www.xiaohongshu.com/",
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+              },
+              timeoutMs: 15_000,
+            });
+            status = res.status;
+            if (res.ok) items = [...parseXiaohongshuHtml(res.body, kw), ...parseGenericCards(res.body, "xhs", kw)];
+          } catch {
+            items = [];
+          }
           if (!items.length) items = await browserFallback(`https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(kw)}`, "xhs", kw);
-          if (!items.length) throw new Error("页面未返回笔记数据（需要登录或被风控）");
+          if (!items.length) items = await bingPlatformSearch(deps, "xhs", kw);
+          if (!items.length) {
+            throw new Error(status ? `小红书搜索页 HTTP ${status} 未返回笔记数据（需要登录或被风控；可授予 browser.read 用宿主浏览器兜底或粘贴笔记链接解析）` : "小红书搜索未取到笔记（网络不可用或页面需要登录；可授予 browser.read 用宿主浏览器兜底）");
+          }
           return dedupeBy(items, (x) => x.url);
         })),
       );
@@ -709,13 +901,28 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     tasks.push(async () => {
       data.dy.push(
         ...(await track(`抖音搜「${kw}」`, "dy", async () => {
-          const res = await deps.fetchText(`https://www.douyin.com/search/${encodeURIComponent(kw)}`, {
-            headers: { "Accept-Language": "zh-CN,zh;q=0.9" },
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          let items = [...parseDouyinHtml(res.body, kw), ...parseGenericCards(res.body, "dy", kw)];
-          if (!items.length) items = await browserFallback(`https://www.douyin.com/search/${encodeURIComponent(kw)}`, "dy", kw);
-          if (!items.length) throw new Error("页面未返回视频数据（需要登录或被风控）");
+          let items: VideoItem[] = [];
+          let status = 0;
+          try {
+            const res = await deps.fetchText(`https://www.douyin.com/search/${encodeURIComponent(kw)}?type=video`, {
+              headers: {
+                "Accept-Language": "zh-CN,zh;q=0.9",
+                Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                Referer: "https://www.douyin.com/",
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+              },
+              timeoutMs: 15_000,
+            });
+            status = res.status;
+            if (res.ok) items = [...parseDouyinHtml(res.body, kw), ...parseGenericCards(res.body, "dy", kw)];
+          } catch {
+            items = [];
+          }
+          if (!items.length) items = await browserFallback(`https://www.douyin.com/search/${encodeURIComponent(kw)}?type=video`, "dy", kw);
+          if (!items.length) items = await bingPlatformSearch(deps, "dy", kw);
+          if (!items.length) {
+            throw new Error(status ? `抖音搜索页 HTTP ${status} 未返回视频数据（需要登录或被风控；可授予 browser.read 用宿主浏览器兜底或粘贴视频链接解析）` : "抖音搜索未取到视频（网络不可用或页面需要登录；可授予 browser.read 用宿主浏览器兜底）");
+          }
           return dedupeBy(items, (x) => x.url);
         })),
       );
@@ -727,16 +934,17 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     tasks.push(async () => {
       data.wx.push(
         ...(await track(`视频号搜「${kw}」`, "wx", async () => {
-          const query = `site:weixin.qq.com OR site:channels.weixin.qq.com ${kw}`;
-          const res = await deps.fetchText(`https://www.bing.com/search?q=${encodeURIComponent(query)}&setlang=zh-CN&count=20`, {
-            headers: { "Accept-Language": "zh-CN,zh;q=0.9", "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" },
-          });
-          let items = res.ok ? parseBingWechatResults(res.body, kw).filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url)) : [];
+          let items = await bingPlatformSearch(deps, "wx", kw);
           if (!items.length) {
-            const broad = await deps.fetchText(`https://www.bing.com/search?q=${encodeURIComponent(`微信视频号 ${kw}`)}&setlang=zh-CN&count=20`, {
-              headers: { "Accept-Language": "zh-CN,zh;q=0.9", "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" },
-            });
-            if (broad.ok) items = parseBingWechatResults(broad.body, kw).filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url));
+            try {
+              const broad = await deps.fetchText(`https://www.bing.com/search?q=${encodeURIComponent(`微信视频号 ${kw}`)}&setlang=zh-CN&count=20`, {
+                headers: { "Accept-Language": "zh-CN,zh;q=0.9", "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" },
+                timeoutMs: 12_000,
+              });
+              if (broad.ok) items = parseBingWechatResults(broad.body, kw).filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url));
+            } catch {
+              items = [];
+            }
           }
           if (!items.length) throw new Error("Bing 公开索引没有返回视频号内容（可直接粘贴视频号链接解析）");
           return items;

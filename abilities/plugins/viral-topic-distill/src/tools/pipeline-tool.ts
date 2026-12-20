@@ -132,6 +132,14 @@ const FORM_PRESETS: Array<{ test: RegExp; form: Partial<CollectInput> }> = [
     },
   },
   {
+    test: /历史|文化|博物馆|文物|考古|兵马俑|朝代|古代|国学|非遗/,
+    form: {
+      channel: "@history",
+      reddit: "history,AskHistorians",
+      xAccounts: "Historyinmemes",
+    },
+  },
+  {
     test: /家居|装修|收纳|租房|好物|生活/,
     form: {
       keywords: "家居收纳",
@@ -145,19 +153,42 @@ const FORM_PRESETS: Array<{ test: RegExp; form: Partial<CollectInput> }> = [
   },
 ];
 
-function compactGoal(goal: string): string {
-  const text = goal
-    .replace(/^(请|帮我|帮忙|用|使用|通过|基于|我想|我要|做一条|做一组|做一篇|生成|制作)+/g, "")
-    .replace(/[，。！？,.!?\n\r]+/g, " ")
-    .replace(/\s+/g, " ")
+/** 从一句话需求里提取可用于平台搜索的短关键词（去掉请求客套、动作词、平台与任务后缀）。 */
+export function extractTopicKeywords(goal: string): string {
+  let text = String(goal ?? "").replace(/\s+/g, " ").trim();
+  let previous = "";
+  while (text !== previous) {
+    previous = text;
+    text = text.replace(/^(请|请你|请帮忙|帮我|帮忙|麻烦|给我|用|使用|通过|基于|我想|我要|我需要|能不能|可以)+/, "").trim();
+  }
+  const clause = text.split(/[，。！？；,.!?;\n\r]/)[0]?.trim() ?? text;
+  let topic = clause;
+  previous = "";
+  while (topic !== previous) {
+    previous = topic;
+    topic = topic.replace(/^(做一个|做一条|做一组|做一篇|做|生成|制作|讲解|介绍|聊聊|说说|关于|围绕)+/, "").trim();
+  }
+  topic = topic
+    .replace(/(的)?(小红书|抖音|视频号|TikTok|B站|bilibili|X|YouTube|Instagram)?(图文|视频|笔记|内容|文案|方案|教程)?(和|与|及)?(复刻|同款|全流程|流水线|搜集素材|收集素材|开始选题|出选题|生成选题|完成.*|.*流水线).*$/i, "")
+    .replace(/(的)?(小红书|抖音|视频号|TikTok|B站|bilibili|X|YouTube|Instagram)?(图文|视频|笔记|内容|文案|方案)$/i, "")
+    .replace(/的+$/, "")
     .trim();
-  return text.slice(0, 32) || "爆款选题";
+  // 如果整句太长（含很多修饰），优先保留首个空格/的之前的主体，限制 24 字。
+  if (topic.length > 24) {
+    const trimmed = topic.split(/[的\s]/).filter(Boolean).slice(0, 6).join(" ").trim();
+    topic = (trimmed || topic).slice(0, 24);
+  }
+  return topic || "爆款选题";
+}
+
+function compactGoal(goal: string): string {
+  return extractTopicKeywords(goal);
 }
 
 /** 把一句话目标转成左侧「搜集配置」的全部字段；用户显式传入的值优先。 */
 export function inferCollectForm(goal: string, input: Partial<PipelineInput> = {}): CollectInput {
-  const preset = FORM_PRESETS.find((item) => item.test.test(goal))?.form ?? {};
-  const topic = compactGoal(goal);
+  const topic = extractTopicKeywords(goal);
+  const preset = FORM_PRESETS.find((item) => item.test.test(goal) || item.test.test(topic))?.form ?? {};
   const fallbackKeywords = topic.replace(/[^\u4e00-\u9fffA-Za-z0-9 ]/g, "").trim() || "爆款选题";
   const base: CollectInput = {
     keywords: fallbackKeywords,
@@ -177,9 +208,9 @@ export function inferCollectForm(goal: string, input: Partial<PipelineInput> = {
     tiktokRange: input.tiktokRange?.trim() || base.tiktokRange,
     deep: input.deep ?? base.deep,
     xAccounts: input.xAccounts?.trim() || preset.xAccounts || base.xAccounts,
-    xhsKeywords: input.xhsKeywords?.trim() || preset.xhsKeywords || base.xhsKeywords,
-    douyinKeywords: input.douyinKeywords?.trim() || preset.douyinKeywords || base.douyinKeywords,
-    wechatKeywords: input.wechatKeywords?.trim() || preset.wechatKeywords || base.wechatKeywords,
+    xhsKeywords: input.xhsKeywords?.trim() || preset.xhsKeywords || fallbackKeywords,
+    douyinKeywords: input.douyinKeywords?.trim() || preset.douyinKeywords || fallbackKeywords,
+    wechatKeywords: input.wechatKeywords?.trim() || preset.wechatKeywords || fallbackKeywords,
   };
   return merged;
 }
@@ -410,7 +441,23 @@ export function createPipelineTool(
               break;
             }
           }
-          steps.push({ step: "media", kind: "video", requested: shotLimit });
+          const afterVideo = store.getState().remake.assets;
+          if (!afterVideo.some((asset) => asset.kind === "video") && hasImage) {
+            warnings.push("视频模型没有返回可用视频，已改用宿主图片模型生成镜头图");
+            for (let i = 0; i < shotLimit; i += 1) {
+              await store.generateShotImage(i);
+              const current = store.getState().remake.assets;
+              if (current.length) store.updateRemake({ assets: current.map((asset, idx) => (idx === 0 ? { ...asset, shot: plan!.shots[i]?.no ?? i + 1 } : asset)) });
+              if (store.getState().remake.error) {
+                warnings.push(`第 ${i + 1} 镜图片生成失败：${store.getState().remake.error}`);
+                store.updateRemake({ error: null });
+                break;
+              }
+            }
+            steps.push({ step: "media", kind: "image", requested: shotLimit, fallback: true });
+          } else {
+            steps.push({ step: "media", kind: "video", requested: shotLimit });
+          }
         } else if (hasImage) {
           for (let i = 0; i < shotLimit; i += 1) {
             await store.generateShotImage(i);
@@ -453,6 +500,7 @@ export function createPipelineTool(
             await write("carousel-checklist.md", buildCarouselChecklist(doc));
           }
           if (plan) {
+            await write("media-manifest.json", JSON.stringify({ assets, warnings }, null, 2));
             await write("remake-plan.md", remakePlanMarkdown(plan, plan.title || topics[0]?.t || compactGoal(goal)));
             await write("voice-script.md", buildVoiceScript(plan, plan.title || compactGoal(goal)));
             await write("subtitles.srt", buildSrt(plan.shots ?? []));

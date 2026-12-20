@@ -10,6 +10,17 @@ import { SmartImage } from "../../../shared/components/smart-image";
 import { captureVideoFrame } from "../services/video-frame";
 import { FlowProgress } from "./flow-progress";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
+
+function deliveryFileKind(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "json") return "JSON";
+  if (ext === "md") return "Markdown";
+  if (ext === "html") return "HTML";
+  if (ext === "srt") return "字幕";
+  if (ext === "mp4" || ext === "webm") return "视频";
+  if (ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp") return "图片";
+  return ext ? ext.toUpperCase() : "文件";
+}
 import { coverFor } from "../../../assets/covers/index";
 import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../services/exporter";
 import { renderStoryboardVideo } from "../services/video-render";
@@ -690,35 +701,55 @@ export function RemakePane({
                 </label>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--vt-surface)] px-3 py-2">
-              <span className="text-[12px] font-bold text-muted-foreground">交付导出</span>
-              <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>字幕 SRT</Button>
-              <label className="inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--vt-inset)] px-2.5 text-[12.5px] font-bold whitespace-nowrap hover:bg-[var(--vt-wash)]">
-                导入字幕 SRT
-                <input
-                  type="file"
-                  accept=".srt,text/plain"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file) return;
-                    void file.text().then((text) => store.applySrt(text));
-                  }}
-                />
-              </label>
-              <Button size="sm" icon="download" onClick={() => void exportFiles("voice")}>配音稿 MD</Button>
-              <Button size="sm" icon="download" onClick={() => void exportFiles("md")}>分镜脚本 MD</Button>
-              <Button size="sm" icon={speaking ? "close" : "play"} title={speaking ? "再次点击停止试听" : "使用系统语音试听台词"} onClick={() => speakScript()}>
-                {speaking ? "停止试听" : "本地试听台词"}
-              </Button>
-              <Button size="sm" icon="download" onClick={() => void exportFiles("json")}>时间线 JSON</Button>
-              <Button size="sm" variant="primary" icon="download" onClick={() => void exportFiles("zip")}>素材包 ZIP</Button>
-              <Button size="sm" icon="download" onClick={() => void exportFiles("capcut")}>剪映草稿 JSON</Button>
-              <Button size="sm" icon="copy" onClick={() => void store.copyText(buildSrt(plan.shots ?? []))}>复制字幕</Button>
-              <Button size="sm" icon="play" busy={Boolean(rendering) && !/完成|失败|不支持|无法|可用|权限|导出|ffmpeg/.test(rendering)} onClick={() => void renderWebm()}>浏览器合成（MP4/WebM）</Button>
-              <Button size="sm" icon="video" busy={rendering.startsWith("正在调用")} onClick={() => void exportFfmpeg()}>FFmpeg 导出 MP4</Button>
-              <span className="text-[11px] text-muted-foreground">{rendering || "ZIP 含分镜脚本、字幕、时间线、工程与可读取的生成素材"}</span>
+            <div className="flex flex-col gap-2 rounded-xl bg-[var(--vt-surface)] p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[12px] font-bold text-muted-foreground">交付导出</span>
+                <span className="min-w-0 flex-1 text-[11px] text-muted-foreground">{rendering || "按类型分组：先导出文档与字幕，再合成成片或打包素材"}</span>
+              </div>
+              <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
+                <div className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-[var(--vt-inset)] p-2.5">
+                  <span className="text-[11px] font-bold text-muted-foreground">字幕与配音</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button size="sm" icon="download" onClick={() => void exportFiles("srt")}>导出字幕 SRT</Button>
+                    <label className="inline-flex h-7 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--vt-wash)] px-2 text-[12px] font-semibold whitespace-nowrap hover:bg-[var(--vt-well)]">
+                      导入字幕 SRT
+                      <input
+                        type="file"
+                        accept=".srt,text/plain"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = "";
+                          if (!file) return;
+                          void file.text().then((text) => store.applySrt(text));
+                        }}
+                      />
+                    </label>
+                    <Button size="sm" icon={speaking ? "close" : "play"} title={speaking ? "再次点击停止试听" : "使用系统语音试听台词"} onClick={() => speakScript()}>
+                      {speaking ? "停止试听" : "本地试听台词"}
+                    </Button>
+                    <Button size="sm" icon="copy" onClick={() => void store.copyText(buildSrt(plan.shots ?? []))}>复制字幕</Button>
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-[var(--vt-inset)] p-2.5">
+                  <span className="text-[11px] font-bold text-muted-foreground">文档与时间线</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button size="sm" icon="download" onClick={() => void exportFiles("voice")}>配音稿 MD</Button>
+                    <Button size="sm" icon="download" onClick={() => void exportFiles("md")}>分镜脚本 MD</Button>
+                    <Button size="sm" icon="download" onClick={() => void exportFiles("json")}>时间线 JSON</Button>
+                    <Button size="sm" icon="download" onClick={() => void exportFiles("capcut")}>剪映草稿 JSON</Button>
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-[var(--vt-inset)] p-2.5 [grid-column:1/-1]">
+                  <span className="text-[11px] font-bold text-muted-foreground">成片与素材包</span>
+                  <div className="grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))]">
+                    <Button size="sm" variant="primary" icon="download" onClick={() => void exportFiles("zip")}>素材包 ZIP</Button>
+                    <Button size="sm" icon="play" busy={Boolean(rendering) && !/完成|失败|不支持|无法|可用|权限|导出|ffmpeg/.test(rendering)} onClick={() => void renderWebm()}>浏览器合成（MP4/WebM）</Button>
+                    <Button size="sm" icon="video" busy={rendering.startsWith("正在调用")} onClick={() => void exportFfmpeg()}>FFmpeg 导出 MP4</Button>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">ZIP 含分镜脚本、字幕、时间线、工程与可读取的生成素材</span>
+                </div>
+              </div>
             </div>
 
             {r.assets.length ? (
@@ -770,10 +801,42 @@ export function RemakePane({
             </div>
           </div>
           <p className="m-0 break-all rounded-lg bg-[var(--vt-inset)] px-2.5 py-2 font-mono text-[11px] text-muted-foreground">{state.lastDelivery.dir}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {state.lastDelivery.files.map((file) => (
-              <span key={file} className="rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] text-muted-foreground">{file}</span>
-            ))}
+          {state.remake.assets.length ? (
+            <div className="mt-3 flex flex-col gap-1.5">
+              <span className="text-[11px] font-bold text-muted-foreground">本次生成的媒体</span>
+              <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))]">
+                {state.remake.assets.slice(0, 4).map((asset, i) => (
+                  <div key={`${asset.url}-${i}`} className="overflow-hidden rounded-lg bg-[var(--vt-inset)]">
+                    {asset.kind === "video" ? (
+                      <video src={asset.url} controls playsInline preload="metadata" className="aspect-video w-full bg-black object-contain" />
+                    ) : (
+                      <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成图片" className="aspect-video w-full object-cover" />
+                    )}
+                    <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-muted-foreground">
+                      <span>{asset.kind === "video" ? "生成视频" : "生成图片"}</span>
+                      <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="font-semibold text-primary hover:underline">打开</a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 mb-0 rounded-lg bg-[var(--vt-inset)] px-2.5 py-2 text-[11px] text-muted-foreground">本次未生成媒体文件（宿主视频/图片模型未配置或生成失败）；配置模型后可在上方逐镜重新生成。</p>
+          )}
+          <div className="mt-3 flex flex-col gap-1.5">
+            <span className="text-[11px] font-bold text-muted-foreground">交付文件清单</span>
+            <div className="overflow-hidden rounded-lg bg-[var(--vt-inset)]">
+              <div className="flex items-center gap-2 px-2.5 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                <span className="min-w-0 flex-1">文件名</span>
+                <span className="w-16 shrink-0 text-right">类型</span>
+              </div>
+              {state.lastDelivery.files.map((file) => (
+                <div key={file} className="flex items-center gap-2 border-t border-[var(--vt-line-soft)] px-2.5 py-1.5 text-[12px]">
+                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground" title={file}>{file}</span>
+                  <span className="w-16 shrink-0 text-right text-[11px] text-muted-foreground">{deliveryFileKind(file)}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
       ) : null}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { definePlugin, type Disposable, type PluginContext } from "@astravia-org/plugin-sdk";
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { ViralWorkbench } from "./features/workbench/components/viral-workbench";
@@ -15,9 +16,14 @@ const log = logger.child("viral-topic-distill");
 const REQUIRED = ["ui.slot.activity-tab", "storage.read", "storage.write"] as const;
 const OPTIONAL = ["network.fetch", "ai.complete", "media.generate", "agent.tools.register", "agent.tools.control", "shell.openExternal", "shell.open-external-app", "agent.session.write", "agent.session.read", "fs.read", "fs.write"] as const;
 
+function PluginTabIcon({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return <LogoMark className="size-4" />;
+  return <img src={url} alt="" className="size-4 shrink-0 object-contain" draggable={false} onError={() => setFailed(true)} />;
+}
+
 function tabIcon(ctx: PluginContext) {
-  if (ctx.plugin.iconUrl) return <img src={ctx.plugin.iconUrl} alt="" className="size-4 shrink-0 object-contain" draggable={false} />;
-  return <LogoMark className="size-4" />;
+  return <PluginTabIcon url={ctx.plugin.iconUrl} />;
 }
 
 export default definePlugin({
