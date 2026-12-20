@@ -1,6 +1,6 @@
 ---
 name: ppt-authoring
-description: Author and revise PowerPoint decks through the PPT Toolbox Deck standard (ppt-deck/v1). Use when creating a .pptx, turning an outline or notes into slides, restructuring an existing deck that has a .deck.json, or reviewing a deck's content page by page. Not for Word, Excel, PDF or image deliverables.
+description: Lightweight ppt-deck/v1 JSON tools (ppt_create / ppt_read / ppt_edit) kept as a quick fallback. Use ONLY when the user explicitly asks for the inline Deck JSON tools or a quick JSON-spec deck. For any full presentation request — design confirmation page, visual styles, SVG slides, live preview, templates, animations — use the ppt-master skill instead. Not for Word, Excel, PDF or image deliverables.
 ---
 
 # Authoring decks with the PPT Toolbox
