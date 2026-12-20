@@ -20,7 +20,8 @@
  *   GET  /api/events        Server-Sent Events: `change` when the slide folder changes
  *   POST /api/exit          stop the server (the UI's Exit button)
  */
-import { createServer } from "node:http";
+import { createServer, get as httpGet } from "node:http";
+import { createServer as createNetServer } from "node:net";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, watch, writeFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
 import { spawn } from "node:child_process";
@@ -31,11 +32,12 @@ const ICONS_ROOT = resolve(HERE, "..", "skills", "ppt-master", "templates", "ico
 const UI_FILE = join(HERE, "ui.html");
 
 function parseArgs(argv) {
-	const args = { project: null, port: 5050, browser: true, dir: null, timeout: 3600, fallback: true };
+	const args = { project: null, port: 5050, browser: true, dir: null, timeout: 3600, fallback: true, daemon: false };
 	for (let i = 0; i < argv.length; i += 1) {
 		const a = argv[i];
 		if (a === "--port") args.port = Number(argv[++i]) || 5050;
 		else if (a === "--no-browser") args.browser = false;
+		else if (a === "--daemon") args.daemon = true;
 		else if (a === "--dir") args.dir = argv[++i];
 		else if (a === "--timeout") args.timeout = Number(argv[++i]) || 0;
 		else if (a === "--no-fallback") args.fallback = false;
@@ -47,7 +49,7 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help || !args.project) {
-	console.log("Usage: node server.mjs <project_dir> [--port 5050] [--no-browser] [--dir svg_output] [--timeout 3600] [--no-fallback]");
+	console.log("Usage: node server.mjs <project_dir> [--port 5050] [--no-browser] [--daemon] [--dir svg_output] [--timeout 3600] [--no-fallback]");
 	process.exit(args.help ? 0 : 1);
 }
 
@@ -457,6 +459,81 @@ async function listen(port, attempt = 0) {
 		});
 		srv.listen(port, "127.0.0.1", () => resolveListen(srv));
 	});
+}
+
+function probeFreePort(start) {
+	return new Promise((resolvePort) => {
+		const probe = (port, attempts) => {
+			const srv = createNetServer();
+			srv.once("error", () => {
+				if (attempts > 0) probe(port + 1, attempts - 1);
+				else resolvePort(port);
+			});
+			srv.listen(port, "127.0.0.1", () => {
+				srv.close(() => resolvePort(port));
+			});
+		};
+		probe(start, 30);
+	});
+}
+
+function waitHealth(port, deadlineMs) {
+	return new Promise((resolveHealthy) => {
+		const started = Date.now();
+		const attempt = () => {
+			const req = httpGet({ host: "127.0.0.1", port, path: "/api/health", timeout: 1500 }, (res) => {
+				res.resume();
+				if (res.statusCode === 200) return resolveHealthy(true);
+				retry();
+			});
+			req.on("error", retry);
+			req.on("timeout", () => { req.destroy(); retry(); });
+			function retry() {
+				if (Date.now() - started > deadlineMs) return resolveHealthy(false);
+				setTimeout(attempt, 180);
+			}
+		};
+		attempt();
+	});
+}
+
+async function runDaemon() {
+	const existing = readLock();
+	if (existing && existing.pid && existing.pid !== process.pid) {
+		let alive = false;
+		try {
+			process.kill(existing.pid, 0);
+			alive = true;
+		} catch {
+			/* stale lock → fall through and start a fresh server */
+		}
+		if (alive && existing.port) {
+			const url = existing.url || `http://127.0.0.1:${existing.port}`;
+			console.log(JSON.stringify({ ok: true, server: "preview-studio", url, reused: true }));
+			openBrowser(url);
+			process.exit(0);
+		}
+	}
+	const port = await probeFreePort(args.port);
+	const childArgs = [fileURLToPath(import.meta.url), projectRoot, "--port", String(port), "--no-browser"];
+	if (args.dir) childArgs.push("--dir", args.dir);
+	if (args.timeout) childArgs.push("--timeout", String(args.timeout));
+	if (!args.fallback) childArgs.push("--no-fallback");
+	const child = spawn(process.execPath, childArgs, { detached: true, stdio: "ignore" });
+	child.unref();
+	const ok = await waitHealth(port, 15000);
+	if (!ok) {
+		console.error("Preview Studio daemon did not become healthy");
+		process.exit(1);
+	}
+	const url = `http://127.0.0.1:${port}`;
+	console.log(JSON.stringify({ ok: true, server: "preview-studio", url, project: basename(projectRoot), dir: slideDirName || ".", slides: listSlideFiles().length, daemon: true }));
+	openBrowser(url);
+	process.exit(0);
+}
+
+if (args.daemon) {
+	await runDaemon();
 }
 
 try {

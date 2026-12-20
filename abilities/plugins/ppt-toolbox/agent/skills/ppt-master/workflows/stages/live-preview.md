@@ -29,7 +29,7 @@ description: Main-pipeline editor stage for starting live preview and applying s
 **Precondition**: no preview service running on this project.
 
 ```bash
-node ${SKILL_DIR}/../../preview_studio/server.mjs <project_path> --no-browser   # viewer / presenter (default)
+node ${SKILL_DIR}/../../preview_studio/server.mjs <project_path> --daemon   # viewer / presenter (default; detaches, prints URL, opens browser)
 python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --daemon       # full SVG editor + annotations
 ```
 

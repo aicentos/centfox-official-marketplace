@@ -390,9 +390,9 @@ No branch is loaded by analogy. Evaluate these triggers from `spec_lock.md`, §V
 
 **Design Parameter Confirmation (Mandatory)**: before the first SVG, output key design parameters from the spec (canvas dimensions, color scheme, font plan, body font size). See executor-base.md §2.
 
-**Live Preview Auto-Startup (Mandatory)**: before the first SVG, automatically start the bundled Preview Studio in the background and keep it running continuously through Executor + Step 7 export:
+**Live Preview Auto-Startup (Mandatory)**: before the first SVG, automatically start the bundled Preview Studio in the background (`--daemon` spawns it detached, waits for `/api/health`, prints its URL and returns) and keep it running continuously through Executor + Step 7 export:
 ```bash
-node ${SKILL_DIR}/../../preview_studio/server.mjs <project_path>
+node ${SKILL_DIR}/../../preview_studio/server.mjs <project_path> --daemon
 ```
 Preview Studio is a zero-dependency Node viewer/presenter (thumbnails, overview grid, presenter mode with progress + timer, speaker notes, zoom/pan, search, SSE live refresh, automatic `data-icon` embedding). It prints its URL (starts at 5050, auto-advances when busy). For in-browser editing and annotations, ppt-master's own editor is still available: `python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --live --daemon`.
 - Start it immediately when Executor begins; `svg_output/` may be empty. Editor opens at the launch-log URL such as `http://127.0.0.1:5050`; if another project already holds it, the launcher **auto-advances to the next free port** — read the actual URL from the launch log and report that.

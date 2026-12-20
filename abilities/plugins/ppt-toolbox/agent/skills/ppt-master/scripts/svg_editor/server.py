@@ -36,6 +36,12 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Iterable, Optional
 
+# Bundled Flask (scripts/_vendor, installed for offline plugin use) — keeps the confirmation
+# page and the SVG editor working without a system-wide `pip install flask`.
+_VENDOR_FLASK = Path(__file__).resolve().parent.parent / "_vendor"
+if _VENDOR_FLASK.is_dir() and str(_VENDOR_FLASK) not in sys.path:
+    sys.path.insert(0, str(_VENDOR_FLASK))
+
 from flask import Flask, jsonify, request, send_from_directory
 
 logger = logging.getLogger('svg_editor')

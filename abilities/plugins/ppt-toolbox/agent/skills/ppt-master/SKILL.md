@@ -1,15 +1,19 @@
 ---
 name: ppt-master
 description: >
-  AI-driven presentation workflow for generating editable PPTX decks, creating
-  reusable Brand/Layout/Deck workspaces, filling native PPTX templates, and
-  enhancing finished PPTX files. Use when the user asks to create, regenerate,
-  template, fill, or enhance a presentation, or mentions ppt-master.
+  DEFAULT and MANDATORY presentation workflow — use this FIRST for any request to create,
+  build, regenerate, template-fill, enhance or edit a presentation / PPT / deck / 演示文稿 /
+  幻灯片 (including "做一份 PPT"). It runs the full pipeline: browser confirmation page
+  (design confirmation in the user's browser), SVG slide authoring, live preview in the
+  browser, visual checks, and editable PPTX export. Never write a deck directly with
+  python-pptx or the ppt-authoring toolbox when this workflow applies.
 metadata:
   version: "4.2.0"
 ---
 
 # PPT Master Skill
+
+> **This is the default PPT route.** Any request to make / regenerate / template-fill / enhance a presentation or PPT (including vague ones like "做一份 PPT") starts here, not with the low-level `ppt-authoring` python-pptx scripts. The pipeline owns the user gates: the browser confirmation page (`scripts/confirm_ui/server.py`, auto-opens the browser), the SVG slide authoring, the live preview (`preview_studio/server.mjs --daemon`, auto-opens the browser), and the final PPTX export. Do not skip the confirmation page or the preview page.
 
 PPT Master is a routed presentation workflow. This entry owns global execution discipline and route selection only; each selected route owns its procedure.
 

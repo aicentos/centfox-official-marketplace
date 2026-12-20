@@ -1,9 +1,11 @@
 ---
 name: ppt-authoring
-description: Create, edit, inspect, animate and visually verify PowerPoint (.pptx) files with a runnable Python toolchain (python-pptx + lxml + LibreOffice rendering). Use when the user asks for a presentation/PPT/deck, wants to change slides, insert images/shapes/charts/tables, add slide transitions or entrance animations, or check a deck's visuals. Not for Word, Excel or PDF files.
+description: Low-level python-pptx / OOXML helper toolbox (ppt_doctor, ppt_reader, rewrite/extend scripts, ppt_render, ppt_animations, ppt_validate). Do NOT use this to create a new presentation or deck — the ppt-master skill is the default pipeline (browser confirmation page → SVG slides → live preview → export). Use this only for scripted edits to an existing .pptx, after ppt-master explicitly delegates the export step, or when the user asks for raw python-pptx tooling.
 ---
 
 # PPT Toolkit
+
+> **Default route notice**: to create a new presentation ("做一份 PPT"), use the `ppt-master` skill — it runs the required browser confirmation page, SVG authoring, live preview and export. The scripts below are the low-level helper layer used after confirmation (and for scripted edits of existing .pptx).
 
 一个可运行的 PowerPoint 工具链：新建用 `python-pptx`，结构检查/动画/零损失编辑走 OOXML，
 渲染 PNG 自查视觉效果。不要凭记忆写不熟悉的 API；先跑 doctor，再按任务路由读一份 reference。
