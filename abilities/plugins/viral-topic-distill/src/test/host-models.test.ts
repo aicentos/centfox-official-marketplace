@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { mediaOptions } from "../services/media";
-import { WorkbenchStore } from "../services/store";
+import { mediaOptions } from "../features/workbench/services/media";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps } from "./fake-deps";
 
 describe("host model discovery", () => {
@@ -100,7 +100,7 @@ describe("host model discovery", () => {
     expect(railRule).not.toContain("var(--vt-shadow");
     expect(sheetRule).not.toContain("var(--vt-shadow");
     expect(css).toContain("--vt-surface: var(--card)");
-    expect(css).toContain("--color-card: var(--vt-raised)");
+    expect(css).toContain("--color-card: var(--vt-raised, var(--card))");
     expect(css).toContain("@layer utilities {");
     expect(css).toContain('[data-slot="popover-content"]');
     // 顶栏弹层统一锚定按钮，且模型弹窗不得被 vt-anchored-pop 的 overflow:hidden 裁掉下拉面板。

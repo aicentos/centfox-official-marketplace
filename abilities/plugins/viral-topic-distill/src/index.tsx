@@ -4,8 +4,8 @@ import { ViralWorkbench } from "./features/workbench/components/viral-workbench"
 import { PanelBoundary } from "./features/workbench/components/panel-boundary";
 import { LogoMark } from "./shared/components/icons";
 import { ACTIVITY_TAB_ID, PLUGIN_ID } from "./plugin-ids";
-import { createAppDeps } from "./services/plugin-deps";
-import { WorkbenchStore } from "./services/store";
+import { createAppDeps } from "./features/workbench/services/plugin-deps";
+import { WorkbenchStore } from "./features/workbench/services/store";
 import { registerTools } from "./tools/register-tools";
 // Tailwind pipeline only — business CSS here would leak into the host page.
 import "./style.css";

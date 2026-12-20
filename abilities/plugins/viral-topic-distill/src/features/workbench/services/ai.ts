@@ -1,6 +1,6 @@
 import type { PluginAiModelListResult } from "@astravia-org/plugin-sdk";
-import type { CollectInput, RemakePlan, RemakePost, RunData, TemplateEntry, Topic } from "../domain/types";
-import { parseRemakePlan, remakePlanPrompt, topicPrompt, digest, parseTopics, answerOf } from "../domain/remake-text";
+import type { CollectInput, RemakePlan, RemakePost, RunData, TemplateEntry, Topic } from "../../../domain/types";
+import { parseRemakePlan, remakePlanPrompt, topicPrompt, digest, parseTopics, answerOf } from "../../../domain/remake-text";
 import type { AppDeps } from "./deps";
 
 export interface ResolvedModel {

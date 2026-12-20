@@ -1,6 +1,6 @@
-import type { RemakePost } from "../domain/types";
+import type { RemakePost } from "../../../domain/types";
 import { decodeHtml, parseYouTubeInitialData } from "./collectors";
-import { guessPlatform } from "../domain/format";
+import { guessPlatform } from "../../../domain/format";
 import { fetchJson, type AppDeps } from "./deps";
 
 function firstMatch(html: string, re: RegExp): string | undefined {

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { parseBrowserText } from "../services/collectors";
-import { buildCapCutMeta, buildVoiceScript } from "../services/exporter";
-import { buildConcatList } from "../services/ffmpeg-export";
-import { WorkbenchStore } from "../services/store";
+import { parseBrowserText } from "../features/workbench/services/collectors";
+import { buildCapCutMeta, buildVoiceScript } from "../features/workbench/services/exporter";
+import { buildConcatList } from "../features/workbench/services/ffmpeg-export";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps } from "./fake-deps";
 import { ALL_TEMPLATES } from "../reference/template-index";
 

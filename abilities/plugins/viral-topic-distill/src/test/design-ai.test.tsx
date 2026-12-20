@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { WorkbenchStore } from "../services/store";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps } from "./fake-deps";
 import { carouselFromPages, carouselPlanFromTopic } from "../domain/carousel";
 import { SmartImage } from "../shared/components/smart-image";

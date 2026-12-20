@@ -8,7 +8,7 @@ vi.mock("@astravia-org/plugin-sdk", async (importOriginal) => {
   return { ...actual, ModelPicker: () => <div data-testid="model-picker" /> };
 });
 import { ViralWorkbench } from "../features/workbench/components/viral-workbench";
-import { WorkbenchStore } from "../services/store";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps } from "./fake-deps";
 
 afterEach(cleanup);

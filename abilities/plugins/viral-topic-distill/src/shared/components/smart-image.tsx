@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ImgHTMLAttributes, type ReactElement } from "react";
-import type { WorkbenchStore } from "../../services/store";
+import type { WorkbenchStore } from "../../features/workbench/services/store";
 
 /**
  * 远程图片组件：立刻显示占位封面，再在后台加载真实图片（直连或宿主代理），加载完无缝替换；

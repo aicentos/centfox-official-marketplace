@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
 import { RATIO_SIZES, blockId, emptyPage, imageBlock, textBlock } from "../../../domain/carousel";
-import type { WorkbenchStore } from "../../../services/store";
-import { exportCarousel, downloadBlob, buildHtmlExport, buildSeriesPlan, buildCarouselChecklist } from "../../../services/exporter";
+import type { WorkbenchStore } from "../services/store";
+import { exportCarousel, downloadBlob, buildHtmlExport, buildSeriesPlan, buildCarouselChecklist } from "../services/exporter";
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon, type IconName } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
-import { coverFor } from "../../../assets/covers";
+import { coverFor } from "../../../assets/covers/index";
 import { FlowProgress } from "./flow-progress";
 import { PageMiniPreview } from "./page-mini-preview";
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { ModelPicker } from "@astravia-org/plugin-sdk";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { Button } from "../../../shared/components/button";
 import { Icon, LogoMark } from "../../../shared/components/icons";
 import { SolarIcon } from "../../../shared/components/solar-icons";

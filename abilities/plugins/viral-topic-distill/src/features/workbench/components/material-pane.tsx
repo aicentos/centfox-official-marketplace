@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { SourceKey, VideoItem, RedditItem } from "../../../domain/types";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { PLATFORM_META, metricOf } from "../../../domain/remake-text";
 import { fmt, mmss } from "../../../domain/format";
 import { channelInsights, groupComments } from "../../../domain/insights";
@@ -12,7 +12,7 @@ import { PlatformIcon } from "../../../shared/components/platform-icon";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
-import { coverFor } from "../../../assets/covers";
+import { coverFor } from "../../../assets/covers/index";
 import { HostResultCard } from "./host-ai-view";
 import { TextInput } from "../../../shared/components/field";
 import { useActivityTab } from "@astravia-org/plugin-sdk";

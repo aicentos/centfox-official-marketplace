@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useActivityTab } from "@astravia-org/plugin-sdk";
 import type { TemplateEntry } from "../../../domain/types";
-import type { WorkbenchStore } from "../../../services/store";
+import type { WorkbenchStore } from "../services/store";
 import { Button } from "../../../shared/components/button";
 import { MetricChip } from "../../../shared/components/metric-chip";
 import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { GENERIC_TEMPLATE_HTML } from "../../../reference/generic-template-html.generated";
 import { TemplateCover } from "./template-cover";
 import { SelectInput, TextInput } from "../../../shared/components/field";
-import type { WorkbenchState } from "../../../services/store";
+import type { WorkbenchState } from "../services/store";
 import { HostResultCard } from "./host-ai-view";
 
 const PLATFORM_LABELS: Record<string, string> = {

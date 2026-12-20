@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { Topic } from "../../../domain/types";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { COVER_RATIOS, PLATFORM_META, coverDef, coverPrompt, sourceOf } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
 import { MetricChip } from "../../../shared/components/metric-chip";
@@ -10,7 +10,7 @@ import { FlowProgress } from "./flow-progress";
 import { SmartImage } from "../../../shared/components/smart-image";
 import { HostResultCard } from "./host-ai-view";
 import { useActivityTab } from "@astravia-org/plugin-sdk";
-import { coverFor } from "../../../assets/covers";
+import { coverFor } from "../../../assets/covers/index";
 import { Icon } from "../../../shared/components/icons";
 
 function TopicRow({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCapCutDraft, buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildSvgExport, buildZip, timelineJson } from "../services/exporter";
+import { buildCapCutDraft, buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildSvgExport, buildZip, timelineJson } from "../features/workbench/services/exporter";
 import {
   RATIO_SIZES,
   carouselFromPages,

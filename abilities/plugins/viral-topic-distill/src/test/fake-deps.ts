@@ -1,5 +1,5 @@
 import type { PluginAiCompleteRequest, PluginAiModelListResult, PluginMediaProviderDescriptor, PluginJob } from "@astravia-org/plugin-sdk";
-import type { AppDeps, FetchLikeResponse } from "../services/deps";
+import type { AppDeps, FetchLikeResponse } from "../features/workbench/services/deps";
 
 export interface FakeState {
   files: Record<string, string>;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { extractEmbeddedCover, parseDouyinPostHtml, parsePost, parseWeixinChannelsPayload, parseWeixinChannelsRenderedText, parseWeixinCountText, weixinChannelsShortUri } from "../services/post-parser";
-import { parseBingWechatResults } from "../services/collectors";
+import { extractEmbeddedCover, parseDouyinPostHtml, parsePost, parseWeixinChannelsPayload, parseWeixinChannelsRenderedText, parseWeixinCountText, weixinChannelsShortUri } from "../features/workbench/services/post-parser";
+import { parseBingWechatResults } from "../features/workbench/services/collectors";
 import { parseRemakePlan } from "../domain/remake-text";
-import { WorkbenchStore } from "../services/store";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps, REMAKE_PLAN_JSON } from "./fake-deps";
 
 const DY_HTML = `<html><body><script>window._ROUTER_DATA = ${JSON.stringify({

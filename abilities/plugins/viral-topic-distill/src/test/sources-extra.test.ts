@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBilibiliSearch, parseDouyinHtml, parseXiaohongshuHtml } from "../services/collectors";
+import { parseBilibiliSearch, parseDouyinHtml, parseXiaohongshuHtml } from "../features/workbench/services/collectors";
 
 describe("extra public page parsers", () => {
   it("parses Bilibili public search results as a keyword fallback source", () => {

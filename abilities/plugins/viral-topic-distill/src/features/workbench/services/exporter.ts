@@ -1,7 +1,8 @@
-import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../domain/carousel";
-import type { CarouselPage as Page } from "../domain/carousel";
-import type { RemakePlan, RemakeShot } from "../domain/types";
-import { escHtml } from "../domain/format";
+import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
+import type { CarouselPage as Page } from "../../../domain/carousel";
+import type { RemakePlan, RemakeShot } from "../../../domain/types";
+import { checkCueTiming, cuesFromShots } from "../../../domain/subtitle-timing";
+import { escHtml } from "../../../domain/format";
 
 // ---------- HTML ----------
 function blockStyle(block: CarouselBlock): string {
@@ -512,15 +513,8 @@ function srtTime(seconds: number): string {
 }
 
 export function buildSrt(shots: readonly RemakeShot[]): string {
-  let at = 0;
-  const lines: string[] = [];
-  shots.forEach((shot, i) => {
-    const dur = Math.max(1, shot.seconds ?? 3);
-    const text = (shot.subtitle || shot.dialogue || "").trim();
-    if (text) lines.push(`${i + 1}\n${srtTime(at)} --> ${srtTime(at + dur)}\n${text}\n`);
-    at += dur;
-  });
-  return lines.join("\n");
+  // 时间轴统一来自 cuesFromShots（与字幕时序自检同一口径），避免导出与检查各算一套。
+  return cuesFromShots(shots).map((cue, i) => `${i + 1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}\n`).join("\n");
 }
 
 export function buildStoryboardMarkdown(plan: RemakePlan, title: string): string {
@@ -586,6 +580,13 @@ export function buildDeliveryChecklist(
     `- 缺少台词/字幕的镜头：${noSubtitle.length ? noSubtitle.map((s) => `#${s.no}`).join("、") : "无"}`,
     `- 配音音频：${meta.hasVoiceover ? "已提供" : "未提供（成片将只有画面/模型原生声音）"}`,
     `- 背景音乐：${meta.hasMusic ? "已提供" : "未提供"}`,
+    "",
+    "## 字幕时序自检",
+    ...(() => {
+      const issues = checkCueTiming(cuesFromShots(shots));
+      if (!issues.length) return ["- 字幕无重叠，时长与语速均在建议范围内"];
+      return issues.slice(0, 12).map((issue) => `- ${issue.message}`);
+    })(),
     "",
     "## 发布前检查",
     "- [ ] 成片比例与目标平台一致，关键文字在安全区内",

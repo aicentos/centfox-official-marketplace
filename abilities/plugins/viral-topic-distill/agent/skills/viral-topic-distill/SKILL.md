@@ -45,6 +45,21 @@ description: 爆款选题蒸馏与复刻同款。搜集 YouTube、TikTok、Reddi
    - 视频：kind=video，prompt 用 `plan.mediaPrompt` 或确认后的镜头描述。
 5. 工作台「复刻」Tab 里可以直接解析、改指令、复制指令或「交给 AI」，素材会保存到插件存储里。
 
+## 参考手册（融合 Popost references，全部适配本插件）
+
+按任务读对应文件，不要一次全读：
+
+| 任务 | 读哪个 |
+| --- | --- |
+| 视频复刻完整流程（八步） | `references/video-replication-playbook.md` |
+| 运镜、场景、特效、音效、人物、产品镜头 | `references/video-shot-craft.md` |
+| 图文帖复刻 / 创作 / 画布编辑 / 系列 | `references/image-post-playbook.md` |
+| 设计规范、字体、素材架构、平台比例与安全区 | `references/design-and-platform.md` |
+| 交付前质量审查清单 | `references/quality-review.md` |
+| 工具映射、模型提供方、数据包、常见失败 | `references/workflow-and-tooling.md` |
+| 选模板前查目录 | `references/template-catalog.md` |
+| 全部手册与 Popost 原文档对照 | `references/index.md` |
+
 ## 依据与口径
 
 - 播放/点赞中位数比平均数可靠；频道短视频与长视频分开看。

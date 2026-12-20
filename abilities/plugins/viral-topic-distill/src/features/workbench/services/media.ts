@@ -1,5 +1,5 @@
 import type { PluginArtifactRef, PluginJob, PluginMediaArtifact, PluginMediaProviderDescriptor } from "@astravia-org/plugin-sdk";
-import type { MediaOption } from "../domain/types";
+import type { MediaOption } from "../../../domain/types";
 import type { AppDeps } from "./deps";
 
 type Cap = PluginMediaProviderDescriptor["capabilities"][number];

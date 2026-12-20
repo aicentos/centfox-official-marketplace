@@ -1,4 +1,4 @@
-import type { RemakePlan } from "../domain/types";
+import type { RemakePlan } from "../../../domain/types";
 
 interface AssetRef {
   kind: "image" | "video";

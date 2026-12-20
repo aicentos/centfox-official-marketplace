@@ -1,6 +1,6 @@
-import type { CollectInput, CommentItem, RedditItem, RunData, RunsLog, VideoItem } from "../domain/types";
-import { EMPTY_RUN } from "../domain/types";
-import { dedupeBy, list, parseCount, parseDuration } from "../domain/format";
+import type { CollectInput, CommentItem, RedditItem, RunData, RunsLog, VideoItem } from "../../../domain/types";
+import { EMPTY_RUN } from "../../../domain/types";
+import { dedupeBy, list, parseCount, parseDuration } from "../../../domain/format";
 import { fetchJson, type AppDeps } from "./deps";
 
 type Obj = Record<string, unknown>;

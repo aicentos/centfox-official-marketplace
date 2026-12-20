@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { list } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
 import { MetricChip } from "../../../shared/components/metric-chip";

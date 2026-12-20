@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WorkbenchStore } from "../services/store";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps, YT_SEARCH_HTML, REDDIT_JSON, TIKTOK_HTML, REMAKE_PLAN_JSON, type FakeState } from "./fake-deps";
 import { ALL_TEMPLATES } from "../reference/template-index";
 

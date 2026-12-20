@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactElement } from "react";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import type { RemakePost, TemplateEntry } from "../../../domain/types";
 import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
@@ -7,12 +7,12 @@ import { MetricChip } from "../../../shared/components/metric-chip";
 import { Field, SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
-import { captureVideoFrame } from "../../../shared/video-frame";
+import { captureVideoFrame } from "../services/video-frame";
 import { FlowProgress } from "./flow-progress";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
-import { coverFor } from "../../../assets/covers";
-import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../../../services/exporter";
-import { renderStoryboardVideo } from "../../../services/video-render";
+import { coverFor } from "../../../assets/covers/index";
+import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, buildStoryboardMarkdown, buildVoiceScript, buildZip, downloadBlob, timelineJson } from "../services/exporter";
+import { renderStoryboardVideo } from "../services/video-render";
 import { useActivityTab } from "@astravia-org/plugin-sdk";
 
 /** 有官方嵌入播放器的平台（YouTube / B 站）：无直链时用 iframe 预览原帖视频。 */

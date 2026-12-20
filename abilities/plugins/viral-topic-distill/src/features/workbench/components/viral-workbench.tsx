@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 import type { SourceKey } from "../../../domain/types";
 import { PLATFORM_META } from "../../../domain/remake-text";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { ALL_TEMPLATES } from "../../../reference/template-index";
 import { channelInsights, groupComments } from "../../../domain/insights";
 import { fmt } from "../../../domain/format";
@@ -17,14 +17,9 @@ import { RemakePane } from "./remake-pane";
 import { TemplatesPane } from "./templates-pane";
 import { CarouselEditor } from "./carousel-editor";
 import { HostTaskBanner } from "./host-ai-view";
-
-function useWorkbenchState(store: WorkbenchStore): WorkbenchState {
-  return useSyncExternalStore(store.subscribe, store.getState, store.getState);
-}
-
-function countOf(state: WorkbenchState): number {
-  return (["yt", "tt", "ch", "cm", "rd", "x", "xhs", "dy", "bili", "wx"] as SourceKey[]).reduce((sum, k) => sum + (state.data[k] as unknown[]).length, 0);
-}
+import { countWorkbenchItems, useWorkbenchState } from "../hooks/use-workbench-state";
+import { useContainerWidth } from "../hooks/use-container-width";
+import { useSidebarResize } from "../hooks/use-sidebar-resize";
 
 export function ViralWorkbench({
   store,
@@ -40,63 +35,10 @@ export function ViralWorkbench({
   const initialized = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [containerWidth, setContainerWidth] = useState(0);
+  const containerWidth = useContainerWidth(rootRef);
   const [configOpen, setConfigOpen] = useState(!compact);
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    try {
-      const saved = Number(window.localStorage.getItem("vt-sidebar-width"));
-      return Number.isFinite(saved) && saved >= 232 && saved <= 440 ? saved : 272;
-    } catch {
-      return 272;
-    }
-  });
-  const sidebarWidthRef = useRef(sidebarWidth);
-  sidebarWidthRef.current = sidebarWidth;
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("vt-sidebar-width", String(sidebarWidth));
-    } catch {
-      /* ignore */
-    }
-  }, [sidebarWidth]);
-
-  // 仅隐藏宿主页头标题文字，绝不移除整条页头（窗口控件/侧栏按钮仍由宿主提供）。
-  useEffect(() => {
-    if (compact) return;
-    const style = document.createElement("style");
-    style.dataset.vtHostHeader = "true";
-    style.textContent = 'html.vt-hide-host-title [data-theme-surface-root="app.pageHeader"] h1{display:none!important}';
-    document.head.appendChild(style);
-    document.documentElement.classList.add("vt-hide-host-title");
-    return () => {
-      document.documentElement.classList.remove("vt-hide-host-title");
-      style.remove();
-    };
-  }, [compact]);
-
-  const startSidebarResize = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!wide) return;
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = sidebarWidthRef.current;
-    const maxWidth = Math.max(280, Math.min(440, (containerWidth || 1100) - 420));
-    const onMove = (moveEvent: PointerEvent) => {
-      setSidebarWidth(Math.max(232, Math.min(maxWidth, Math.round(startWidth + moveEvent.clientX - startX))));
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      document.body.style.userSelect = "";
-      document.body.style.cursor = "";
-    };
-    document.body.style.userSelect = "none";
-    document.body.style.cursor = "col-resize";
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-  };
+  const wide = containerWidth >= 860;
+  const { sidebarWidth, startSidebarResize } = useSidebarResize(wide, containerWidth);
 
   useEffect(() => {
     store.setTemplateCatalog(ALL_TEMPLATES);
@@ -113,23 +55,7 @@ export function ViralWorkbench({
     return () => clearInterval(timer);
   }, [store]);
 
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const measure = () => setContainerWidth(el.getBoundingClientRect().width || el.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", measure);
-      return () => window.removeEventListener("resize", measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const wide = containerWidth >= 860;
-
-  const total = countOf(state);
+  const total = countWorkbenchItems(state);
   const busy = state.busy !== null;
   const hasWork = busy || state.demo || total > 0 || state.topics.length > 0 || Boolean(state.runId);
   const showIntro = !hasWork && state.activeTab === "T" && !state.favoritesOpen;

@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
-import type { HostResultState, HostTaskState } from "../../../services/store";
-import type { WorkbenchStore } from "../../../services/store";
+import type { HostResultState, HostTaskState } from "../services/store";
+import type { WorkbenchStore } from "../services/store";
 import { Button } from "../../../shared/components/button";
 import { FlowProgress } from "./flow-progress";
 

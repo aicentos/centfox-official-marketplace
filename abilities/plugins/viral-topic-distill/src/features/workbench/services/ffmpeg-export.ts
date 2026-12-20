@@ -1,4 +1,4 @@
-import type { RemakePlan } from "../domain/types";
+import type { RemakePlan } from "../../../domain/types";
 import type { RenderAudioOptions } from "./video-render";
 import { defaultImageResolver } from "./exporter";
 import type { AppDeps } from "./deps";

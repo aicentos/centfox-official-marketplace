@@ -11,8 +11,8 @@ import type {
   StoredRun,
   TemplateEntry,
   Topic,
-} from "../domain/types";
-import type { CarouselDoc } from "../domain/carousel";
+} from "../../../domain/types";
+import type { CarouselDoc } from "../../../domain/carousel";
 import {
   carouselFromPages,
   carouselPlanFromRemake,
@@ -20,21 +20,21 @@ import {
   carouselPrompt,
   parseCarouselPlan,
   ratioFromPlatform,
-} from "../domain/carousel";
-import { EMPTY_RUN } from "../domain/types";
-import { parseSettings, type WorkbenchSettings } from "../domain/settings";
-import { coverDef, coverPrompt, digest, parseRemakePlan, parseTopics, remakeInstruction, sourceOf } from "../domain/remake-text";
-import { urlIn } from "../domain/format";
+} from "../../../domain/carousel";
+import { EMPTY_RUN } from "../../../domain/types";
+import { parseSettings, type WorkbenchSettings } from "../../../domain/settings";
+import { coverDef, coverPrompt, digest, parseRemakePlan, parseTopics, remakeInstruction, sourceOf } from "../../../domain/remake-text";
+import { urlIn } from "../../../domain/format";
 import { collectRun } from "./collectors";
-import { insightsPrompt, parseInsights } from "../domain/insights";
+import { insightsPrompt, parseInsights } from "../../../domain/insights";
 import { parsePost } from "./post-parser";
 import { generateTopics, planRemake, resolveTextModel } from "./ai";
 import { generateImage, generateVideo, mediaOptions } from "./media";
 import { exportWithFfmpeg } from "./ffmpeg-export";
 import { applySrtToShots } from "./exporter";
 import type { AppDeps } from "./deps";
-import { SAMPLE_DATA } from "../reference/sample.generated";
-import { COVER_RATIOS } from "../domain/remake-text";
+import { SAMPLE_DATA } from "../../../reference/sample.generated";
+import { COVER_RATIOS } from "../../../domain/remake-text";
 
 export type ActiveTab = "T" | "M" | "R" | "L";
 
@@ -2125,7 +2125,7 @@ export class WorkbenchStore {
     if (generated && !this.state.cancelRequested) this.showToast(`已自动生成 ${generated} 张真实配图，可在画布中逐页调整`, "success");
   }
 
-  private newImageBlockForPage(doc: CarouselDoc, pageIndex: number, prompt: string): import("../domain/carousel").ImageBlock {
+  private newImageBlockForPage(doc: CarouselDoc, pageIndex: number, prompt: string): import("../../../domain/carousel").ImageBlock {
     const page = doc.pages[pageIndex]!;
     const pad = Math.round(doc.width * 0.066);
     const existingImages = page.blocks.filter((b) => b.type === "image");
@@ -2255,7 +2255,7 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
       const text = await this.completeForCarousel(prompt, 2400);
       const parsed = this.parseAiJson(text) as { background?: unknown; blocks?: unknown } | null;
       if (!parsed || !Array.isArray(parsed.blocks) || !parsed.blocks.length) return { ok: false, error: "模型没有返回有效的页面 JSON。" };
-      const blocks: Array<import("../domain/carousel").CarouselBlock> = parsed.blocks
+      const blocks: Array<import("../../../domain/carousel").CarouselBlock> = parsed.blocks
         .filter((b): b is Record<string, unknown> => Boolean(b) && typeof b === "object")
         .slice(0, 30)
         .map((b) => {
@@ -2292,7 +2292,7 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
       const background = typeof parsed.background === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(parsed.background) ? parsed.background : page.background;
       const wantsImage = /(插入|添加|加|放|配|补).{0,4}(图片|配图|图)|插图|来张图|换.{0,3}图/.test(need);
       if (wantsImage && !blocks.some((b) => b.type === "image")) {
-        const headingBlock = blocks.find((b): b is import("../domain/carousel").TextBlock => b.type === "text");
+        const headingBlock = blocks.find((b): b is import("../../../domain/carousel").TextBlock => b.type === "text");
         const heading = String(headingBlock?.text ?? doc.title);
         const inserted = this.newImageBlockForPage({ ...latest, pages: latest.pages.map((p, pi) => (pi === pageIndex ? { ...p, blocks } : p)) }, pageIndex, `${doc.title} · ${heading} · ${need}`);
         blocks.push(inserted);
@@ -2302,7 +2302,7 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
       }
       const pages = latest.pages.map((p, pi) => (pi === pageIndex ? { ...p, background, blocks } : p));
       await this.saveCarousel({ ...latest, pages });
-      const imageBlocks = blocks.filter((b): b is import("../domain/carousel").ImageBlock => b.type === "image");
+      const imageBlocks = blocks.filter((b): b is import("../../../domain/carousel").ImageBlock => b.type === "image");
       if (imageBlocks.length && this.hasImageModel()) {
         let made = 0;
         for (const img of imageBlocks) {
@@ -2325,7 +2325,7 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
     }
   }
 
-  updateCarouselBlock(pageIndex: number, blockId: string, patch: Partial<import("../domain/carousel").CarouselBlock>): void {
+  updateCarouselBlock(pageIndex: number, blockId: string, patch: Partial<import("../../../domain/carousel").CarouselBlock>): void {
     const doc = this.state.carousel;
     if (!doc) return;
     const pages = doc.pages.map((page, pi) =>
@@ -2338,9 +2338,9 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
     const doc = this.state.carousel;
     const page = doc?.pages[pageIndex];
     if (!doc || !page) return;
-    const imageBlock = (targetBlockId ? page.blocks.find((b) => b.id === targetBlockId) : page.blocks.find((b) => b.type === "image")) as import("../domain/carousel").ImageBlock | undefined;
+    const imageBlock = (targetBlockId ? page.blocks.find((b) => b.id === targetBlockId) : page.blocks.find((b) => b.type === "image")) as import("../../../domain/carousel").ImageBlock | undefined;
     if (this.state.carouselPageBusy[page.id]) return;
-    const headingBlock = page.blocks.find((b) => b.type === "text") as import("../domain/carousel").TextBlock | undefined;
+    const headingBlock = page.blocks.find((b) => b.type === "text") as import("../../../domain/carousel").TextBlock | undefined;
     const text = prompt?.trim() || imageBlock?.prompt || `${headingBlock?.text ?? doc.title}，社交媒体配图，清晰主体，文字留白`;
     const token = this.state.runToken;
     const cancelled = () => this.state.cancelRequested || token !== this.state.runToken;

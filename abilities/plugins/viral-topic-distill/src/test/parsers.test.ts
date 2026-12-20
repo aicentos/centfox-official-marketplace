@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRedditListing, parseTikTokHtml, parseYouTubeComments, parseYouTubeInitialData, parseYouTubeRss, youtubeVideosFromHtml } from "../services/collectors";
+import { parseRedditListing, parseTikTokHtml, parseYouTubeComments, parseYouTubeInitialData, parseYouTubeRss, youtubeVideosFromHtml } from "../features/workbench/services/collectors";
 import { parseTopics, parseRemakePlan, digest, findTemplate, remakeInstruction } from "../domain/remake-text";
 import { ALL_TEMPLATES } from "../reference/template-index";
 import { YT_SEARCH_HTML, REDDIT_JSON, TIKTOK_HTML, REMAKE_PLAN_JSON } from "./fake-deps";

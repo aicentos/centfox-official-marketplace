@@ -12,8 +12,11 @@
    这样 .bg-card 工具类自身就输出 --vt-raised，不再需要靠高特异性 !important 去覆盖它，
    hover:bg-[var(--vt-wash)] 等交互态工具类可以正常生效。 */
 @theme inline {
-  --color-card: var(--vt-raised);
-  --color-popover: var(--vt-popover);
+  /* 必须带回退到宿主同名 token：--vt-* 只定义在插件根容器上，而 @theme 变量会被挂到 @scope 根元素
+     （宿主可能复用 data-astravia-plugin-root 包裹插件图标等零散节点）；没有回退时该变量在 scope 根上
+     是无效值，会让同 scope 内的宿主工具类一起解析失败。 */
+  --color-card: var(--vt-raised, var(--card));
+  --color-popover: var(--vt-popover, var(--popover));
 }
 
 /* ==========================================================================

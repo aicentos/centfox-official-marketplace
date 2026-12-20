@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { WorkbenchStore } from "../services/store";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps, YT_SEARCH_HTML, TIKTOK_HTML, REMAKE_PLAN_JSON, type FakeState } from "./fake-deps";
-import { buildDeliveryChecklist, buildHtmlExport, buildPdfFromJpegs, buildZip } from "../services/exporter";
+import { buildDeliveryChecklist, buildHtmlExport, buildPdfFromJpegs, buildZip } from "../features/workbench/services/exporter";
 import { ALL_TEMPLATES } from "../reference/template-index";
 
 const REDDIT_JSON = JSON.stringify({ data: { children: [{ data: { title: "Need a viral hook", subreddit: "aivideo", score: 100, num_comments: 5, permalink: "/r/aivideo/comments/x/a/" } }] } });

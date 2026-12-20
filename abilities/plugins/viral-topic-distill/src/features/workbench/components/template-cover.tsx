@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
 import type { TemplateEntry } from "../../../domain/types";
-import type { WorkbenchStore } from "../../../services/store";
+import type { WorkbenchStore } from "../services/store";
 import { SmartImage } from "../../../shared/components/smart-image";
-import { coverFor } from "../../../assets/covers";
+import { coverFor } from "../../../assets/covers/index";
 
 const PLATFORM_LABELS: Record<string, string> = {
   generic: "通用结构",

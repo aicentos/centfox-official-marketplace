@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applySrtToShots, buildCarouselChecklist, buildSeriesPlan, parseSrt } from "../services/exporter";
+import { applySrtToShots, buildCarouselChecklist, buildSeriesPlan, parseSrt } from "../features/workbench/services/exporter";
 import { carouselFromPages } from "../domain/carousel";
-import { WorkbenchStore } from "../services/store";
+import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps, REMAKE_PLAN_JSON } from "./fake-deps";
 
 describe("Popost series plan, delivery checklist and SRT import", () => {
