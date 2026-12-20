@@ -149,7 +149,7 @@ export function ViralWorkbench({
               <IntroHero store={store} state={state} />
             </div>
           ) : (
-            <div className="w-full min-w-0 max-w-none px-5 py-4">
+            <div className="w-full min-w-0 max-w-none px-5 pt-4 pb-8">
               <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <h1 className="m-0 min-w-0 truncate text-[20px] leading-tight font-extrabold tracking-tight whitespace-nowrap">

@@ -260,6 +260,23 @@
     background: color-mix(in oklab, var(--primary) 34%, transparent) !important;
     color: inherit !important;
   }
+  /* 面板内文字必须支持鼠标选择复制（宿主可能对插件容器设置了 user-select:none）。 */
+  .vt-root,
+  .vt-root * {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+  }
+  .vt-root button,
+  .vt-root button *,
+  .vt-root [role="tab"],
+  .vt-root [role="tab"] *,
+  .vt-root [role="switch"],
+  .vt-root [role="switch"] *,
+  .vt-root .vt-block-handle,
+  .vt-root .vt-quick-toolbar {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
   .vt-root textarea::selection,
   .vt-root input::selection {
     background: color-mix(in oklab, var(--primary) 42%, transparent) !important;
@@ -496,10 +513,30 @@
   .vt-root .vt-workbench-body.vt-body-wide {
     display: grid !important;
     grid-template-columns: var(--vt-sidebar-w, 272px) 6px minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
     column-gap: 0 !important;
     row-gap: 0 !important;
     gap: 0 !important;
     overflow: hidden !important;
+  }
+  .vt-root .vt-workbench-body.vt-body-wide > aside {
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  /* 宽屏下主纸面占满网格行高度并在自身内部滚动，避免内容撑高网格行后被外层 overflow:hidden 裁掉底部。 */
+  .vt-root .vt-workbench-body.vt-body-wide > .vt-sheet {
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  .vt-root .vt-workbench-body.vt-workbench-stack > .vt-sheet {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    flex: 0 0 auto !important;
   }
   /* 活动栏 tab：顶栏与主体统一 8px 左右外边距，两者左边缘对齐。 */
   .vt-root.vt-workbench.vt-compact .vt-masthead {

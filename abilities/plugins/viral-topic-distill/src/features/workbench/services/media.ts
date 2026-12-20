@@ -110,6 +110,36 @@ export function mediaErrorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function mediaErrorCode(error: unknown): string | undefined {
+  const direct = (error as { code?: string } | null)?.code;
+  if (typeof direct === "string") return direct;
+  const nested = (error as { failure?: { code?: string }; error?: { code?: string } } | null);
+  return nested?.failure?.code ?? nested?.error?.code;
+}
+
+function toMediaError(failure: unknown): Error & { code?: string } {
+  const code = mediaErrorCode(failure);
+  const error = new Error(mediaErrorText(failure)) as Error & { code?: string };
+  if (code) error.code = code;
+  return error;
+}
+
+function uniqueCandidates(options: readonly MediaOption[], preferred?: MediaOption, compatible?: (option: MediaOption) => boolean): MediaOption[] {
+  const list: MediaOption[] = [];
+  const seen = new Set<string>();
+  const add = (option: MediaOption | undefined) => {
+    if (!option) return;
+    const key = `${option.providerId}::${option.modelId ?? ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push(option);
+  };
+  add(preferred);
+  for (const option of options) if (compatible?.(option) ?? true) add(option);
+  for (const option of options) add(option);
+  return list;
+}
+
 function pickOption(options: readonly MediaOption[], providerId: string, modelId: string): MediaOption {
   return (
     options.find((o) => o.providerId === providerId && (!modelId || o.modelId === modelId)) ??
@@ -133,7 +163,7 @@ async function runJob(
   job: PluginJob<PluginMediaArtifact>,
   options: { onProgress?: (progress: MediaProgress) => void; timeoutMs?: number; shouldCancel?: () => boolean } = {},
 ): Promise<{ url: string; blobId: string; mimeType: string }> {
-  if (job.status === "failed") throw new Error(mediaErrorText(job.error));
+  if (job.status === "failed") throw toMediaError(job.error);
   const timeoutMs = options.timeoutMs ?? 300_000;
   const started = Date.now();
   let current: PluginJob<PluginMediaArtifact> = job;
@@ -166,7 +196,7 @@ async function runJob(
     const value = Math.max(normalizeProgress(current.progress?.value), elapsedRatio);
     options.onProgress?.({ value, phase: current.progress?.phase ?? (current.status === "queued" ? "排队中" : "模型生成中") });
   }
-  if (current.status !== "succeeded") throw new Error(mediaErrorText(current.error ?? new Error("生成未完成")));
+  if (current.status !== "succeeded") throw toMediaError(current.error ?? new Error("生成未完成"));
   options.onProgress?.({ value: 0.96, phase: "保存结果" });
   const artifact = current.artifacts[0] as PluginMediaArtifact | undefined;
   if (!artifact) throw new Error("模型任务完成但没有返回文件");
@@ -190,21 +220,37 @@ export async function generateImage(
   },
 ): Promise<{ url: string; blobId: string; mimeType: string; providerId: string; modelId?: string; prompt: string }> {
   if (!request.options.length) throw new Error(MEDIA_ERROR_TEXT["provider-unavailable"]);
-  const option = pickOption(request.options, request.providerId ?? "", request.modelId ?? "");
-  const aspect = request.aspectRatio && option.aspectRatios.includes(request.aspectRatio) ? request.aspectRatio : request.aspectRatio || option.aspectRatios[0];
-  const job = await deps.media.submit({
-    operation: "generate",
-    providerId: option.providerId,
-    ...(option.modelId ? { modelId: option.modelId } : {}),
-    kind: "image",
-    mode: "text-to-image",
-    prompt: request.prompt,
-    ...(request.dimensions ? { dimensions: request.dimensions } : {}),
-    ...(aspect ? { aspectRatio: aspect } : {}),
-    inputs: [],
-  });
-  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 180_000, shouldCancel: request.shouldCancel });
-  return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
+  const preferred = pickOption(request.options, request.providerId ?? "", request.modelId ?? "");
+  const candidates = uniqueCandidates(request.options, preferred, (option) => !option.modes.length || option.modes.includes("text-to-image"));
+  let lastError: unknown = null;
+  for (const option of candidates) {
+    const aspect = request.aspectRatio && option.aspectRatios.includes(request.aspectRatio) ? request.aspectRatio : request.aspectRatio || option.aspectRatios[0];
+    const mode = (option.modes.includes("text-to-image") || !option.modes.length ? "text-to-image" : option.modes[0]!) as "text-to-image" | "image-to-image";
+    try {
+      const job = await deps.media.submit({
+        operation: "generate",
+        providerId: option.providerId,
+        ...(option.modelId ? { modelId: option.modelId } : {}),
+        kind: "image",
+        mode,
+        prompt: request.prompt,
+        ...(request.dimensions ? { dimensions: request.dimensions } : {}),
+        ...(aspect ? { aspectRatio: aspect } : {}),
+        inputs: [],
+      });
+      const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 180_000, shouldCancel: request.shouldCancel });
+      return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
+    } catch (error) {
+      lastError = error;
+      const code = mediaErrorCode(error);
+      // 选中的提供方未登录/不可用时，自动尝试下一个宿主已配置的图片模型（顶部模型菜单仍可手动指定）
+      if (code === "unauthenticated" || code === "provider-unavailable" || code === "not-entitled") continue;
+      throw error;
+    }
+  }
+  const finalError = toMediaError(lastError);
+  if (candidates.length > 1) finalError.message = `${finalError.message}（已自动尝试 ${candidates.length} 个宿主图片模型，可在顶部「模型」菜单切换提供方）`;
+  throw finalError;
 }
 
 export async function generateVideo(
@@ -224,25 +270,43 @@ export async function generateVideo(
   },
 ): Promise<{ url: string; blobId: string; mimeType: string; providerId: string; modelId?: string; prompt: string }> {
   if (!request.options.length) throw new Error(MEDIA_ERROR_TEXT["provider-unavailable"]);
-  const option = pickOption(request.options, request.providerId ?? "", request.modelId ?? "");
-  const wantsI2V = Boolean(request.imageBlobId) && option.modes.includes("image-to-video");
-  const mode = wantsI2V ? "image-to-video" : option.modes.includes("text-to-video") ? "text-to-video" : (option.modes[0] as "text-to-video");
-  const aspect = request.aspectRatio && option.aspectRatios.includes(request.aspectRatio) ? request.aspectRatio : option.aspectRatios[0];
-  const resolution = request.resolution && option.resolutions.includes(request.resolution) ? request.resolution : option.resolutions[0];
-  const durationSources = option.durations.length ? option.durations : [];
-  const duration = request.durationSeconds && durationSources.includes(request.durationSeconds) ? request.durationSeconds : durationSources[0];
-  const job = await deps.media.submit({
-    operation: "generate",
-    providerId: option.providerId,
-    ...(option.modelId ? { modelId: option.modelId } : {}),
-    kind: "video",
-    mode,
-    prompt: request.prompt,
-    ...(aspect ? { aspectRatio: aspect } : {}),
-    ...(resolution ? { resolution } : {}),
-    ...(duration ? { durationSeconds: duration } : {}),
-    inputs: wantsI2V && request.imageBlobId ? [{ kind: "image", mimeType: "image/png", source: { type: "plugin-blob", blobId: request.imageBlobId } }] : [],
-  });
-  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 600_000, shouldCancel: request.shouldCancel });
-  return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
+  const preferred = pickOption(request.options, request.providerId ?? "", request.modelId ?? "");
+  const candidates = uniqueCandidates(
+    request.options,
+    preferred,
+    (option) => option.modes.length === 0 || option.modes.includes("text-to-video") || (Boolean(request.imageBlobId) && option.modes.includes("image-to-video")),
+  );
+  let lastError: unknown = null;
+  for (const option of candidates) {
+    const wantsI2V = Boolean(request.imageBlobId) && option.modes.includes("image-to-video");
+    const mode = (wantsI2V ? "image-to-video" : option.modes.includes("text-to-video") ? "text-to-video" : (option.modes[0] ?? "text-to-video")) as "text-to-video" | "image-to-video" | "video-to-video" | "reference-to-video";
+    const aspect = request.aspectRatio && option.aspectRatios.includes(request.aspectRatio) ? request.aspectRatio : option.aspectRatios[0];
+    const resolution = request.resolution && option.resolutions.includes(request.resolution) ? request.resolution : option.resolutions[0];
+    const durationSources = option.durations.length ? option.durations : [];
+    const duration = request.durationSeconds && durationSources.includes(request.durationSeconds) ? request.durationSeconds : durationSources[0];
+    try {
+      const job = await deps.media.submit({
+        operation: "generate",
+        providerId: option.providerId,
+        ...(option.modelId ? { modelId: option.modelId } : {}),
+        kind: "video",
+        mode,
+        prompt: request.prompt,
+        ...(aspect ? { aspectRatio: aspect } : {}),
+        ...(resolution ? { resolution } : {}),
+        ...(duration ? { durationSeconds: duration } : {}),
+        inputs: wantsI2V && request.imageBlobId ? [{ kind: "image", mimeType: "image/png", source: { type: "plugin-blob", blobId: request.imageBlobId } }] : [],
+      });
+      const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 600_000, shouldCancel: request.shouldCancel });
+      return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
+    } catch (error) {
+      lastError = error;
+      const code = mediaErrorCode(error);
+      if (code === "unauthenticated" || code === "provider-unavailable" || code === "not-entitled") continue;
+      throw error;
+    }
+  }
+  const finalError = toMediaError(lastError);
+  if (candidates.length > 1) finalError.message = `${finalError.message}（已自动尝试 ${candidates.length} 个宿主视频模型，可在顶部「模型」菜单切换提供方）`;
+  throw finalError;
 }
