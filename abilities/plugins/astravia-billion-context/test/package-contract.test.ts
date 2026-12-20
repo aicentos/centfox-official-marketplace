@@ -75,13 +75,13 @@ describe("how the host starts it", () => {
       BILI_CONFLICT_SCAN: "0",
       BILI_ANNOUNCEMENTS_URL: "http://127.0.0.1:${ASTRAVIA_SERVICE_PORT}/__bili/remote-notices-disabled"
     });
-    expect(buildProxyConfig([])).toMatchObject({ autoUpdate: false, advisoryCheck: false, releaseNotesCheck: false, storage: { sqliteAutoDownload: false } });
+    expect(buildProxyConfig([])).toMatchObject({ autoUpdate: false, advisoryCheck: false, releaseNotesCheck: false, storage: { sqliteAutoDownload: false }, compress: { visibilityMarkers: false } });
   });
 
   it("declares the permissions the plugin uses and the host contract it needs", () => {
     expect(manifest.pluginApiVersion).toBe("^2.19.0");
     expect([...manifest.permissions].sort()).toEqual([
-      "models.gateway", "shell.openExternal", "storage.read", "storage.write", "ui.slot.ability-detail", "ui.slot.workspace-view"
+      "models.gateway", "shell.openExternal", "storage.read", "storage.write", "ui.slot.ability-detail", "ui.slot.turn-card", "ui.slot.workspace-view"
     ]);
     expect(manifest).not.toHaveProperty("network");
     expect(manifest).not.toHaveProperty("agent");
@@ -95,7 +95,7 @@ describe("user-visible text", () => {
 
   it("has a translation for every key the plugin asks for, and none it no longer uses", () => {
     const source = sourceFiles(resolve(root, "src")).map((file) => readFileSync(file, "utf8")).join("\n");
-    const literals = new Set([...source.matchAll(/["%]((?:view|service|provider|activity|setup|attribution|error)\.[\w.]+)["%]/gu)].map((match) => match[1]!));
+    const literals = new Set([...source.matchAll(/["%]((?:view|service|provider|activity|setup|attribution|turnCard|error)\.[\w.]+)["%]/gu)].map((match) => match[1]!));
     // plugin.json's %name% and %description%, and the keys the source composes from a template literal.
     const composed = [
       "name", "description",
