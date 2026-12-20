@@ -204,6 +204,8 @@ If the user rejects the current recommendation before confirming it, regenerate 
    python3 ${SKILL_DIR}/scripts/confirm_ui/server.py <project_path> --daemon --wait
    ```
 
+   Immediately call `ppt_browser_service` (project: `<project_path>`, service: `confirm`) and include the exact URL it returns in your reply, in the user's language, so the user can open the confirmation page. Call `ppt_show_workspace` to show the project in the workspace view.
+
 2. Read the Stage 1 result. Derive proposed image sources in core and load `strategist-image.md` before constructing Stage 2 when its trigger fires; apply `strategist-template.md` when active. Create `confirm_ui/recommendations.stage2.json` without changing Stage 1, then wait:
 
    ```bash
@@ -392,8 +394,10 @@ No branch is loaded by analogy. Evaluate these triggers from `spec_lock.md`, §V
 
 **Live Preview Auto-Startup (Mandatory)**: before the first SVG, automatically start the bundled Preview Studio in the background (`--daemon` spawns it detached, waits for `/api/health`, prints its URL and returns) and keep it running continuously through Executor + Step 7 export:
 ```bash
-node ${SKILL_DIR}/../../preview_studio/server.mjs <project_path> --daemon
+node ${SKILL_DIR}/../../../server/preview-studio/server.mjs <project_path> --daemon
 ```
+
+Immediately call `ppt_browser_service` (project: `<project_path>`, service: `preview`) and include the exact URL it returns in your reply so the user can watch the slides and request changes. Also call `ppt_show_workspace`.
 Preview Studio is a zero-dependency Node viewer/presenter (thumbnails, overview grid, presenter mode with progress + timer, speaker notes, zoom/pan, search, SSE live refresh, automatic `data-icon` embedding). It prints its URL (starts at 5050, auto-advances when busy). For in-browser editing and annotations, ppt-master's own editor is still available: `python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --live --daemon`.
 - Start it immediately when Executor begins; `svg_output/` may be empty. Editor opens at the launch-log URL such as `http://127.0.0.1:5050`; if another project already holds it, the launcher **auto-advances to the next free port** — read the actual URL from the launch log and report that.
 - Treat the launch URL as a checkpoint value: before writing the first SVG, either report the actual URL from the launcher or state the launch failure explicitly. Do not silently continue while claiming preview is available.
@@ -579,4 +583,4 @@ The command prints a compact `[POSTFLIGHT]` receipt containing `status`, `qualit
 - [x] Notes split completed when enabled; disabled exports used `--no-notes`
 - [x] `svg_final/` preview completed
 - [x] Native PPTX published and postflight report written
-- [ ] **Next**: Report the exported PPTX path; when the effective Narration Audio outcome in `design_spec.md §I` is enabled, run [`generate-audio`](stages/generate-audio.md), otherwise run a supporting post-export stage only when its explicit trigger is present
+- [ ] **Next**: Report the exported PPTX path and call `ppt_show_workspace` so the workspace view shows the new export; when the effective Narration Audio outcome in `design_spec.md §I` is enabled, run [`generate-audio`](stages/generate-audio.md), otherwise run a supporting post-export stage only when its explicit trigger is present

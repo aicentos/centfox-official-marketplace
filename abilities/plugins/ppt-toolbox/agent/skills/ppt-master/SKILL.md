@@ -13,7 +13,7 @@ metadata:
 
 # PPT Master Skill
 
-> **This is the default PPT route.** Any request to make / regenerate / template-fill / enhance a presentation or PPT (including vague ones like "做一份 PPT") starts here, not with the low-level `ppt-authoring` python-pptx scripts. The pipeline owns the user gates: the browser confirmation page (`scripts/confirm_ui/server.py`, auto-opens the browser), the SVG slide authoring, the live preview (`preview_studio/server.mjs --daemon`, auto-opens the browser), and the final PPTX export. Do not skip the confirmation page or the preview page.
+> **This is the default PPT route.** Any request to make / regenerate / template-fill / enhance a presentation or PPT (including vague ones like "做一份 PPT") starts here, not with the low-level `ppt-authoring` python-pptx scripts. The pipeline owns the user gates: the browser confirmation page (`scripts/confirm_ui/server.py`, auto-opens the browser), the SVG slide authoring, the live preview (`server/preview-studio/server.mjs --daemon`, auto-opens the browser), and the final PPTX export. Do not skip the confirmation page or the preview page.
 
 PPT Master is a routed presentation workflow. This entry owns global execution discipline and route selection only; each selected route owns its procedure.
 
@@ -30,6 +30,8 @@ PPT Master is a routed presentation workflow. This entry owns global execution d
 | Create Template | [`workflows/create-template.md`](workflows/create-template.md) |
 | Fill Native PPTX | [`workflows/template-fill-pptx.md`](workflows/template-fill-pptx.md) |
 | Enhance Native PPTX | [`workflows/native-enhance-pptx.md`](workflows/native-enhance-pptx.md) |
+
+All routes follow the Astravia host integration rules above for browser URLs and the workspace view.
 
 **Hard rule — selected authority only**: Do not load another top-level route's procedure after routing. Profiles, stages, governance files, and child workflows refine the selected route; they never compete with it.
 
@@ -59,6 +61,20 @@ PPT Master is a routed presentation workflow. This entry owns global execution d
 ```
 
 ---
+
+## Astravia Host Integration (workspace view & browser service URL)
+
+This skill runs inside the PPT Toolkit plugin in Astravia, which exposes three host tools alongside the scripts:
+
+- `ppt_browser_service` — reads the running `confirm_ui` or `preview_studio` service lock for the project and returns its exact `url` plus a ready-to-send `userMessage`. The service launcher opens the browser itself; the tool never opens or reopens it.
+- `ppt_project_status` — reports a project's stage, confirmed design summary, browser services, slides and exports.
+- `ppt_show_workspace` — opens the PPT Toolkit workspace view focused on the project.
+
+Required host behaviour:
+
+1. **Always report the browser URL in the chat reply.** After starting `confirm_ui/server.py --daemon --wait` or `server/preview-studio/server.mjs --daemon` (and after an in-browser editor launch), call `ppt_browser_service` with the project path and include the exact URL it returns in your reply, in the user's language. Tell the user they can open that page to confirm or modify the design before slides are generated. Never omit the URL, never replace it with a vague "open the browser", and call the tool again if the service restarted on a new port. If the tool is unavailable (running outside Astravia), report the URL printed by the launch log instead.
+2. **Keep the workspace view in sync.** Call `ppt_show_workspace` after creating the project directory, after final confirmation is received, and after exporting the PPTX, so the user sees the project's stage, design summary, slides and exports in the workspace view.
+3. **Do not bypass the user's confirmation.** `ppt_browser_service` only reports the running page URL; the design confirmation gate (`⛔ BLOCKING`) still requires the user to submit it themselves.
 
 ## Repository Compatibility
 

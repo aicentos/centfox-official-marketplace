@@ -1,6 +1,6 @@
 {
   "name": "@astravia-marketplace/ppt-toolbox",
-  "version": "0.3.2",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,13 +11,24 @@
     "pack": "astravia-plugin pack",
     "validate": "astravia-plugin validate",
     "docs": "astravia-plugin-cli docs",
-    "install:vetta": "vite build && astravia-plugin pack && astravia-plugin-cli add ."
+    "install:astravia": "vite build && astravia-plugin pack && astravia-plugin-cli add ."
   },
   "devDependencies": {
-    "@types/node": "^22.10.5",
     "@astravia-org/plugin-cli": "^0.1.7",
     "@astravia-org/plugin-sdk": "^0.3.13",
     "@astravia-org/plugin-vite": "^0.2.4",
+    "@iconify-json/solar": "^1.2.5",
+    "@iconify/tailwind4": "^1.0.6",
+    "@tailwindcss/vite": "^4.1.12",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.1.1",
+    "@types/react-dom": "^19.1.1",
+    "jsdom": "^26.1.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "tailwindcss": "^4.1.12",
     "typescript": "^5.9.2",
     "vite": "^7.1.7",
     "vitest": "^3.2.4"

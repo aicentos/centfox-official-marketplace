@@ -1,0 +1,278 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk";
+import type { PptProjectInfo } from "../../../domain/project";
+import { getPptToolboxRuntime } from "../../../runtime";
+import { Button } from "../../../shared/components/button";
+import {
+	peekPendingPptFocusRoot,
+	subscribePptToolboxFocus,
+	takePendingPptFocusRoot,
+} from "../../../shared/events/ppt-toolbox-refresh";
+import { usePptProjectDetail } from "../hooks/use-ppt-project-detail";
+import { usePptProjects } from "../hooks/use-ppt-projects";
+import { ConfirmSummaryCard } from "./confirm-summary-card";
+import { EmptySurface } from "./empty-surface";
+import { ExportListCard } from "./export-list-card";
+import { ProjectList } from "./project-list";
+import { ServiceBanner } from "./service-banner";
+import { SlidePreview } from "./slide-preview";
+import { StageSteps } from "./stage-steps";
+
+function MetaChip({ children }: { children: ReactNode }) {
+	return (
+		<span className="ppt-inset inline-flex max-w-full items-center truncate rounded px-2 py-1 text-[11px] leading-none text-[var(--ppt-ink-faint)]">
+			{children}
+		</span>
+	);
+}
+
+function LoadingCard({ lines = 3 }: { lines?: number }) {
+	return (
+		<div className="ppt-card p-4 sm:p-5">
+			<div className="h-3 w-24 animate-pulse rounded bg-[var(--ppt-well)]" />
+			<div className="mt-3 flex flex-col gap-2.5">
+				{Array.from({ length: lines }).map((_, index) => (
+					<div
+						key={index}
+						className="h-2.5 animate-pulse rounded bg-[var(--ppt-well)]"
+						style={{ width: `${[92, 74, 58, 82][index % 4]}%` }}
+					/>
+				))}
+			</div>
+		</div>
+	);
+}
+
+function PipelineSteps({ t }: { t: (key: string, values?: Record<string, string | number>) => string }) {
+	const steps = ["view.empty.step.confirm", "view.empty.step.slides", "view.empty.step.preview", "view.empty.step.export"];
+	return (
+		<ol className="grid w-full grid-cols-1 gap-1.5 text-left sm:grid-cols-2">
+			{steps.map((key, index) => (
+				<li key={key} className="ppt-inset flex items-center gap-2.5 rounded-[6px] px-3 py-2">
+					<span className="ppt-well flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-[var(--ppt-ink-soft)]">
+						{index + 1}
+					</span>
+					<span className="text-[12px] text-[var(--ppt-ink-soft)]">{t(key)}</span>
+				</li>
+			))}
+		</ol>
+	);
+}
+
+function ProjectHeader({
+	project,
+	t,
+	onRefresh,
+}: {
+	project: PptProjectInfo;
+	t: (key: string, values?: Record<string, string | number>) => string;
+	onRefresh: () => void;
+}) {
+	const chips: string[] = [];
+	if (project.canvas) chips.push(project.canvas);
+	if (project.visualStyle) chips.push(project.visualStyle);
+	if (project.mode) chips.push(project.mode);
+	if (project.confirm.summary?.pageCount) {
+		chips.push(t("view.slideCountTarget").replace("{{count}}", String(project.slides.length)).replace("{{total}}", project.confirm.summary.pageCount));
+	} else if (project.slides.length > 0) {
+		chips.push(t("view.slideCount").replace("{{count}}", String(project.slides.length)));
+	}
+
+	return (
+		<header className="flex min-w-0 flex-col gap-4">
+			<div className="flex min-w-0 items-start justify-between gap-3">
+				<div className="flex min-w-0 flex-col gap-1">
+					<div className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--ppt-ink-faint)]">
+						<span className="icon-[solar--folder-bold] shrink-0 text-[12px]" aria-hidden="true" />
+						<span className="truncate font-mono" title={project.root}>
+							{project.relPath}
+						</span>
+					</div>
+					<h1 className="break-words text-[20px] font-bold leading-tight tracking-tight text-[var(--ppt-ink)]">
+						{project.title || project.name}
+					</h1>
+					{chips.length > 0 ? (
+						<div className="mt-1 flex flex-wrap gap-1.5">
+							{chips.map((chip, index) => (
+								<MetaChip key={`${chip}-${index}`}>{chip}</MetaChip>
+							))}
+						</div>
+					) : null}
+				</div>
+				<Button variant="ghost" size="icon" onClick={onRefresh} title={t("view.refresh")} aria-label={t("view.refresh")}>
+					<span className="icon-[solar--refresh-bold] text-[14px]" aria-hidden="true" />
+				</Button>
+			</div>
+			<div className="ppt-card px-4 py-3.5">
+				<StageSteps stage={project.stage} t={t} />
+				<p className="mt-2.5 text-[11.5px] leading-relaxed text-[var(--ppt-ink-faint)]">
+					{t(`stage.hint.${project.stage}`)}
+				</p>
+			</div>
+		</header>
+	);
+}
+
+function LoadingSurface() {
+	return (
+		<div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-5 py-6 sm:px-7">
+			<div className="h-7 w-64 animate-pulse rounded bg-[var(--ppt-well)]" />
+			<div className="h-20 animate-pulse rounded-[10px] bg-[var(--ppt-raised)]" />
+			<div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+				<div className="aspect-video animate-pulse rounded-[10px] bg-[var(--ppt-raised)]" />
+				<LoadingCard />
+			</div>
+		</div>
+	);
+}
+
+export function PptToolboxView() {
+	const { t, locale } = useTranslation();
+	const conversation = useActiveConversation();
+	const cwd = conversation?.cwd ?? null;
+	const { projects, loading, error, refresh } = usePptProjects(cwd);
+	const [selectedRoot, setSelectedRoot] = useState<string | null>(null);
+	const [refreshVersion, setRefreshVersion] = useState(0);
+
+	const selected = projects.find((project) => project.root === selectedRoot) ?? null;
+	const { detail, slideImages, loading: detailLoading, error: detailError } = usePptProjectDetail(
+		cwd,
+		selected,
+		refreshVersion,
+	);
+
+	const activeDetail = detail && selected && detail.root === selected.root ? detail : null;
+	const selectedProject = activeDetail ?? selected;
+
+	useEffect(() => {
+		const pending = peekPendingPptFocusRoot();
+		if (pending && projects.some((project) => project.root === pending)) {
+			takePendingPptFocusRoot();
+			setSelectedRoot(pending);
+			return;
+		}
+		setSelectedRoot((current) => {
+			if (current && projects.some((project) => project.root === current)) return current;
+			return projects[0]?.root ?? null;
+		});
+	}, [projects]);
+
+	useEffect(() => {
+		return subscribePptToolboxFocus(({ root }) => {
+			setSelectedRoot(root);
+			setRefreshVersion((value) => value + 1);
+		});
+	}, []);
+
+	const handleRefresh = (): void => {
+		refresh();
+		setRefreshVersion((value) => value + 1);
+	};
+
+
+	const handlePreviewExport = (path: string): void => {
+		const runtime = getPptToolboxRuntime();
+		if (!runtime) return;
+		try {
+			runtime.previewFile(path);
+		} catch (cause) {
+			runtime.notify({
+				message: t("exports.openFailed"),
+				variant: "error",
+				error: cause,
+			});
+		}
+	};
+
+	let main: ReactNode;
+	if (!cwd) {
+		main = <EmptySurface iconClass="icon-[solar--folder-open-bold]" title={t("view.noProject.title")} hint={t("view.noProject.hint")} />;
+	} else if (error && projects.length === 0) {
+		main = (
+			<EmptySurface iconClass="icon-[solar--danger-triangle-bold]" title={t("view.error.scan")} hint={error}>
+				<Button variant="secondary" size="sm" onClick={handleRefresh}>
+					{t("view.retry")}
+				</Button>
+			</EmptySurface>
+		);
+	} else if (!selectedProject && loading) {
+		main = <LoadingSurface />;
+	} else if (!selectedProject) {
+		main = (
+			<EmptySurface iconClass="icon-[solar--presentation-graph-bold]" title={t("view.empty.title")} hint={t("view.empty.hint")}>
+				<PipelineSteps t={t} />
+			</EmptySurface>
+		);
+	} else {
+		main = (
+			<div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-5 py-6 sm:px-7">
+				<ProjectHeader project={selectedProject} t={t} onRefresh={handleRefresh} />
+
+				{activeDetail ? (
+					<ExportListCard
+						exports={activeDetail.exports}
+						locale={locale}
+						t={t}
+						onPreview={handlePreviewExport}
+					/>
+				) : (
+					<LoadingCard lines={2} />
+				)}
+
+				{detailError ? (
+					<div className="ppt-card flex items-center justify-between gap-3 px-4 py-3">
+						<div className="flex min-w-0 items-center gap-2.5">
+							<span className="icon-[solar--danger-triangle-bold] shrink-0 text-[15px] text-red-600 dark:text-red-400" aria-hidden="true" />
+							<div className="min-w-0">
+								<p className="text-[12.5px] font-medium text-[var(--ppt-ink)]">{t("view.error.read")}</p>
+								<p className="mt-0.5 truncate text-[11px] text-[var(--ppt-ink-faint)]" title={detailError}>
+									{detailError}
+								</p>
+							</div>
+						</div>
+						<Button variant="secondary" size="sm" onClick={handleRefresh}>
+							{t("view.retry")}
+						</Button>
+					</div>
+				) : null}
+
+				<div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+					<div className="min-w-0">
+						{activeDetail ? (
+							<SlidePreview detail={activeDetail} slideImages={slideImages} loading={detailLoading} t={t} />
+						) : (
+							<LoadingCard lines={4} />
+						)}
+					</div>
+					<div className="flex min-w-0 flex-col gap-4">
+						{activeDetail ? (
+							<ConfirmSummaryCard confirm={activeDetail.confirm} t={t} />
+						) : (
+							<LoadingCard lines={4} />
+						)}
+					</div>
+				</div>
+
+				<ServiceBanner project={selectedProject} t={t} />
+			</div>
+		);
+	}
+
+	return (
+		<div className="ppt-root flex h-full min-h-0 w-full">
+			<ProjectList
+				projects={projects}
+				selectedRoot={selectedProject?.root ?? null}
+				loading={loading}
+				cwd={cwd}
+				t={t}
+				onSelect={(root) => {
+					setSelectedRoot(root);
+					setRefreshVersion((value) => value + 1);
+				}}
+				onRefresh={handleRefresh}
+			/>
+			<main className="flex min-w-0 flex-1 flex-col overflow-y-auto">{main}</main>
+		</div>
+	);
+}

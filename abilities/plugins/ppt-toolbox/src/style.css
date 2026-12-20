@@ -1,0 +1,200 @@
+/* Tailwind entry: theme + utilities only (no preflight) so the plugin does not
+   reset host styles. Utilities rely on the host's theme variables exposed by
+   @astravia-org/plugin-sdk/tailwind-theme.css.
+   Visual rules follow design.md — keep tokens and primitives in sync. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@plugin "@iconify/tailwind4";
+
+/* Follow the host theme switch, not the OS preference. */
+@custom-variant dark (&:is([data-mode="dark"] *));
+
+.ppt-root {
+  color-scheme: light;
+  --ppt-canvas: var(--background);
+  --ppt-surface: var(--card);
+  --ppt-raised: color-mix(in oklab, var(--card) 95%, var(--foreground) 5%);
+  --ppt-inset: color-mix(in oklab, var(--card) 90%, var(--foreground) 10%);
+  --ppt-well: color-mix(in oklab, var(--card) 86%, var(--foreground) 14%);
+  --ppt-popover: var(--popover);
+  --ppt-wash: color-mix(in oklab, var(--foreground) 6%, transparent);
+  --ppt-wash-strong: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --ppt-ink: var(--foreground);
+  --ppt-ink-soft: color-mix(in oklab, var(--foreground) 80%, var(--card));
+  --ppt-ink-faint: var(--muted-foreground);
+  --ppt-line-soft: color-mix(in oklab, var(--border) 58%, transparent);
+  --ppt-line: var(--border);
+  --ppt-accent: var(--primary);
+  --ppt-accent-soft: color-mix(in oklab, var(--primary) 14%, var(--card));
+  --ppt-shadow-pop: var(--shadow-xl);
+}
+
+[data-mode="dark"] .ppt-root {
+  color-scheme: dark;
+  --ppt-raised: color-mix(in oklab, var(--card) 92%, var(--foreground) 8%);
+  --ppt-inset: color-mix(in oklab, var(--card) 85%, var(--foreground) 15%);
+  --ppt-well: color-mix(in oklab, var(--card) 78%, var(--foreground) 22%);
+  --ppt-popover: var(--ppt-raised);
+}
+
+@keyframes ppt-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.85); }
+}
+
+@layer utilities {
+  .ppt-root {
+    background: var(--ppt-canvas) !important;
+    color: var(--ppt-ink) !important;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .ppt-panel {
+    background: var(--ppt-surface) !important;
+  }
+
+  .ppt-card {
+    background: var(--ppt-raised) !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+  }
+
+  .ppt-inset {
+    background: var(--ppt-inset) !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+  }
+
+  .ppt-well {
+    background: var(--ppt-well) !important;
+    border-radius: 4px !important;
+  }
+
+  .ppt-divider-r {
+    border-right: 1px solid var(--ppt-line-soft) !important;
+  }
+
+
+  .ppt-divider-t {
+    border-top: 1px solid var(--ppt-line-soft) !important;
+  }
+
+  .ppt-stage {
+    background-color: var(--ppt-well) !important;
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      color-mix(in oklab, var(--foreground) 9%, transparent) 1px,
+      transparent 0
+    ) !important;
+    background-size: 20px 20px !important;
+  }
+
+  .ppt-slide-shadow {
+    box-shadow:
+      0 1px 2px color-mix(in oklab, var(--foreground) 10%, transparent),
+      0 12px 30px color-mix(in oklab, var(--foreground) 14%, transparent) !important;
+  }
+
+  .ppt-row {
+    background: transparent;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  .ppt-row:hover {
+    background: var(--ppt-wash) !important;
+  }
+
+  .ppt-row[aria-current="true"],
+  .ppt-row[aria-selected="true"] {
+    background: var(--ppt-raised) !important;
+  }
+
+  .ppt-live-dot {
+    animation: ppt-live-pulse 1.6s ease-in-out infinite;
+  }
+
+  .ppt-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: transparent;
+    color: var(--ppt-ink);
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+  }
+
+  .ppt-btn:focus-visible {
+    outline: 2px solid var(--ring, var(--primary));
+    outline-offset: 1px;
+  }
+
+  .ppt-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .ppt-btn-sm {
+    height: 28px;
+    padding: 0 10px;
+  }
+
+  .ppt-btn-md {
+    height: 34px;
+    padding: 0 14px;
+  }
+
+  .ppt-btn-icon {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+
+  .ppt-btn-primary {
+    background: var(--primary) !important;
+    color: var(--primary-foreground) !important;
+  }
+
+  .ppt-btn-primary:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  .ppt-btn-secondary {
+    background: var(--ppt-inset) !important;
+    color: var(--ppt-ink) !important;
+  }
+
+  .ppt-btn-secondary:hover:not(:disabled) {
+    background: var(--ppt-wash-strong) !important;
+  }
+
+
+  .ppt-btn-ghost {
+    background: transparent !important;
+    color: var(--ppt-ink-faint) !important;
+  }
+
+  .ppt-btn-ghost:hover:not(:disabled) {
+    background: var(--ppt-wash) !important;
+    color: var(--ppt-ink) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ppt-live-dot,
+  .ppt-btn,
+  .ppt-row {
+    animation: none !important;
+    transition: none !important;
+  }
+}

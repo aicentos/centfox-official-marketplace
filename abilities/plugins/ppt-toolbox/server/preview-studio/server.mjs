@@ -28,7 +28,7 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ICONS_ROOT = resolve(HERE, "..", "skills", "ppt-master", "templates", "icons");
+const ICONS_ROOT = resolve(HERE, "..", "..", "agent", "skills", "ppt-master", "templates", "icons");
 const UI_FILE = join(HERE, "ui.html");
 
 function parseArgs(argv) {
@@ -53,10 +53,21 @@ if (args.help || !args.project) {
 	process.exit(args.help ? 0 : 1);
 }
 
-const projectRoot = resolve(args.project);
-if (!existsSync(projectRoot) || !statSync(projectRoot).isDirectory()) {
-	console.error(`Preview Studio: project directory not found: ${projectRoot}`);
+const requestedRoot = resolve(args.project);
+if (!existsSync(requestedRoot) || !statSync(requestedRoot).isDirectory()) {
+	console.error(`Preview Studio: project directory not found: ${requestedRoot}`);
 	process.exit(1);
+}
+const projectRoot = realpathSync(requestedRoot);
+
+function projectFile(target) {
+	try {
+		const real = realpathSync(target);
+		if ((real === projectRoot || real.startsWith(projectRoot + sep)) && statSync(real).isFile()) return real;
+	} catch {
+		/* missing or unreadable */
+	}
+	return null;
 }
 
 const SLIDE_DIRS = ["svg_output", "svg_final", "slides"];
@@ -120,7 +131,6 @@ function slidesPayload() {
 		project: basename(projectRoot),
 		projectPath: projectRoot,
 		dir: slideDirName || ".",
-		updatedAt: Date.now(),
 		slides: files.map((name, index) => {
 			let svg = "";
 			try {
@@ -204,10 +214,8 @@ function slideAssetUrl(raw) {
 		resolve(slideDir, clean.replace(/^\/+/, "")),
 	];
 	for (const candidate of candidates) {
-		if (!candidate.startsWith(projectRoot + sep) && candidate !== projectRoot) continue;
-		if (existsSync(candidate) && statSync(candidate).isFile()) {
-			return `/files/${relative(projectRoot, candidate).split(sep).map(encodeURIComponent).join("/")}`;
-		}
+		const real = projectFile(candidate);
+		if (real) return `/files/${relative(projectRoot, real).split(sep).map(encodeURIComponent).join("/")}`;
 	}
 	return null;
 }
@@ -293,6 +301,10 @@ const requestHandler = (req, res) => {
 	const pathname = decodeURIComponent(url.pathname);
 
 	if (req.method === "POST" && pathname === "/api/exit") {
+		const contentType = String(req.headers["content-type"] || "").toLowerCase();
+		if (!contentType.includes("application/json")) {
+			return sendJson(res, 415, { error: "content-type must be application/json" });
+		}
 		res.writeHead(200, { "content-type": "application/json" });
 		res.end(JSON.stringify({ ok: true }));
 		setTimeout(() => shutdown("ui exit"), 80);
@@ -363,15 +375,12 @@ const requestHandler = (req, res) => {
 
 	if (pathname.startsWith("/files/")) {
 		const rel = pathname.slice("/files/".length);
-		const target = resolve(projectRoot, rel);
-		if (!(target === projectRoot || target.startsWith(projectRoot + sep)) || !existsSync(target) || !statSync(target).isFile()) {
-			return sendJson(res, 404, { error: "not found" });
-		}
+		const real = projectFile(resolve(projectRoot, rel));
+		if (!real) return sendJson(res, 404, { error: "not found" });
 		try {
-			realpathSync(target);
-			const type = MIME[extname(target).toLowerCase()] || "application/octet-stream";
+			const type = MIME[extname(real).toLowerCase()] || "application/octet-stream";
 			res.writeHead(200, { "content-type": type, "cache-control": "no-store" });
-			res.end(req.method === "HEAD" ? undefined : readFileSync(target));
+			res.end(req.method === "HEAD" ? undefined : readFileSync(real));
 		} catch {
 			sendJson(res, 404, { error: "not found" });
 		}

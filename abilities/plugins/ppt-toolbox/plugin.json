@@ -2,16 +2,24 @@
   "id": "ppt-toolbox",
   "name": "%plugin.name%",
   "icon": "assets/icon.png",
-  "version": "0.3.2",
+  "version": "0.4.2",
   "defaultLocale": "en",
   "pluginApiVersion": "^2.0.0",
   "entry": "dist/mf-manifest.json",
+  "styles": [
+    "dist/style.css"
+  ],
   "moduleFederation": {
     "remoteName": "ppt_toolbox",
     "expose": "./plugin"
   },
   "permissions": [
-    "agent.skills.control"
+    "ui.slot.workspace-view",
+    "agent.tools.register",
+    "agent.toolHandler.execute",
+    "agent.skills.control",
+    "fs.read",
+    "fs.write"
   ],
   "agent": {
     "skillPaths": [
@@ -21,7 +29,7 @@
       "defaultVisibility": "hidden",
       "skills": {
         "ppt-authoring": {
-          "defaultVisibility": "visible",
+          "defaultVisibility": "hidden",
           "displayName": "%skill.name%",
           "displayDescription": "%skill.description%"
         },

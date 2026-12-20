@@ -86,8 +86,8 @@ python3 "$SKILL_DIR/scripts/ppt_animations.py out.pptx --transition fade --anima
 When the deliverable is SVG slides (e.g. a ppt-master project's `svg_output/`) or you want the user to review the deck in a browser, start the bundled zero-dependency Preview Studio in the background and report its URL:
 
 ```bash
-node "$SKILL_DIR/../../preview_studio/server.mjs" <project_dir>            # opens the browser; prints its URL
-node "$SKILL_DIR/../../preview_studio/server.mjs" <project_dir> --no-browser   # remote / managed host
+node "$SKILL_DIR/../../../server/preview-studio/server.mjs" <project_dir>            # opens the browser; prints its URL
+node "$SKILL_DIR/../../../server/preview-studio/server.mjs" <project_dir> --no-browser   # remote / managed host
 ```
 
 It watches `svg_output/` (falling back to `svg_final/`, `slides/`, then the project root), embeds `data-icon` placeholders and project images on the fly, and gives the user a thumbnail rail, overview grid (`G`), presenter mode (`F`, progress bar + timer), speaker notes (`N`, read from `notes.json` if present), zoom/pan, search and SSE live refresh. Health probe: `GET /api/health`; the UI's Exit button or `POST /api/exit` stops it. Ports start at 5050 and auto-advance when busy (`--port N` forces one; `--timeout 3600` idle shutdown, `0` disables).

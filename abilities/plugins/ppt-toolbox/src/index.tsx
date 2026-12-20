@@ -1,10 +1,45 @@
 import { definePlugin } from "@astravia-org/plugin-sdk";
+import { PptToolboxView } from "./features/ppt-toolbox/components/ppt-toolbox-view";
+import {
+	clearPptToolboxRuntime,
+	PPT_TOOLBOX_VIEW_ID,
+	setPptToolboxRuntime,
+	type PptToolboxRuntime,
+} from "./runtime";
+import { registerPptTools } from "./tools/register-tools";
+import "./style.css";
 
 /**
- * PPT Toolkit 是 Skill 型插件：创建/编辑/动画/渲染逻辑全部在
- * agent/skills/ppt-authoring/scripts 的 Python 工具链里。宿主侧不再注册旧版
- * JSON 工具与工作区视图；此入口只满足插件清单的模块要求，保持零依赖、零副作用。
+ * PPT Toolkit: PPT Master pipeline tools plus a first-class workspace view that
+ * shows each project's stage, browser service URL, confirmed design, slides and
+ * exported PPTX files.
  */
 export default definePlugin({
-	activate() {},
+	activate(ctx) {
+		const runtime: PptToolboxRuntime = {
+			fs: ctx.fs,
+			notify: (options) => ctx.ui.notify(options),
+			openWorkspaceView: () => ctx.ui.openWorkspaceView(PPT_TOOLBOX_VIEW_ID),
+			previewFile: (path) => ctx.ui.previewFile({ path }),
+		};
+		setPptToolboxRuntime(runtime);
+
+		const disposables = registerPptTools(ctx.agent);
+		disposables.push(
+			ctx.ui.registerWorkspaceView({
+				id: PPT_TOOLBOX_VIEW_ID,
+				label: "%view.label%",
+				description: "%view.description%",
+				iconTint: false,
+				component: PptToolboxView,
+			}),
+		);
+
+		return () => {
+			disposables.forEach((disposable) => {
+				disposable?.dispose?.();
+			});
+			clearPptToolboxRuntime(runtime);
+		};
+	},
 });

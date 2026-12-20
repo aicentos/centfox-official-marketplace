@@ -21,23 +21,49 @@ describe("插件清单与 Skill 展示", () => {
 	const manifest = readJson<{
 		id: string;
 		version: string;
+		permissions: string[];
 		agent: {
+			systemPrompt?: string;
 			skillPaths: string[];
 			skillPresentation: {
 				defaultVisibility: string;
 				skills: Record<string, { defaultVisibility: string; displayName: string; displayDescription?: string }>;
 			};
 		};
-	}>("../plugin.json");
-	const en = readJson<Record<string, string>>("../locales/en.json");
-	const zh = readJson<Record<string, string>>("../locales/zh.json");
+	}>("../../plugin.json");
+	const en = readJson<Record<string, string>>("../../locales/en.json");
+	const zh = readJson<Record<string, string>>("../../locales/zh.json");
 
-	it("公开 ppt-authoring Skill，避免它被插件默认的 hidden 策略隐藏", () => {
+	it("只申请与上游一致的六项权限，且不在清单中注入常驻系统提示", () => {
+		expect(manifest.permissions).toEqual([
+			"ui.slot.workspace-view",
+			"agent.tools.register",
+			"agent.toolHandler.execute",
+			"agent.skills.control",
+			"fs.read",
+			"fs.write",
+		]);
+		expect(manifest.agent.systemPrompt).toBeUndefined();
+		for (const file of ["src/index.tsx", "src/tools/register-tools.ts", "src/features/ppt-toolbox/components/service-banner.tsx"]) {
+			const source = readFileSync(resolve(process.cwd(), file), "utf8");
+			expect(source, file).not.toContain("openExternal");
+		}
+		expect(readFileSync(resolve(process.cwd(), "src/tools/register-tools.ts"), "utf8")).not.toContain(
+			"registerSystemPromptProvider",
+		);
+	});
+
+	it("默认公开 ppt-master 入口，ppt-authoring 由主技能按需加载", () => {
 		expect(manifest.agent.skillPaths).toContain("agent/skills");
 		const presentation = manifest.agent.skillPresentation;
 		expect(presentation.defaultVisibility).toBe("hidden");
-		expect(presentation.skills["ppt-authoring"]).toMatchObject({
+		expect(presentation.skills["ppt-master"]).toMatchObject({
 			defaultVisibility: "visible",
+			displayName: "%skill.master.name%",
+			displayDescription: "%skill.master.description%",
+		});
+		expect(presentation.skills["ppt-authoring"]).toMatchObject({
+			defaultVisibility: "hidden",
 			displayName: "%skill.name%",
 			displayDescription: "%skill.description%",
 		});
@@ -70,12 +96,12 @@ describe("插件清单与 Skill 展示", () => {
 	});
 
 	it("plugin、ability、package 与市场条目的版本保持一致", () => {
-		const pkg = readJson<{ version: string }>("../package.json");
-		const ability = readJson<{ version: string }>("../ability.json");
+		const pkg = readJson<{ version: string }>("../../package.json");
+		const ability = readJson<{ version: string }>("../../ability.json");
 		expect(manifest.version).toBe(pkg.version);
 		expect(ability.version).toBe(pkg.version);
 		const catalog = readJson<{ abilities: Array<{ slug: string; name: string; version: string }> }>(
-			"../../../../.astravia/marketplace.source.json",
+			"../../../../../.astravia/marketplace.source.json",
 		);
 		const entry = catalog.abilities.find((item) => item.slug === "ppt-toolbox");
 		expect(entry).toMatchObject({ name: "PPT Toolkit", version: pkg.version });
