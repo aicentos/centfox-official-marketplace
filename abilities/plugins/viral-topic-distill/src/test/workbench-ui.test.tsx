@@ -109,7 +109,7 @@ describe("Viral Topic Workbench UI", () => {
     });
     fireEvent.pointerDown(page);
     await waitFor(() => expect(screen.getByText(/已选中整页/)).toBeTruthy());
-    expect(screen.getByText(/正在修改整页/)).toBeTruthy();
+    expect(screen.getByText(/整页 · 第 1 页/)).toBeTruthy();
     expect(page.parentElement?.className).toContain("vt-page-selected");
     expect(page.parentElement?.getAttribute("data-selected")).toBe("true");
     expect(screen.getByRole("button", { name: "新增页面" })).toBeTruthy();
@@ -209,6 +209,61 @@ describe("Viral Topic Workbench UI", () => {
     expect(screen.getByRole("button", { name: "适应窗口" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "底部快捷下一页" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "适应画布" })).toBeNull();
+  });
+
+  it("uses a compact AI composer with presets, Tab fill, and send/cancel toggle", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarouselFromTopic(0, false);
+    const page = await waitFor(() => {
+      const el = document.querySelector("[data-carousel-page]");
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    fireEvent.pointerDown(page);
+    const input = await screen.findByLabelText("AI 修改说明") as HTMLTextAreaElement;
+    expect(input.placeholder).toContain("描述想怎么重排这一页");
+    expect(input.placeholder).toContain("Tab");
+    fireEvent.click(screen.getByRole("button", { name: "预设提示词" }));
+    const listbox = await screen.findByRole("listbox", { name: "推荐指令" });
+    expect(listbox.textContent).toContain("重排本页布局");
+    fireEvent.click(within(listbox).getByRole("option", { name: /重排本页布局/ }));
+    await waitFor(() => expect(input.value).toBe("重排本页布局"));
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.keyDown(input, { key: "Tab" });
+    await waitFor(() => expect(input.value.length).toBeGreaterThan(0));
+    let resolveEdit: (value: { ok: boolean }) => void = () => {};
+    const spy = vi.spyOn(store, "aiEditCarouselPage").mockImplementation(() => new Promise((resolve) => { resolveEdit = resolve; }));
+    fireEvent.click(screen.getByRole("button", { name: "发送给宿主 AI" }));
+    const cancel = await screen.findByRole("button", { name: "取消生成" });
+    fireEvent.click(cancel);
+    await waitFor(() => expect(screen.getByRole("button", { name: "发送给宿主 AI" })).toBeTruthy());
+    resolveEdit({ ok: true });
+    spy.mockRestore();
+  });
+
+  it("opens a canvas tutorial dialog from the top bar and auto-titles generic docs", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarousel({
+      title: "图文",
+      topic: { t: "兵马俑历史", why: "示例依据", fmt: "图文" },
+      ratio: "3:4",
+      useAi: false,
+    });
+    await waitFor(() => expect(document.querySelector("[data-carousel-page]")).toBeTruthy());
+    const titleInput = screen.getByLabelText("图文画布标题") as HTMLInputElement;
+    await waitFor(() => expect(titleInput.value).not.toBe("图文"));
+    expect(titleInput.value.length).toBeGreaterThan(0);
+    expect(titleInput.placeholder).toContain("自动生成标题");
+    expect(screen.queryByText(/页 · 3:4 · 自动保存/)).toBeNull();
+    expect(screen.getByText("已自动保存")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "画布使用教程" }));
+    const dialog = await screen.findByRole("dialog", { name: "画布使用教程" });
+    expect(dialog.textContent).toContain("画布使用教程与快捷指引");
+    expect(dialog.textContent).toContain("快捷键");
+    fireEvent.click(within(dialog).getByRole("button", { name: "关闭教程" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "画布使用教程" })).toBeNull());
   });
 
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {

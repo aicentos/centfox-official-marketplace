@@ -92,7 +92,7 @@ export function CarouselQuickToolbar({
     const top = above >= 2 ? above : below + toolbarHeight <= pageHeight ? below : above;
     const maxLeft = Math.max(2, pageWidth - toolbarWidth - 2);
     const left = Math.max(2, Math.min(blockLeft, maxLeft));
-    style = { left, top };
+    style = { left, top, maxWidth: Math.max(220, pageWidth - 4) };
   } else {
     style = { left: "50%", top: 8, transform: "translateX(-50%)" };
   }
@@ -193,7 +193,7 @@ export function CarouselQuickToolbar({
       data-quick-toolbar
       role="toolbar"
       aria-label="选中元素快捷操作"
-      className="vt-pop vt-quick-toolbar absolute z-30 flex flex-nowrap items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-card px-1 py-1 whitespace-nowrap"
+      className="vt-pop vt-quick-toolbar absolute z-30 flex flex-wrap items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-card px-1 py-1"
       style={style}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
