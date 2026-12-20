@@ -16,6 +16,7 @@ const sampleDeck = {
 describe("ppt toolbox tools", () => {
 	const registrations = new Map<string, PluginAgentToolRegistration<unknown>>();
 	const notifications: { error?: unknown; message: string }[] = [];
+	const openWorkspaceView = vi.fn();
 	let memory = createMemoryFs();
 	const ctx = {
 		agent: {
@@ -24,7 +25,10 @@ describe("ppt toolbox tools", () => {
 				return { dispose() {} };
 			},
 		},
-		ui: { notify: (options: { error?: unknown; message: string }) => notifications.push(options) },
+		ui: {
+			notify: (options: { error?: unknown; message: string }) => notifications.push(options),
+			openWorkspaceView,
+		},
 		i18n: {
 			locale: "en",
 			t: (key: string, params?: Record<string, string | number>) =>
@@ -35,6 +39,7 @@ describe("ppt toolbox tools", () => {
 	beforeEach(() => {
 		registrations.clear();
 		notifications.length = 0;
+		openWorkspaceView.mockClear();
 		memory = createMemoryFs();
 		registerPptTools(ctx);
 	});
@@ -60,7 +65,8 @@ describe("ppt toolbox tools", () => {
 
 	it("create → read → edit round-trips through the standard and keeps the sidecar in sync", async () => {
 		const created = await invoke("ppt_create", { path: "decks/review.pptx", deck: sampleDeck });
-		expect(created).toMatchObject({ ok: true, path: "/work/project/decks/review.pptx", slides: 2 });
+		expect(created).toMatchObject({ ok: true, path: "/work/project/decks/review.pptx", slides: 2, previewOpened: true });
+		expect(openWorkspaceView).toHaveBeenCalledWith("deckboard");
 		expect(memory.files.get("/work/project/decks/review.pptx")?.base64).toBeTruthy();
 		const specAfterCreate = memory.files.get("/work/project/decks/review.deck.json")?.text;
 		expect(JSON.parse(specAfterCreate ?? "{}")).toMatchObject({ title: "季度复盘", theme: "ocean" });
@@ -76,7 +82,8 @@ describe("ppt toolbox tools", () => {
 				{ op: "append-slide", slide: { layout: "closing", title: "谢谢" } },
 			],
 		});
-		expect(edited).toMatchObject({ ok: true, slides: 3 });
+		expect(edited).toMatchObject({ ok: true, slides: 3, previewOpened: true });
+		expect(openWorkspaceView).toHaveBeenCalledTimes(2);
 		const specAfterEdit = JSON.parse(memory.files.get("/work/project/decks/review.deck.json")?.text ?? "{}");
 		expect(specAfterEdit.title).toBe("Q4 复盘（终版）");
 		expect(specAfterEdit.slides).toHaveLength(3);

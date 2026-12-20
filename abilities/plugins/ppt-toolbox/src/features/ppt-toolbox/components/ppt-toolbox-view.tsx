@@ -1,5 +1,6 @@
 import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk";
-import { useState, type JSX } from "react";
+import { useEffect, useState, type JSX } from "react";
+import { PPT_TOOLBOX_REFRESH_EVENT, type PptToolboxRefreshDetail } from "../../../shared/events/ppt-toolbox-refresh";
 import { DeckDetail } from "./deck-detail";
 import { EmptySurface } from "./empty-surface";
 import { usePptDeckList } from "../hooks/use-deck-list";
@@ -16,6 +17,22 @@ export function PptToolboxView(): JSX.Element {
 	const list = usePptDeckList(cwd);
 	const [selectedPath, setSelectedPath] = useState<string | null>(null);
 	const detail = usePptDeckSource(cwd, selectedPath, list.version);
+
+	// 工具写入后会把新稿件的绝对路径带在刷新事件里：视图立刻选中它，页内预览直接可见。
+	useEffect(() => {
+		const listener = (event: Event): void => {
+			const path = (event as CustomEvent<PptToolboxRefreshDetail>).detail?.path;
+			if (path) setSelectedPath(path);
+		};
+		window.addEventListener(PPT_TOOLBOX_REFRESH_EVENT, listener);
+		return () => window.removeEventListener(PPT_TOOLBOX_REFRESH_EVENT, listener);
+	}, []);
+
+	// 打开视图时默认选中第一份演示文稿，而不是先停在「在左侧选择一份」。
+	useEffect(() => {
+		if (selectedPath && list.files.some((file) => file.path === selectedPath)) return;
+		if (list.files.length > 0) setSelectedPath(list.files[0].path);
+	}, [list.files, selectedPath]);
 
 	if (!cwd) {
 		return <EmptySurface title={t("view.noProject.title")} hint={t("view.noProject.hint")} />;

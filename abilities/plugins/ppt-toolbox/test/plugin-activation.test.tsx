@@ -30,6 +30,7 @@ function createHost() {
 		},
 		ui: {
 			notify: vi.fn(),
+			openWorkspaceView: vi.fn(),
 			registerWorkspaceView: (view: PluginWorkspaceViewContribution): Disposable => {
 				views.push(view);
 				return { dispose: () => disposed.push(`view:${view.id}`) };

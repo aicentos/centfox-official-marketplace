@@ -3,6 +3,7 @@ import { deckOutline, validatePptDeck } from "../domain/deck";
 import { readPptDeck, writePptDeck } from "../domain/deck-store";
 import { applyPptEdits, type PptEditOperation } from "../domain/operations";
 import { announcePptToolboxRefresh } from "../shared/events/ppt-toolbox-refresh";
+import { openPptToolboxView } from "./open-preview";
 import { failPptTool, requirePptToolCwd } from "./tool-errors";
 import { PPT_TOOL_SCOPE_USE } from "./tool-scope";
 
@@ -129,13 +130,15 @@ export function createPptEditTool(ctx: PluginContext): PluginAgentToolRegistrati
 					variant: "success",
 					durationMs: 3000,
 				});
-				announcePptToolboxRefresh();
+				announcePptToolboxRefresh(written.pptxPath);
+				const previewOpened = openPptToolboxView(ctx);
 				return {
 					ok: true,
 					path: written.pptxPath,
 					specPath: written.specPath,
 					slides: written.slides,
 					bytes: written.bytes,
+					...(previewOpened ? { previewOpened: true } : {}),
 					outline: deckOutline(validation.deck),
 					...(source.kind === "imported"
 						? { lossy: true, warnings: ["这是按文本层导入后整份重新生成的结果。"] }

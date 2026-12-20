@@ -3,6 +3,7 @@ import "./style.css";
 import { PptToolboxView } from "./features/ppt-toolbox/components/ppt-toolbox-view";
 import { clearPptToolboxRuntime, createPptToolboxRuntime, setPptToolboxRuntime } from "./runtime";
 import { registerPptTools } from "./tools/register-tools";
+import { PPT_TOOLBOX_VIEW_ID } from "./shared/view-id";
 
 export default definePlugin({
 	activate(ctx) {
@@ -11,7 +12,7 @@ export default definePlugin({
 		setPptToolboxRuntime(runtime);
 		const tools = registerPptTools(ctx);
 		const view = ctx.ui.registerWorkspaceView({
-			id: "deckboard",
+			id: PPT_TOOLBOX_VIEW_ID,
 			label: "%view.label%",
 			description: "%view.description%",
 			// 插件自带的是彩色徽标，不跟着主题色 mask 成单色块。

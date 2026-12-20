@@ -126,4 +126,20 @@ describe("PPT 工具箱视图", () => {
 		expect(await screen.findByText("季度复盘.pptx")).toBeTruthy();
 		await waitFor(() => expect(screen.queryByText("view.empty.title")).toBeNull());
 	});
+
+	it("工具写入带路径的刷新事件后，自动选中新稿件并展示大纲与逐页预览", async () => {
+		const source = createMemoryFs();
+		setPptToolboxRuntime({ fs: source.fs, notify: vi.fn() });
+		render(<PptToolboxView />);
+		expect(await screen.findByText("view.empty.title")).toBeTruthy();
+
+		for (const [path, file] of Object.entries(deckFiles("/work/deck"))) {
+			source.files.set(path, file);
+		}
+		window.dispatchEvent(
+			new CustomEvent(PPT_TOOLBOX_REFRESH_EVENT, { detail: { path: "/work/deck/季度复盘.pptx" } }),
+		);
+		expect(await screen.findByText("1. [cover] 封面")).toBeTruthy();
+		expect(screen.getByText("layout.bullets")).toBeTruthy();
+	});
 });

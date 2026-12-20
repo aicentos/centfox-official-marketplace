@@ -3,6 +3,7 @@ import { deckOutline, validatePptDeck } from "../domain/deck";
 import { writePptDeck } from "../domain/deck-store";
 import { pptxPathFor, resolvePptPath } from "../domain/files";
 import { announcePptToolboxRefresh } from "../shared/events/ppt-toolbox-refresh";
+import { openPptToolboxView } from "./open-preview";
 import { failPptTool, requirePptToolCwd } from "./tool-errors";
 import { PPT_TOOL_SCOPE_USE } from "./tool-scope";
 
@@ -48,6 +49,7 @@ export function createPptCreateTool(ctx: PluginContext): PluginAgentToolRegistra
 		description:
 			"Create a PowerPoint (.pptx) from the PPT Deck standard (ppt-deck/v1) and write a matching <name>.deck.json beside it; the deck file is the editable source of truth for later edits. " +
 			"Use when the user asks for a new slide deck, presentation, report, or 演示文稿/PPT, or asks to turn an outline into slides. " +
+			"After writing, the PPT Toolbox preview view opens with the deck outline and slide previews. " +
 			"Do NOT use for editing an existing .pptx (use ppt_edit), for Word/Excel/PDF deliverables, or for a single image.",
 		parameters: createParameters,
 		scope_use: PPT_TOOL_SCOPE_USE,
@@ -75,13 +77,15 @@ export function createPptCreateTool(ctx: PluginContext): PluginAgentToolRegistra
 					variant: "success",
 					durationMs: 3000,
 				});
-				announcePptToolboxRefresh();
+				announcePptToolboxRefresh(written.pptxPath);
+				const previewOpened = openPptToolboxView(ctx);
 				return {
 					ok: true,
 					path: written.pptxPath,
 					specPath: written.specPath,
 					slides: written.slides,
 					bytes: written.bytes,
+					...(previewOpened ? { previewOpened: true } : {}),
 					outline: deckOutline(validation.deck),
 					...(written.warnings.length > 0 ? { warnings: written.warnings } : {}),
 				};

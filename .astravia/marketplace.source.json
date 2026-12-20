@@ -2563,7 +2563,7 @@
       "slug": "ppt-toolbox",
       "name": "PPT Toolbox",
       "description": "Create, read and edit PowerPoint presentations from one Deck standard, with an editable source file and in-page preview.",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

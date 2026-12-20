@@ -51,10 +51,17 @@ Every slide may carry `notes` — what the presenter says, not what is on screen
 
 ## Workflow
 
-1. **Create.** Call `ppt_create` with `path` (e.g. `docs/kickoff.pptx`) and the whole `deck`. Never pass `overwrite: true` unless the user asked to replace that file.
-2. **Read before revising.** `ppt_read` gives the deck plus an outline. Read it instead of guessing what the file contains.
-3. **Edit surgically.** Use `ppt_edit` operations — `replace-slide`, `insert-slide`, `append-slide`, `delete-slide`, `move-slide`, `set-notes`, `set-theme`, `set-title`, `set-subtitle`, `set-size`. Change the page that needs changing; do not resend the whole deck to fix one bullet.
-4. **Report** the path, page count, and anything the tool warned about.
+1. **Ask before you build.** If the request does not already pin down what the deck is about, who it is for, roughly how many pages, and the look (the `theme`), ask first in one short round with the host's question tool (`ask_user_question`; when it is unavailable, ask the same questions in chat) — one compact form, not a wall of text:
+   - 主题与内容依据: what the deck should say, or which material to base it on
+   - 受众与页数: who reads it and how many pages
+   - 视觉风格: offer 2–3 built-in themes with a recommended default (e.g. ocean / graphite / midnight)
+   - 输出路径: a suggested `<name>.pptx` path if the user did not name one
+   Give concrete options with a recommended default instead of open questions, and wait for the answer before calling `ppt_create`. A bare `@plugin:ppt-toolbox 使用这个插件做` is a request to plan a deck: start here instead of inventing a topic and apologising afterwards.
+2. **Create.** Call `ppt_create` with `path` (e.g. `docs/kickoff.pptx`) and the whole `deck`. Never pass `overwrite: true` unless the user asked to replace that file. After it succeeds the PPT Toolbox view opens on its own with the outline and slide-by-slide preview.
+3. **Read before revising.** `ppt_read` gives the deck plus an outline. Read it instead of guessing what the file contains.
+4. **Edit surgically.** Use `ppt_edit` operations — `replace-slide`, `insert-slide`, `append-slide`, `delete-slide`, `move-slide`, `set-notes`, `set-theme`, `set-title`, `set-subtitle`, `set-size`. Change the page that needs changing; do not resend the whole deck to fix one bullet. The preview view re-opens on the edited deck.
+5. **Show the preview.** Tell the user the PPT Toolbox page is open for in-page preview and that they can ask for page-level changes there or in chat.
+6. **Report** the path, page count, and anything the tool warned about.
 
 ## Rules that avoid bad decks
 
