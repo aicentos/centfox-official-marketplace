@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type React from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -116,6 +116,29 @@ describe("Viral Topic Workbench UI", () => {
     const more = screen.getByRole("button", { name: "更多页面操作" });
     await userEvent.click(more);
     expect(screen.getByRole("menuitem", { name: "删除当前页" })).toBeTruthy();
+  });
+
+  it("shows the quick toolbar with eight resize handles and live edits when a text block is selected", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarouselFromTopic(0, false);
+    const block = await waitFor(() => {
+      const el = Array.from(document.querySelectorAll<HTMLElement>("[data-block-id]")).find((node) => node.style.fontSize !== "");
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.pointerDown(block, { clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(block);
+    const toolbar = await screen.findByRole("toolbar", { name: "选中元素快捷操作" });
+    expect(toolbar).toBeTruthy();
+    expect(block.querySelectorAll("[data-resize-dir]")).toHaveLength(8);
+    const sizeBefore = block.style.fontSize;
+    fireEvent.click(within(toolbar).getByRole("button", { name: "增大字号" }));
+    await waitFor(() => expect(block.style.fontSize).not.toBe(sizeBefore));
+    expect(screen.queryByText(/正在修改整页/)).toBeNull();
+    const weightBefore = block.style.fontWeight;
+    fireEvent.click(within(toolbar).getByRole("button", { name: "加粗" }));
+    await waitFor(() => expect(block.style.fontWeight).not.toBe(weightBefore));
   });
 
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {

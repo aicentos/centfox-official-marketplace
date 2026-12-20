@@ -10,8 +10,10 @@ import { SmartImage } from "../../../shared/components/smart-image";
 import { coverFor } from "../../../assets/covers/index";
 import { FlowProgress } from "./flow-progress";
 import { PageMiniPreview } from "./page-mini-preview";
+import { CarouselQuickToolbar } from "./carousel-quick-toolbar";
 
 type PanelTab = "text" | "image" | "page" | "layers" | "export";
+type ResizeDir = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -208,7 +210,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       }
     }
   }, [doc]);
-  const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize"; moved: boolean } | null>(null);
+  const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; w: number; h: number; mode: "move" | "resize"; dir?: ResizeDir; moved: boolean } | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiInstruction, setAiInstruction] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
@@ -243,7 +245,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   }, [previewImg]);
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const styleClipboard = useRef<Partial<TextBlock> | null>(null);
+  const styleClipboard = useRef<{ type: "text" | "image"; patch: Partial<CarouselBlock> } | null>(null);
   const dragLayer = useRef<number | null>(null);
 
   const page = draft.pages[Math.min(pageIndex, draft.pages.length - 1)] ?? draft.pages[0]!;
@@ -366,6 +368,89 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     [draft.height, draft.width, page.blocks, selectedId, updateBlock],
   );
 
+  const copySelectedStyle = useCallback(() => {
+    if (!selected) return;
+    if (selected.type === "text") {
+      styleClipboard.current = {
+        type: "text",
+        patch: {
+          fontSize: selected.fontSize,
+          fontWeight: selected.fontWeight,
+          fontFamily: selected.fontFamily,
+          color: selected.color,
+          align: selected.align,
+          lineHeight: selected.lineHeight,
+          letterSpacing: selected.letterSpacing,
+          background: selected.background,
+          radius: selected.radius,
+          padding: selected.padding,
+          opacity: selected.opacity,
+        },
+      };
+      setNotice("已复制文字样式，选中另一个文字块后点「粘贴样式」或按 Alt+V");
+    } else {
+      styleClipboard.current = {
+        type: "image",
+        patch: {
+          fit: selected.fit,
+          radius: selected.radius,
+          opacity: selected.opacity,
+          zoom: selected.zoom,
+          focalX: selected.focalX,
+          focalY: selected.focalY,
+          filter: selected.filter,
+        },
+      };
+      setNotice("已复制图片样式，选中另一个图片块后点「粘贴样式」或按 Alt+V");
+    }
+  }, [selected]);
+
+  const pasteSelectedStyle = useCallback(() => {
+    if (!selectedId || !selected) return;
+    const clip = styleClipboard.current;
+    if (!clip || clip.type !== selected.type) return;
+    updateBlock(selectedId, clip.patch);
+    setNotice(clip.type === "text" ? "已粘贴文字样式" : "已粘贴图片样式");
+  }, [selected, selectedId, updateBlock]);
+
+  const beginTextEdit = useCallback((id: string) => {
+    past.current.push(clone(draftRef.current));
+    future.current = [];
+    setEditingId(id);
+    setSelectedId(id);
+    setPageSelected(false);
+  }, []);
+
+  const scaleSelectedBlock = useCallback(
+    (delta: number) => {
+      if (!selectedId) return;
+      const block = page.blocks.find((b) => b.id === selectedId);
+      if (!block) return;
+      const factor = 1 + delta;
+      updateBlock(selectedId, {
+        width: Math.max(60, Math.round(block.width * factor)),
+        height: Math.max(36, Math.round(block.height * factor)),
+      });
+    },
+    [page.blocks, selectedId, updateBlock],
+  );
+
+  const reorderSelected = useCallback(
+    (delta: 1 | -1) => {
+      if (!selectedId) return;
+      mutatePage((p) => {
+        const index = p.blocks.findIndex((b) => b.id === selectedId);
+        const next = index + delta;
+        if (index < 0 || next < 0 || next >= p.blocks.length) return p;
+        const blocks = [...p.blocks];
+        const [moved] = blocks.splice(index, 1);
+        blocks.splice(next, 0, moved!);
+        return { ...p, blocks };
+      });
+    },
+    [mutatePage, selectedId],
+  );
+
   const distributeBlocks = useCallback(
     (axis: "x" | "y") => {
       const blocks = [...page.blocks];
@@ -413,6 +498,45 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       }
       if (typing) return;
       const meta = event.metaKey || event.ctrlKey;
+      if (meta && event.altKey && event.key.toLowerCase() === "c") {
+        event.preventDefault();
+        copySelectedStyle();
+        return;
+      }
+      if (meta && event.altKey && event.key.toLowerCase() === "v") {
+        event.preventDefault();
+        pasteSelectedStyle();
+        return;
+      }
+      if (event.key === "Enter" && selected?.type === "text" && !editingId) {
+        event.preventDefault();
+        beginTextEdit(selected.id);
+        return;
+      }
+      if (event.key === "0" && !meta) {
+        event.preventDefault();
+        fitScale();
+        return;
+      }
+      if ((event.key === "+" || event.key === "=" || event.key === "-") && !meta) {
+        event.preventDefault();
+        const delta = event.key === "-" ? -0.05 : 0.05;
+        if (selectedId) scaleSelectedBlock(delta);
+        else setScale((current) => Math.max(0.15, Math.min(1, Math.round((current + delta) * 100) / 100)));
+        return;
+      }
+      if (event.altKey && selectedId && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        reorderSelected(event.key === "ArrowUp" ? 1 : -1);
+        return;
+      }
+      if (!selectedId && !pageSelected && (event.key === "PageUp" || event.key === "PageDown" || event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        const delta = event.key === "PageUp" || event.key === "ArrowLeft" ? -1 : 1;
+        setPageIndex((i) => Math.max(0, Math.min(draftRef.current.pages.length - 1, i + delta)));
+        setEditingId(null);
+        return;
+      }
       if (meta && event.key.toLowerCase() === "a") {
         event.preventDefault();
         setEditingId(null);
@@ -454,15 +578,15 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [deleteSelected, duplicateSelected, nudge, redo, selectedId, undo]);
+  }, [beginTextEdit, copySelectedStyle, deleteSelected, duplicateSelected, editingId, fitScale, nudge, pageSelected, pasteSelectedStyle, redo, reorderSelected, scaleSelectedBlock, selected, selectedId, undo]);
 
-  const startDrag = (event: ReactPointerEvent, block: CarouselBlock, mode: "move" | "resize") => {
+  const startDrag = (event: ReactPointerEvent, block: CarouselBlock, mode: "move" | "resize", dir?: ResizeDir) => {
     if (editingId === block.id) return;
     event.stopPropagation();
     event.preventDefault();
     setSelectedId(block.id);
     setPageSelected(false);
-    drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, mode, moved: false };
+    drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, w: block.width, h: block.height, mode, dir, moved: false };
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
   };
 
@@ -499,7 +623,38 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       setSnapGuides({ x: guideX, y: guideY });
       updateBlock(d.id, { x: nx, y: ny }, false);
     } else {
-      updateBlock(d.id, { width: Math.round(Math.max(60, block.width + dx)), height: Math.round(Math.max(36, block.height + dy)) }, false);
+      const dir = d.dir ?? "se";
+      const minW = 60;
+      const minH = 36;
+      let nx = d.x;
+      let ny = d.y;
+      let nw = d.w;
+      let nh = d.h;
+      if (dir.includes("e")) nw = Math.max(minW, d.w + dx);
+      if (dir.includes("s")) nh = Math.max(minH, d.h + dy);
+      if (dir.includes("w")) {
+        nx = d.x + dx;
+        nw = d.w - dx;
+        if (nw < minW) {
+          nw = minW;
+          nx = d.x + d.w - minW;
+        }
+        nx = Math.max(0, nx);
+        nw = Math.min(draft.width - nx, d.x + d.w - nx);
+      }
+      if (dir.includes("n")) {
+        ny = d.y + dy;
+        nh = d.h - dy;
+        if (nh < minH) {
+          nh = minH;
+          ny = d.y + d.h - minH;
+        }
+        ny = Math.max(0, ny);
+        nh = Math.min(draft.height - ny, d.y + d.h - ny);
+      }
+      nw = Math.min(Math.max(minW, Math.round(nw)), draft.width - Math.round(nx));
+      nh = Math.min(Math.max(minH, Math.round(nh)), draft.height - Math.round(ny));
+      updateBlock(d.id, { x: Math.round(nx), y: Math.round(ny), width: nw, height: nh }, false);
     }
   };
 
@@ -509,9 +664,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       if (d.moved) {
         past.current.push(clone(draftRef.current));
         future.current = [];
-      } else if (d.mode === "move") {
-        setAiError("");
-        setAiOpen(true);
       }
       drag.current = null;
     }
@@ -694,11 +846,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     setEditingId(null);
     setAiOpen(false);
   };
-  const HANDLE_POSITIONS: CSSProperties[] = [
-    { left: -4, top: -4 }, { left: "50%", top: -4, marginLeft: -4 }, { right: -4, top: -4 },
-    { left: -4, top: "50%", marginTop: -4 }, { right: -4, top: "50%", marginTop: -4 },
-    { left: -4, bottom: -4 }, { left: "50%", bottom: -4, marginLeft: -4 },
+  const HANDLE_DEFS: Array<{ dir: ResizeDir; style: CSSProperties; cursor: string }> = [
+    { dir: "nw", style: { left: -4, top: -4 }, cursor: "nwse-resize" },
+    { dir: "n", style: { left: "50%", top: -4, marginLeft: -4 }, cursor: "ns-resize" },
+    { dir: "ne", style: { right: -4, top: -4 }, cursor: "nesw-resize" },
+    { dir: "e", style: { right: -4, top: "50%", marginTop: -4 }, cursor: "ew-resize" },
+    { dir: "se", style: { right: -4, bottom: -4 }, cursor: "nwse-resize" },
+    { dir: "s", style: { left: "50%", bottom: -4, marginLeft: -4 }, cursor: "ns-resize" },
+    { dir: "sw", style: { left: -4, bottom: -4 }, cursor: "nesw-resize" },
+    { dir: "w", style: { left: -4, top: "50%", marginTop: -4 }, cursor: "ew-resize" },
   ];
+  const canPasteStyle = Boolean(selected && styleClipboard.current?.type === selected.type);
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
   const pageJob = state.carouselPageJobs[page.id];
   const pageGenerating = state.carouselBusy === "plan" || state.carouselBusy === "image" || Boolean(pageJob) || Boolean(state.carouselPageBusy[page.id]);
@@ -724,19 +882,22 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <Button size="icon" variant="ghost" icon="arrowDown" title="下一页" aria-label="下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => goPage(1)} className="rotate-[-90deg]" />
           <Button size="icon" variant="ghost" icon="plus" title="添加新页面" aria-label="添加新页面" onClick={() => addPage(pageIndex)} />
         </div>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--vt-line-soft)]" aria-hidden="true" />
         <div className="flex shrink-0 items-center gap-0.5">
           <Button size="icon" variant="ghost" icon="history" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
           <Button size="icon" variant="ghost" icon="refresh" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
         </div>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--vt-line-soft)]" aria-hidden="true" />
         <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="h-7 w-20 px-2 text-[11.5px]">
           {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
         </SelectInput>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <div className="vt-editor-zoom flex items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5">
-            <Button size="icon" variant="ghost" title="缩小" aria-label="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
+            <Button size="icon" variant="ghost" className="size-6" title="缩小画布（−）" aria-label="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
             <span className="w-9 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
-            <Button size="icon" variant="ghost" title="放大" aria-label="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
-            <Button size="icon" variant="ghost" title="适合窗口" aria-label="适应画布" onClick={fitScale}>⤢</Button>
+            <Button size="icon" variant="ghost" className="size-6" title="放大画布（+）" aria-label="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
+            <Button size="icon" variant="ghost" className="size-6" title="适合窗口（0）" aria-label="适应画布" onClick={fitScale}>⤢</Button>
+            <Button size="icon" variant="ghost" className="size-6" icon="alignLeft" title="水平居中视图" aria-label="水平居中视图" onClick={() => { const el = stageRef.current; if (el) el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2); }} />
           </div>
           <Button size="icon" variant="ghost" icon="settings" title="属性面板" aria-label="打开属性面板" className="vt-narrow-only" onClick={() => setInspectorOpen((v) => !v)} />
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
@@ -826,24 +987,24 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               <span className="min-w-0 truncate">
                 {selected
                   ? selected.type === "text"
-                    ? `已选文字：${selected.text.slice(0, 14) || "空白"}`
-                    : `已选图片：${selected.alt || selected.prompt || "图片"}`
+                    ? `已选文字：${selected.text.slice(0, 14) || "空白"} · Enter 改字 · +/− 缩放 · Alt+↑↓ 图层`
+                    : `已选图片：${selected.alt || selected.prompt || "图片"} · 拖动 8 点缩放 · +/− 缩放 · Alt+↑↓ 图层`
                   : pageSelected
-                    ? "已选整页"
-                    : "点击元素编辑 · 双击改字"}
+                    ? "已选整页 · Enter 改字 · Alt+C/V 样式 · PgUp/PgDn 翻页"
+                    : "点击元素编辑 · 双击/Enter 改字 · 拖动 8 点缩放 · Alt+C/V 复制粘贴样式"}
               </span>
             </div>
           ) : null}
-          <div
-            className={`vt-page-frame relative mx-auto overflow-hidden ${pageSelected ? "vt-page-selected" : ""}`}
-            data-selected={pageSelected ? "true" : undefined}
-            style={{ width: draft.width * scale, height: draft.height * scale }}
-          >
+          <div className="relative mx-auto" style={{ width: draft.width * scale, height: draft.height * scale }}>
             {pageSelected ? (
               <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">已选中整页 · 可用 AI 重排</span>
             ) : null}
             <div
-              style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
+              className={`vt-page-frame absolute inset-0 ${pageSelected ? "vt-page-selected" : ""}`}
+              data-selected={pageSelected ? "true" : undefined}
+            >
+            <div
+              style={{ ...pageStyle, borderRadius: Math.round(10 / Math.max(0.05, scale)), transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
               data-carousel-page
               onPointerDown={(event) => {
                 if ((event.target as HTMLElement).closest?.("[data-block-id]")) return;
@@ -951,21 +1112,41 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     )}
                     {isSelected && editingId !== block.id ? (
                       <>
-                        {HANDLE_POSITIONS.map((pos, hi) => (
-                          <span key={hi} className="vt-block-handle" style={pos} aria-hidden="true" />
+                        {HANDLE_DEFS.map((handle) => (
+                          <span
+                            key={handle.dir}
+                            role="presentation"
+                            className="vt-block-handle"
+                            data-resize-dir={handle.dir}
+                            onPointerDown={(event) => startDrag(event, block, "resize", handle.dir)}
+                            style={{ ...handle.style, cursor: handle.cursor, pointerEvents: "auto" }}
+                          />
                         ))}
-                        <span
-                          role="presentation"
-                          className="vt-block-handle"
-                          onPointerDown={(event) => startDrag(event, block, "resize")}
-                          style={{ right: -4, bottom: -4, cursor: "nwse-resize", pointerEvents: "auto" }}
-                        />
                       </>
                     ) : null}
                   </div>
                 );
               })}
             </div>
+            </div>
+            <CarouselQuickToolbar
+              block={editingId === selected?.id ? null : selected}
+              pageSelected={pageSelected && !selected}
+              scale={scale}
+              pageWidth={draft.width * scale}
+              pageHeight={draft.height * scale}
+              onPatch={(patch) => { if (selected) updateBlock(selected.id, patch); }}
+              onEditText={() => { if (selected?.type === "text") beginTextEdit(selected.id); }}
+              onDuplicate={duplicateSelected}
+              onDelete={deleteSelected}
+              onAiEdit={() => { setAiError(""); setAiOpen(true); }}
+              onPreviewImage={() => { if (selected?.type === "image" && selected.src) setPreviewImg({ src: selected.src, alt: selected.alt || selected.prompt || "图片预览" }); }}
+              onAddText={() => addText("subheading")}
+              onAddImage={addImage}
+              onCopyStyle={copySelectedStyle}
+              onPasteStyle={pasteSelectedStyle}
+              canPasteStyle={canPasteStyle}
+            />
           </div>
         </div>
 
@@ -1085,8 +1266,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">底色 <input type="color" value={selected.background?.startsWith("#") ? selected.background : "#ffffff"} onChange={(e) => updateBlock(selected.id, { background: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
                     </div>
                     <div className="flex gap-1">
-                      {(["left", "center", "right"] as const).map((a) => (
-                        <Button key={a} size="sm" variant={selected.align === a ? "primary" : "secondary"} className="flex-1" onClick={() => updateBlock(selected.id, { align: a })}>{a === "left" ? "左" : a === "center" ? "中" : "右"}</Button>
+                      {([["left", "alignLeft", "左对齐"], ["center", "alignCenter", "居中对齐"], ["right", "alignRight", "右对齐"]] as const).map(([a, icon, label]) => (
+                        <Button key={a} size="sm" variant={selected.align === a ? "primary" : "secondary"} className="flex-1" icon={icon} aria-label={label} aria-pressed={selected.align === a} onClick={() => updateBlock(selected.id, { align: a })}>{a === "left" ? "左" : a === "center" ? "中" : "右"}</Button>
                       ))}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1109,19 +1290,13 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       </div>
                     </div>
                     <div className="flex gap-1.5">
-                      <Button className="flex-1" icon="copy" onClick={() => {
-                        const b = selected;
-                        styleClipboard.current = { fontSize: b.fontSize, fontWeight: b.fontWeight, fontFamily: b.fontFamily, color: b.color, align: b.align, lineHeight: b.lineHeight, background: b.background, radius: b.radius, padding: b.padding };
-                        setNotice("已复制文字样式，选中另一个文字块后点「粘贴样式」");
-                      }}>复制样式</Button>
-                      <Button className="flex-1" disabled={!styleClipboard.current} onClick={() => {
-                        if (styleClipboard.current) updateBlock(selected.id, styleClipboard.current);
-                      }}>粘贴样式</Button>
+                      <Button variant="secondary" className="flex-1" icon="copy" title="复制样式（Alt+C）" onClick={copySelectedStyle}>复制样式</Button>
+                      <Button variant="secondary" className="flex-1" title="粘贴样式（Alt+V）" disabled={!canPasteStyle} onClick={pasteSelectedStyle}>粘贴样式</Button>
                     </div>
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>
                 ) : (
-                  <p className="text-[12px] leading-relaxed text-muted-foreground">点击舞台上的文字块编辑；双击可直接改字。拖动移动，右下角蓝点缩放。</p>
+                  <p className="text-[12px] leading-relaxed text-muted-foreground">点击舞台上的文字块编辑；双击或按 Enter 可直接改字。拖动移动，拖动八个控制点缩放。</p>
                 )}
               </div>
             ) : panel === "image" ? (
@@ -1192,6 +1367,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <Button size="sm" variant="secondary" onClick={() => alignSelected("top")}>上</Button>
                       <Button size="sm" variant="secondary" onClick={() => alignSelected("center-y")}>垂直居中</Button>
                       <Button size="sm" variant="secondary" onClick={() => alignSelected("bottom")}>下</Button>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <Button variant="secondary" className="flex-1" icon="copy" title="复制样式（Alt+C）" onClick={copySelectedStyle}>复制样式</Button>
+                      <Button variant="secondary" className="flex-1" title="粘贴样式（Alt+V）" disabled={!canPasteStyle} onClick={pasteSelectedStyle}>粘贴样式</Button>
                     </div>
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>

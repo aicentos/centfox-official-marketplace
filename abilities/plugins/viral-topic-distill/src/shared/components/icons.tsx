@@ -41,7 +41,10 @@ export type IconName =
   | "duplicate"
   | "arrowUp"
   | "arrowDown"
-  | "trash";
+  | "trash"
+  | "alignLeft"
+  | "alignCenter"
+  | "alignRight";
 
 const PATHS: Record<IconName, ReactElement> = {
   history: <><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></>,
@@ -66,6 +69,9 @@ const PATHS: Record<IconName, ReactElement> = {
   arrowUp: <><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>,
   arrowDown: <><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></>,
   trash: <><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></>,
+  alignLeft: <><path d="M4 6h16" /><path d="M4 12h10" /><path d="M4 18h14" /></>,
+  alignCenter: <><path d="M4 6h16" /><path d="M7 12h10" /><path d="M5 18h14" /></>,
+  alignRight: <><path d="M4 6h16" /><path d="M10 12h10" /><path d="M6 18h14" /></>,
 };
 
 export function Icon({ name, className = "size-4" }: { name: IconName; className?: string }): ReactElement {
