@@ -1,7 +1,7 @@
 {
   "id": "gh-workbench",
   "name": "%name%",
-  "version": "0.0.6",
+  "version": "0.3.1",
   "pluginApiVersion": "^2.4.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {

@@ -93,9 +93,24 @@ async function verifyPackagedResources(result) {
   for (const item of result.packages) {
     const archive = join(result.artifacts, item.filename);
     const names = JSON.parse(execFileSync(python, ['-c', 'import json, sys, zipfile; print(json.dumps(zipfile.ZipFile(sys.argv[1]).namelist()))', archive], { encoding: 'utf8' }));
-    const manifestModule = sdkManifestModule(sources.get(item.slug));
+    const sourceDir = sources.get(item.slug);
+    const rawManifest = readJson(join(sourceDir, 'plugin.json'));
+    // 纯外观插件（themes / backgrounds / ornaments）在 Plugin API 2.20.0 才允许不写 entry；
+    // 当前校验所依赖的本地旧 SDK 还不认识这种清单，这里按声明文件直接核对包内资源。
+    const appearance = ['themes', 'backgrounds', 'ornaments'].flatMap(field =>
+      (rawManifest[field] ?? []).flatMap(entry => {
+        const image = entry.image;
+        const values = image && typeof image === 'object' ? Object.values(image) : [entry.path, image];
+        return values.filter(value => typeof value === 'string');
+      }));
+    if (!rawManifest.entry && appearance.length) {
+      const missing = appearance.filter(path => !names.includes(path));
+      if (missing.length) throw new Error(`${item.filename} is missing plugin.json resources: appearance (${missing.join(', ')})`);
+      continue;
+    }
+    const manifestModule = sdkManifestModule(sourceDir);
     const { listPluginManifestResources, parsePluginManifest } = await import(pathToFileURL(manifestModule).href);
-    const manifest = parsePluginManifest(readJson(join(sources.get(item.slug), 'plugin.json')));
+    const manifest = parsePluginManifest(rawManifest);
     const missing = missingPackagedResources(names, listPluginManifestResources(manifest));
     if (missing.length) throw new Error(`${item.filename} is missing plugin.json resources: ${missing.map(x => `${x.field} (${x.path})`).join(', ')}`);
   }
