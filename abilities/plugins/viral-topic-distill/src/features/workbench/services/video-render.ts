@@ -233,6 +233,8 @@ export async function renderStoryboardVideo(
   let frameTimer: ReturnType<typeof setTimeout> | null = null;
   let hardTimer: ReturnType<typeof setTimeout> | null = null;
   let finished = false;
+  let activeVideo: HTMLVideoElement | null = null;
+  let activeVideoIndex = -1;
   const stopAll = () => {
     if (finished) return;
     finished = true;
@@ -244,6 +246,13 @@ export async function renderStoryboardVideo(
       /* 已停止 */
     }
     stream.getTracks().forEach((track) => track.stop());
+    try {
+      activeVideo?.pause();
+    } catch {
+      /* already paused */
+    }
+    activeVideo = null;
+    activeVideoIndex = -1;
     for (const source of sources) {
       try {
         source.stop();
@@ -274,8 +283,19 @@ export async function renderStoryboardVideo(
     const current = media[index];
     if (current?.type === "video") {
       try {
-        const target = Math.min(Math.max(0, current.duration - 0.08), local * dur);
-        if (Number.isFinite(current.el.duration) && Math.abs(current.el.currentTime - target) > 0.04) current.el.currentTime = target;
+        // 真实视频按实时播放取帧：进入该镜头时从头 play，而不是同步 seek 后立刻画（seek 异步会导致只剩首帧/静态图）
+        if (activeVideoIndex !== index) {
+          if (activeVideo && activeVideo !== current.el) activeVideo.pause();
+          activeVideo = current.el;
+          activeVideoIndex = index;
+          activeVideo.muted = true;
+          try {
+            activeVideo.currentTime = 0;
+          } catch {
+            /* 尚未可 seek 时忽略 */
+          }
+          void activeVideo.play().catch(() => undefined);
+        }
         if (current.el.videoWidth && current.el.videoHeight) drawCover(ctx, current.el, current.el.videoWidth, current.el.videoHeight, width, height, 1);
         else {
           ctx.fillStyle = "#1c2330";
@@ -285,10 +305,29 @@ export async function renderStoryboardVideo(
         /* 视频帧未就绪时保持底色 */
       }
     } else if (current?.type === "image") {
-      const motion = shot.motion ?? "push-in";
-      const zoom = motion === "pull-out" ? 1.08 - local * 0.06 : motion === "static" ? 1 : 1 + local * 0.04;
+      if (activeVideo) {
+        try {
+          activeVideo.pause();
+        } catch {
+          /* ignore */
+        }
+        activeVideo = null;
+        activeVideoIndex = -1;
+      }
+      // 静态图片默认保持静止；仅当镜头显式设置推近/拉远时才做轻微运动
+      const motion = shot.motion ?? "static";
+      const zoom = motion === "pull-out" ? 1.08 - local * 0.06 : motion === "push-in" ? 1 + local * 0.04 : 1;
       drawCover(ctx, current.el, current.el.naturalWidth, current.el.naturalHeight, width, height, zoom);
     } else {
+      if (activeVideo) {
+        try {
+          activeVideo.pause();
+        } catch {
+          /* ignore */
+        }
+        activeVideo = null;
+        activeVideoIndex = -1;
+      }
       ctx.fillStyle = "#1c2330";
       ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = "#ffffff";

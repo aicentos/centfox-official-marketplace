@@ -393,7 +393,10 @@ describe("Viral Topic Workbench UI", () => {
       return el as HTMLElement;
     });
     expect(grid.className).toContain("grid-cols-1");
-    expect(grid.firstElementChild?.className).toContain("sm:flex-row");
+    expect(grid.firstElementChild?.className).toContain("flex-col");
+    expect(grid.querySelector("video")?.className).toContain("object-contain");
+    expect(screen.getAllByRole("link", { name: "下载" }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: /打开 \/ 下载/ })).toBeNull();
     act(() => {
       store.updateRemake({
         assets: [

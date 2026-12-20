@@ -763,19 +763,19 @@ export function RemakePane({
                     const promptText = /^\s*[{[]/.test(asset.prompt || "") ? "由宿主模型生成的画面" : (asset.prompt || "").replace(/\s+/g, " ").trim();
                     const single = r.assets.length === 1;
                     return (
-                      <div key={i} className={`flex min-w-0 overflow-hidden rounded-xl bg-card ${single ? "flex-col sm:flex-row" : "flex-col"}`}>
-                        <div className={`relative overflow-hidden bg-black/50 ${single ? "aspect-video w-full sm:aspect-auto sm:min-h-[260px] sm:w-[58%] sm:shrink-0" : "aspect-[4/5] w-full"}`}>
+                      <div key={i} className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-card">
+                        <div className={`relative w-full overflow-hidden bg-black/50 ${single ? "" : "aspect-[4/5]"}`}>
                           {asset.kind === "video" ? (
-                            <video src={asset.url} controls playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
+                            <video src={asset.url} controls playsInline preload="metadata" className={single ? "block max-h-[min(70vh,560px)] w-full object-contain" : "absolute inset-0 size-full object-cover"} />
                           ) : (
-                            <a href={asset.url} target="_blank" rel="noopener noreferrer" className="block size-full transition-opacity hover:opacity-90">
-                              <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className="block size-full object-cover" />
+                            <a href={asset.url} download aria-label="下载生成图片" className="block size-full transition-opacity hover:opacity-90">
+                              <SmartImage store={store} src={asset.url} fallbackSrc={placeholderCover} alt="生成结果" className={single ? "block max-h-[min(70vh,560px)] w-full object-contain" : "block size-full object-cover"} />
                             </a>
                           )}
                         </div>
-                        <div className={`flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-[11px] leading-snug text-muted-foreground ${single ? "sm:p-4 sm:text-[12px]" : ""}`}>
+                        <div className={`flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-[11px] leading-snug text-muted-foreground ${single ? "p-3 text-[12px]" : ""}`}>
                           <span className={`break-words ${single ? "line-clamp-4" : "line-clamp-2 min-h-[2.6em]"}`} title={promptText}>{promptText || (asset.kind === "video" ? "生成视频" : "生成图片")}</span>
-                          <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="mt-auto font-semibold text-primary hover:underline">打开 / 下载</a>
+                          <a href={asset.url} download className="mt-auto font-semibold text-primary hover:underline">下载</a>
                         </div>
                       </div>
                     );
@@ -815,7 +815,7 @@ export function RemakePane({
                     )}
                     <div className="flex items-center justify-between gap-2 px-2 py-1 text-[11px] text-muted-foreground">
                       <span>{asset.kind === "video" ? "生成视频" : "生成图片"}</span>
-                      <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="font-semibold text-primary hover:underline">打开</a>
+                      <a href={asset.url} download className="font-semibold text-primary hover:underline">下载</a>
                     </div>
                   </div>
                 ))}
