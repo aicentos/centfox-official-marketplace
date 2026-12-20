@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 /**
- * 改编自 Popost skills/popost/tools/build-template-catalog.mjs：
  * 把 viral-topic-distill 的内置模板目录（src/reference/templates.generated.ts）生成让 Agent 好读的
  * 单文件目录 references/template-catalog.md，按平台与分类分组、列出中英名称与「适用场景」。
  * 确定性输出；`--check` 在目录过期时退出 1。
@@ -27,7 +26,7 @@ export function readCatalog(sourceText) {
 
 export function renderCatalog(templates) {
   const lines = [
-    "# 模板目录（Popost 社区模板 + 通用结构）",
+    "# 模板目录（社区模板 + 通用结构）",
     "",
     `共 ${templates.length} 套：${["xiaohongshu", "tiktok", "instagram", "generic"].map((p) => `${PLATFORM_LABEL[p]} ${templates.filter((t) => t.platform === p).length}`).join(" · ")}。`,
     "优先按主题与版式初选 1–3 套，再把 `id` 传给 `viral_remake_plan` 的 `templateId`；完整规范在工作台「模板库 → 查看完整模板规范」。",

@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "source": "catalogue.json",
+  "effects": [
+    {
+      "name": "title-rise",
+      "category": "text",
+      "duration": 2.4,
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 2.400, 0.0, 1.0);\n  float alpha = mix(0.000, 1.000, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    },
+    {
+      "name": "stagger-bullets",
+      "category": "text",
+      "duration": 3.2,
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 3.200, 0.0, 1.0);\n  float alpha = mix(0.000, 1.000, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    },
+    {
+      "name": "stat-counter",
+      "category": "text",
+      "duration": 2.8,
+      "easing": "ease-out",
+      "keyframes": 4,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 2.800, 0.0, 1.0);\n  float alpha = mix(0.200, 1.000, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    },
+    {
+      "name": "mask-reveal",
+      "category": "layout",
+      "duration": 2.2,
+      "easing": "cubic-bezier(0.65, 0, 0.35, 1)",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_layout(vec2 uv, float t) {\n  float reveal = clamp(t / 2.200, 0.0, 1.0);\n  vec4 color = texture(u_image, uv);\n  color.a *= smoothstep(0.0, reveal, uv.x);\n  return color;\n}"
+    },
+    {
+      "name": "ken-burns-push",
+      "category": "image",
+      "duration": 4,
+      "easing": "ease-in-out",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_image(vec2 uv, float t) {\n  float push = clamp(t / 4.000, 0.0, 1.0);\n  vec2 drifted = (uv - 0.5) / mix(1.0, 1.12, push) + 0.5;\n  return texture(u_image, drifted);\n}"
+    },
+    {
+      "name": "split-compare",
+      "category": "layout",
+      "duration": 3,
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_layout(vec2 uv, float t) {\n  float reveal = clamp(t / 3.000, 0.0, 1.0);\n  vec4 color = texture(u_image, uv);\n  color.a *= smoothstep(0.0, reveal, uv.x);\n  return color;\n}"
+    },
+    {
+      "name": "quote-fade",
+      "category": "text",
+      "duration": 2.6,
+      "easing": "ease-in-out",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 2.600, 0.0, 1.0);\n  float alpha = mix(0.000, 1.000, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    },
+    {
+      "name": "polaroid-pop",
+      "category": "image",
+      "duration": 2.2,
+      "easing": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_image(vec2 uv, float t) {\n  float push = clamp(t / 2.200, 0.0, 1.0);\n  vec2 drifted = (uv - 0.5) / mix(1.0, 1.12, push) + 0.5;\n  return texture(u_image, drifted);\n}"
+    },
+    {
+      "name": "ticker-scroll",
+      "category": "motion",
+      "duration": 3,
+      "easing": "linear",
+      "keyframes": 2,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 3.000, 0.0, 1.0);\n  float alpha = mix(1.000, 1.000, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    },
+    {
+      "name": "gradient-sweep",
+      "category": "motion",
+      "duration": 2,
+      "easing": "ease-in-out",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 2.000, 0.0, 1.0);\n  float alpha = mix(0.350, 0.350, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    },
+    {
+      "name": "chapter-wipe",
+      "category": "motion",
+      "duration": 1.6,
+      "easing": "cubic-bezier(0.65, 0, 0.35, 1)",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 1.600, 0.0, 1.0);\n  float alpha = mix(1.000, 1.000, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    },
+    {
+      "name": "pulse-cta",
+      "category": "motion",
+      "duration": 2,
+      "easing": "ease-in-out",
+      "keyframes": 3,
+      "fragment": "vec4 vt_fx_overlay(vec2 uv, float t) {\n  float progress = clamp(t / 2.000, 0.0, 1.0);\n  float alpha = mix(0.920, 0.920, progress);\n  float sweep = mix(uv.y * 0.05, 0.0, progress);\n  return vec4(u_tint.rgb, alpha * (1.0 - sweep));\n}"
+    }
+  ]
+}

@@ -152,7 +152,7 @@ export function ViralWorkbench({
               <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <h1 className="m-0 min-w-0 truncate text-[20px] leading-tight font-extrabold tracking-tight whitespace-nowrap">
-                    {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? `正在搜集…（已返回 ${state.logs.length} 项）` : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
+                    {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? `正在搜集…（已返回 ${state.logs.length} 项）` : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "社区模板库" : "搜集结果"}
                   </h1>
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
                   <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[12px] whitespace-nowrap text-muted-foreground">

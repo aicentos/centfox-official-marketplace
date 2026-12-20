@@ -421,7 +421,7 @@ export function WorkbenchTopbar({
             <SolarIcon name="help" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>使用教程</span> : null}
           </Button>
-          <Button size="sm" className="px-1.5" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => { setOpen(null); store.setActiveTab(state.activeTab === "L" ? "T" : "L"); }}>
+          <Button size="sm" className="px-1.5" variant={state.activeTab === "L" ? "primary" : "ghost"} title="社区模板库" onClick={() => { setOpen(null); store.setActiveTab(state.activeTab === "L" ? "T" : "L"); }}>
             <SolarIcon name="layers" className="size-4 shrink-0" />
             {containerWidth >= 520 ? <span>模板库</span> : null}
           </Button>

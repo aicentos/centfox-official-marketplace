@@ -870,6 +870,10 @@
     .vt-root .vt-editor-film {
       width: 132px !important;
     }
+    .vt-root .vt-compare-pane,
+    .vt-root .vt-compare-toggle {
+      display: none !important;
+    }
     .vt-root .vt-editor-inspector {
       width: 224px !important;
     }

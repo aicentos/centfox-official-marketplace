@@ -62,6 +62,8 @@ export interface CarouselDoc {
   templateId?: string;
   templateName?: string;
   pages: CarouselPage[];
+  /** 解析原帖得到的参考图（最多 9 张），用于画布内并排对比；只读，不参与导出。 */
+  referenceImages?: string[];
   updatedAt: number;
 }
 

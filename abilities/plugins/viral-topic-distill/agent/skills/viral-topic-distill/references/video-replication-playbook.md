@@ -1,4 +1,4 @@
-# 视频复刻八步手册（改编自 Popost video.md / video-step-0..7 / video-replication / video-continuity / video-project / video-draft-export / video-editing）
+# 视频复刻八步手册
 
 本插件里对应的载体：`viral_remake_plan`（解析 + 方案）→ 工作台「复刻」面板（逐镜编辑 / 生图 / 生视频 / 配音 / 导出）→ `viral_generate_media`（单镜或整段生成）。
 
@@ -45,7 +45,7 @@
 - 导出：分镜脚本 MD、字幕 SRT、配音稿 MD、时间线 JSON、剪映草稿 / 分镜脚本 ZIP、浏览器合成 WebM/MP4、可选 FFmpeg MP4。
 - 交付前跑「交付自检清单」：缺图/缺视频/缺字幕镜头、连贯性、字幕时序、发布文案与话题标签。
 - `video-draft-export`：剪映/CapCut 草稿使用绝对时间轴，镜头时长与生成素材一一对应，不夹带未生成镜头。
-- `video-editing`（可编辑时间线）：本插件以「逐镜头卡片 + 桌面合成导出」代替 Popost 的 Studio 时间线；改镜头顺序/时长后再导出即可，不维护第二份时间轴。
+- `video-editing`（可编辑时间线）：本插件以「逐镜头卡片 + 桌面合成导出」代替逐帧 Studio 时间线；改镜头顺序/时长后再导出即可，不维护第二份时间轴。
 
 ## 连续性（video-continuity）
 

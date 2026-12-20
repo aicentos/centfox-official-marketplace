@@ -7,9 +7,9 @@ import { SCOPES } from "./tool-helpers";
 export function createTemplatesTool(): PluginAgentToolRegistration<{ query?: string; platform?: string; limit?: number }> {
 const tool: PluginAgentToolRegistration<any> = {
   id: TOOL_IDS.templates,
-  label: "检索 Popost 模板",
+  label: "检索社区模板",
   description:
-    "Search the bundled Popost template catalog (199 community visual formats + 5 generic structures) for a hook/layout structure to reuse. Returns template ids that can be passed to viral_remake_plan.",
+    "Search the bundled community template catalog (199 visual formats + 5 generic structures) for a hook/layout structure to reuse. Returns template ids that can be passed to viral_remake_plan.",
   parameters: {
     type: "object",
     properties: {

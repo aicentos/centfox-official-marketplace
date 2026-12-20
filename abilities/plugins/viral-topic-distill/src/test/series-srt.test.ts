@@ -4,7 +4,7 @@ import { carouselFromPages } from "../domain/carousel";
 import { WorkbenchStore } from "../features/workbench/services/store";
 import { createFakeDeps, REMAKE_PLAN_JSON } from "./fake-deps";
 
-describe("Popost series plan, delivery checklist and SRT import", () => {
+describe("series plan, delivery checklist and SRT import", () => {
   it("exports a series plan with hook, per-page swipe reason and CTA", () => {
     const doc = carouselFromPages(
       [

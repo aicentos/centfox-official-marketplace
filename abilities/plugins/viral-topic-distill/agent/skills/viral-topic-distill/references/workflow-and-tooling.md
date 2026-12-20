@@ -1,4 +1,4 @@
-# 工作流与工具适配（改编自 Popost execution-contract / onboarding / providers / own-services / host-editor / project-manifest / post-bundle / video-tools）
+# 工作流与工具适配
 
 ## 执行契约（execution-contract）
 
@@ -31,7 +31,7 @@
 
 ## 视频工具映射（video-tools）
 
-| Popost 能力 | 本插件对应 |
+| 通用能力 | 本插件对应 |
 | --- | --- |
 | 参考解析 | `viral_remake_plan`（多平台解析 + AI 方案） |
 | 分镜 | 复刻面板逐镜头方案（时长/画面/运镜/台词/字幕/声音/镜头运动） |

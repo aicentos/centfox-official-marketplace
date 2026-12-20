@@ -1,4 +1,4 @@
-# 设计规范与平台适配（改编自 Popost design-system / asset-architecture / fonts / platform-adaptation）
+# 设计规范与平台适配
 
 ## 设计系统原则（design-system）
 

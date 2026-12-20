@@ -29,10 +29,10 @@ describe("template generation and external preview flow", () => {
   it("writes generated HTML to the workspace preview folder and opens it with the default browser app", async () => {
     const fake = createFakeDeps();
     const store = new WorkbenchStore(fake.deps);
-    const ok = await store.openHtmlInBrowser({ name: "step-guide-popost-template", html: "<!doctype html><h1>Hello</h1>", cwd: "/tmp/project" });
+    const ok = await store.openHtmlInBrowser({ name: "step-guide-community-template", html: "<!doctype html><h1>Hello</h1>", cwd: "/tmp/project" });
     expect(ok).toBe(true);
     const path = fake.state.openedPaths[0]!;
-    expect(path).toBe("/tmp/project/.viral-topic-distill/previews/step-guide-popost-template.html");
+    expect(path).toBe("/tmp/project/.viral-topic-distill/previews/step-guide-community-template.html");
     expect(fake.state.fsFiles[path]).toContain("Hello");
   });
 });

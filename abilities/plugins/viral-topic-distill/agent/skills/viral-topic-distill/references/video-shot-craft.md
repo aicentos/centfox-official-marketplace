@@ -1,4 +1,4 @@
-# 镜头工艺手册（改编自 Popost video-motion / video-scenes / video-elements / video-overlays / video-effects / video-sfx / video-sound / video-product / video-performers / video-examples / video-native-observation / video-templates）
+# 镜头工艺手册
 
 ## 运镜与运动（video-motion）
 
@@ -19,7 +19,7 @@
 
 ## 音效与声音（video-sfx / video-sound）
 
-- 音效落在画面动作的起始帧或落点（对齐 Popost cue-curve 的「音画同步」思路）；不要比动作早太多。
+- 音效落在画面动作的起始帧或落点（对齐音画同步）；不要比动作早太多。
 - 口播/配音与镜头时长匹配：语速约 4 字/秒中文、2.6 词/秒英文；成片整体响度保持平衡，避免爆音。
 - 背景音乐不盖住台词：人声段落压低音乐，转场处可短暂抬高。
 

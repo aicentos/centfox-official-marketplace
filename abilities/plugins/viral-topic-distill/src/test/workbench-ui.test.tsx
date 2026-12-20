@@ -32,11 +32,11 @@ describe("Viral Topic Workbench UI", () => {
     expect(screen.getByRole("tab", { name: /选题 10/ })).toBeTruthy();
   });
 
-  it("switches to the Popost template library and searches templates", async () => {
+  it("switches to the community template library and searches templates", async () => {
     const { store } = await setup();
     store.loadDemo();
     await userEvent.click(await screen.findByRole("tab", { name: /模板库/ }));
-    expect(screen.getByText(/个模板 · 来自 Popost 模板库/)).toBeTruthy();
+    expect(screen.getByText(/个模板 · 来自社区模板库/)).toBeTruthy();
     const input = screen.getByLabelText("搜索模板");
     await userEvent.type(input, "对比");
     await waitFor(() => expect(screen.getAllByText(/比较 · 同口径并列/).length).toBeGreaterThan(0));
@@ -139,6 +139,51 @@ describe("Viral Topic Workbench UI", () => {
     const weightBefore = block.style.fontWeight;
     fireEvent.click(within(toolbar).getByRole("button", { name: "加粗" }));
     await waitFor(() => expect(block.style.fontWeight).not.toBe(weightBefore));
+  });
+
+  it("toggles a read-only reference pane when the carousel carries parsed post images", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarousel({
+      title: "参考对比测试",
+      ratio: "3:4",
+      useAi: false,
+      post: { url: "https://example.com/p/1", platform: "小红书", kind: "images", images: [{ url: "https://example.com/a.jpg" }, { url: "https://example.com/b.jpg" }] },
+    });
+    await waitFor(() => expect(document.querySelector("[data-carousel-page]")).toBeTruthy());
+    const toggle = screen.getByRole("button", { name: /对比参考/ });
+    fireEvent.click(toggle);
+    const pane = await screen.findByRole("complementary", { name: "参考图对比" });
+    expect(pane.textContent).toContain("参考图 · 第 1/2 张 · 只读");
+    expect(pane.querySelector("img")?.getAttribute("src")).toBe("https://example.com/a.jpg");
+    fireEvent.click(screen.getByRole("button", { name: /关闭对比/ }));
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "参考图对比" })).toBeNull());
+  });
+
+  it("enters interactive crop mode on an image block and exposes style shortcuts in the inspector", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarouselFromTopic(0, false);
+    const imageBlock = await waitFor(() => {
+      const el = Array.from(document.querySelectorAll<HTMLElement>("[data-block-id]")).find((node) => node.querySelector("img") !== null);
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.pointerDown(imageBlock, { clientX: 20, clientY: 20 });
+    fireEvent.pointerUp(imageBlock);
+    await userEvent.click(screen.getByRole("tab", { name: "图片" }));
+    fireEvent.click(await screen.findByRole("button", { name: /裁剪对齐/ }));
+    const layer = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>("[data-crop-layer]");
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.pointerDown(layer, { clientX: 100, clientY: 100, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(layer, { clientX: 140, clientY: 120, pointerId: 1 });
+    fireEvent.pointerUp(layer, { pointerId: 1 });
+    await waitFor(() => expect(document.querySelector<HTMLElement>(".vt-quick-toolbar")).toBeTruthy());
+    fireEvent.click(within(screen.getByRole("toolbar", { name: "裁剪对齐" })).getByRole("button", { name: "完成裁剪" }));
+    await waitFor(() => expect(document.querySelector("[data-crop-layer]")).toBeNull());
   });
 
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {

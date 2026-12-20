@@ -323,7 +323,7 @@ export function downloadBlob(filename: string, blob: Blob): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-/** 生成本组图文的系列计划（对齐 Popost series-plan）：每页信息增量、翻页理由与结尾 CTA。 */
+/** 生成本组图文的系列计划：每页信息增量、翻页理由与结尾 CTA。 */
 export function buildSeriesPlan(doc: CarouselDoc): string {
   const titleOf = (page: CarouselPage) => {
     const texts = page.blocks.filter((b): b is TextBlock => b.type === "text" && Boolean(b.text.trim())).sort((a, b) => b.fontSize - a.fontSize || a.y - b.y);
@@ -367,7 +367,7 @@ export function buildSeriesPlan(doc: CarouselDoc): string {
   );
 }
 
-/** 生成图文交付自检清单（对齐 Popost quality-review）：真实检查每页空文案、缺图、越界与 CTA。 */
+/** 生成图文交付自检清单：真实检查每页空文案、缺图、越界与 CTA。 */
 export function buildCarouselChecklist(doc: CarouselDoc): string {
   const titleOf = (page: CarouselPage) => page.blocks.find((b): b is TextBlock => b.type === "text" && Boolean(b.text.trim()))?.text.trim() ?? "";
   const emptyTextPages: number[] = [];
@@ -418,7 +418,7 @@ export function buildCarouselChecklist(doc: CarouselDoc): string {
   ].join("\n");
 }
 
-/** 解析 SRT 字幕文件，返回起止时间与文本（对齐 Popost 字幕导入）。 */
+/** 解析 SRT 字幕文件，返回起止时间与文本。 */
 export function parseSrt(text: string): Array<{ start: number; end: number; text: string }> {
   const blocks = String(text ?? "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n{2,}/);
   const toSeconds = (h: number, m: number, s: number, ms: number) => h * 3600 + m * 60 + s + ms / 1000;

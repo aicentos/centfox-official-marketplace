@@ -1,6 +1,6 @@
 import type { RemakeShot } from "./types";
 
-/** 一条字幕/台词时间轴（秒）。改编自 Popost tools/video/cue-curve.ts 的节拍检查思路，适配本插件的逐镜头方案。 */
+/** 一条字幕/台词时间轴（秒），用于逐镜头方案的字幕与音效节拍检查。 */
 export interface SubtitleCue {
   index: number;
   start: number;

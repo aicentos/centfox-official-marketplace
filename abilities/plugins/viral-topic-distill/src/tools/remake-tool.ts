@@ -8,7 +8,7 @@ const tool: PluginAgentToolRegistration<any> = {
   id: TOOL_IDS.remakePlan,
   label: "生成复刻方案",
   description:
-    "Parse a social post link (YouTube, TikTok, X, 小红书, 抖音, etc.) and build a remake plan with the host's configured text model: analysis, what to keep/swap, shot list with visual prompts, title/caption/hashtags and an editable remake instruction. No Popost/Monid key is used.",
+    "Parse a social post link (YouTube, TikTok, X, 小红书, 抖音, etc.) and build a remake plan with the host's configured text model: analysis, what to keep/swap, shot list with visual prompts, title/caption/hashtags and an editable remake instruction. No third-party data API key is used.",
   parameters: {
     type: "object",
     properties: {

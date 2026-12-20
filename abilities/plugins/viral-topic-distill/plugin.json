@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.70",
+  "version": "0.2.71",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -100,12 +100,13 @@
   },
   "agent": {
     "skillPaths": [
-      "agent/skills/viral-topic-distill"
+      "agent/skills"
     ],
     "skillPresentation": {
-      "defaultVisibility": "visible",
+      "defaultVisibility": "hidden",
       "skills": {
         "viral-topic-distill": {
+          "defaultVisibility": "visible",
           "displayName": "%skill.name%",
           "displayDescription": "%skill.description%"
         }

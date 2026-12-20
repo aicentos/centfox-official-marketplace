@@ -177,7 +177,7 @@ export interface TemplateEntry {
   /** 由模板名/分类映射出的版式与配色预设。 */
   layout?: string;
   palette?: number;
-  /** Popost 社区模板的完整 TEMPLATE.md 规范（通用模板放 scenario）。 */
+  /** 社区模板的完整 TEMPLATE.md 规范（通用模板放 scenario）。 */
   guide?: string;
 }
 

@@ -95,7 +95,7 @@ export function TemplatesPane({
           <option value="all">全部分类</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </SelectInput>
-        <span className="ml-auto inline-flex items-center gap-1 text-[12px] text-muted-foreground">共 <MetricChip tone="violet">{templates.length}</MetricChip> 个模板 · 来自 Popost 模板库</span>
+        <span className="ml-auto inline-flex items-center gap-1 text-[12px] text-muted-foreground">共 <MetricChip tone="violet">{templates.length}</MetricChip> 个模板 · 来自社区模板库</span>
       </div>
 
       {filtered.length ? (
@@ -161,7 +161,7 @@ export function TemplatesPane({
                         setPreviewOpening(t.id);
                         try {
                           await store.openHtmlInBrowser({
-                            name: `${t.id}-popost-template`,
+                            name: `${t.id}-community-template`,
                             html: GENERIC_TEMPLATE_HTML[t.id]!,
                             cwd: tab.cwd ?? undefined,
                           });

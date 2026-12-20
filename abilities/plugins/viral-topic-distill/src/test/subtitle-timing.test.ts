@@ -4,7 +4,7 @@ import type { RemakeShot } from "../domain/types";
 
 const shot = (no: number, seconds: number, text: string): RemakeShot => ({ no, seconds, visualPrompt: "p", subtitle: text });
 
-describe("subtitle timing (adapted from Popost cue-curve)", () => {
+describe("subtitle timing checks (cue curve and delivery timing)", () => {
   it("builds a continuous cue timeline from shots and skips lines without subtitle/dialogue", () => {
     const cues = cuesFromShots([shot(1, 3, "第一句"), { no: 2, seconds: 2, visualPrompt: "p" }, shot(3, 4, "第二句")]);
     expect(cues).toEqual([

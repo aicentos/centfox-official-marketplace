@@ -1,4 +1,4 @@
-// AUTO-GENERATED from Popost skills/popost/templates/generic/*/scenario.md
+// AUTO-GENERATED from bundled generic template definitions
 import type { GenericTemplate } from "../domain/types";
 
 export const GENERIC_TEMPLATES: readonly GenericTemplate[] = [

@@ -1,4 +1,4 @@
-# 图文帖复刻与创作手册（改编自 Popost create / reproduce / image-workflow / editor-contract / imagery / social-series / scene-templates / generic-scenes）
+# 图文帖复刻与创作手册
 
 适用于本插件的「模板库 → 图文画布」与 `viral_remake_plan` 产出的图文方案。
 

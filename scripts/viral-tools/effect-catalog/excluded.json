@@ -1,0 +1,4 @@
+{
+  "webgpu-liquid-glass": "需要 WebGPU 渲染管线，当前的纯 CSS/Canvas 预览不提供该能力",
+  "three-map-orbit": "依赖三维地图运行时与外部地理数据资产，不随本目录引入"
+}

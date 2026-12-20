@@ -1170,7 +1170,7 @@ export class WorkbenchStore {
         post = this.state.remake.post;
         if (!post) return;
       } else if (this.state.remake.brief.trim()) {
-        // Popost 对齐：没有参考链接时，允许直接按文字 brief / 本地创意生成复刻制作方案。
+        // 没有参考链接时，允许直接按文字 brief / 本地创意生成复刻制作方案。
         const isImages = /图文/.test(this.state.remake.targetPlatform);
         post = {
           url: "",
@@ -1711,7 +1711,7 @@ export class WorkbenchStore {
     }
   }
 
-  /** 导入 SRT 字幕并同步到镜头（没有镜头时自动创建），对齐 Popost 字幕工作流。 */
+  /** 导入 SRT 字幕并同步到镜头（没有镜头时自动创建）。 */
   applySrt(text: string): { ok: boolean; count: number; error?: string } {
     const plan = this.state.remake.plan;
     if (!plan) {
@@ -1977,6 +1977,7 @@ export class WorkbenchStore {
     useAi?: boolean;
     pageCount?: number;
     style?: string;
+    post?: RemakePost;
   }): Promise<void> {
     const ratio = input.ratio ?? ratioFromPlatform(input.template?.platform === "xiaohongshu" ? "小红书" : input.template?.platform === "tiktok" ? "TikTok" : "小红书");
     const dataDigest = input.topic ? digest(this.state.data, this.state.settings.form) : "";
@@ -1986,6 +1987,8 @@ export class WorkbenchStore {
       dataDigest ? `本次搜集素材摘要：\n${dataDigest}` : "",
     ].filter(Boolean).join("\n\n");
     const fallbackDoc = carouselFromPages(this.fallbackPlanFromSource({ title: input.title, topic: input.topic, plan: input.plan }), { title: input.title, ratio, template: input.template });
+    const referenceImages = Array.from(new Set((input.post?.images ?? []).map((image) => image.url).filter((url): url is string => Boolean(url)))).slice(0, 9);
+    if (referenceImages.length) fallbackDoc.referenceImages = referenceImages;
     if (input.useAi === false) {
       this.openCarousel(fallbackDoc);
       await this.saveCarousel(fallbackDoc);
@@ -2013,7 +2016,7 @@ export class WorkbenchStore {
       }
       const plan = parseCarouselPlan(result.text);
       if (plan) {
-        doc = { ...carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template }), id: fallbackDoc.id };
+        doc = { ...carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template }), id: fallbackDoc.id, ...(referenceImages.length ? { referenceImages } : {}) };
       } else {
         this.showToast("模型返回不是有效图文 JSON，已保留内置高质量模板草稿（可直接编辑）", "info");
       }
@@ -2071,7 +2074,7 @@ export class WorkbenchStore {
     }
     const template = this.state.remake.templateId ? this.findTemplateEntry(this.state.remake.templateId) : undefined;
     const title = plan.title || this.state.remake.post?.title || "复刻图文";
-    await this.createCarousel({ title, plan, template, ratio: ratioFromPlatform(this.state.remake.targetPlatform), sourceText: plan.instruction ?? "", useAi });
+    await this.createCarousel({ title, plan, template, ratio: ratioFromPlatform(this.state.remake.targetPlatform), sourceText: plan.instruction ?? "", useAi, post: this.state.remake.post ?? undefined });
   }
 
   async createCarouselFromTemplate(template: TemplateEntry, useAi = false): Promise<void> {

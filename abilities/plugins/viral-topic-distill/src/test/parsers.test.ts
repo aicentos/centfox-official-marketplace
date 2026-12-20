@@ -89,7 +89,7 @@ describe("topic / remake text helpers", () => {
     expect(text).toContain("茶庄");
   });
 
-  it("bundles Popost templates and finds them by keyword and platform", () => {
+  it("bundles community templates and finds them by keyword and platform", () => {
     expect(ALL_TEMPLATES.length).toBe(204);
     expect(ALL_TEMPLATES.filter((t) => t.platform === "generic")).toHaveLength(5);
     const hits = findTemplate(ALL_TEMPLATES, "对比", "generic");
