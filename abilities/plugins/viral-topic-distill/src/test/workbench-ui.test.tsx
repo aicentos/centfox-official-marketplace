@@ -222,8 +222,8 @@ describe("Viral Topic Workbench UI", () => {
     });
     fireEvent.pointerDown(page);
     const input = await screen.findByLabelText("AI 修改说明") as HTMLTextAreaElement;
-    expect(input.placeholder).toContain("描述想怎么重排这一页");
-    expect(input.placeholder).toContain("Tab");
+    expect(input.placeholder).toBe("描述想怎么重排这一页…");
+    expect(screen.queryByText(/Tab 填入推荐/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "预设提示词" }));
     const listbox = await screen.findByRole("listbox", { name: "推荐指令" });
     expect(listbox.textContent).toContain("重排本页布局");
@@ -264,6 +264,54 @@ describe("Viral Topic Workbench UI", () => {
     expect(dialog.textContent).toContain("快捷键");
     fireEvent.click(within(dialog).getByRole("button", { name: "关闭教程" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "画布使用教程" })).toBeNull());
+  });
+
+  it("shows the floating quick toolbar when text is selected during inline editing", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarouselFromTopic(0, false);
+    const textBlock = await waitFor(() => {
+      const el = Array.from(document.querySelectorAll<HTMLElement>("[data-block-id]")).find((node) => node.style.fontSize !== "");
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    fireEvent.pointerDown(textBlock, { clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(textBlock);
+    expect(screen.queryByRole("toolbar", { name: "选中元素快捷操作" })).toBeTruthy();
+    fireEvent.keyDown(window, { key: "Enter" });
+    const editor = await screen.findByLabelText("编辑文字") as HTMLTextAreaElement;
+    expect(screen.queryByRole("toolbar", { name: "选中元素快捷操作" })).toBeNull();
+    editor.setSelectionRange(0, 3);
+    fireEvent.select(editor);
+    await waitFor(() => expect(screen.getByRole("toolbar", { name: "选中元素快捷操作" })).toBeTruthy());
+    expect(screen.getByRole("button", { name: "编辑文字" })).toBeTruthy();
+  });
+
+  it("highlights all search-result metric cards and includes a generated topics metric", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.generateTopics();
+    await waitFor(() => expect(document.querySelectorAll(".vt-kpi").length).toBeGreaterThanOrEqual(5));
+    const cards = Array.from(document.querySelectorAll<HTMLElement>(".vt-kpi"));
+    expect(cards.length).toBeGreaterThanOrEqual(5);
+    const topicsCard = cards.find((card) => card.textContent?.includes("搜集到的选题"));
+    expect(topicsCard).toBeTruthy();
+    expect(topicsCard!.textContent).toContain(String(store.getState().topics.length));
+    for (const card of cards) {
+      expect(card.className).toContain("vt-accent-soft");
+    }
+  });
+
+  it("lays out a single viral material card full width and expands multiple cards adaptively", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await userEvent.click(await screen.findByRole("tab", { name: /爆款素材/ }));
+    const previewButtons = await screen.findAllByRole("button", { name: /^预览：/ });
+    expect(previewButtons.length).toBeGreaterThan(0);
+    const grid = previewButtons[0]!.closest(".grid") as HTMLElement;
+    expect(grid).toBeTruthy();
+    if (previewButtons.length === 1) expect(grid.className).toContain("grid-cols-1");
+    else expect(grid.className).toContain("auto-fit");
   });
 
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {

@@ -2,6 +2,7 @@ import type { CollectInput, CommentItem, RedditItem, RunData, RunsLog, VideoItem
 import { EMPTY_RUN } from "../../../domain/types";
 import { dedupeBy, list, parseCount, parseDuration } from "../../../domain/format";
 import { fetchJson, type AppDeps } from "./deps";
+import { sharedBrowserFallbackGuard } from "../../../domain/browser-fallback-guard";
 
 type Obj = Record<string, unknown>;
 
@@ -149,7 +150,10 @@ export function decodeHtml(text: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&#x27;/g, "'")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
+    .replace(/&nbsp;|&ensp;|&emsp;/g, " ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function parseTikTokHtml(html: string, range?: string): VideoItem[] {
@@ -372,7 +376,7 @@ export function parseBrowserText(content: string, platform: "tt" | "xhs" | "dy" 
     dy: /https?:\/\/(?:www\.)?douyin\.com\/(?:video|note)\/(\d+)/i,
     x: /https?:\/\/(?:www\.|x\.)?(?:x\.com|twitter\.com)\/([\w]+)\/status\/(\d+)/i,
     bili: /https?:\/\/(?:www\.|m\.)?bilibili\.com\/video\/(BV[0-9A-Za-z]+)/i,
-    wx: /https?:\/\/(?:channels\.weixin\.qq\.com|mp\.weixin\.qq\.com|weixin\.qq\.com)\//i,
+    wx: /https?:\/\/(?:channels\.weixin\.qq\.com\/|mp\.weixin\.qq\.com\/s)/i,
   };
   const re = patterns[platform];
   if (!re) return [];
@@ -460,6 +464,28 @@ async function pool<T>(tasks: Array<() => Promise<T>>, concurrency = 3): Promise
   return results;
 }
 
+/** 从标题/摘要文本里提取公开可见的互动量级（如「1.2万赞」「10w+播放」），用于兜底结果排序。 */
+export function extractEngagementSignals(text: string): { likes?: number; views?: number; collects?: number; comments?: number; heat: number } {
+  const clean = decodeHtml(String(text ?? "")).replace(/,/g, "");
+  const match = (keywords: string): number | undefined => {
+    const re = new RegExp(`([0-9]+(?:\\.[0-9]+)?)\\s*(万|w|W|k|K)?\\s*\\+?\\s*(?:${keywords})`);
+    const m = re.exec(clean);
+    if (!m) return undefined;
+    let value = Number(m[1]);
+    if (!Number.isFinite(value)) return undefined;
+    const unit = (m[2] ?? "").toLowerCase();
+    if (unit === "万" || unit === "w") value *= 10_000;
+    else if (unit === "k") value *= 1_000;
+    return Math.round(value);
+  };
+  const likes = match("点赞|赞|赞过|好评");
+  const views = match("播放|浏览|观看|阅读");
+  const collects = match("收藏");
+  const comments = match("评论");
+  const heat = Math.round((likes ?? 0) * 2 + (collects ?? 0) * 3 + (comments ?? 0) * 2 + (views ?? 0) * 0.2);
+  return { ...(likes !== undefined ? { likes } : {}), ...(views !== undefined ? { views } : {}), ...(collects !== undefined ? { collects } : {}), ...(comments !== undefined ? { comments } : {}), heat };
+}
+
 /** 解析 Bing 公开搜索结果（用于微信视频号没有公开搜索 API 时的对标索引）。 */
 export function parseBingWechatResults(html: string, keyword: string): VideoItem[] {
   const out: VideoItem[] = [];
@@ -479,13 +505,17 @@ export function parseBingWechatResults(html: string, keyword: string): VideoItem
     } catch {
       host = "微信";
     }
+    const decodedSnippet = snippet ? decodeHtml(snippet) : "";
+    const cleanTitle = title.replace(/\s*[-_|—]\s*(微信视频号|公众号|文章).*$/i, "").trim() || title;
+    const engagement = extractEngagementSignals(`${cleanTitle} ${decodedSnippet}`);
     out.push({
-      title: title.slice(0, 120),
+      title: cleanTitle.slice(0, 120),
       ch: /weixin\.qq\.com|channels\.weixin/i.test(host) ? "视频号" : host,
       url,
       thumb: img ? decodeHtml(img) : undefined,
       q: keyword,
-      open: snippet ? decodeHtml(snippet).slice(0, 120) : undefined,
+      open: decodedSnippet ? decodedSnippet.slice(0, 120) : undefined,
+      ...engagement,
     });
   }
   return dedupeBy(dedupeBy(out, (x) => x.url), (x) => x.title);
@@ -525,13 +555,16 @@ export function parseBingPlatformResults(html: string, platform: "xhs" | "dy" | 
       host = platform === "xhs" ? "xiaohongshu.com" : platform === "dy" ? "douyin.com" : platform === "bili" ? "bilibili.com" : "视频号";
     }
     const normUrl = platform === "xhs" ? `https://www.xiaohongshu.com/explore/${id}` : platform === "dy" ? `https://www.douyin.com/video/${id}` : platform === "bili" ? `https://www.bilibili.com/video/${id}` : url;
+    const decodedSnippet = snippet ? decodeHtml(snippet) : "";
+    const engagement = extractEngagementSignals(`${cleanTitle} ${decodedSnippet}`);
     out.push({
       id,
       title: cleanTitle.slice(0, 120),
       ch: platform === "wx" ? host || "视频号" : host,
       url: normUrl,
       q: keyword,
-      open: snippet ? decodeHtml(snippet).slice(0, 140) : undefined,
+      open: decodedSnippet ? decodedSnippet.slice(0, 140) : undefined,
+      ...engagement,
     });
   }
   return dedupeBy(dedupeBy(out, (x) => x.url), (x) => x.title);
@@ -596,7 +629,7 @@ export function parseBilibiliHtmlSearch(html: string, keyword: string): VideoIte
 
 /** 用 Bing 公开索引兜底搜索指定平台内容（国内平台页面需要登录或 JS 渲染时的可用路径）。 */
 export async function bingPlatformSearch(deps: AppDeps, platform: "xhs" | "dy" | "bili" | "wx", keyword: string, timeoutMs = 12_000): Promise<VideoItem[]> {
-  const query =
+  const baseQuery =
     platform === "xhs"
       ? `site:xiaohongshu.com/explore OR site:xiaohongshu.com/discovery/item ${keyword}`
       : platform === "dy"
@@ -604,23 +637,38 @@ export async function bingPlatformSearch(deps: AppDeps, platform: "xhs" | "dy" |
         : platform === "bili"
           ? `site:bilibili.com/video ${keyword}`
           : `site:weixin.qq.com OR site:channels.weixin.qq.com ${keyword}`;
+  const hotQuery = `${baseQuery} (爆款 OR 热门 OR 高赞 OR 万赞)`;
   const headers = {
     "Accept-Language": "zh-CN,zh;q=0.9",
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
     Accept: "text/html,application/xhtml+xml",
   };
-  for (const host of ["www.bing.com", "cn.bing.com"]) {
-    try {
-      const res = await deps.fetchText(`https://${host}/search?q=${encodeURIComponent(query)}&setlang=zh-CN&count=20`, { headers, timeoutMs });
-      if (!res.ok) continue;
-      const items = platform === "wx" ? parseBingWechatResults(res.body, keyword) : parseBingPlatformResults(res.body, platform, keyword);
-      const filtered = platform === "wx" ? items.filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url)) : items;
-      if (filtered.length) return filtered;
-    } catch {
-      /* try next host */
+  const collected: VideoItem[] = [];
+  const seen = new Set<string>();
+  const fetchQuery = async (query: string): Promise<VideoItem[]> => {
+    for (const host of ["www.bing.com", "cn.bing.com"]) {
+      try {
+        const res = await deps.fetchText(`https://${host}/search?q=${encodeURIComponent(query)}&setlang=zh-CN&count=20`, { headers, timeoutMs });
+        if (!res.ok) continue;
+        const items = platform === "wx" ? parseBingWechatResults(res.body, keyword) : parseBingPlatformResults(res.body, platform, keyword);
+        const filtered = platform === "wx" ? items.filter((x) => /weixin\.qq\.com|channels\.weixin/i.test(x.url)) : items;
+        if (filtered.length) return filtered;
+      } catch {
+        /* try next host */
+      }
     }
-  }
-  return [];
+    return [];
+  };
+  const add = (items: VideoItem[]) => {
+    for (const item of items) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      collected.push(item);
+    }
+  };
+  add(await fetchQuery(baseQuery));
+  if (collected.length < 5) add(await fetchQuery(hotQuery));
+  return collected.sort((a, b) => (b.heat ?? 0) - (a.heat ?? 0) || (b.likes ?? 0) - (a.likes ?? 0));
 }
 
 export interface CollectOptions {
@@ -635,9 +683,14 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     options.onLog?.(entry);
     options.onData?.({ ...data });
   };
+  const guard = sharedBrowserFallbackGuard;
+  guard.beginRun();
   const browserFallback = async (url: string, platform: "tt" | "xhs" | "dy" | "yt" | "x" | "bili" | "wx", keyword: string): Promise<VideoItem[]> => {
     if (!deps.browserText) return [];
     const hosts = ["www.youtube.com", "m.youtube.com", "www.tiktok.com", "www.xiaohongshu.com", "www.douyin.com", "search.bilibili.com", "www.bilibili.com", "x.com", "twitter.com", "channels.weixin.qq.com", "mp.weixin.qq.com"];
+    const decision = guard.canUse(platform);
+    if (!decision.allowed) return [];
+    guard.markUsed(platform);
     try {
       const text = await deps.browserText(url, hosts);
       return parseBrowserText(text, platform, keyword);
@@ -743,8 +796,11 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
               /* ignore html fallback error */
             }
           }
+          if (items.length < 3) {
+            const extra = await bingPlatformSearch(deps, "bili", kw);
+            items = dedupeBy([...items, ...extra], (x) => x.url);
+          }
           if (!items.length) items = await browserFallback(`https://search.bilibili.com/all?keyword=${encodeURIComponent(kw)}`, "bili", kw);
-          if (!items.length) items = await bingPlatformSearch(deps, "bili", kw);
           if (!items.length) {
             throw new Error(status === 412 ? "B 站搜索被风控（HTTP 412），且浏览器/公开索引兜底未取到结果，请稍后重试或改用链接解析" : "B 站搜索没有返回视频（可检查网络或授予 browser.read 使用宿主浏览器兜底）");
           }
@@ -886,8 +942,11 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
           } catch {
             items = [];
           }
+          if (items.length < 3) {
+            const extra = await bingPlatformSearch(deps, "xhs", kw);
+            items = dedupeBy([...items, ...extra], (x) => x.url);
+          }
           if (!items.length) items = await browserFallback(`https://www.xiaohongshu.com/search_result?keyword=${encodeURIComponent(kw)}`, "xhs", kw);
-          if (!items.length) items = await bingPlatformSearch(deps, "xhs", kw);
           if (!items.length) {
             throw new Error(status ? `小红书搜索页 HTTP ${status} 未返回笔记数据（需要登录或被风控；可授予 browser.read 用宿主浏览器兜底或粘贴笔记链接解析）` : "小红书搜索未取到笔记（网络不可用或页面需要登录；可授予 browser.read 用宿主浏览器兜底）");
           }
@@ -918,8 +977,11 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
           } catch {
             items = [];
           }
+          if (items.length < 3) {
+            const extra = await bingPlatformSearch(deps, "dy", kw);
+            items = dedupeBy([...items, ...extra], (x) => x.url);
+          }
           if (!items.length) items = await browserFallback(`https://www.douyin.com/search/${encodeURIComponent(kw)}?type=video`, "dy", kw);
-          if (!items.length) items = await bingPlatformSearch(deps, "dy", kw);
           if (!items.length) {
             throw new Error(status ? `抖音搜索页 HTTP ${status} 未返回视频数据（需要登录或被风控；可授予 browser.read 用宿主浏览器兜底或粘贴视频链接解析）` : "抖音搜索未取到视频（网络不可用或页面需要登录；可授予 browser.read 用宿主浏览器兜底）");
           }
@@ -961,10 +1023,10 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   data.ch = dedupeBy(data.ch, (x) => x.url).sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
   data.rd = dedupeBy(data.rd, (x) => x.url).sort((a, b) => b.likes - a.likes);
   data.x = dedupeBy(data.x, (x) => x.url).sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
-  data.xhs = dedupeBy(data.xhs, (x) => x.url).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
-  data.dy = dedupeBy(data.dy, (x) => x.url).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
-  data.bili = dedupeBy(data.bili, (x) => x.url).sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
-  data.wx = dedupeBy(data.wx, (x) => x.url);
+  data.xhs = dedupeBy(data.xhs, (x) => x.url).sort((a, b) => ((b.likes ?? 0) * 2 + (b.heat ?? 0)) - ((a.likes ?? 0) * 2 + (a.heat ?? 0)));
+  data.dy = dedupeBy(data.dy, (x) => x.url).sort((a, b) => ((b.likes ?? 0) * 2 + (b.heat ?? 0)) - ((a.likes ?? 0) * 2 + (a.heat ?? 0)));
+  data.bili = dedupeBy(data.bili, (x) => x.url).sort((a, b) => ((b.views ?? 0) + (b.heat ?? 0)) - ((a.views ?? 0) + (a.heat ?? 0)));
+  data.wx = dedupeBy(data.wx, (x) => x.url).sort((a, b) => (b.heat ?? 0) - (a.heat ?? 0));
 
   if (input.deep) {
     const ttTargets = data.tt.slice(0, 3);

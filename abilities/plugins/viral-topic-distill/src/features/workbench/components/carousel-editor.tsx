@@ -216,6 +216,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
   const [aiPresetOpen, setAiPresetOpen] = useState(false);
+  const [editingSelection, setEditingSelection] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [progressMinimized, setProgressMinimized] = useState(false);
   const [previewImg, setPreviewImg] = useState<{ src: string; alt: string } | null>(null);
@@ -271,7 +272,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     const width = el.clientWidth - 72;
     const height = el.clientHeight - 72;
     if (width <= 0 || height <= 0) return;
-    setScale(Math.max(0.12, Math.min(1, Math.min(width / draftRef.current.width, height / draftRef.current.height))));
+    const next = Math.max(0.12, Math.min(1, Math.min(width / draftRef.current.width, height / draftRef.current.height)));
+    setScale(next);
+    setNotice(`已适应窗口 · ${Math.round(next * 100)}%`);
   }, []);
   useEffect(() => {
     const el = stageRef.current;
@@ -295,6 +298,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   useEffect(() => {
     if (cropId && selectedId !== cropId) setCropId(null);
   }, [cropId, selectedId]);
+  useEffect(() => {
+    setEditingSelection(false);
+  }, [editingId]);
   useEffect(() => {
     setComparing(false);
     setCropId(null);
@@ -1003,16 +1009,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             className="vt-editor-title-input w-full min-w-0 font-bold"
           />
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon" variant="ghost" icon="arrowUp" title="上一页" aria-label="上一页" disabled={pageIndex <= 0} onClick={() => goPage(-1)} className="rotate-[-90deg]" />
-          <span className="min-w-8 text-center font-mono text-[11px] text-muted-foreground">{pageIndex + 1}/{draft.pages.length}</span>
-          <Button size="icon" variant="ghost" icon="arrowDown" title="下一页" aria-label="下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => goPage(1)} className="rotate-[-90deg]" />
-          <Button size="icon" variant="ghost" icon="plus" title="添加新页面" aria-label="添加新页面" onClick={() => addPage(pageIndex)} />
-        </div>
         <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--vt-line-soft)]" aria-hidden="true" />
         <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon" variant="ghost" icon="history" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
-          <Button size="icon" variant="ghost" icon="refresh" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
+          <Button size="icon" variant="ghost" icon="undo" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
+          <Button size="icon" variant="ghost" icon="redo" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
         </div>
         <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--vt-line-soft)]" aria-hidden="true" />
         <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="h-7 w-20 px-2 text-[11.5px]">
@@ -1280,8 +1280,11 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         autoFocus
                         value={block.text}
                         onChange={(e) => updateBlock(block.id, { text: e.target.value }, false)}
-                        onBlur={() => setEditingId(null)}
+                        onBlur={() => { setEditingId(null); setEditingSelection(false); }}
                         onKeyDown={(e) => { if (e.key === "Escape") setEditingId(null); }}
+                        onSelect={(e) => { const el = e.currentTarget; setEditingSelection(el.selectionStart !== el.selectionEnd); }}
+                        onKeyUp={(e) => { const el = e.currentTarget; setEditingSelection(el.selectionStart !== el.selectionEnd); }}
+                        onMouseUp={(e) => { const el = e.currentTarget; setEditingSelection(el.selectionStart !== el.selectionEnd); }}
                         onPointerDown={(e) => e.stopPropagation()}
                         aria-label="编辑文字"
                         style={{ width: "100%", height: "100%", border: 0, outline: 0, resize: "none", background: "transparent", color: "inherit", font: "inherit", lineHeight: "inherit", letterSpacing: "inherit", textAlign: "inherit", padding: 0 }}
@@ -1309,7 +1312,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             </div>
             </div>
             <CarouselQuickToolbar
-              block={editingId === selected?.id ? null : selected}
+              block={editingId === selected?.id && !editingSelection ? null : selected}
               pageSelected={pageSelected && !selected}
               scale={scale}
               pageWidth={draft.width * scale}
@@ -1436,7 +1439,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 ))}
               </div>
             ) : null}
-            <div className="rounded-2xl bg-[var(--vt-inset)] p-2">
+            <div className="vt-ai-composer rounded-2xl bg-[var(--vt-inset)] p-2">
               <textarea
                 ref={aiInputRef}
                 value={aiInstruction}
@@ -1459,8 +1462,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 }}
                 rows={2}
                 aria-label="AI 修改说明"
-                placeholder={selected ? (selected.type === "text" ? "描述想怎么改这段文字…（Tab 填入推荐）" : "描述想怎么改这张图片…（Tab 填入推荐）") : "描述想怎么重排这一页…（Tab 填入推荐）"}
-                className="min-h-9 w-full resize-none border-0 bg-transparent px-1 py-0.5 text-[13px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70"
+                placeholder={selected ? (selected.type === "text" ? "描述想怎么改这段文字…" : "描述想怎么改这张图片…") : "描述想怎么重排这一页…"}
+                className="vt-ai-input min-h-9 w-full px-1 py-0.5 text-[13px] leading-relaxed"
               />
               {aiError ? <p className="mt-1 mb-0 px-1 text-[12px] text-red-500 dark:text-red-400">{aiError}</p> : null}
               <div className="mt-1 flex items-center gap-1.5">
@@ -1476,7 +1479,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 >
                   预设
                 </Button>
-                <span className="hidden min-w-0 flex-1 truncate text-[11px] text-muted-foreground sm:inline">Tab 填入推荐 · ⌘/Ctrl+Enter 发送</span>
                 <Button
                   size="sm"
                   variant={aiBusy ? "secondary" : "primary"}
@@ -1791,9 +1793,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       className={`flex cursor-grab items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors ${item.id === selectedId ? "bg-[var(--vt-accent-soft)]" : "bg-[var(--vt-inset)] hover:bg-[var(--vt-well)]"}`}
                     >
                       <button type="button" className="min-w-0 flex-1 truncate rounded px-0.5 text-left text-[12px] hover:text-[var(--vt-accent-ink)]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
-                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
-                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })}>↓</button>
-                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-red-500 dark:hover:text-red-400" aria-label="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }}>×</button>
+                      <Button size="icon" variant="ghost" icon="arrowUp" className="size-6" aria-label="上移图层" title="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })} />
+                      <Button size="icon" variant="ghost" icon="arrowDown" className="size-6" aria-label="下移图层" title="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })} />
+                      <Button size="icon" variant="ghost" icon="close" className="size-6 text-red-600 dark:text-red-400" aria-label="删除图层" title="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }} />
                     </div>
                   );
                 }) : <p className="text-[12px] text-muted-foreground">这一页还没有图层。</p>}
@@ -1873,11 +1875,26 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <span className="hidden shrink-0 font-mono md:inline">{draft.width}×{draft.height}</span>
         </span>
         <div className="flex shrink-0 items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5" role="group" aria-label="画布缩放与翻页">
-          <Button size="icon" variant="ghost" className="size-6" title="缩小画布（−）" aria-label="缩小画布" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
+          <Button size="icon" variant="ghost" icon="minus" className="size-6" title="缩小画布（−）" aria-label="缩小画布" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} />
           <button type="button" className="min-w-10 rounded px-1 py-1 text-center font-mono text-[11px] tabular-nums hover:bg-[var(--vt-wash)]" title="点击切换到 100%" aria-label={`当前缩放 ${Math.round(scale * 100)}%，点击切换到 100%`} onClick={() => setScale(1)}>{Math.round(scale * 100)}%</button>
-          <Button size="icon" variant="ghost" className="size-6" title="放大画布（+）" aria-label="放大画布" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
-          <Button size="icon" variant="ghost" className="size-6" title="适应窗口（0）" aria-label="适应窗口" onClick={fitScale}>⤢</Button>
-          <Button size="icon" variant="ghost" className="size-6" icon="alignLeft" title="水平居中视图" aria-label="水平居中视图" onClick={() => { const el = stageRef.current; if (el) el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2); }} />
+          <Button size="icon" variant="ghost" icon="plus" className="size-6" title="放大画布（+）" aria-label="放大画布" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} />
+          <Button size="icon" variant="ghost" icon="fit" className="size-6" title="适应窗口（0）" aria-label="适应窗口" onClick={fitScale} />
+          <Button
+            size="icon"
+            variant="ghost"
+            icon="centerHorizontal"
+            className="size-6"
+            title="水平居中视图"
+            aria-label="水平居中视图"
+            onClick={() => {
+              const el = stageRef.current;
+              if (!el) return;
+              const left = Math.max(0, (el.scrollWidth - el.clientWidth) / 2);
+              if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "smooth" });
+              else el.scrollLeft = left;
+              setNotice("视图已水平居中");
+            }}
+          />
         </div>
         <span className="hidden h-5 w-px shrink-0 bg-[var(--vt-line-soft)] sm:block" aria-hidden="true" />
         <div className="hidden shrink-0 items-center gap-0.5 sm:flex" role="group" aria-label="页面切换">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { collectRun, friendlyNetworkError, parseBilibiliHtmlSearch, parseBingPlatformResults } from "../features/workbench/services/collectors";
+import { collectRun, extractEngagementSignals, friendlyNetworkError, parseBilibiliHtmlSearch, parseBingPlatformResults } from "../features/workbench/services/collectors";
+import { BrowserFallbackGuard, sharedBrowserFallbackGuard } from "../domain/browser-fallback-guard";
 import type { CollectInput } from "../domain/types";
 import { createFakeDeps } from "./fake-deps";
 import { extractTopicKeywords, inferCollectForm } from "../tools/pipeline-tool";
@@ -100,5 +101,62 @@ describe("collector reliability", () => {
     expect(data.bili[0]?.id).toBe("BV1xx411c7mD");
     expect(data.bili[0]?.title).toBe("兵马俑历史讲解");
     expect(data.runs.find((run) => run.label.includes("B 站"))?.ok).toBe(true);
+  });
+});
+
+describe("browser fallback safety and public-index hot ranking", () => {
+  it("parses engagement signals and ranks hot Bing results by estimated heat", () => {
+    const signals = extractEngagementSignals("兵马俑攻略 1.2万赞 3000收藏 10w+播放");
+    expect(signals.likes).toBe(12000);
+    expect(signals.collects).toBe(3000);
+    expect(signals.views).toBe(100000);
+    expect(signals.heat).toBeGreaterThan(40000);
+    const html = `<ol>
+      <li class="b_algo"><h2><a href="https://www.xiaohongshu.com/explore/aaaaaaaa">兵马俑冷知识 - 小红书</a></h2><p>普通笔记 &ensp; 几十赞</p></li>
+      <li class="b_algo"><h2><a href="https://www.xiaohongshu.com/explore/bbbbbbbb">兵马俑爆款攻略 - 小红书</a></h2><p>1.2万赞 3000收藏</p></li>
+      <li class="b_algo"><h2><a href="https://www.xiaohongshu.com/explore/cccccccc">兵马俑百科 - 小红书</a></h2><p>&nbsp;&nbsp;摘要 5000赞</p></li>
+    </ol>`;
+    const items = parseBingPlatformResults(html, "xhs", "兵马俑");
+    const sorted = [...items].sort((a, b) => (b.heat ?? 0) - (a.heat ?? 0));
+    expect(sorted[0]?.id).toBe("bbbbbbbb");
+    expect(sorted[0]?.likes).toBe(12000);
+    expect(items.find((item) => item.id === "cccccccc")?.open ?? "").not.toContain("&nbsp;");
+  });
+
+  it("guards logged-in browser fallback with per-platform cooldown and per-run budget", () => {
+    let now = 1_000_000;
+    const guard = new BrowserFallbackGuard({ cooldownMs: 60_000, maxPerRun: 1, now: () => now });
+    guard.beginRun();
+    expect(guard.canUse("xhs").allowed).toBe(true);
+    guard.markUsed("xhs");
+    expect(guard.canUse("xhs").allowed).toBe(false);
+    expect(guard.canUse("dy").allowed).toBe(false);
+    guard.beginRun();
+    expect(guard.canUse("dy").allowed).toBe(true);
+    expect(guard.canUse("xhs").allowed).toBe(false);
+    now += 61_000;
+    guard.beginRun();
+    expect(guard.canUse("xhs").allowed).toBe(true);
+  });
+
+  it("does not touch the host browser repeatedly when direct and Bing fallback both fail", async () => {
+    sharedBrowserFallbackGuard.reset();
+    let browserCalls = 0;
+    const fake = createFakeDeps({
+      fetch: (url) => {
+        if (url.includes("xiaohongshu.com/search_result")) return response("login", 403);
+        if (url.includes("bing.com/search")) return response("<html><body></body></html>");
+        return response("", 404);
+      },
+    });
+    fake.deps.browserText = async () => {
+      browserCalls += 1;
+      return "";
+    };
+    const form = emptyForm({ xhsKeywords: "兵马俑", douyinKeywords: "兵马俑" });
+    await collectRun(fake.deps, form);
+    await collectRun(fake.deps, form);
+    // 第二轮受冷却/每轮上限保护，不会再次访问宿主已登录站点
+    expect(browserCalls).toBeLessThanOrEqual(2);
   });
 });

@@ -971,4 +971,31 @@
     pointer-events: none !important;
     z-index: 4 !important;
   }
+
+  /* 画布 AI 修改输入框：统一无边框聚焦样式，避免宿主默认 textarea 边框 */
+  .vt-root .vt-ai-composer {
+    transition: box-shadow 150ms ease, background-color 150ms ease;
+  }
+  .vt-root .vt-ai-composer:focus-within {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent);
+    background: color-mix(in oklab, var(--primary) 6%, var(--vt-inset)) !important;
+  }
+  .vt-root .vt-ai-input {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    resize: none !important;
+    color: var(--foreground) !important;
+    font: inherit;
+  }
+  .vt-root .vt-ai-input:focus {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
+  .vt-root .vt-ai-input::placeholder {
+    color: var(--muted-foreground) !important;
+    opacity: 0.8;
+  }
 }

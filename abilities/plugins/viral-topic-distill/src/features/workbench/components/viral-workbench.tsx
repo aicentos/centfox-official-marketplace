@@ -171,17 +171,24 @@ export function ViralWorkbench({
                       const ch = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
                       const groups = state.data.cm.length ? groupComments(state.data.cm) : [];
                       const topGroup = groups[0];
+                      const topicCount = state.topics.length;
+                      const imageTopics = state.topics.filter((topic) => /图文/.test(topic.fmt ?? "")).length;
+                      const videoTopics = topicCount - imageTopics;
                       return [
                         { label: "内容总数", value: String(total), hint: `${platformKeys.length} 个平台有数据` },
                         { label: "最高平台", value: topKey ? topKey.toUpperCase() : "—", hint: topKey ? `${(state.data[topKey] as unknown[]).length} 条` : "暂无" },
                         { label: "对标频道短视频中位数", value: ch ? fmt(ch.shortMedian) : "—", hint: ch ? `长视频 ${fmt(ch.longMedian)}` : "未填频道" },
                         { label: "评论区首要需求", value: topGroup ? topGroup.label : "—", hint: topGroup ? `${topGroup.count} 条 · ${fmt(topGroup.likes)} 赞` : "未抓取热评" },
+                        { label: "搜集到的选题", value: String(topicCount), hint: topicCount ? `${imageTopics} 个图文 · ${videoTopics} 个视频方向` : "可去选题页生成" },
                       ];
                     })().map((kpi) => (
-                      <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl bg-card px-3.5 py-3">
-                        <div className="truncate text-[11px] font-medium text-muted-foreground">{kpi.label}</div>
-                        <div className="mt-1 truncate font-mono text-[20px] leading-none font-extrabold" title={kpi.value}>{kpi.value}</div>
-                        <div className="mt-1.5 truncate text-[11px] text-muted-foreground">{kpi.hint}</div>
+                      <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl bg-[var(--vt-accent-soft)] px-3.5 py-3">
+                        <div className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-foreground/75">
+                          <span className="size-1.5 shrink-0 rounded-full bg-[var(--vt-accent-ink)]" aria-hidden="true" />
+                          <span className="truncate">{kpi.label}</span>
+                        </div>
+                        <div className="mt-1 truncate font-mono text-[20px] leading-none font-extrabold text-[var(--vt-accent-ink)]" title={kpi.value}>{kpi.value}</div>
+                        <div className="mt-1.5 truncate text-[11px] text-foreground/65">{kpi.hint}</div>
                       </div>
                     ))}
                   </div>

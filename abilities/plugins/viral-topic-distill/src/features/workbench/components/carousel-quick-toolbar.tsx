@@ -103,21 +103,20 @@ export function CarouselQuickToolbar({
     const bold = b.fontWeight >= 700;
     return (
       <>
-        <Button size="icon" variant="ghost" className="size-6" title="减小字号" aria-label="减小字号" onClick={() => onPatch({ fontSize: Math.max(12, b.fontSize - 2) })}>−</Button>
+        <Button size="icon" variant="ghost" icon="minus" className="size-6" title="减小字号" aria-label="减小字号" onClick={() => onPatch({ fontSize: Math.max(12, b.fontSize - 2) })} />
         <span className="w-7 shrink-0 text-center font-mono text-[11px] tabular-nums text-muted-foreground" aria-label={`当前字号 ${Math.round(b.fontSize)}`}>{Math.round(b.fontSize)}</span>
-        <Button size="icon" variant="ghost" className="size-6" title="增大字号" aria-label="增大字号" onClick={() => onPatch({ fontSize: Math.min(400, b.fontSize + 2) })}>＋</Button>
+        <Button size="icon" variant="ghost" icon="plus" className="size-6" title="增大字号" aria-label="增大字号" onClick={() => onPatch({ fontSize: Math.min(400, b.fontSize + 2) })} />
         {sep}
         <Button
           size="icon"
           variant={bold ? "primary" : "ghost"}
           className="size-6"
+          icon="bold"
           title={bold ? "取消加粗" : "加粗"}
           aria-label="加粗"
           aria-pressed={bold}
           onClick={() => onPatch({ fontWeight: bold ? 500 : 800 })}
-        >
-          <span className="text-[12px] font-extrabold">B</span>
-        </Button>
+        />
         {ALIGNS.map(([align, icon, label]) => (
           <Button
             key={align}
@@ -145,7 +144,7 @@ export function CarouselQuickToolbar({
           />
         ))}
         {sep}
-        <Button size="icon" variant="ghost" className="size-6" title="编辑文字（Enter / 双击）" aria-label="编辑文字" icon="copy" onClick={onEditText} />
+        <Button size="icon" variant="ghost" className="size-6" title="编辑文字（Enter / 双击）" aria-label="编辑文字" icon="textBlock" onClick={onEditText} />
         <Button size="icon" variant="ghost" className="size-6" title="复制样式（Alt+C）" aria-label="复制样式" icon="duplicate" onClick={onCopyStyle} />
         <Button size="icon" variant="ghost" className="size-6" title="粘贴样式（Alt+V）" aria-label="粘贴样式" icon="check" disabled={!canPasteStyle} onClick={onPasteStyle} />
       </>
@@ -167,9 +166,9 @@ export function CarouselQuickToolbar({
           {b.fit === "cover" ? "裁剪填满" : "完整显示"}
         </Button>
         {sep}
-        <Button size="icon" variant="ghost" className="size-6" title="缩小图片" aria-label="缩小图片" disabled={zoom <= 1} onClick={() => onPatch({ zoom: Math.max(1, Math.round((zoom - 0.1) * 10) / 10) })}>−</Button>
+        <Button size="icon" variant="ghost" icon="minus" className="size-6" title="缩小图片" aria-label="缩小图片" disabled={zoom <= 1} onClick={() => onPatch({ zoom: Math.max(1, Math.round((zoom - 0.1) * 10) / 10) })} />
         <span className="w-9 shrink-0 text-center font-mono text-[11px] tabular-nums text-muted-foreground" aria-label={`当前缩放 ${Math.round(zoom * 100)}%`}>{Math.round(zoom * 100)}%</span>
-        <Button size="icon" variant="ghost" className="size-6" title="放大图片" aria-label="放大图片" disabled={zoom >= 3} onClick={() => onPatch({ zoom: Math.min(3, Math.round((zoom + 0.1) * 10) / 10) })}>＋</Button>
+        <Button size="icon" variant="ghost" icon="plus" className="size-6" title="放大图片" aria-label="放大图片" disabled={zoom >= 3} onClick={() => onPatch({ zoom: Math.min(3, Math.round((zoom + 0.1) * 10) / 10) })} />
         {sep}
         <Button size="icon" variant="ghost" className="size-6" title="预览大图" aria-label="预览大图" icon="image" disabled={!b.src} onClick={onPreviewImage} />
         <Button size="icon" variant="ghost" className="size-6" title="复制样式（Alt+C）" aria-label="复制样式" icon="duplicate" onClick={onCopyStyle} />
@@ -196,6 +195,7 @@ export function CarouselQuickToolbar({
       className="vt-pop vt-quick-toolbar absolute z-30 flex flex-wrap items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-card px-1 py-1"
       style={style}
       onPointerDown={(event) => event.stopPropagation()}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.stopPropagation()}
     >

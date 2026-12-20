@@ -304,10 +304,12 @@ export function MaterialPane({
               ))}
             </div>
           ) : (
-            <div className={`grid gap-3 ${active === "tt" || active === "xhs" || active === "dy" || active === "wx" ? "grid-cols-[repeat(auto-fill,minmax(170px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]"}`}>
-              {shown.map((item, i) => (
-                <div key={`${item.title}-${i}`} className="flex flex-col overflow-hidden rounded-xl bg-card">
-                  <button type="button" onClick={() => setPreviewItem(item)} aria-label={`预览：${item.title}`} className="relative block aspect-video w-full cursor-zoom-in overflow-hidden bg-gradient-to-br from-[var(--vt-inset)] to-[var(--vt-well)] text-left">
+            <div className={`grid gap-3 ${shown.length === 1 ? "grid-cols-1" : "grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]"}`}>
+              {shown.map((item, i) => {
+                const single = shown.length === 1;
+                return (
+                <div key={`${item.title}-${i}`} className={`flex overflow-hidden rounded-xl bg-card ${single ? "flex-col sm:flex-row" : "flex-col"}`}>
+                  <button type="button" onClick={() => setPreviewItem(item)} aria-label={`预览：${item.title}`} className={`relative block cursor-zoom-in overflow-hidden bg-gradient-to-br from-[var(--vt-inset)] to-[var(--vt-well)] text-left ${single ? "aspect-video w-full sm:aspect-auto sm:min-h-[240px] sm:w-[42%] sm:shrink-0" : "aspect-video w-full"}`}>
                     <span className="absolute inset-0 flex flex-col justify-end gap-1 bg-gradient-to-t from-black/70 via-black/10 to-transparent p-3 text-[12px] font-bold text-white">
                       <small className="text-[11px] font-semibold opacity-70">{meta?.label}</small>
                       <span className="line-clamp-3">{item.title.slice(0, 70)}</span>
@@ -323,7 +325,7 @@ export function MaterialPane({
                     <span className="absolute top-2 left-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[11px] font-bold text-white">{i + 1}</span>
                     {item.dur ? <span className="absolute right-2 bottom-2 z-[1] rounded bg-black/70 px-1.5 font-mono text-[11px] text-white">{mmss(item.dur)}</span> : null}
                   </button>
-                  <div className="flex flex-1 flex-col gap-1.5 p-2.5">
+                  <div className={`flex min-w-0 flex-1 flex-col gap-1.5 p-2.5 ${single ? "sm:p-4" : ""}`}>
                     <button type="button" onClick={() => setPreviewItem(item)} className="line-clamp-2 cursor-pointer text-left text-[12.5px] leading-snug font-semibold hover:underline">{item.title}</button>
                     {item.open ? <div className="line-clamp-3 border-l border-border pl-2 text-[12px] text-muted-foreground">{item.open}</div> : null}
                     {item.chips?.length ? (
@@ -345,7 +347,8 @@ export function MaterialPane({
                     <Button size="sm" variant="ghost" icon="copy" onClick={() => void store.copyText(`${item.title}\n${item.url ?? ""}`)}>复制标题与链接</Button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

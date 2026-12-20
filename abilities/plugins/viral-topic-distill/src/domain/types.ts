@@ -14,6 +14,8 @@ export interface VideoItem {
   collects?: number;
   comments?: number;
   shares?: number;
+  /** 公开索引兜底结果的爆款热度分（由摘要里的点赞/播放/收藏等信号估算）。 */
+  heat?: number;
   id?: string;
 }
 
