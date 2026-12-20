@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
 import { RATIO_SIZES, blockId, emptyPage, imageBlock, resizeCarouselDoc, textBlock } from "../../../domain/carousel";
 import type { WorkbenchStore } from "../services/store";
@@ -227,6 +227,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [cropId, setCropId] = useState<string | null>(null);
   const cropDrag = useRef<{ id: string; startX: number; startY: number; fx: number; fy: number; boxW: number; boxH: number; moved: boolean } | null>(null);
   const aiInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const titleMeasureRef = useRef<HTMLSpanElement | null>(null);
+  const [titleWidth, setTitleWidth] = useState(120);
   const aiEditToken = useRef(0);
   const autoTitleRef = useRef("");
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -560,6 +562,15 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     autoTitleRef.current = derivedTitle;
     mutate((doc) => ({ ...doc, title: derivedTitle }), false);
   }, [derivedTitle, mutate]);
+
+  useLayoutEffect(() => {
+    const measure = titleMeasureRef.current;
+    const text = draft.title || "自动生成标题，可点击编辑";
+    let measured = measure ? measure.getBoundingClientRect().width : 0;
+    if (!measured) measured = Array.from(text).reduce((sum, ch) => sum + (ch.charCodeAt(0) > 255 ? 14 : 8), 0);
+    const next = Math.ceil(Math.max(80, measured + 20));
+    setTitleWidth((prev) => (Math.abs(prev - next) < 1 ? prev : next));
+  }, [draft.title]);
 
   useEffect(() => {
     if (!aiBusy) return;
@@ -1013,14 +1024,16 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     <div className={`vt-carousel-root vt-root absolute inset-0 z-[120] flex min-w-0 flex-col overflow-hidden bg-background text-foreground${inspectorOpen ? " vt-inspector-open" : ""}`}>
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button size="icon" variant="ghost" icon="close" title="关闭画布（自动保存）" aria-label="关闭图文画布" onClick={() => store.closeCarousel()} />
-        <div className="vt-editor-title flex min-w-0 items-center">
+        <div className="vt-editor-title relative flex min-w-0 items-center">
+          <span ref={titleMeasureRef} aria-hidden="true" className="pointer-events-none invisible absolute top-0 left-0 px-1.5 text-[13px] font-bold whitespace-pre">{draft.title || "自动生成标题，可点击编辑"}</span>
           <TextInput
             value={draft.title}
             onChange={(e) => { autoTitleRef.current = ""; mutate((c) => ({ ...c, title: e.target.value }), false); }}
             aria-label="图文画布标题"
             title={draft.title || "自动生成标题，可编辑"}
             placeholder="自动生成标题，可点击编辑"
-            className="vt-editor-title-input w-full min-w-0 font-bold"
+            style={{ width: `${Math.min(460, Math.max(92, titleWidth))}px` }}
+            className="vt-editor-title-input min-w-0 max-w-full font-bold"
           />
         </div>
         <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--vt-line-soft)]" aria-hidden="true" />
@@ -1058,10 +1071,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <div className="flex h-9 shrink-0 items-center gap-2 px-3">
             <span className="text-[12px] font-bold">页面</span>
             <span className="font-mono text-[11px] text-muted-foreground">{draft.pages.length}</span>
-            <span className="ml-auto flex items-center gap-0.5">
-              <Button size="icon" variant="ghost" icon="plus" title="新增页面" aria-label="新增页面" onClick={() => addPage(pageIndex)} />
-              <Button size="icon" variant="ghost" icon="duplicate" title="复制当前页" aria-label="复制当前页" onClick={() => duplicatePage(pageIndex)} />
-            </span>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2.5 pb-2">
             {draft.pages.map((p, i) => {
@@ -1885,14 +1894,22 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
             <span className="min-w-0 truncate font-semibold text-foreground">宿主 AI 正在修改{selected ? (selected.type === "text" ? "文字" : "图片") : "本页"} · 已用时 {Math.max(0, Math.round((clockNow - (aiStartedAt ?? clockNow)) / 1000))}s</span>
           </span>
         ) : (pageJob || state.carouselBusy === "plan" || state.carouselBusy === "image") ? (
-          <span role="status" aria-live="polite" className="flex min-w-0 flex-1 items-center gap-2">
+          <button
+            type="button"
+            aria-live="polite"
+            aria-label="底部展开生成进度"
+            title="点击查看生成进度"
+            onClick={() => setProgressMinimized(false)}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left"
+          >
             <span className="relative h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-[var(--vt-well)]">
               <i className="vt-flow-bar absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${Math.round(Math.max(0.04, Math.min(1, pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05))) * 100)}%` }} />
             </span>
             <span className="min-w-0 truncate font-semibold text-foreground">
               {pageJob ? `第 ${pageIndex + 1} 页配图生成中` : state.carouselBusy === "plan" ? "宿主 AI 正在生成图文" : "正在生成配图"} · {Math.round(Math.max(0.04, Math.min(1, pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05))) * 100)}%
             </span>
-          </span>
+            {progressMinimized ? <span className="shrink-0 text-muted-foreground">· 点击展开</span> : null}
+          </button>
         ) : (
           <span className="flex min-w-0 flex-1 items-center gap-2">
             <span className={`size-1.5 shrink-0 rounded-full ${notice ? "bg-primary" : "bg-emerald-500/70"}`} aria-hidden="true" />

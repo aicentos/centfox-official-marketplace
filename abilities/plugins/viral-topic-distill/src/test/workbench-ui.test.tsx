@@ -112,7 +112,8 @@ describe("Viral Topic Workbench UI", () => {
     expect(screen.getByText(/整页 · 第 1 页/)).toBeTruthy();
     expect(page.parentElement?.className).toContain("vt-page-selected");
     expect(page.parentElement?.getAttribute("data-selected")).toBe("true");
-    expect(screen.getByRole("button", { name: "新增页面" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "底部快捷新增页面" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "复制当前页" })).toHaveLength(1);
     const more = screen.getByRole("button", { name: "更多页面操作" });
     await userEvent.click(more);
     expect(screen.getByRole("menuitem", { name: "删除当前页" })).toBeTruthy();
@@ -342,6 +343,38 @@ describe("Viral Topic Workbench UI", () => {
     store.setActiveTab("L");
     expect(await screen.findByText("导入模板")).toBeTruthy();
     expect(screen.getByRole("button", { name: /导出我的模板/ })).toBeTruthy();
+  });
+
+  it("expands minimized generation progress from the bottom status bar and auto-sizes the title input", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarouselFromTopic(0, false);
+    await waitFor(() => expect(document.querySelector("[data-carousel-page]")).toBeTruthy());
+    const titleInput = screen.getByLabelText("图文画布标题") as HTMLInputElement;
+    const beforeWidth = Number.parseFloat(titleInput.style.width);
+    fireEvent.change(titleInput, { target: { value: "这是一个非常非常长的自动适配标题用于验证输入框宽度随文字增长" } });
+    await waitFor(() => expect(Number.parseFloat(titleInput.style.width)).toBeGreaterThan(beforeWidth));
+
+    act(() => { (store as unknown as { set: (patch: Record<string, unknown>) => void }).set({ carouselBusy: "plan", carouselPlanStartedAt: Date.now() }); });
+    expect(await screen.findByRole("button", { name: "最小化生成进度" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "最小化生成进度" }));
+    expect(await screen.findByText(/生成中 45%/)).toBeTruthy();
+    const footerProgress = screen.getByRole("button", { name: "底部展开生成进度" });
+    expect(footerProgress.textContent).toContain("点击展开");
+    fireEvent.click(footerProgress);
+    expect(await screen.findByRole("button", { name: "最小化生成进度" })).toBeTruthy();
+  });
+
+  it("does not show a misleading count badge next to the remake tab", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    act(() => {
+      (store as unknown as { set: (patch: Record<string, unknown>) => void }).set({
+        remakeHistory: [{ id: "r1", ts: Date.now(), url: "", platform: "抖音", brief: "旧记录", targetPlatform: "同原平台", language: "中文", sound: "先问我" }],
+      });
+    });
+    const tab = await screen.findByRole("tab", { name: "复刻" });
+    expect(tab.textContent?.trim()).toBe("复刻");
   });
 
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {

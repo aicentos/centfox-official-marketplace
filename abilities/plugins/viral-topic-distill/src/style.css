@@ -854,10 +854,10 @@
     container-type: inline-size !important;
   }
   .vt-root .vt-editor-title {
-    flex: 1 1 220px !important;
+    flex: 0 1 auto !important;
     width: auto !important;
-    min-width: 120px !important;
-    max-width: 460px !important;
+    min-width: 88px !important;
+    max-width: min(460px, 50vw) !important;
   }
   /* 顶栏控件多：窄宽度改为可换行（不再横向挤出/裁掉按钮），两行时仍保持右侧缩放/导出组靠右。 */
   .vt-root .vt-carousel-root > header {
@@ -881,8 +881,7 @@
       width: 224px !important;
     }
     .vt-root .vt-editor-title {
-      flex: 1 1 160px !important;
-      max-width: 320px !important;
+      max-width: min(320px, 46vw) !important;
     }
   }
   @container (max-width: 860px) {
@@ -893,8 +892,7 @@
       width: 204px !important;
     }
     .vt-root .vt-editor-title {
-      flex: 1 1 140px !important;
-      max-width: 280px !important;
+      max-width: min(280px, 44vw) !important;
     }
   }
   @container (max-width: 620px) {
@@ -913,8 +911,7 @@
       display: none !important;
     }
     .vt-root .vt-editor-title {
-      flex: 1 1 140px !important;
-      max-width: none !important;
+      max-width: min(260px, 42vw) !important;
     }
     .vt-root .vt-editor-inspector {
       position: absolute !important;
