@@ -20,7 +20,7 @@ export function LogoMark({ className = "size-8" }: { className?: string }): Reac
 }
 
 export type IconName =
-  | "history"
+| "history"
   | "settings"
   | "copy"
   | "download"
@@ -60,10 +60,18 @@ export type IconName =
   | "textBlock"
   | "save"
   | "more"
-  | "cpu";
+  | "cpu"
+  | "arrowUpLeft"
+  | "arrowUpRight"
+  | "arrowDownLeft"
+  | "arrowDownRight"
+  | "arrowLeft"
+  | "arrowRight"
+  | "dot"
+  | "loader";
 
 const LUCIDE_KEYS: Record<IconName, string> = {
-  history: "undo-2",
+history: "undo-2",
   settings: "settings",
   copy: "copy",
   download: "download",
@@ -104,6 +112,14 @@ const LUCIDE_KEYS: Record<IconName, string> = {
   save: "save",
   more: "ellipsis",
   cpu: "cpu",
+  arrowUpLeft: "arrow-up-left",
+  arrowUpRight: "arrow-up-right",
+  arrowDownLeft: "arrow-down-left",
+  arrowDownRight: "arrow-down-right",
+  arrowLeft: "arrow-left",
+  arrowRight: "arrow-right",
+  dot: "circle",
+  loader: "loader-circle",
 };
 
 const LUCIDE_BODIES: Partial<Record<string, string>> = {
@@ -146,6 +162,14 @@ const LUCIDE_BODIES: Partial<Record<string, string>> = {
   "video": `<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m16 13l5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect width="14" height="12" x="2" y="6" rx="2"/></g>`,
   "wrench": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>`,
   "x": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/>`,
+  "arrow-up-left": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17V7h10m0 10L7 7"/>`,
+  "arrow-up-right": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h10v10M7 17L17 7"/>`,
+  "arrow-down-left": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 7L7 17m10 0H7V7"/>`,
+  "arrow-down-right": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 7l10 10m0-10v10H7"/>`,
+  "arrow-left": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m12 19l-7-7l7-7m7 7H5"/>`,
+  "arrow-right": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14m-7-7l7 7l-7 7"/>`,
+  "circle": `<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>`,
+  "loader-circle": `<path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 1 1-6.219-8.56"/>`,
 };
 
 export function Icon({ name, className = "size-4" }: { name: IconName; className?: string }): ReactElement {

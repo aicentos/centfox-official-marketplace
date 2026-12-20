@@ -236,8 +236,11 @@ describe("Viral Topic Workbench UI", () => {
     const spy = vi.spyOn(store, "aiEditCarouselPage").mockImplementation(() => new Promise((resolve) => { resolveEdit = resolve; }));
     fireEvent.click(screen.getByRole("button", { name: "发送给宿主 AI" }));
     const cancel = await screen.findByRole("button", { name: "取消生成" });
+    expect(screen.getByText(/宿主 AI 正在修改本页/)).toBeTruthy();
+    expect(screen.getByText(/已用时/)).toBeTruthy();
     fireEvent.click(cancel);
     await waitFor(() => expect(screen.getByRole("button", { name: "发送给宿主 AI" })).toBeTruthy());
+    await waitFor(() => expect(screen.queryByText(/宿主 AI 正在修改本页/)).toBeNull());
     resolveEdit({ ok: true });
     spy.mockRestore();
   });

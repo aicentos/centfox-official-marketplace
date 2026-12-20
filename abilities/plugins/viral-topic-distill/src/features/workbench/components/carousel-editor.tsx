@@ -219,6 +219,8 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const [editingSelection, setEditingSelection] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [progressMinimized, setProgressMinimized] = useState(false);
+  const [aiStartedAt, setAiStartedAt] = useState<number | null>(null);
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [previewImg, setPreviewImg] = useState<{ src: string; alt: string } | null>(null);
   const [comparing, setComparing] = useState(false);
   const [refImageFailed, setRefImageFailed] = useState(false);
@@ -560,6 +562,13 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   }, [derivedTitle, mutate]);
 
   useEffect(() => {
+    if (!aiBusy) return;
+    setClockNow(Date.now());
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [aiBusy]);
+
+  useEffect(() => {
     if (!helpOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setHelpOpen(false);
@@ -795,6 +804,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const cancelAiEdit = () => {
     aiEditToken.current += 1;
     setAiBusy(false);
+    setAiStartedAt(null);
     setAiError("");
     setNotice("已取消宿主 AI 修改");
   };
@@ -804,6 +814,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     if (!instruction || aiBusy) return;
     const token = aiEditToken.current + 1;
     aiEditToken.current = token;
+    setAiStartedAt(Date.now());
     setAiBusy(true);
     setAiError("");
     try {
@@ -829,7 +840,10 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     } catch (error) {
       if (token === aiEditToken.current) setAiError(error instanceof Error ? error.message : String(error));
     } finally {
-      if (token === aiEditToken.current) setAiBusy(false);
+      if (token === aiEditToken.current) {
+        setAiBusy(false);
+        setAiStartedAt(null);
+      }
     }
   };
 
@@ -1663,18 +1677,19 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         裁剪焦点
                         <div className="grid grid-cols-3 gap-1">
                           {([
-                            [0, 0, "↖"], [0.5, 0, "↑"], [1, 0, "↗"],
-                            [0, 0.5, "←"], [0.5, 0.5, "·"], [1, 0.5, "→"],
-                            [0, 1, "↙"], [0.5, 1, "↓"], [1, 1, "↘"],
-                          ] as const).map(([fx, fy, label]) => (
+                            [0, 0, "arrowUpLeft", "左上"], [0.5, 0, "arrowUp", "上"], [1, 0, "arrowUpRight", "右上"],
+                            [0, 0.5, "arrowLeft", "左"], [0.5, 0.5, "dot", "居中"], [1, 0.5, "arrowRight", "右"],
+                            [0, 1, "arrowDownLeft", "左下"], [0.5, 1, "arrowDown", "下"], [1, 1, "arrowDownRight", "右下"],
+                          ] as const).map(([fx, fy, icon, label]) => (
                             <button
                               key={`${fx}-${fy}`}
                               type="button"
                               aria-label={`裁剪焦点 ${label}`}
+                              title={`裁剪焦点：${label}`}
                               onClick={() => updateBlock(selected.id, { focalX: fx, focalY: fy })}
-                              className={`h-6 rounded bg-[var(--vt-inset)] text-[11px] transition-colors ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "bg-[var(--vt-accent-soft)] font-bold text-[var(--vt-accent-ink)]" : "text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
+                              className={`flex h-6 items-center justify-center rounded bg-[var(--vt-inset)] transition-colors ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "bg-[var(--vt-accent-soft)] text-[var(--vt-accent-ink)]" : "text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
                             >
-                              {label}
+                              <Icon name={icon} className="size-3.5" />
                             </button>
                           ))}
                         </div>
@@ -1862,18 +1877,36 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         </aside>
       </div>
       <footer className="flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-t border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 text-[11px] leading-none text-muted-foreground">
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className={`size-1.5 shrink-0 rounded-full ${notice ? "bg-primary" : "bg-emerald-500/70"}`} aria-hidden="true" />
-          <span className="min-w-0 truncate" title={notice || "修改自动保存在本地"}>{notice || "已自动保存"}</span>
-          {selected ? (
-            <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">
-              {selected.type === "text" ? "已选文字" : "已选图片"}
+        {aiBusy ? (
+          <span role="status" aria-live="polite" className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="relative h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-[var(--vt-well)]">
+              <i className="vt-flow-bar absolute inset-y-0 left-0 w-1/2 rounded-full bg-primary" />
             </span>
-          ) : pageSelected ? (
-            <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">已选整页</span>
-          ) : null}
-          <span className="hidden shrink-0 font-mono md:inline">{draft.width}×{draft.height}</span>
-        </span>
+            <span className="min-w-0 truncate font-semibold text-foreground">宿主 AI 正在修改{selected ? (selected.type === "text" ? "文字" : "图片") : "本页"} · 已用时 {Math.max(0, Math.round((clockNow - (aiStartedAt ?? clockNow)) / 1000))}s</span>
+          </span>
+        ) : (pageJob || state.carouselBusy === "plan" || state.carouselBusy === "image") ? (
+          <span role="status" aria-live="polite" className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="relative h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-[var(--vt-well)]">
+              <i className="vt-flow-bar absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${Math.round(Math.max(0.04, Math.min(1, pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05))) * 100)}%` }} />
+            </span>
+            <span className="min-w-0 truncate font-semibold text-foreground">
+              {pageJob ? `第 ${pageIndex + 1} 页配图生成中` : state.carouselBusy === "plan" ? "宿主 AI 正在生成图文" : "正在生成配图"} · {Math.round(Math.max(0.04, Math.min(1, pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05))) * 100)}%
+            </span>
+          </span>
+        ) : (
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className={`size-1.5 shrink-0 rounded-full ${notice ? "bg-primary" : "bg-emerald-500/70"}`} aria-hidden="true" />
+            <span className="min-w-0 truncate" title={notice || "修改自动保存在本地"}>{notice || "已自动保存"}</span>
+            {selected ? (
+              <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">
+                {selected.type === "text" ? "已选文字" : "已选图片"}
+              </span>
+            ) : pageSelected ? (
+              <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">已选整页</span>
+            ) : null}
+            <span className="hidden shrink-0 font-mono md:inline">{draft.width}×{draft.height}</span>
+          </span>
+        )}
         <div className="flex shrink-0 items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5" role="group" aria-label="画布缩放与翻页">
           <Button size="icon" variant="ghost" icon="minus" className="size-6" title="缩小画布（−）" aria-label="缩小画布" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} />
           <button type="button" className="min-w-10 rounded px-1 py-1 text-center font-mono text-[11px] tabular-nums hover:bg-[var(--vt-wash)]" title="点击切换到 100%" aria-label={`当前缩放 ${Math.round(scale * 100)}%，点击切换到 100%`} onClick={() => setScale(1)}>{Math.round(scale * 100)}%</button>
