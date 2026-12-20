@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.82",
+  "version": "0.2.83",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -122,7 +122,7 @@
   ],
   "description": "%description%",
   "author": "Astravia",
-  "icon": "https://cdn.jsdelivr.net/gh/maomaochong-ai/astravia-official-marketplace@main/abilities/plugins/viral-topic-distill/assets/icon.png",
+  "icon": "agent/skills/viral-topic-distill/assets/icon.png",
   "defaultLocale": "zh",
   "browser": {
     "allowedHosts": [

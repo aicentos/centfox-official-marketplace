@@ -272,11 +272,11 @@ export function ViralWorkbench({
       {state.toast ? (
         <div
           role="status"
-          className={`vt-toast pointer-events-auto absolute bottom-4 left-1/2 z-[200] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[12.5px] font-semibold ${
+          className={`vt-toast pointer-events-auto absolute right-4 bottom-4 left-auto z-[200] flex max-w-[min(calc(100%-2rem),24rem)] translate-x-0 items-center gap-2 rounded-xl px-4 py-2.5 text-[12.5px] font-semibold ${
             state.toast.tone === "error"
-              ? "border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
+              ? "bg-red-500/10 text-red-600 dark:text-red-400"
               : state.toast.tone === "success"
-                ? "border border-emerald-500/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
                 : "bg-card text-foreground"
           }`}
         >

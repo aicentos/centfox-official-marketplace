@@ -1,6 +1,6 @@
 {
   "name": "@astravia-marketplace/viral-topic-distill",
-  "version": "0.2.82",
+  "version": "0.2.83",
   "private": true,
   "type": "module",
   "scripts": {
