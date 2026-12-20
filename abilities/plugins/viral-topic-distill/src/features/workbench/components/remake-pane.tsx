@@ -11,6 +11,29 @@ import { captureVideoFrame } from "../services/video-frame";
 import { FlowProgress } from "./flow-progress";
 import placeholderCover from "../../../assets/placeholder-cover.svg";
 
+function textOf(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map(textOf).filter(Boolean).join("；");
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function asStringList(value: unknown): string[] {
+  if (value == null) return [];
+  if (Array.isArray(value)) return value.map(textOf).filter(Boolean);
+  if (typeof value === "string") return value.split(/\r?\n|[；;]/).map((item) => item.trim()).filter(Boolean);
+  if (typeof value === "object") {
+    const text = textOf(value);
+    return text && text !== "{}" ? [text] : [];
+  }
+  return [String(value)];
+}
+
 function deliveryFileKind(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase() ?? "";
   if (ext === "json") return "JSON";
@@ -187,6 +210,7 @@ export function RemakePane({
   const [speaking, setSpeaking] = useState(false);
   const busy = r.busy !== null;
   const plan = r.plan;
+  const shots = plan && Array.isArray(plan.shots) ? plan.shots : [];
   useEffect(() => {
     return () => {
       if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
@@ -217,7 +241,7 @@ export function RemakePane({
       return;
     }
     speechSynthesis.cancel();
-    const text = (plan.shots ?? []).map((s) => s.dialogue || s.subtitle || "").filter(Boolean).join("。");
+    const text = (shots).map((s) => s.dialogue || s.subtitle || "").filter(Boolean).join("。");
     if (!text) {
       setRendering("当前方案没有可试听的台词，请先在镜头里填写台词 / 字幕");
       return;
@@ -254,7 +278,7 @@ export function RemakePane({
     if (!plan) return;
     const title = (plan.title || r.post?.title || "复刻项目").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
     if (kind === "srt") {
-      downloadBlob(`${title}.srt`, new Blob([buildSrt(plan.shots ?? [])], { type: "text/plain;charset=utf-8" }));
+      downloadBlob(`${title}.srt`, new Blob([buildSrt(shots)], { type: "text/plain;charset=utf-8" }));
       return;
     }
     if (kind === "md") {
@@ -268,7 +292,7 @@ export function RemakePane({
     const assets = r.assets.map((a) => ({ kind: a.kind, url: a.url, prompt: a.prompt, shot: a.shot }));
     const tl = timelineJson(plan, title, assets);
     const capcut = buildCapCutDraft(plan, title, assets, { voiceover: r.voiceover, music: r.music, musicVolume: r.musicVolume });
-    const durationUs = (plan.shots ?? []).reduce((sum, shot) => sum + Math.max(1, shot.seconds ?? 3) * 1_000_000, 0);
+    const durationUs = (shots).reduce((sum, shot) => sum + Math.max(1, shot.seconds ?? 3) * 1_000_000, 0);
     if (kind === "json") {
       downloadBlob(`${title}-timeline.json`, new Blob([tl], { type: "application/json" }));
       return;
@@ -279,7 +303,7 @@ export function RemakePane({
     }
     const files: Array<{ name: string; data: Uint8Array | string }> = [
       { name: "storyboard.md", data: buildStoryboardMarkdown(plan, title) },
-      { name: "subtitles.srt", data: buildSrt(plan.shots ?? []) },
+      { name: "subtitles.srt", data: buildSrt(shots) },
       { name: "timeline.json", data: tl },
       { name: "capcut-draft.json", data: capcut },
       { name: "capcut/draft_content.json", data: capcut },
@@ -491,24 +515,24 @@ export function RemakePane({
                 <div className="grid min-h-0 gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
                 <div className="rounded-xl bg-[var(--vt-inset)] p-3">
                   <h4 className="m-0 mb-1.5 text-[12px] font-bold tracking-wide text-muted-foreground">拆解 · 第一印象与钩子</h4>
-                  {plan.analysis.firstImpression ? <p className="m-0 text-[12.5px] leading-relaxed">{plan.analysis.firstImpression}</p> : null}
-                  {plan.analysis.hook ? <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>钩子：</b>{plan.analysis.hook}</p> : null}
-                  <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>这条独有的：</b>{(plan.analysis.unique ?? []).join("；") || "—"}</p>
-                  <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>可以照着用的：</b>{(plan.analysis.reusable ?? []).join("；") || "—"}</p>
+                  {textOf(plan.analysis.firstImpression) ? <p className="m-0 text-[12.5px] leading-relaxed">{textOf(plan.analysis.firstImpression)}</p> : null}
+                  {textOf(plan.analysis.hook) ? <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>钩子：</b>{textOf(plan.analysis.hook)}</p> : null}
+                  <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>这条独有的：</b>{asStringList(plan.analysis.unique).join("；") || "—"}</p>
+                  <p className="m-0 mt-1 text-[12.5px] leading-relaxed"><b>可以照着用的：</b>{asStringList(plan.analysis.reusable).join("；") || "—"}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-xl bg-emerald-500/12 p-3">
                     <h4 className="m-0 mb-1.5 text-[12px] font-bold text-emerald-600 dark:text-emerald-400">保留</h4>
                     <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[12px]">
-                      {(plan.keep ?? []).map((x, i) => <li key={i}>{x}</li>)}
-                      {!plan.keep?.length ? <li className="list-none text-muted-foreground">—</li> : null}
+                      {asStringList(plan.keep).map((x, i) => <li key={i}>{x}</li>)}
+                      {!asStringList(plan.keep).length ? <li className="list-none text-muted-foreground">—</li> : null}
                     </ul>
                   </div>
                   <div className="rounded-xl bg-amber-500/15 p-3">
                     <h4 className="m-0 mb-1.5 text-[12px] font-bold text-amber-700 dark:text-amber-400">换掉</h4>
                     <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[12px]">
-                      {(plan.swap ?? []).map((x, i) => <li key={i}>{x}</li>)}
-                      {!plan.swap?.length ? <li className="list-none text-muted-foreground">—</li> : null}
+                      {asStringList(plan.swap).map((x, i) => <li key={i}>{x}</li>)}
+                      {!asStringList(plan.swap).length ? <li className="list-none text-muted-foreground">—</li> : null}
                     </ul>
                   </div>
                 </div>
@@ -516,10 +540,10 @@ export function RemakePane({
               </div>
             ) : null}
 
-            {plan.shots?.length ? (
+            {shots.length ? (
               <div className="flex min-w-0 flex-col gap-3 rounded-xl bg-[var(--vt-surface)] p-3">
                 <div className="flex flex-wrap items-center gap-2 text-[12px] font-bold text-muted-foreground">
-                  <span className="inline-flex flex-wrap items-center gap-1.5">逐镜头方案 <MetricChip tone="accent">{plan.shots.length} 镜</MetricChip> <MetricChip tone="sky">共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒</MetricChip></span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">逐镜头方案 <MetricChip tone="accent">{shots.length} 镜</MetricChip> <MetricChip tone="sky">共 {shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒</MetricChip></span>
                   <span className="flex-1" />
                   <Button size="sm" variant="secondary" icon="plus" onClick={() => store.addShot()}>添加镜头</Button>
                   <Button size="sm" variant="secondary" onClick={() => store.autoTimeShots()}>按台词自动配时</Button>
@@ -528,7 +552,7 @@ export function RemakePane({
                   {busy && r.message?.includes("镜") ? <Button size="sm" variant="ghost" onClick={() => store.cancelBatch()}>取消批量</Button> : null}
                 </div>
                 <div className="flex flex-col gap-2">
-                  {plan.shots.map((shot, i) => {
+                  {shots.map((shot, i) => {
                     const shotAssets = r.assets.filter((a) => a.shot === shot.no || (a.shot == null && a.prompt === shot.visualPrompt));
                     return (
                       <div key={i} className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-3.5 text-[12px]">
@@ -550,7 +574,7 @@ export function RemakePane({
                           <span className="flex-1" />
                           <div className="flex shrink-0 items-center gap-0.5">
                             <Button size="icon" variant="ghost" icon="arrowUp" title="上移此镜" aria-label="上移此镜" disabled={i === 0} onClick={() => store.moveShot(i, -1)} />
-                            <Button size="icon" variant="ghost" icon="arrowDown" title="下移此镜" aria-label="下移此镜" disabled={i === (plan.shots?.length ?? 1) - 1} onClick={() => store.moveShot(i, 1)} />
+                            <Button size="icon" variant="ghost" icon="arrowDown" title="下移此镜" aria-label="下移此镜" disabled={i === (shots.length || 1) - 1} onClick={() => store.moveShot(i, 1)} />
                             <Button size="icon" variant="ghost" icon="trash" title="删除此镜" aria-label="删除此镜" className="text-red-600 dark:text-red-400" onClick={() => store.removeShot(i)} />
                           </div>
                         </div>
@@ -728,7 +752,7 @@ export function RemakePane({
                     <Button size="sm" icon={speaking ? "close" : "play"} title={speaking ? "再次点击停止试听" : "使用系统语音试听台词"} onClick={() => speakScript()}>
                       {speaking ? "停止试听" : "本地试听台词"}
                     </Button>
-                    <Button size="sm" icon="copy" onClick={() => void store.copyText(buildSrt(plan.shots ?? []))}>复制字幕</Button>
+                    <Button size="sm" icon="copy" onClick={() => void store.copyText(buildSrt(shots))}>复制字幕</Button>
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-[var(--vt-inset)] p-2.5">

@@ -222,6 +222,34 @@ ${input.template.guide.slice(0, 1400)}` : ""}` : ""}
 }`;
 }
 
+function toTextList(value: unknown): string[] {
+  if (value == null) return [];
+  if (Array.isArray(value)) return value.map((item) => String(item ?? "").trim()).filter(Boolean);
+  if (typeof value === "string") return value.split(/\r?\n|[；;]/).map((item) => item.trim()).filter(Boolean);
+  if (typeof value === "object") {
+    try {
+      const text = JSON.stringify(value);
+      return text && text !== "{}" ? [text] : [];
+    } catch {
+      return [];
+    }
+  }
+  return [String(value)];
+}
+
+function normalizeAnalysis(value: unknown): import("./types").RemakePlan["analysis"] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const raw = value as Record<string, unknown>;
+  const text = (input: unknown) => (input == null ? "" : Array.isArray(input) ? input.map(String).join("；") : typeof input === "string" ? input : String(input));
+  return {
+    firstImpression: text(raw.firstImpression),
+    hook: text(raw.hook),
+    structure: toTextList(raw.structure),
+    unique: toTextList(raw.unique),
+    reusable: toTextList(raw.reusable),
+  };
+}
+
 export function parseRemakePlan(raw: string): { plan?: Omit<import("./types").RemakePlan, "instruction"> & { instruction: string }; fallback: string } {
   const text = String(raw ?? "");
   const start = text.indexOf("{");
@@ -231,9 +259,9 @@ export function parseRemakePlan(raw: string): { plan?: Omit<import("./types").Re
       const obj = JSON.parse(text.slice(start, end + 1)) as Record<string, any>;
       return {
         plan: {
-          analysis: obj.analysis && typeof obj.analysis === "object" ? obj.analysis : {},
-          keep: Array.isArray(obj.keep) ? obj.keep.map(String) : [],
-          swap: Array.isArray(obj.swap) ? obj.swap.map(String) : [],
+          analysis: normalizeAnalysis(obj.analysis),
+          keep: toTextList(obj.keep),
+          swap: toTextList(obj.swap),
           shots: Array.isArray(obj.shots)
             ? obj.shots.map((s: any, i: number) => ({
                 no: Number(s?.no ?? i + 1),

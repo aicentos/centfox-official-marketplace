@@ -423,6 +423,27 @@ describe("Viral Topic Workbench UI", () => {
     expect(store.getState().carouselBusy).toBeNull();
   });
 
+  it("renders legacy remake plans whose analysis fields are strings instead of arrays", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    act(() => {
+      store.updateRemake({
+        plan: {
+          analysis: { firstImpression: "第一印象", hook: "钩子", unique: "单条独有内容", reusable: "可以照搬的方法", structure: "结构" },
+          keep: "保留项A；保留项B",
+          swap: "替换项A",
+          shots: [{ no: 1, seconds: 3, visualPrompt: "镜头" }],
+          instruction: "指令",
+        } as never,
+      });
+      store.setActiveTab("R");
+    });
+    expect(await screen.findByText(/单条独有内容/)).toBeTruthy();
+    expect(screen.getByText(/可以照搬的方法/)).toBeTruthy();
+    expect(screen.getByText("保留项A")).toBeTruthy();
+    expect(screen.getByText("保留项B")).toBeTruthy();
+  });
+
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {
     await setup();
     await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
