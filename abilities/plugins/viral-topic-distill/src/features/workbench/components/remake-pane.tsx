@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactElement } from "react";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
-import type { TemplateEntry } from "../../../domain/types";
+import type { RemakePost, TemplateEntry } from "../../../domain/types";
 import { REMAKE_LANGS, REMAKE_PLATFORMS, REMAKE_SOUNDS } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { Field, SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
@@ -14,43 +15,114 @@ import { buildCapCutDraft, buildCapCutMeta, buildDeliveryChecklist, buildSrt, bu
 import { renderStoryboardVideo } from "../../../services/video-render";
 import { useActivityTab } from "@astravia-org/plugin-sdk";
 
+/** 有官方嵌入播放器的平台（YouTube / B 站）：无直链时用 iframe 预览原帖视频。 */
+function previewEmbedUrl(post: RemakePost): string | undefined {
+  if (post.platform === "YouTube") {
+    const id = post.id || /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/.exec(post.url)?.[1];
+    if (id) return `https://www.youtube.com/embed/${id}?rel=0&playsinline=1`;
+  }
+  if (post.platform === "B 站" || /bilibili\.com|b23\.tv/i.test(post.url)) {
+    const bv = /(BV[0-9A-Za-z]{10})/.exec(post.url)?.[1];
+    if (bv) return `https://player.bilibili.com/player.html?bvid=${bv}&page=1&high_quality=1&danmaku=0&autoplay=0`;
+  }
+  return undefined;
+}
+
+const STAT_TONE: Record<string, string> = {
+  views: "text-sky-600 dark:text-sky-400",
+  likes: "text-primary dark:text-primary",
+  saves: "text-emerald-600 dark:text-emerald-400",
+  comments: "text-violet-600 dark:text-violet-400",
+  shares: "text-amber-700 dark:text-amber-400",
+};
+
 function PostPreview({ store, state }: { store: WorkbenchStore; state: WorkbenchState }): ReactElement | null {
   const post = state.remake.post;
-  if (!post) return null;
-  const stats = Object.entries(post.stats ?? {}).filter(([, v]) => v != null);
-  const label: Record<string, string> = { views: "播放", likes: "赞", saves: "收藏", comments: "评论", shares: "转发" };
-  const fallbackCover = coverFor(post.title || post.text || "原帖", post.platform === "视频号" ? "wx" : undefined);
   const [frameCover, setFrameCover] = useState<string | null>(null);
+  const [blobVideo, setBlobVideo] = useState<string | null>(null);
+  const [videoStatus, setVideoStatus] = useState<"idle" | "loading" | "error">("idle");
+  const videoUrl = post?.videoUrl ?? "";
+  const imageCount = post?.images.length ?? 0;
   useEffect(() => {
     let cancelled = false;
     setFrameCover(null);
+    setBlobVideo(null);
+    setVideoStatus("idle");
     // 没有原站封面图时，优先从可解析的视频里截一帧作为封面；失败再回退默认封面。
-    if (post.videoUrl && !post.images.length) {
-      void captureVideoFrame(post.videoUrl).then((url) => {
+    if (videoUrl && !imageCount) {
+      void captureVideoFrame(videoUrl).then((url) => {
         if (!cancelled && url) setFrameCover(url);
       });
     }
     return () => {
       cancelled = true;
     };
-  }, [post.videoUrl, post.images.length]);
+  }, [videoUrl, imageCount]);
+  if (!post) return null;
+  const stats = Object.entries(post.stats ?? {}).filter(([, v]) => v != null);
+  const label: Record<string, string> = { views: "播放", likes: "赞", saves: "收藏", comments: "评论", shares: "转发" };
+  const fallbackCover = coverFor(post.title || post.text || "原帖", post.platform === "视频号" ? "wx" : undefined);
   const cover = post.images[0]?.url || frameCover || fallbackCover;
   const coverIsFallback = !post.images.length && !frameCover;
+  const embedUrl = previewEmbedUrl(post);
+  const handleVideoError = () => {
+    if (!videoUrl) return;
+    if (blobVideo) {
+      setVideoStatus("error");
+      return;
+    }
+    if (videoStatus === "loading") return;
+    setVideoStatus("loading");
+    void store.loadVideoPreview(videoUrl).then((result) => {
+      if (result.ok) {
+        setBlobVideo(result.url);
+        setVideoStatus("idle");
+      } else {
+        setVideoStatus("error");
+      }
+    });
+  };
   return (
     <div className="grid gap-4 rounded-xl bg-[var(--vt-inset)] p-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))]">
       <div className="flex flex-col gap-2">
-        <div className="relative flex max-h-[26rem] items-center justify-center overflow-hidden rounded-lg bg-black/90">
+        <div className="relative flex max-h-[26rem] min-h-[10rem] items-center justify-center overflow-hidden rounded-lg bg-black/90">
           {post.videoUrl ? (
-            <video src={post.videoUrl} poster={cover} controls playsInline className="max-h-[26rem] w-full object-contain" />
+            <video
+              key={blobVideo ?? post.videoUrl}
+              src={blobVideo ?? post.videoUrl}
+              poster={cover}
+              controls
+              playsInline
+              preload="metadata"
+              onError={handleVideoError}
+              className="max-h-[26rem] w-full object-contain"
+            />
+          ) : embedUrl ? (
+            <iframe
+              src={embedUrl}
+              title={`${post.platform} 原帖视频预览`}
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              className="aspect-video max-h-[26rem] w-full border-0 bg-black"
+            />
           ) : (
             <SmartImage store={store} src={cover} fallbackSrc={fallbackCover} alt="原帖封面" className="max-h-[26rem] w-full object-contain" />
           )}
+          {videoStatus === "loading" ? (
+            <span className="pointer-events-none absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">正在通过宿主网络加载视频…</span>
+          ) : null}
+          {videoStatus === "error" ? (
+            <span className="pointer-events-none absolute bottom-2 right-2 max-w-[85%] truncate rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">视频直链无法播放 · 请用下方「在原平台打开」</span>
+          ) : null}
           {coverIsFallback ? (
             <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-semibold text-white">
               {post.videoUrl ? "未能截取视频帧 · 已使用默认封面" : "原站未提供封面 · 已使用默认封面"}
             </span>
           ) : null}
         </div>
+        {post.kind === "video" && !post.videoUrl && !embedUrl ? (
+          <span className="text-[11px] leading-snug text-muted-foreground">当前平台解析结果未提供视频直链，可点击下方「在原平台打开」观看完整视频。</span>
+        ) : null}
         {post.images.length > 1 ? (
           <div className="grid grid-cols-6 gap-1">
             {post.images.slice(0, 12).map((img, i) => <SmartImage key={i} store={store} src={img.url} fallbackSrc={fallbackCover} alt={`第 ${i + 1} 张`} className="aspect-square w-full rounded object-cover" />)}
@@ -61,7 +133,7 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary dark:bg-primary/15 dark:text-primary">{post.platform}</span>
           <span className="rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[11px] font-bold">{post.kind === "video" ? "视频" : "图文"}</span>
-          {post.tags?.slice(0, 6).map((t) => <span key={t} className="text-[11px] text-primary">#{String(t).replace(/^#/, "")}</span>)}
+          {post.tags?.slice(0, 6).map((t) => <span key={t} className="max-w-full break-all text-[11px] text-primary">#{String(t).replace(/^#/, "")}</span>)}
         </div>
         {post.author?.name || post.author?.handle ? (
           <div className="text-[12px] text-muted-foreground">
@@ -75,8 +147,8 @@ function PostPreview({ store, state }: { store: WorkbenchStore; state: Workbench
           <div className="mt-auto flex flex-wrap gap-2">
             {stats.map(([k, v]) => (
               <div key={k} className="rounded-lg bg-card px-2.5 py-1.5">
-                <b className="block font-mono text-[13.5px]">{Number(v).toLocaleString()}</b>
-                <span className="text-[11px] text-muted-foreground">{label[k] ?? k}</span>
+                <b className={`block font-mono text-[15px] leading-none font-extrabold tabular-nums ${STAT_TONE[k] ?? ""}`}>{Number(v).toLocaleString()}</b>
+                <span className="mt-1 block text-[11px] text-muted-foreground">{label[k] ?? k}</span>
               </div>
             ))}
           </div>
@@ -257,13 +329,29 @@ export function RemakePane({
           <span className="text-[12px] text-muted-foreground">写清楚主题、人物或产品；比例、时长和交付物会跟着目标平台走</span>
         </div>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
-          <TextArea
-            value={r.brief}
-            onChange={(e) => store.updateRemake({ brief: e.target.value })}
-            rows={3}
-            aria-label="我的内容是"
-            placeholder="我的内容是：例如 我们的角色小雨穿旗袍，在老街茶庄门口跳这段舞"
-          />
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="text-[12px] font-semibold text-muted-foreground">我的内容是（可选，不填会由 AI 推荐一种）</span>
+              {plan?.briefSuggestion ? (
+                <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                  {r.brief.trim() === plan.briefSuggestion.trim() ? (
+                    <span className="rounded-full bg-[var(--vt-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--vt-accent-ink)]">已采用 AI 推荐</span>
+                  ) : (
+                    <Button size="sm" variant="secondary" icon="spark" title="把 AI 推荐的我的内容填回输入框" onClick={() => store.updateRemake({ brief: plan.briefSuggestion ?? "" })}>
+                      恢复 AI 推荐
+                    </Button>
+                  )}
+                </span>
+              ) : null}
+            </div>
+            <TextArea
+              value={r.brief}
+              onChange={(e) => store.updateRemake({ brief: e.target.value })}
+              rows={3}
+              aria-label="我的内容是"
+              placeholder="生成复刻方案后会自动带出 AI 推荐，可直接修改；例如 我们的角色小雨穿旗袍，在老街茶庄门口跳这段舞"
+            />
+          </div>
           <div className="flex flex-col gap-2">
             <label className="flex min-w-0 items-center gap-2 text-[12px]">
               <span className="shrink-0 whitespace-nowrap text-muted-foreground">目标平台</span>
@@ -335,18 +423,21 @@ export function RemakePane({
       ) : null}
 
       <section className="rounded-xl bg-card p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">3</span>
-          <h3 className="m-0 text-[14px] font-bold">复刻方案与生成</h3>
-          <span className="text-[12px] text-muted-foreground">交给 AI（首选）会在宿主对话中完成并把结果自动渲染回本面板；也可选「插件内生成」直接在本面板完成</span>
-          <span className="flex-1" />
-          <Button icon="copy" onClick={() => void store.copyRemakeInstruction()}>复制指令</Button>
-          <Button variant="secondary" icon="spark" busy={r.busy === "local"} onClick={() => void store.generateRemakeLocally()}>
-            {r.busy === "local" ? "插件内生成中…" : "插件内生成"}
-          </Button>
-          <Button variant="primary" icon="spark" busy={r.busy === "ai"} onClick={() => void store.sendRemakeToAi(tab.cwd ?? "")}>
-            {r.busy === "ai" ? "发送中…" : "交给 AI"}
-          </Button>
+        <div className="mb-3 flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">3</span>
+            <h3 className="m-0 text-[14px] font-bold">复刻方案与生成</h3>
+            <span className="min-w-0 text-[12px] text-muted-foreground">交给 AI（首选）会在宿主对话中完成并把结果自动渲染回本面板；也可选「插件内生成」直接在本面板完成</span>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <Button icon="copy" onClick={() => void store.copyRemakeInstruction()}>复制指令</Button>
+            <Button variant="secondary" icon="spark" busy={r.busy === "local"} onClick={() => void store.generateRemakeLocally()}>
+              {r.busy === "local" ? "插件内生成中…" : "插件内生成"}
+            </Button>
+            <Button variant="primary" icon="spark" busy={r.busy === "ai"} onClick={() => void store.sendRemakeToAi(tab.cwd ?? "")}>
+              {r.busy === "ai" ? "发送中…" : "交给 AI"}
+            </Button>
+          </div>
         </div>
 
         {r.busy === "ai" ? (
@@ -411,7 +502,7 @@ export function RemakePane({
             {plan.shots?.length ? (
               <div className="flex min-w-0 flex-col gap-3 rounded-xl bg-[var(--vt-surface)] p-3">
                 <div className="flex flex-wrap items-center gap-2 text-[12px] font-bold text-muted-foreground">
-                  <span>逐镜头方案 · {plan.shots.length} 镜 · 共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒</span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">逐镜头方案 <MetricChip tone="accent">{plan.shots.length} 镜</MetricChip> <MetricChip tone="sky">共 {plan.shots.reduce((sum, s) => sum + (s.seconds ?? 3), 0)} 秒</MetricChip></span>
                   <span className="flex-1" />
                   <Button size="sm" variant="secondary" icon="plus" onClick={() => store.addShot()}>添加镜头</Button>
                   <Button size="sm" variant="secondary" onClick={() => store.autoTimeShots()}>按台词自动配时</Button>
@@ -425,7 +516,7 @@ export function RemakePane({
                     return (
                       <div key={i} className="flex min-w-0 flex-col gap-3 rounded-xl bg-card p-3.5 text-[12px]">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex h-7 shrink-0 items-center rounded-[var(--vt-radius-tile)] bg-[var(--vt-accent-soft)] px-2 font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">第 {String(shot.no).padStart(2, "0")} 镜</span>
+                          <span className="inline-flex h-7 shrink-0 items-center rounded-[var(--vt-radius-tile)] bg-[var(--vt-accent-soft)] px-2 font-mono text-[12px] font-bold tabular-nums text-[var(--vt-accent-ink)]">第 {String(shot.no).padStart(2, "0")} 镜</span>
                           <label className="flex shrink-0 items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
                             <span className="whitespace-nowrap">时长</span>
                             <TextInput

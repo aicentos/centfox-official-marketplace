@@ -5,6 +5,7 @@ import { PLATFORM_META, metricOf } from "../../../domain/remake-text";
 import { fmt, mmss } from "../../../domain/format";
 import { channelInsights, groupComments } from "../../../domain/insights";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { ChannelScatter } from "./channel-scatter";
 import { PlatformIcon } from "../../../shared/components/platform-icon";
@@ -130,14 +131,18 @@ export function MaterialPane({
             <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))]">
               {state.insights.map((item, i) => (
                 <div key={i} className="rounded-xl bg-primary/10 p-3 dark:bg-primary/15">
-                  <div className="text-[12.5px] font-bold leading-snug"><span className="mr-1.5 font-mono text-primary">{String(i + 1).padStart(2, "0")}</span>{item.h}</div>
+                  <div className="flex items-start gap-1.5 text-[12.5px] font-bold leading-snug"><MetricChip tone="accent" className="mt-0.5">{String(i + 1).padStart(2, "0")}</MetricChip><span className="min-w-0 break-words">{item.h}</span></div>
                   <p className="m-0 mt-1 text-[12px] leading-relaxed text-muted-foreground">{item.p}</p>
                 </div>
               ))}
             </div>
           ) : (
             <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">
-              {state.data.ch.length ? `已识别对标频道 ${chInsights?.name}：短视频 ${chInsights?.shortCount} 条、长视频 ${chInsights?.longCount} 条，可生成频道蒸馏与评论区需求洞察。` : "搜集素材后点「生成 AI 洞察」，会结合频道、热评和 Reddit 给出带数据的结论。"}
+              {state.data.ch.length ? (
+                <span className="inline-flex flex-wrap items-center gap-1">
+                  已识别对标频道 {chInsights?.name}：短视频 <MetricChip tone="emerald">{chInsights?.shortCount ?? 0}</MetricChip> 条、长视频 <MetricChip tone="sky">{chInsights?.longCount ?? 0}</MetricChip> 条，可生成频道蒸馏与评论区需求洞察。
+                </span>
+              ) : "搜集素材后点「生成 AI 洞察」，会结合频道、热评和 Reddit 给出带数据的结论。"}
             </p>
           )}
         </section>
@@ -147,16 +152,16 @@ export function MaterialPane({
         <section className="rounded-xl bg-card p-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h2 className="m-0 text-[15px] font-bold">频道蒸馏 · {chInsights.name}</h2>
-            <span className="text-[12px] text-muted-foreground">{chInsights.count} 条视频 · 按 7 分钟分界看长短视频播放中位数</span>
+            <span className="inline-flex flex-wrap items-center gap-1 text-[12px] text-muted-foreground"><MetricChip tone="emerald">{chInsights.count}</MetricChip> 条视频 · 按 7 分钟分界看长短视频播放中位数</span>
           </div>
           <div className="mb-3 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-[var(--vt-inset)] p-3">
-              <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.shortMedian)}</b>
-              <span className="mt-1 block text-[12px] text-muted-foreground">7 分钟以内 {chInsights.shortCount} 条 · 播放中位数</span>
+              <b className="block font-mono text-[22px] leading-none text-[var(--vt-accent-ink)]">{fmt(chInsights.shortMedian)}</b>
+              <span className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted-foreground">7 分钟以内 <MetricChip tone="sky">{chInsights.shortCount}</MetricChip> 条 · 播放中位数</span>
             </div>
             <div className="rounded-xl bg-[var(--vt-inset)] p-3">
-              <b className="block font-mono text-[22px] leading-none">{fmt(chInsights.longMedian)}</b>
-              <span className="mt-1 block text-[12px] text-muted-foreground">更长的 {chInsights.longCount} 条 · 播放中位数</span>
+              <b className="block font-mono text-[22px] leading-none text-[var(--vt-accent-ink)]">{fmt(chInsights.longMedian)}</b>
+              <span className="mt-1 inline-flex items-center gap-1 text-[12px] text-muted-foreground">更长的 <MetricChip tone="violet">{chInsights.longCount}</MetricChip> 条 · 播放中位数</span>
             </div>
           </div>
           {chInsights.topKeywords.length ? (
@@ -164,7 +169,7 @@ export function MaterialPane({
               <div className="mb-1.5 text-[12px] font-bold text-muted-foreground">标题高频词</div>
               <div className="flex flex-wrap gap-1.5">
                 {chInsights.topKeywords.map((k) => (
-                  <span key={k.word} className="rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[12px]">{k.word} <b className="font-mono text-muted-foreground">{k.count}</b></span>
+                  <span key={k.word} className="inline-flex items-center gap-1 rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[12px]">{k.word} <MetricChip tone="accent">{k.count}</MetricChip></span>
                 ))}
               </div>
             </div>
@@ -197,7 +202,7 @@ export function MaterialPane({
               <div key={g.key} className="rounded-xl bg-[var(--vt-inset)] p-3">
                 <div className="mb-1.5 flex items-center gap-2 text-[12.5px] font-bold">
                   <span>{g.label}</span>
-                  <span className="rounded-full bg-card px-2 py-0.5 text-[11px] text-muted-foreground">{g.count} 条 · {fmt(g.likes)} 赞</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[11px] text-muted-foreground"><MetricChip tone="emerald">{g.count}</MetricChip> 条 · <MetricChip tone="amber">{fmt(g.likes)}</MetricChip> 赞</span>
                 </div>
                 {g.quotes.map((q, i) => (
                   <p key={i} className="m-0 mt-1 border-l border-border pl-2 text-[12px] leading-relaxed text-muted-foreground">“{q.text}” · {q.likes} 赞</p>
@@ -226,7 +231,7 @@ export function MaterialPane({
                 <span className="flex items-center gap-1.5 text-[12px] font-bold">
                   <PlatformIcon source={k} size={16} />
                   <span className="min-w-0 flex-1 truncate">{m?.label ?? k}</span>
-                  <span className="font-mono text-[11px] font-medium text-muted-foreground">{list.length}</span>
+                  <MetricChip tone="sky">{list.length}</MetricChip>
                 </span>
                 <span className="vt-platform-stat-value mt-1 block font-mono text-[17px] leading-none font-extrabold">{fmt(top)}</span>
                 <span className="mt-1 block text-[11px] text-muted-foreground">最高{m?.metric}</span>

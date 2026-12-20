@@ -11,7 +11,7 @@ export interface FetchLikeResponse {
 
 export interface AppDeps {
   version: string;
-  fetchText(url: string, init?: { method?: "GET" | "POST"; headers?: Record<string, string>; json?: unknown; timeoutMs?: number }): Promise<FetchLikeResponse>;
+  fetchText(url: string, init?: { method?: "GET" | "POST"; headers?: Record<string, string>; json?: unknown; timeoutMs?: number; responseType?: "text" | "base64" }): Promise<FetchLikeResponse>;
   ai: {
     listModels(): Promise<PluginAiModelListResult>;
     complete(request: PluginAiCompleteRequest): Promise<PluginAiCompleteResult>;

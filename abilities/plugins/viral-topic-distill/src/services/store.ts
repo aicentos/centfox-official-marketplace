@@ -1204,6 +1204,7 @@ export class WorkbenchStore {
     try {
       const template = r.templateId ? this.findTemplateEntry(r.templateId) : undefined;
       const previousAutoContinuity = r.plan?.continuity?.trim() ?? "";
+      const previousAutoBrief = r.plan?.briefSuggestion?.trim() ?? "";
       const result = await planRemake(this.deps, this.state.models, this.state.settings.textModel, {
         post,
         brief: r.brief,
@@ -1248,11 +1249,16 @@ export class WorkbenchStore {
       const currentContinuity = r.continuity.trim();
       const autoContinuity = plan.continuity?.trim() ?? "";
       const shouldFillContinuity = Boolean(autoContinuity) && (!currentContinuity || currentContinuity === previousAutoContinuity);
+      const autoBrief = plan.briefSuggestion?.trim() ?? "";
+      const currentBrief = r.brief.trim();
+      const shouldFillBrief = Boolean(autoBrief) && (!currentBrief || currentBrief === previousAutoBrief);
+      const filled = [shouldFillBrief ? "我的内容" : "", shouldFillContinuity ? "连贯性设定" : ""].filter(Boolean);
       this.setRemake({
         plan,
         busy: null,
+        ...(shouldFillBrief ? { brief: autoBrief } : {}),
         ...(shouldFillContinuity ? { continuity: autoContinuity } : {}),
-        message: `方案已生成（${result.modelKey}）${shouldFillContinuity ? "，已带出 AI 推荐的连贯性设定" : ""}`,
+        message: `方案已生成（${result.modelKey}）${filled.length ? `，已带出 AI 推荐的${filled.join("与")}` : ""}`,
       });
       this.set({ remakeHistory });
       await this.persistRemakes();
@@ -1511,11 +1517,16 @@ export class WorkbenchStore {
       const currentContinuity = this.state.remake.continuity.trim();
       const previousAuto = this.state.remake.plan?.continuity?.trim() ?? "";
       const shouldFillContinuity = Boolean(autoContinuity) && (!currentContinuity || currentContinuity === previousAuto);
+      const autoBrief = plan.briefSuggestion?.trim() ?? "";
+      const currentBrief = this.state.remake.brief.trim();
+      const previousAutoBrief = this.state.remake.plan?.briefSuggestion?.trim() ?? "";
+      const shouldFillBrief = Boolean(autoBrief) && (!currentBrief || currentBrief === previousAutoBrief);
       this.updateRemake({
         plan,
         aiResult: text,
-        message: `宿主 AI 已完成复刻方案，结果已渲染到复刻面板${shouldFillContinuity ? "（已带出 AI 推荐的连贯性设定）" : ""}`,
+        message: `宿主 AI 已完成复刻方案，结果已渲染到复刻面板`,
         error: null,
+        ...(shouldFillBrief ? { brief: autoBrief } : {}),
         ...(shouldFillContinuity ? { continuity: autoContinuity } : {}),
       });
       if (latest && latest.url === this.state.remake.url) {
@@ -1890,6 +1901,40 @@ export class WorkbenchStore {
     this.set({ carouselLibrary: library, lastCarousel: last, ...(this.state.carousel?.id === id ? { carousel: null } : {}) });
     await this.deps.storage.write("carousels.json", JSON.stringify(library)).catch(() => {});
     await this.deps.storage.write("last-carousel.json", JSON.stringify(last)).catch(() => {});
+  }
+
+  private videoPreviewCache = new Map<string, string>();
+
+  /**
+   * 原帖视频预览兜底：直接 <video src> 因热链/跨域失败时，经宿主主进程把视频字节取回并转成 Blob URL 本地播放。
+   * 受宿主网络响应 32MB 上限约束，失败返回错误原因（调用方提示改用原平台打开）。
+   */
+  async loadVideoPreview(url: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+    if (!url) return { ok: false, error: "没有可预览的视频地址" };
+    const cached = this.videoPreviewCache.get(url);
+    if (cached) return { ok: true, url: cached };
+    try {
+      const res = await this.deps.fetchText(url, {
+        headers: {
+          Accept: "video/mp4,video/*;q=0.9,*/*;q=0.8",
+          "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        },
+        responseType: "base64",
+        timeoutMs: 90_000,
+      });
+      if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+      const clean = res.body.replace(/\s+/g, "");
+      if (!clean) return { ok: false, error: "返回内容为空" };
+      const binary = atob(clean);
+      if (binary.length < 1024) return { ok: false, error: "返回的不是视频文件" };
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+      this.videoPreviewCache.set(url, blobUrl);
+      return { ok: true, url: blobUrl };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
   }
 
   cancelBatch(): void {

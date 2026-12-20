@@ -36,6 +36,8 @@ describe("Douyin post cover parsing and WeChat Channels", () => {
     expect(post?.author?.name).toBe("朝阳.Films");
     expect(post?.stats?.likes).toBe(56165);
     expect(post?.title).toContain("深度解析");
+    // 分享页给的 playwm 地址会被规范化成可播放的 /play/ 直链，供原帖预览播放使用。
+    expect(post?.videoUrl).toBe("https://aweme.snssdk.com/aweme/v1/play/?video_id=1");
   });
 
   it("parses Douyin short links through the real parser and extracts embedded fallback covers", async () => {
@@ -149,20 +151,59 @@ describe("Douyin post cover parsing and WeChat Channels", () => {
     const fake = createFakeDeps({
       complete: (req) => {
         prompts.push(req.prompt);
-        return JSON.stringify({ ...JSON.parse(REMAKE_PLAN_JSON), continuity: "女主小雨，米色针织衫；老街茶庄，木质门头" });
+        return JSON.stringify({
+          ...JSON.parse(REMAKE_PLAN_JSON),
+          continuity: "女主小雨，米色针织衫；老街茶庄，木质门头",
+          briefSuggestion: "我的内容：小雨穿米色针织衫，在老街茶庄门口介绍新茶",
+        });
       },
     });
     const store = new WorkbenchStore(fake.deps);
     await store.load();
-    store.updateRemake({ url: "", brief: "老街茶庄的新茶", targetPlatform: "小红书图文", language: "中文", sound: "" });
+    store.updateRemake({
+      url: "",
+      brief: "",
+      post: { url: "", platform: "原创 · 无链接", kind: "video", title: "原帖标题", text: "原帖文案", images: [] },
+      targetPlatform: "小红书图文",
+      language: "中文",
+      sound: "",
+    });
     await store.planRemake();
     expect(prompts[0]).toContain('"continuity"');
+    expect(prompts[0]).toContain('"briefSuggestion"');
     expect(store.getState().remake.plan?.continuity).toBe("女主小雨，米色针织衫；老街茶庄，木质门头");
     expect(store.getState().remake.continuity).toBe("女主小雨，米色针织衫；老街茶庄，木质门头");
+    expect(store.getState().remake.plan?.briefSuggestion).toBe("我的内容：小雨穿米色针织衫，在老街茶庄门口介绍新茶");
+    expect(store.getState().remake.brief).toBe("我的内容：小雨穿米色针织衫，在老街茶庄门口介绍新茶");
 
+    // 用户改过的内容不会被下一轮 AI 推荐覆盖；没改过的另一个字段仍跟随新推荐。
     store.updateRemake({ continuity: "我自己写的连贯性设定" });
     await store.planRemake();
     expect(store.getState().remake.continuity).toBe("我自己写的连贯性设定");
+    expect(store.getState().remake.brief).toBe("我的内容：小雨穿米色针织衫，在老街茶庄门口介绍新茶");
+  });
+
+  it("loads a playable blob URL for a video whose direct link cannot play", async () => {
+    const bytes = Buffer.alloc(2048, 7).toString("base64");
+    const fake = createFakeDeps({
+      fetch: async (url, init) => {
+        expect(url).toContain("snssdk.com");
+        expect(init?.responseType).toBe("base64");
+        return { ok: true, status: 200, statusText: "OK", headers: {}, body: bytes };
+      },
+    });
+    const store = new WorkbenchStore(fake.deps);
+    const original = URL.createObjectURL;
+    URL.createObjectURL = () => "blob:preview-video";
+    try {
+      const result = await store.loadVideoPreview("https://aweme.snssdk.com/aweme/v1/play/?video_id=1");
+      expect(result).toEqual({ ok: true, url: "blob:preview-video" });
+      // 同一 URL 命中缓存，不重复走宿主网络。
+      const cached = await store.loadVideoPreview("https://aweme.snssdk.com/aweme/v1/play/?video_id=1");
+      expect(cached).toEqual({ ok: true, url: "blob:preview-video" });
+    } finally {
+      URL.createObjectURL = original;
+    }
   });
 
   it("does not leak raw plan JSON into the remake instruction", () => {

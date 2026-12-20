@@ -197,7 +197,7 @@ export function remakePlanPrompt(input: {
 正文/文案：${String(p.text ?? "").slice(0, 1200)}
 数据：${stats || "（无）"}
 
-我的内容：${input.brief || "（用户未填写，按原帖改写一个相近主题版本）"}
+我的内容：${input.brief || "（用户未填写；请在 briefSuggestion 给出一句可直接使用的改写建议，按原帖改写一个相近主题版本）"}
 目标平台：${input.targetPlatform}
 语言：${input.language}
 原片声音处理：${input.sound}
@@ -217,7 +217,8 @@ ${input.template.guide.slice(0, 1400)}` : ""}` : ""}
   "hashtags": ["#话题"],
   "instruction": "给制作人员的完整中文复刻指令，包含拆解、保留/换掉、逐镜头方案、目标平台规格、声音与语言要求",
   "mediaPrompt": "用于文生视频/图生视频的一段整合画面提示词",
-  "continuity": "全片连贯性推荐设定：固定的人物形象、服装、场景、关键道具与色调等跨镜头一致要素（1-2 句中文，可直接粘贴使用）"
+  "continuity": "全片连贯性推荐设定：固定的人物形象、服装、场景、关键道具与色调等跨镜头一致要素（1-2 句中文，可直接粘贴使用）",
+  "briefSuggestion": "「我的内容」一句话改写建议：把原帖主题替换成用户可拍/可写的版本（中文，不照抄原帖；用户未填写时可直接采用）"
 }`;
 }
 
@@ -251,6 +252,7 @@ export function parseRemakePlan(raw: string): { plan?: Omit<import("./types").Re
           instruction: obj.instruction ? String(obj.instruction).trim() : "",
           mediaPrompt: obj.mediaPrompt ? String(obj.mediaPrompt) : undefined,
           continuity: obj.continuity ? String(obj.continuity).trim() : obj.continuitySetting ? String(obj.continuitySetting).trim() : undefined,
+          briefSuggestion: obj.briefSuggestion ? String(obj.briefSuggestion).trim() : obj.brief ? String(obj.brief).trim() : undefined,
         },
         fallback: text,
       };

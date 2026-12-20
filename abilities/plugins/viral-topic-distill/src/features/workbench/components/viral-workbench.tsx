@@ -7,6 +7,7 @@ import { ALL_TEMPLATES } from "../../../reference/template-index";
 import { channelInsights, groupComments } from "../../../domain/insights";
 import { fmt } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { WorkbenchTopbar } from "./workbench-topbar";
 import { SidebarForm } from "./sidebar-form";
 import { IntroHero } from "./intro-hero";
@@ -229,8 +230,8 @@ export function ViralWorkbench({
                   </h1>
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
                   <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[12px] whitespace-nowrap text-muted-foreground">
-                    <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
-                    {containerWidth >= 640 ? <span className="inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span> : null}
+                    <span className="inline-flex items-center gap-1"><MetricChip tone="accent">{total}</MetricChip> 条内容</span>
+                    {containerWidth >= 640 ? <span className="inline-flex items-center gap-1">· 调用记录 <MetricChip tone={failed ? "amber" : "neutral"}>{state.logs.length || "—"}</MetricChip>{failed ? <span className="text-amber-600 dark:text-amber-400">（{failed} 次未取到数据）</span> : null}</span> : null}
                     {state.lastCarousel && !state.carousel ? <Button size="sm" variant="soft" icon="spark" onClick={() => state.lastCarousel && store.openCarousel(state.lastCarousel)}>继续上次图文</Button> : null}
                     {state.runId ? <Button size="sm" variant="ghost" onClick={() => store.reset()}>回首页</Button> : null}
                   </div>
@@ -253,7 +254,7 @@ export function ViralWorkbench({
                     })().map((kpi) => (
                       <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl bg-card px-3.5 py-3">
                         <div className="truncate text-[11px] font-medium text-muted-foreground">{kpi.label}</div>
-                        <div className="mt-1 font-mono text-[20px] leading-none font-extrabold">{kpi.value}</div>
+                        <div className="mt-1 truncate font-mono text-[20px] leading-none font-extrabold" title={kpi.value}>{kpi.value}</div>
                         <div className="mt-1.5 truncate text-[11px] text-muted-foreground">{kpi.hint}</div>
                       </div>
                     ))}
@@ -292,20 +293,21 @@ export function ViralWorkbench({
 
                 <div role="tablist" aria-label="工作台分区" className="vt-tabs flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 whitespace-nowrap rounded-lg [scrollbar-width:none]">
                   {([
-                    ["T", `选题${tabCounts.T ? ` ${tabCounts.T}` : ""}`],
-                    ["M", `爆款素材${tabCounts.M ? ` ${tabCounts.M}` : ""}`],
-                    ["R", "复刻"],
-                    ["L", `模板库 ${tabCounts.L}`],
-                  ] as const).map(([key, label]) => (
+                    ["T", "选题", tabCounts.T, "accent"],
+                    ["M", "爆款素材", tabCounts.M, "emerald"],
+                    ["R", "复刻", tabCounts.R, "amber"],
+                    ["L", "模板库", tabCounts.L, "violet"],
+                  ] as const).map(([key, label, count, tone]) => (
                     <button
                       key={key}
                       type="button"
                       role="tab"
                       aria-selected={state.activeTab === key}
                       onClick={() => store.setActiveTab(key)}
-                      className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                     >
-                      {label}
+                      <span>{label}</span>
+                      {count ? <MetricChip tone={tone}>{count}</MetricChip> : null}
                     </button>
                   ))}
                 </div>

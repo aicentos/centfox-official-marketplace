@@ -2,6 +2,7 @@ import { useState, type ReactElement } from "react";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { list } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { Field, SelectInput, Switch, TextInput } from "../../../shared/components/field";
 import { PlatformIcon } from "../../../shared/components/platform-icon";
 
@@ -125,8 +126,8 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
               <span className="text-[11px] font-normal text-muted-foreground">无需网络</span>
             </button>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-2.5 pt-1 pb-0.5 text-[11px] text-muted-foreground">
-              <span>免费抓取 <b className="font-mono text-foreground">{freeJobs}</b> 项</span>
-              <span>额外平台 <b className="font-mono text-foreground">{paidJobs}</b> 项</span>
+              <span className="inline-flex items-center gap-1">免费抓取 <MetricChip tone="emerald">{freeJobs}</MetricChip> 项</span>
+              <span className="inline-flex items-center gap-1">额外平台 <MetricChip tone="amber">{paidJobs}</MetricChip> 项</span>
             </div>
           </div>
         ) : null}

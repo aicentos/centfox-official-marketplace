@@ -12,7 +12,7 @@ export interface FakeState {
 }
 
 export function createFakeDeps(options: {
-  fetch?: (url: string, init?: { method?: string; headers?: Record<string, string>; json?: unknown }) => FetchLikeResponse | Promise<FetchLikeResponse>;
+  fetch?: (url: string, init?: { method?: string; headers?: Record<string, string>; json?: unknown; responseType?: "text" | "base64" }) => FetchLikeResponse | Promise<FetchLikeResponse>;
   complete?: (request: PluginAiCompleteRequest) => string | Promise<string>;
   providers?: PluginMediaProviderDescriptor[];
   models?: PluginAiModelListResult;

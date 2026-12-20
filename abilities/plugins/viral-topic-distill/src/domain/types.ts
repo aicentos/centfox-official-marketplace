@@ -142,6 +142,8 @@ export interface RemakePlan {
   mediaPrompt?: string;
   /** AI 推荐的全片连贯性设定（人物 / 服装 / 场景 / 道具），生成方案时自动带出，用户可再改。 */
   continuity?: string;
+  /** AI 推荐的「我的内容」改写建议，用户未填写时自动带出，用户可再改。 */
+  briefSuggestion?: string;
 }
 
 export interface RemakeRemakeRecord {

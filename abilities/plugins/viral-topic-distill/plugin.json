@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.67",
+  "version": "0.2.68",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -86,7 +86,16 @@
       "channels.weixin.qq.com",
       "mp.weixin.qq.com",
       "*.qpic.cn",
-      "mmbiz.qpic.cn"
+      "mmbiz.qpic.cn",
+      "*.snssdk.com",
+      "*.douyinvod.com",
+      "*.zjcdn.com",
+      "*.amemv.com",
+      "*.douyincdn.com",
+      "*.bytecdn.cn",
+      "*.pstatp.com",
+      "*.ixigua.com",
+      "finder.video.qq.com"
     ]
   },
   "agent": {

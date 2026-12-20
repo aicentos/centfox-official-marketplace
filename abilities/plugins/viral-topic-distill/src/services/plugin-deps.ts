@@ -37,10 +37,11 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
           ...(init?.headers ?? {}),
         },
         ...(init?.json === undefined ? {} : { body: { type: "json" as const, value: init.json } }),
-        responseType: "text",
+        responseType: init?.responseType ?? "text",
         timeoutMs: init?.timeoutMs ?? 15_000,
       });
       const body = typeof response.body === "string" ? response.body : JSON.stringify(response.body ?? "");
+      // responseType=base64 时 body 就是 base64 字符串；text 时原样返回。
       return {
         ok: response.ok,
         status: response.status,

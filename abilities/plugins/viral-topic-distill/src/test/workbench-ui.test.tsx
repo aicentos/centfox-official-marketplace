@@ -36,7 +36,7 @@ describe("Viral Topic Workbench UI", () => {
     const { store } = await setup();
     store.loadDemo();
     await userEvent.click(await screen.findByRole("tab", { name: /模板库/ }));
-    expect(screen.getByText("共 204 个模板 · 来自 Popost 模板库")).toBeTruthy();
+    expect(screen.getByText(/个模板 · 来自 Popost 模板库/)).toBeTruthy();
     const input = screen.getByLabelText("搜索模板");
     await userEvent.type(input, "对比");
     await waitFor(() => expect(screen.getAllByText(/比较 · 同口径并列/).length).toBeGreaterThan(0));

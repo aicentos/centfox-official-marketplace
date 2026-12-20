@@ -3,6 +3,7 @@ import { useActivityTab } from "@astravia-org/plugin-sdk";
 import type { TemplateEntry } from "../../../domain/types";
 import type { WorkbenchStore } from "../../../services/store";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { GENERIC_TEMPLATE_HTML } from "../../../reference/generic-template-html.generated";
 import { TemplateCover } from "./template-cover";
@@ -94,7 +95,7 @@ export function TemplatesPane({
           <option value="all">全部分类</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </SelectInput>
-        <span className="ml-auto text-[12px] text-muted-foreground">共 {templates.length} 个模板 · 来自 Popost 模板库</span>
+        <span className="ml-auto inline-flex items-center gap-1 text-[12px] text-muted-foreground">共 <MetricChip tone="violet">{templates.length}</MetricChip> 个模板 · 来自 Popost 模板库</span>
       </div>
 
       {filtered.length ? (
@@ -132,7 +133,7 @@ export function TemplatesPane({
                   </Button>
                   <Button
                     variant="secondary"
-                    className="w-full"
+                    className="h-auto w-full py-1.5 text-center leading-snug whitespace-normal"
                     icon="spark"
                     busy={generatingId === t.id}
                     title="在插件全屏「图文画布」编辑器中生成并打开：可拖拽排版、改字换图、AI 修改与导出"
@@ -152,7 +153,7 @@ export function TemplatesPane({
                   {GENERIC_TEMPLATE_HTML[t.id] ? (
                     <Button
                       variant="ghost"
-                      className="w-full"
+                      className="h-auto w-full py-1.5 text-center leading-snug whitespace-normal"
                       icon="external"
                       busy={previewOpening === t.id}
                       onClick={async () => {

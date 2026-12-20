@@ -76,8 +76,17 @@ export function parseDouyinPostHtml(html: string, url: string): RemakePost | nul
       if (u) imageUrls.push(u);
     }
     const cover = video ? urlListFirst(video.origin_cover) ?? urlListFirst(video.originCover) ?? urlListFirst(video.cover) ?? urlListFirst(video.dynamic_cover) ?? urlListFirst(video.dynamicCover) : undefined;
-    const videoUrl =
-      (video && (urlListFirst(video.play_addr_h264) ?? urlListFirst(video.playAddrH264) ?? urlListFirst(video.play_addr) ?? urlListFirst(video.playAddr))) ?? undefined;
+    const rateList = Array.isArray(video?.bit_rate) ? video.bit_rate : Array.isArray(video?.bitRate) ? video.bitRate : [];
+    const playCandidates = [
+      urlListFirst(video?.play_addr_h264),
+      urlListFirst(video?.playAddrH264),
+      urlListFirst(video?.play_addr),
+      urlListFirst(video?.playAddr),
+      ...rateList.map((item) => urlListFirst((item as Record<string, unknown>)?.play_addr ?? (item as Record<string, unknown>)?.playAddr)),
+    ].filter((u): u is string => Boolean(u));
+    const rawVideoUrl = playCandidates.find((u) => !/playwm/i.test(u)) ?? playCandidates[0];
+    // 分享页通常只给带水印的 playwm 地址；改为 /play/ 可拿到无水印直链，直接给预览播放器用。
+    const videoUrl = rawVideoUrl ? rawVideoUrl.replace(/\/playwm\//i, "/play/") : undefined;
     const coverUrl = cover ?? imageUrls[0] ?? urlListFirst(node.cover);
     const desc = String(node.desc ?? node.title ?? "").trim();
     const authorObj = (node.author && typeof node.author === "object" ? node.author : undefined) as Record<string, unknown> | undefined;
@@ -96,7 +105,7 @@ export function parseDouyinPostHtml(html: string, url: string): RemakePost | nul
       text: desc || undefined,
       author: authorObj?.nickname ? { name: String(authorObj.nickname), handle: authorObj.unique_id ? String(authorObj.unique_id) : undefined } : undefined,
       images: coverUrl ? [{ url: coverUrl }] : imageUrls.map((u) => ({ url: u })),
-      videoUrl: videoUrl && !/playwm/i.test(videoUrl) ? videoUrl : undefined,
+      videoUrl,
       stats: { likes: n("digg_count"), comments: n("comment_count"), shares: n("share_count"), saves: n("collect_count") },
       tags: [...desc.matchAll(/#([^\s#]+)/g)].map((m) => m[1] ?? "").filter(Boolean),
     };

@@ -3,6 +3,7 @@ import type { Topic } from "../../../domain/types";
 import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
 import { COVER_RATIOS, PLATFORM_META, coverDef, coverPrompt, sourceOf } from "../../../domain/remake-text";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { SelectInput, TextArea } from "../../../shared/components/field";
 import { FlowProgress } from "./flow-progress";
@@ -50,7 +51,7 @@ function TopicRow({
   return (
     <div className={`vt-topic-row rounded-xl px-4 py-3.5 ${favorite ? "bg-amber-500/15" : "bg-[var(--vt-inset)]"}`}>
       <div className="flex min-w-0 items-start gap-2">
-        <span className="w-7 shrink-0 pt-0.5 font-mono text-[16px] leading-tight font-extrabold text-primary">{String(index + 1).padStart(2, "0")}</span>
+        <span className="mt-0.5 inline-flex w-7 shrink-0 items-center justify-center rounded-full bg-primary/12 py-1 font-mono text-[12px] leading-none font-bold tabular-nums text-primary dark:bg-primary/15 dark:text-primary">{String(index + 1).padStart(2, "0")}</span>
         <div className="min-w-0 flex-1">
           <h3 className="m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-snug font-bold">
             <span className="min-w-0 break-words">{topic.t}</span>
@@ -260,17 +261,21 @@ export function TopicPane({
     <div className="flex flex-col gap-4">
       <HostResultCard store={store} result={state.hostResult?.kind === "topics" ? state.hostResult : null} />
       {topics.length ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12px] text-muted-foreground">根据这次搜集的数据生成，每条都带依据</span>
-          <span className="flex-1" />
-          <Button icon={favoritesOpen ? "starOn" : "star"} variant={favoritesOpen ? "primary" : "secondary"} onClick={() => store.setFavoritesOpen(!favoritesOpen)}>
-            收藏 {state.favorites.length}
-          </Button>
-          <Button icon="spark" variant="primary" onClick={() => void store.sendTopicsToAi(tab.cwd ?? "")}>交给 AI 出选题</Button>
-          <Button icon="spark" variant="secondary" onClick={() => void store.generateTopics()}>插件内出选题</Button>
-          <Button icon="image" variant="soft" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
-          <Button icon="copy" onClick={copies}>复制 Markdown</Button>
-          <Button icon="download" onClick={download}>下载数据</Button>
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-[12px] text-muted-foreground">根据这次搜集的数据生成，每条都带依据</span>
+            <MetricChip tone="emerald">{topics.length} 条选题</MetricChip>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <Button icon={favoritesOpen ? "starOn" : "star"} variant={favoritesOpen ? "primary" : "secondary"} onClick={() => store.setFavoritesOpen(!favoritesOpen)}>
+              收藏 {state.favorites.length}
+            </Button>
+            <Button icon="spark" variant="primary" onClick={() => void store.sendTopicsToAi(tab.cwd ?? "")}>交给 AI 出选题</Button>
+            <Button icon="spark" variant="secondary" onClick={() => void store.generateTopics()}>插件内出选题</Button>
+            <Button icon="image" variant="soft" disabled={state.queueRunning} onClick={() => void store.enqueueAllCovers()}>批量生成封面</Button>
+            <Button icon="copy" onClick={copies}>复制 Markdown</Button>
+            <Button icon="download" onClick={download}>下载数据</Button>
+          </div>
         </div>
       ) : null}
       {state.taskQueue.length ? (
@@ -286,7 +291,11 @@ export function TopicPane({
               <>
                 <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px]">
                   <b className="text-[13px]">封面任务队列</b>
-                  <span className="text-muted-foreground">完成 {done}/{total} · 排队 {queued}{failed ? ` · 失败 ${failed}` : ""}</span>
+                  <span className="inline-flex flex-wrap items-center gap-1 text-muted-foreground">
+                    完成 <MetricChip tone="emerald">{done}/{total}</MetricChip>
+                    排队 <MetricChip tone="sky">{queued}</MetricChip>
+                    {failed ? <>失败 <MetricChip tone="amber">{failed}</MetricChip></> : null}
+                  </span>
                   <span className="ml-auto flex flex-wrap gap-1.5">
                     {state.queueRunning ? <Button size="sm" variant="ghost" onClick={() => void store.cancelTaskQueue()}>取消排队</Button> : null}
                     {failed ? <Button size="sm" variant="secondary" onClick={() => void store.retryFailedTasks()}>重试失败</Button> : null}
@@ -306,7 +315,8 @@ export function TopicPane({
         <div className="rounded-xl bg-card p-4">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <b className="text-[14px]">★ 我的选题收藏</b>
-            <span className="text-[12px] text-muted-foreground">{state.favorites.length} 条 · 点击收藏按钮后汇总在这里</span>
+            <MetricChip tone="amber">{state.favorites.length}</MetricChip>
+            <span className="text-[12px] text-muted-foreground">条 · 点击收藏按钮后汇总在这里</span>
             <span className="ml-auto flex gap-1.5">
               {state.favorites.length ? (
                 <Button size="sm" variant="secondary" icon="copy" onClick={() => void store.copyText(`# 收藏的选题\n\n${state.favorites.map((f, i) => `${i + 1}. **${f.t}**（${f.fmt ?? ""}）\n   ${f.why}`).join("\n")}`)}>全部复制</Button>
