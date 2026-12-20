@@ -756,14 +756,15 @@ export function RemakePane({
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[12px] font-bold text-muted-foreground">生成结果</span>
-                  <span className="text-[11px] text-muted-foreground">图片与视频统一按 4:5 卡片铺满裁切展示，高度一致；提示词仅作说明展示</span>
+                  <span className="text-[11px] text-muted-foreground">单条满铺显示，多条按宽度自动矩阵布局；提示词仅作说明展示</span>
                 </div>
-                <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))]">
+                <div data-remake-assets className={`grid gap-3 ${r.assets.length === 1 ? "grid-cols-1" : "grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))]"}`}>
                   {r.assets.map((asset, i) => {
                     const promptText = /^\s*[{[]/.test(asset.prompt || "") ? "由宿主模型生成的画面" : (asset.prompt || "").replace(/\s+/g, " ").trim();
+                    const single = r.assets.length === 1;
                     return (
-                      <div key={i} className="flex min-w-0 flex-col overflow-hidden rounded-xl bg-card">
-                        <div className="relative aspect-[4/5] w-full overflow-hidden bg-black/50">
+                      <div key={i} className={`flex min-w-0 overflow-hidden rounded-xl bg-card ${single ? "flex-col sm:flex-row" : "flex-col"}`}>
+                        <div className={`relative overflow-hidden bg-black/50 ${single ? "aspect-video w-full sm:aspect-auto sm:min-h-[260px] sm:w-[58%] sm:shrink-0" : "aspect-[4/5] w-full"}`}>
                           {asset.kind === "video" ? (
                             <video src={asset.url} controls playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
                           ) : (
@@ -772,8 +773,8 @@ export function RemakePane({
                             </a>
                           )}
                         </div>
-                        <div className="flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-[11px] leading-snug text-muted-foreground">
-                          <span className="line-clamp-2 min-h-[2.6em] break-words" title={promptText}>{promptText || (asset.kind === "video" ? "生成视频" : "生成图片")}</span>
+                        <div className={`flex min-w-0 flex-1 flex-col gap-1 p-2.5 text-[11px] leading-snug text-muted-foreground ${single ? "sm:p-4 sm:text-[12px]" : ""}`}>
+                          <span className={`break-words ${single ? "line-clamp-4" : "line-clamp-2 min-h-[2.6em]"}`} title={promptText}>{promptText || (asset.kind === "video" ? "生成视频" : "生成图片")}</span>
                           <a href={asset.url} target="_blank" rel="noopener noreferrer" download className="mt-auto font-semibold text-primary hover:underline">打开 / 下载</a>
                         </div>
                       </div>
@@ -804,7 +805,7 @@ export function RemakePane({
           {state.remake.assets.length ? (
             <div className="mt-3 flex flex-col gap-1.5">
               <span className="text-[11px] font-bold text-muted-foreground">本次生成的媒体</span>
-              <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))]">
+              <div className={`grid gap-2 ${state.remake.assets.length === 1 ? "grid-cols-1" : "grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))]"}`}>
                 {state.remake.assets.slice(0, 4).map((asset, i) => (
                   <div key={`${asset.url}-${i}`} className="overflow-hidden rounded-lg bg-[var(--vt-inset)]">
                     {asset.kind === "video" ? (

@@ -241,7 +241,7 @@ export function ViralWorkbench({
                       className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                     >
                       <span>{label}</span>
-                      {key !== "R" && count ? <MetricChip tone={tone}>{count}</MetricChip> : null}
+                      {count ? <MetricChip tone={tone}>{count}</MetricChip> : null}
                     </button>
                   ))}
                 </div>

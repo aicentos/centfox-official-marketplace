@@ -2096,7 +2096,39 @@ export class WorkbenchStore {
     }
   }
 
+  private cancelWaiters = new Set<() => void>();
+
+  /** 与 cancelBatch 竞速：取消时立即结束等待，避免模板/画布按钮卡在「生成中」。 */
+  private raceCancel<T>(promise: Promise<T>): Promise<T | null> {
+    return new Promise<T | null>((resolve, reject) => {
+      let settled = false;
+      const cancel = () => {
+        if (settled) return;
+        settled = true;
+        this.cancelWaiters.delete(cancel);
+        resolve(null);
+      };
+      this.cancelWaiters.add(cancel);
+      promise.then(
+        (value) => {
+          if (settled) return;
+          settled = true;
+          this.cancelWaiters.delete(cancel);
+          resolve(value);
+        },
+        (error) => {
+          if (settled) return;
+          settled = true;
+          this.cancelWaiters.delete(cancel);
+          reject(error);
+        },
+      );
+    });
+  }
+
   cancelBatch(): void {
+    for (const cancel of [...this.cancelWaiters]) cancel();
+    this.cancelWaiters.clear();
     const remake = this.state.remake;
     this.set({
       cancelRequested: true,
@@ -2163,13 +2195,15 @@ export class WorkbenchStore {
     let doc: CarouselDoc | null = null;
     const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
     try {
-      const result = await this.deps.ai.complete({
-        ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
-        prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文", style: input.style, profile: this.state.settings.me, pageCount: input.pageCount ?? 8 }),
-        temperature: 0.65,
-        maxTokens: 4200,
-      });
-      if (token !== this.state.runToken || this.state.cancelRequested) {
+      const result = await this.raceCancel(
+        this.deps.ai.complete({
+          ...(resolved.modelKey ? { modelKey: resolved.modelKey } : {}),
+          prompt: carouselPrompt({ title: input.title, source: baseSource, template: input.template, language: "中文", style: input.style, profile: this.state.settings.me, pageCount: input.pageCount ?? 8 }),
+          temperature: 0.65,
+          maxTokens: 4200,
+        }),
+      );
+      if (!result || token !== this.state.runToken || this.state.cancelRequested) {
         this.showToast("已取消生成，保留当前草稿", "info");
         return;
       }

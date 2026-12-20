@@ -17,10 +17,18 @@ export interface RenderAudioOptions {
 function loadImage(url: string, fetchAsBlob = false): Promise<HTMLImageElement | null> {
   if (!url) return Promise.resolve(null);
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: HTMLImageElement | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(null), 8000);
     const img = new Image();
     if (!fetchAsBlob || !/^https?:/i.test(url)) img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
     img.src = url;
   });
 }
@@ -77,7 +85,7 @@ function drawCover(ctx: CanvasRenderingContext2D, source: CanvasImageSource, sw:
   ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
 }
 
-function pickMime(): string {
+export function pickMime(): string {
   if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "video/webm";
   const candidates = [
     "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
@@ -125,8 +133,6 @@ export async function renderStoryboardVideo(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("无法创建画布");
   const stream = canvas.captureStream(fps);
-  const mime = pickMime();
-  const extension = videoMimeExtension(mime);
 
   // 准备素材：优先用镜头视频，否则用分镜图/占位文字
   const media: Array<{ type: "video"; el: HTMLVideoElement; duration: number } | { type: "image"; el: HTMLImageElement } | { type: "none" }> = [];
@@ -190,22 +196,64 @@ export async function renderStoryboardVideo(
     }
   }
 
-  const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
+  let mime = pickMime();
+  let recorder: MediaRecorder | undefined;
+  const candidates = [mime, "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+  for (const candidate of candidates) {
+    try {
+      recorder = new MediaRecorder(stream, { mimeType: candidate, videoBitsPerSecond: 5_000_000 });
+      mime = candidate;
+      break;
+    } catch {
+      recorder = undefined;
+    }
+  }
+  if (!recorder) {
+    stream.getTracks().forEach((track) => track.stop());
+    throw new Error("当前宿主不支持 MediaRecorder 视频编码，请改用 FFmpeg 导出或导出素材包");
+  }
+  const activeRecorder = recorder;
   const chunks: Blob[] = [];
   recorder.ondataavailable = (event) => {
     if (event.data.size > 0) chunks.push(event.data);
   };
-  const stopped = new Promise<void>((resolve) => {
-    recorder.onstop = () => resolve();
+  const stopped = new Promise<void>((resolve, reject) => {
+    activeRecorder.onstop = () => resolve();
+    activeRecorder.onerror = () => reject(new Error("浏览器视频编码失败（MediaRecorder error）"));
   });
   const total = shots.reduce((sum, s) => sum + Math.max(1, s.seconds ?? 3), 0);
-  recorder.start(250);
+  activeRecorder.start(250);
   if (audioContext) {
     await audioContext.resume().catch(() => undefined);
     const startAt = audioContext.currentTime + 0.05;
     for (const source of sources) source.start(startAt);
   }
   const start = performance.now();
+  const frameMs = Math.max(16, Math.round(1000 / fps));
+  let frameTimer: ReturnType<typeof setTimeout> | null = null;
+  let hardTimer: ReturnType<typeof setTimeout> | null = null;
+  let finished = false;
+  const stopAll = () => {
+    if (finished) return;
+    finished = true;
+    if (frameTimer) clearTimeout(frameTimer);
+    if (hardTimer) clearTimeout(hardTimer);
+    try {
+      if (activeRecorder.state !== "inactive") activeRecorder.stop();
+    } catch {
+      /* 已停止 */
+    }
+    stream.getTracks().forEach((track) => track.stop());
+    for (const source of sources) {
+      try {
+        source.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+    sources = [];
+    void audioContext?.close().catch(() => undefined);
+  };
   const drawFrame = () => {
     const now = (performance.now() - start) / 1000;
     let acc = 0;
@@ -268,22 +316,16 @@ export async function renderStoryboardVideo(
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.fillText(`${String(shot.no).padStart(2, "0")} / ${shots.length}`, width * 0.06, height * 0.055);
     options.onProgress?.(Math.min(total, now), total);
-    if (now < total) requestAnimationFrame(drawFrame);
-    else {
-      recorder.stop();
-      stream.getTracks().forEach((track) => track.stop());
-      for (const source of sources) {
-        try {
-          source.stop();
-        } catch {
-          /* already stopped */
-        }
-      }
-      sources = [];
-      void audioContext?.close().catch(() => undefined);
-    }
+    if (now < total && !finished) frameTimer = setTimeout(drawFrame, frameMs);
+    else stopAll();
   };
-  requestAnimationFrame(drawFrame);
-  await stopped;
+  hardTimer = setTimeout(stopAll, (total + 8) * 1000);
+  drawFrame();
+  try {
+    await stopped;
+  } finally {
+    stopAll();
+  }
+  const extension = videoMimeExtension(mime);
   return { blob: new Blob(chunks, { type: mime }), mime, extension };
 }

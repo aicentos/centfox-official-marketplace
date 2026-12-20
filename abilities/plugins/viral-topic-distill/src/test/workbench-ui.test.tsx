@@ -365,7 +365,7 @@ describe("Viral Topic Workbench UI", () => {
     expect(await screen.findByRole("button", { name: "最小化生成进度" })).toBeTruthy();
   });
 
-  it("does not show a misleading count badge next to the remake tab", async () => {
+  it("shows the real remake history count next to the remake tab when records exist", async () => {
     const { store } = await setup();
     store.loadDemo();
     act(() => {
@@ -373,8 +373,51 @@ describe("Viral Topic Workbench UI", () => {
         remakeHistory: [{ id: "r1", ts: Date.now(), url: "", platform: "抖音", brief: "旧记录", targetPlatform: "同原平台", language: "中文", sound: "先问我" }],
       });
     });
-    const tab = await screen.findByRole("tab", { name: "复刻" });
-    expect(tab.textContent?.trim()).toBe("复刻");
+    const tab = await screen.findByRole("tab", { name: "复刻 1" });
+    expect(tab.textContent?.replace(/\s+/g, "")).toBe("复刻1");
+  });
+
+  it("lays out a single remake result full width and multiple results as an adaptive grid", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    act(() => {
+      store.updateRemake({
+        plan: { analysis: {}, keep: [], swap: [], instruction: "", shots: [{ no: 1, seconds: 3, visualPrompt: "a" }] },
+        assets: [{ kind: "video", url: "https://cdn.example/a.mp4", prompt: "镜头一" }],
+      });
+      store.setActiveTab("R");
+    });
+    const grid = await waitFor(() => {
+      const el = document.querySelector("[data-remake-assets]");
+      expect(el).toBeTruthy();
+      return el as HTMLElement;
+    });
+    expect(grid.className).toContain("grid-cols-1");
+    expect(grid.firstElementChild?.className).toContain("sm:flex-row");
+    act(() => {
+      store.updateRemake({
+        assets: [
+          { kind: "video", url: "https://cdn.example/a.mp4", prompt: "镜头一" },
+          { kind: "image", url: "https://cdn.example/b.png", prompt: "镜头二" },
+        ],
+      });
+    });
+    await waitFor(() => expect(document.querySelector("[data-remake-assets]")?.className).toContain("auto-fit"));
+  });
+
+  it("clears the template generating state after cancelBatch", async () => {
+    const fake = createFakeDeps({ complete: () => new Promise<string>(() => {}) });
+    const store = new WorkbenchStore(fake.deps);
+    await store.load();
+    render(<ViralWorkbench store={store} />);
+    store.loadDemo();
+    await userEvent.click(await screen.findByRole("tab", { name: /模板库/ }));
+    const generateButtons = await screen.findAllByRole("button", { name: /插件内生成可编辑图文/ });
+    fireEvent.click(generateButtons[0]!);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /正在插件内生成并打开图文画布/ }).length).toBeGreaterThan(0));
+    act(() => store.cancelBatch());
+    await waitFor(() => expect(screen.queryAllByRole("button", { name: /正在插件内生成并打开图文画布/ })).toHaveLength(0));
+    expect(store.getState().carouselBusy).toBeNull();
   });
 
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {
