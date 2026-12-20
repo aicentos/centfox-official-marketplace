@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.78",
+  "version": "0.2.79",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -29,7 +29,9 @@
     "shell.openExternal",
     "shell.open-external-app",
     "browser.read",
-    "agent.command.run"
+    "agent.command.run",
+    "browser.interact",
+    "browser.profile.persist"
   ],
   "network": {
     "allowedHosts": [
@@ -172,6 +174,7 @@
     ]
   },
   "commands": [
-    "ffmpeg"
+    "ffmpeg",
+    "osascript"
   ]
 }

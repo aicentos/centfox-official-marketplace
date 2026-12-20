@@ -131,6 +131,22 @@ export function SidebarForm({ store, state }: { store: WorkbenchStore; state: Wo
             </div>
           </div>
         ) : null}
+        <div className="flex flex-col gap-1.5 rounded-lg bg-[var(--vt-inset)] px-2.5 py-2">
+          <span className="text-[11px] font-semibold text-muted-foreground">国内平台登录态（浏览器登录一次后可复用；自动搜集不会模拟登录）</span>
+          <div className="flex flex-wrap gap-1.5">
+            {([["xhs", "小红书"], ["dy", "抖音"], ["bili", "B 站"]] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                title={`在宿主浏览器中打开${label}登录窗口，登录一次后自动搜集会复用该登录态`}
+                onClick={() => void store.openDomesticLogin(key)}
+                className="rounded-md bg-card px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-[var(--vt-wash)]"
+              >
+                {label}登录
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex min-w-0 items-center gap-2">
           <Button variant="primary" size="md" className="min-w-0 flex-1" busy={collecting} onClick={() => void store.collect()}>
             {collecting ? "收集中…" : "开始搜集"}

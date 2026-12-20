@@ -3,6 +3,7 @@ import { EMPTY_RUN } from "../../../domain/types";
 import { dedupeBy, list, parseCount, parseDuration } from "../../../domain/format";
 import { fetchJson, type AppDeps } from "./deps";
 import { sharedBrowserFallbackGuard } from "../../../domain/browser-fallback-guard";
+import { DOMESTIC_META, type DomesticPlatform } from "../../../domain/domestic-platform";
 
 type Obj = Record<string, unknown>;
 
@@ -699,9 +700,13 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
     }
   };
 
-  const track = async <T,>(label: string, source: string, work: () => Promise<T[]>): Promise<T[]> => {
+  const track = async <T,>(label: string, source: string, work: () => Promise<T[]>, notes?: () => string[]): Promise<T[]> => {
     const started = Date.now();
     const run = () => work();
+    const suffix = () => {
+      const list = notes?.() ?? [];
+      return list.length ? `（${[...new Set(list)].slice(0, 3).join("；")}）` : "";
+    };
     try {
       let items: T[];
       try {
@@ -713,13 +718,13 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
         items = await run();
       }
       if (!items.length) {
-        log({ label, source, ok: false, count: 0, err: "没有解析到内容（页面可能是 JS 渲染、登录墙或被风控）", ms: Date.now() - started });
+        log({ label: `${label}${suffix()}`, source, ok: false, count: 0, err: "没有解析到内容（页面可能是 JS 渲染、登录墙或被风控）", ms: Date.now() - started });
         return [];
       }
-      log({ label, source, ok: true, count: items.length, ms: Date.now() - started });
+      log({ label: `${label}${suffix()}`, source, ok: true, count: items.length, ms: Date.now() - started });
       return items;
     } catch (error) {
-      log({ label, source, ok: false, err: friendlyNetworkError(errorText(error)), ms: Date.now() - started });
+      log({ label, source, ok: false, err: `${friendlyNetworkError(errorText(error))}${suffix()}`, ms: Date.now() - started });
       return [];
     }
   };
@@ -731,6 +736,40 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   const xhsKeywords = list(input.xhsKeywords);
   const dyKeywords = list(input.douyinKeywords);
   const wxKeywords = list(input.wechatKeywords);
+
+  const desktopApps = deps.desktopDomestic ? await deps.desktopDomestic.detect().catch(() => []) : [];
+  const desktopPlatforms = new Set(desktopApps.map((app) => app.platform));
+  /** 国内平台自动化访问顺序：已登录桌面客户端 → 宿主浏览器登录态；统一节流并按问题写说明。 */
+  const domesticMachineAccess = async (platform: DomesticPlatform, kw: string, notes: string[]): Promise<VideoItem[]> => {
+    const meta = DOMESTIC_META[platform];
+    if (deps.desktopDomestic) {
+      if (!desktopPlatforms.has(platform)) {
+        notes.push(`未检测到${meta.label}桌面客户端`);
+      } else {
+        const decision = guard.canUse(platform);
+        if (!decision.allowed) {
+          notes.push(`桌面端跳过：${decision.reason}`);
+        } else {
+          const outcome = await deps.desktopDomestic.search(platform, kw).catch((error) => ({ items: [] as VideoItem[], operated: false, note: `桌面端访问异常：${errorText(error)}` }));
+          if (outcome.operated) guard.markUsed(platform);
+          if (outcome.note) notes.push(outcome.note);
+          if (outcome.items.length) return outcome.items.map((item) => ({ ...item, q: kw }));
+        }
+      }
+    }
+    if (deps.browserDomestic && platform !== "wx") {
+      const decision = guard.canUse(platform);
+      if (!decision.allowed) {
+        notes.push(`浏览器登录态跳过：${decision.reason}`);
+      } else {
+        const outcome = await deps.browserDomestic.search(platform, kw).catch((error) => ({ items: [] as VideoItem[], operated: false, note: `浏览器登录态访问异常：${errorText(error)}` }));
+        if (outcome.operated) guard.markUsed(platform);
+        if (outcome.note) notes.push(outcome.note);
+        if (outcome.items.length) return outcome.items.map((item) => ({ ...item, q: kw }));
+      }
+    }
+    return [];
+  };
 
   const tasks: Array<() => Promise<void>> = [];
   for (const kw of keywords) {
@@ -757,8 +796,11 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
       options.onData?.({ ...data });
     });
     tasks.push(async () => {
+      const notes: string[] = [];
       data.bili.push(
         ...(await track(`B 站搜「${kw}」`, "bili", async () => {
+          const viaMachine = await domesticMachineAccess("bili", kw, notes);
+          if (viaMachine.length) return viaMachine;
           const headers: Record<string, string> = {
             Referer: "https://search.bilibili.com/",
             Origin: "https://search.bilibili.com",
@@ -805,7 +847,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             throw new Error(status === 412 ? "B 站搜索被风控（HTTP 412），且浏览器/公开索引兜底未取到结果，请稍后重试或改用链接解析" : "B 站搜索没有返回视频（可检查网络或授予 browser.read 使用宿主浏览器兜底）");
           }
           return dedupeBy(items, (x) => x.url);
-        })),
+        }, () => notes)),
       );
       options.onData?.({ ...data });
     });
@@ -923,8 +965,11 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
   }
   for (const kw of xhsKeywords) {
     tasks.push(async () => {
+      const notes: string[] = [];
       data.xhs.push(
         ...(await track(`小红书搜「${kw}」`, "xhs", async () => {
+          const viaMachine = await domesticMachineAccess("xhs", kw, notes);
+          if (viaMachine.length) return viaMachine;
           let items: VideoItem[] = [];
           let status = 0;
           try {
@@ -951,15 +996,18 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             throw new Error(status ? `小红书搜索页 HTTP ${status} 未返回笔记数据（需要登录或被风控；可授予 browser.read 用宿主浏览器兜底或粘贴笔记链接解析）` : "小红书搜索未取到笔记（网络不可用或页面需要登录；可授予 browser.read 用宿主浏览器兜底）");
           }
           return dedupeBy(items, (x) => x.url);
-        })),
+        }, () => notes)),
       );
       options.onData?.({ ...data });
     });
   }
   for (const kw of dyKeywords) {
     tasks.push(async () => {
+      const notes: string[] = [];
       data.dy.push(
         ...(await track(`抖音搜「${kw}」`, "dy", async () => {
+          const viaMachine = await domesticMachineAccess("dy", kw, notes);
+          if (viaMachine.length) return viaMachine;
           let items: VideoItem[] = [];
           let status = 0;
           try {
@@ -986,7 +1034,7 @@ export async function collectRun(deps: AppDeps, input: CollectInput, options: Co
             throw new Error(status ? `抖音搜索页 HTTP ${status} 未返回视频数据（需要登录或被风控；可授予 browser.read 用宿主浏览器兜底或粘贴视频链接解析）` : "抖音搜索未取到视频（网络不可用或页面需要登录；可授予 browser.read 用宿主浏览器兜底）");
           }
           return dedupeBy(items, (x) => x.url);
-        })),
+        }, () => notes)),
       );
       options.onData?.({ ...data });
     });

@@ -1,5 +1,20 @@
 import type { PluginAiCompleteRequest, PluginAiCompleteResult, PluginAiModelListResult } from "@astravia-org/plugin-sdk";
 import type { PluginMediaArtifact, PluginMediaGenerateRequest, PluginJob, PluginMediaProviderDescriptor, PluginArtifactRef } from "@astravia-org/plugin-sdk";
+import type { DomesticPlatform } from "../../../domain/domestic-platform";
+
+export interface DomesticDesktopApp {
+  id: string;
+  name: string;
+  platform: DomesticPlatform;
+}
+
+export interface DomesticSearchOutcome {
+  items: import("../../../domain/types").VideoItem[];
+  note?: string;
+  /** 是否真正触发了机器访问（用于统一节流/冷却计数）。 */
+  operated?: boolean;
+  loginRequired?: boolean;
+}
 
 export interface FetchLikeResponse {
   ok: boolean;
@@ -41,6 +56,16 @@ export interface AppDeps {
   locale(): string;
   /** 可选：通过宿主浏览器渲染页面后读取文本（public 页被 JS/风控挡住时的回退）。 */
   browserText?: (url: string, hosts: readonly string[]) => Promise<string>;
+  /** 可选：检测本机已安装/可用的国内平台桌面客户端。 */
+  desktopDomestic?: {
+    detect(): Promise<DomesticDesktopApp[]>;
+    search(platform: DomesticPlatform, keyword: string): Promise<DomesticSearchOutcome>;
+  };
+  /** 可选：优先使用宿主浏览器登录态（持久 profile）搜索国内平台，必要时由用户先登录一次。 */
+  browserDomestic?: {
+    search(platform: DomesticPlatform, keyword: string): Promise<DomesticSearchOutcome>;
+    openLogin(platform: DomesticPlatform): Promise<{ ok: boolean; error?: string; note?: string }>;
+  };
   /** 可选：宿主文件与命令能力（用于可选的原生 FFmpeg MP4 导出）。 */
   fs?: {
     writeFile(path: string, content: string, encoding?: "utf8" | "base64"): Promise<void>;

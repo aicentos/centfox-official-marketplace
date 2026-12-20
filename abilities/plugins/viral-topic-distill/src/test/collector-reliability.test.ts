@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { collectRun, extractEngagementSignals, friendlyNetworkError, parseBilibiliHtmlSearch, parseBingPlatformResults } from "../features/workbench/services/collectors";
 import { BrowserFallbackGuard, sharedBrowserFallbackGuard } from "../domain/browser-fallback-guard";
+import { domesticPlatformForApp, parseDomesticRenderedText } from "../domain/domestic-platform";
 import type { CollectInput } from "../domain/types";
 import { createFakeDeps } from "./fake-deps";
 import { extractTopicKeywords, inferCollectForm } from "../tools/pipeline-tool";
@@ -15,6 +16,8 @@ const DY_BING = `<html><body><ol><li class="b_algo"><h2><a href="https://www.dou
 function response(body: string, status = 200) {
   return { ok: status < 400, status, statusText: status === 200 ? "OK" : "Error", headers: {}, body };
 }
+
+beforeEach(() => sharedBrowserFallbackGuard.reset());
 
 describe("collector reliability", () => {
   it("extracts a short topic keyword from a full one-sentence request", () => {
@@ -158,5 +161,76 @@ describe("browser fallback safety and public-index hot ranking", () => {
     await collectRun(fake.deps, form);
     // 第二轮受冷却/每轮上限保护，不会再次访问宿主已登录站点
     expect(browserCalls).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("domestic source priority and safe desktop/browser access", () => {
+  beforeEach(() => sharedBrowserFallbackGuard.reset());
+
+  it("maps desktop app names and parses desktop/browser rendered text", () => {
+    expect(domesticPlatformForApp("微信")).toBe("wx");
+    expect(domesticPlatformForApp("Google Chrome")).toBeNull();
+    const desktop = parseDomesticRenderedText("兵马俑十大秘密||https://www.xiaohongshu.com/explore/64abc\n另一条笔记标题", "xhs", "兵马俑");
+    expect(desktop[0]?.url).toBe("https://www.xiaohongshu.com/explore/64abc");
+    expect(desktop.some((item) => item.title === "另一条笔记标题")).toBe(true);
+    const markdown = parseDomesticRenderedText("- [抖音热门视频](https://www.douyin.com/video/7400000000000000001) 兵马俑", "dy", "兵马俑");
+    expect(markdown[0]?.id).toBe("7400000000000000001");
+  });
+
+  it("prefers a detected desktop client over browser login state and public index", async () => {
+    const fake = createFakeDeps({ fetch: () => response("", 404) });
+    const desktopSearch = vi.fn(async () => ({ items: [{ title: "兵马俑桌面端结果", url: "https://www.xiaohongshu.com/explore/aaaaaaaa", id: "aaaaaaaa" }], operated: true, note: "来自小红书桌面客户端" }));
+    fake.deps.desktopDomestic = { detect: async () => [{ id: "/Applications/XHS.app", name: "小红书", platform: "xhs" }], search: desktopSearch };
+    const browserSearch = vi.fn(async () => ({ items: [], note: "should not be called" }));
+    fake.deps.browserDomestic = { search: browserSearch, openLogin: async () => ({ ok: true }) };
+    fake.deps.browserText = async () => "";
+    const data = await collectRun(fake.deps, emptyForm({ xhsKeywords: "兵马俑" }));
+    expect(desktopSearch).toHaveBeenCalledTimes(1);
+    expect(browserSearch).not.toHaveBeenCalled();
+    expect(data.xhs[0]?.title).toBe("兵马俑桌面端结果");
+    expect(data.runs.find((run) => run.source === "xhs")?.label).toContain("来自小红书桌面客户端");
+  });
+
+  it("uses browser login state when no desktop app is installed, with login guidance on failure", async () => {
+    const fake = createFakeDeps({ fetch: () => response("", 404) });
+    fake.deps.desktopDomestic = { detect: async () => [], search: async () => ({ items: [], operated: false, note: "未检测到小红书桌面客户端" }) };
+    fake.deps.browserDomestic = { search: async () => ({ items: [], operated: true, loginRequired: true, note: "小红书浏览器页面需要登录；请先点侧栏「小红书登录」" }), openLogin: async () => ({ ok: true }) };
+    fake.deps.browserText = async () => "";
+    const data = await collectRun(fake.deps, emptyForm({ xhsKeywords: "兵马俑" }));
+    expect(data.xhs).toHaveLength(0);
+    const log = data.runs.find((run) => run.source === "xhs")!;
+    expect(log.ok).toBe(false);
+    expect(log.err).toContain("小红书浏览器页面需要登录");
+    expect(log.err).toContain("小红书登录");
+  });
+
+  it("applies shared cooldown across desktop and browser machine access", async () => {
+    const fake = createFakeDeps({ fetch: () => response("", 404) });
+    const desktopSearch = vi.fn(async () => ({ items: [], operated: true, note: "来自小红书桌面客户端" }));
+    const browserSearch = vi.fn(async () => ({ items: [], operated: true, note: "来自小红书浏览器登录态" }));
+    fake.deps.desktopDomestic = { detect: async () => [{ id: "xhs", name: "小红书", platform: "xhs" }], search: desktopSearch };
+    fake.deps.browserDomestic = { search: browserSearch, openLogin: async () => ({ ok: true }) };
+    fake.deps.browserText = async () => "";
+    await collectRun(fake.deps, emptyForm({ xhsKeywords: "兵马俑" }));
+    await collectRun(fake.deps, emptyForm({ xhsKeywords: "兵马俑" }));
+    // 第一轮桌面端已真实操作并标记冷却；同轮浏览器与第二轮机器访问都被节流跳过
+    expect(desktopSearch).toHaveBeenCalledTimes(1);
+    expect(browserSearch).not.toHaveBeenCalled();
+  });
+
+  it("falls through to Bing public index as the last level when machine access fails", async () => {
+    const fake = createFakeDeps({
+      fetch: (url) => {
+        if (url.includes("bing.com/search") && url.includes("xiaohongshu")) return response(`<html><body><ol><li class="b_algo"><h2><a href="https://www.xiaohongshu.com/explore/64fallback">兵马俑 Bing 兜底 - 小红书</a></h2><p>1.2万赞</p></li></ol></body></html>`);
+        return response("", 404);
+      },
+    });
+    fake.deps.browserDomestic = { search: async () => ({ items: [], operated: true, note: "浏览器登录态未登录" }), openLogin: async () => ({ ok: true }) };
+    fake.deps.browserText = async () => "";
+    const data = await collectRun(fake.deps, emptyForm({ xhsKeywords: "兵马俑" }));
+    expect(data.xhs[0]?.id).toBe("64fallback");
+    const log = data.runs.find((run) => run.source === "xhs")!;
+    expect(log.ok).toBe(true);
+    expect(log.label).toContain("浏览器登录态未登录");
   });
 });

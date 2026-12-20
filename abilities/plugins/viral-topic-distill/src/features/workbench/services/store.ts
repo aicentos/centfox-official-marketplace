@@ -551,6 +551,21 @@ export class WorkbenchStore {
     }
   }
 
+  /** 打开国内平台的宿主浏览器登录窗口（持久登录态），供后续自动搜集复用；不保存任何账号密码/Cookie。 */
+  async openDomesticLogin(platform: "xhs" | "dy" | "bili" | "wx"): Promise<void> {
+    await this.load();
+    if (!this.deps.browserDomestic?.openLogin) {
+      this.showToast("当前宿主环境不支持浏览器持久登录态，请检查插件权限后重试", "error");
+      return;
+    }
+    const result = await this.deps.browserDomestic.openLogin(platform);
+    if (!result.ok) {
+      this.showToast(result.error ?? "打开登录窗口失败", "error");
+      return;
+    }
+    this.showToast(result.note ?? "已打开登录窗口，请登录后关闭窗口", "success");
+  }
+
   async updateSettings(patch: Partial<WorkbenchSettings>): Promise<void> {
     const settings = { ...this.state.settings, ...patch };
     this.set({ settings });

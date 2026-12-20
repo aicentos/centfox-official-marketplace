@@ -1,5 +1,6 @@
 import type { PluginContext } from "@astravia-org/plugin-sdk";
-import type { AppDeps } from "./deps";
+import type { AppDeps, DomesticDesktopApp } from "./deps";
+import { DOMESTIC_META, browserLoginProfileId, detectLoginWall, domesticPlatformForApp, parseDomesticRenderedText } from "../../../domain/domestic-platform";
 
 function memoryStorage(): { read(path: string): Promise<string | null>; write(path: string, data: string): Promise<void> } {
   const files = new Map<string, string>();
@@ -22,7 +23,7 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
       }
     : memoryStorage();
 
-  return {
+  const deps: AppDeps = {
     version: ctx.plugin.version,
     async fetchText(url, init) {
       if (!ctx.permissions.has("network.fetch")) {
@@ -218,4 +219,161 @@ export function createAppDeps(ctx: PluginContext): AppDeps {
         }
       : {}),
   };
+  const isMac = typeof navigator !== "undefined" && /Mac/i.test(`${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`);
+  if (ctx.permissions.has("shell.open-external-app") && typeof ctx.shell?.listExternalApplications === "function") {
+    const findApps = async (): Promise<DomesticDesktopApp[]> => {
+      try {
+        const apps = await ctx.shell.listExternalApplications(null);
+        const found: DomesticDesktopApp[] = [];
+        const seen = new Set<string>();
+        for (const app of apps) {
+          const platform = domesticPlatformForApp(app.name);
+          if (!platform || seen.has(platform)) continue;
+          seen.add(platform);
+          found.push({ id: app.id, name: app.name, platform });
+        }
+        return found;
+      } catch {
+        return [];
+      }
+    };
+    const desktopScript = `on run argv
+  set appName to item 1 of argv
+  set kw to item 2 of argv
+  set platform to item 3 of argv
+  tell application appName to activate
+  delay 0.8
+  tell application "System Events"
+    tell process appName
+      set frontmost to true
+      delay 0.4
+      if platform is "wx" then
+        try
+          click (first UI element of entire contents of window 1 whose name contains "视频号" or description contains "视频号" or title contains "视频号")
+          delay 1.2
+        end try
+      end if
+      try
+        keystroke "f" using {command down}
+        delay 0.4
+      end try
+      keystroke kw
+      delay 0.25
+      key code 36
+      delay 2.0
+      set outText to ""
+      set els to entire contents of window 1
+      repeat with el in els
+        try
+          set r to role of el
+          if r is "AXStaticText" or r is "AXLink" or r is "AXButton" or r is "AXCell" then
+            set v to ""
+            try
+              set v to value of el as text
+            end try
+            if v is "" then
+              try
+                set v to name of el as text
+              end try
+            end if
+            if (length of v) > 3 and (length of v) < 140 then
+              set u to ""
+              try
+                set u to value of attribute "AXURL" of el as text
+              end try
+              if u is not "" then
+                set outText to outText & v & "||" & u & linefeed
+              else
+                set outText to outText & v & linefeed
+              end if
+            end if
+          end if
+        end try
+      end repeat
+      return outText
+    end tell
+  end tell
+end run`;
+    deps.desktopDomestic = {
+      detect: findApps,
+      search: async (platform, keyword) => {
+        const apps = await findApps();
+        const app = apps.find((item) => item.platform === platform);
+        if (!app) return { items: [], operated: false, note: `未检测到${DOMESTIC_META[platform].label}桌面客户端` };
+        if (!isMac) return { items: [], operated: false, note: "桌面端自动搜索当前仅支持 macOS；可使用宿主浏览器登录态" };
+        if (!ctx.permissions.has("agent.command.run")) return { items: [], operated: false, note: "缺少 agent.command.run 权限，无法操作桌面客户端" };
+        try {
+          const result = await ctx.command.run("osascript", ["-e", desktopScript, app.name, keyword, platform], { timeoutMs: 30_000 });
+          if (result.exitCode !== 0) return { items: [], operated: false, note: `桌面客户端自动操作失败（可能未授予辅助功能权限）：${(result.stderr || "osascript 退出异常").slice(0, 160)}` };
+          const items = parseDomesticRenderedText(result.stdout, platform, keyword);
+          if (!items.length) return { items: [], operated: true, note: `${DOMESTIC_META[platform].label}桌面端未读取到搜索结果（窗口结构可能变化或需要先在客户端登录）` };
+          return { items, operated: true, note: `来自${DOMESTIC_META[platform].label}桌面客户端` };
+        } catch (error) {
+          return { items: [], operated: false, note: `桌面客户端自动搜索不可用：${error instanceof Error ? error.message : String(error)}` };
+        }
+      },
+    };
+  }
+  if (ctx.permissions.has("browser.read")) {
+    const canPersist = ctx.permissions.has("browser.profile.persist");
+    const randomDelay = (base: number) => new Promise((resolve) => setTimeout(resolve, base + Math.floor(Math.random() * 900)));
+    deps.browserDomestic = {
+      search: async (platform, keyword) => {
+        if (platform === "wx") return { items: [], operated: false, note: "视频号没有公开网页搜索，请优先使用桌面微信视频号或 Bing 公开索引" };
+        const meta = DOMESTIC_META[platform];
+        let session: { id: string } | null = null;
+        try {
+          session = await ctx.browser.sessions.create({
+            ...(canPersist ? { profile: { type: "persistent" as const, id: browserLoginProfileId(platform) } } : {}),
+            headed: false,
+            allowedHosts: [...meta.hosts],
+          });
+        } catch (error) {
+          return { items: [], operated: false, note: `宿主浏览器会话不可用：${error instanceof Error ? error.message : String(error)}` };
+        }
+        try {
+          await ctx.browser.navigate(session.id, meta.webSearchUrl(keyword));
+          await randomDelay(1400);
+          const snapshot = await ctx.browser.snapshot(session.id).catch(() => null);
+          const text = await ctx.browser.readText(session.id, { maxChars: 20_000 }).catch(() => null);
+          const content = `${snapshot?.content ?? ""}\n${text?.text ?? ""}`.trim();
+          if (detectLoginWall(content, platform)) {
+            return {
+              items: [],
+              operated: true,
+              loginRequired: true,
+              note: `${meta.label}浏览器页面需要登录或出现安全验证；请先在插件侧栏「国内平台登录」里打开${meta.label}登录一次（使用持久登录态，自动搜集不会模拟登录或频繁访问）`,
+            };
+          }
+          const items = parseDomesticRenderedText(content, platform, keyword);
+          if (!items.length) {
+            return {
+              items: [],
+              operated: true,
+              note: canPersist
+                ? `${meta.label}浏览器登录态页面未解析到结果（可能需要重新登录或页面结构变化）`
+                : `${meta.label}浏览器页面未解析到结果；未授权 browser.profile.persist，无法保存登录态`,
+            };
+          }
+          return { items, operated: true, note: canPersist ? `来自${meta.label}浏览器登录态` : `来自${meta.label}公开渲染页面（未持久登录态）` };
+        } catch (error) {
+          return { items: [], operated: true, note: `${meta.label}浏览器读取失败：${error instanceof Error ? error.message : String(error)}` };
+        } finally {
+          await ctx.browser.sessions.close(session.id).catch(() => undefined);
+        }
+      },
+      openLogin: async (platform) => {
+        if (!canPersist) return { ok: false, error: "缺少 browser.profile.persist 权限，请在插件设置中授权后重试" };
+        const meta = DOMESTIC_META[platform];
+        try {
+          const session = await ctx.browser.sessions.create({ profile: { type: "persistent", id: browserLoginProfileId(platform) }, headed: true, allowedHosts: [...meta.hosts] });
+          await ctx.browser.navigate(session.id, meta.webSearchUrl("热门"));
+          return { ok: true, note: `已打开${meta.label}登录窗口：请完成登录（扫码/账号密码），之后关闭窗口即可，后续搜集会复用该登录态。` };
+        } catch (error) {
+          return { ok: false, error: `打开登录窗口失败：${error instanceof Error ? error.message : String(error)}` };
+        }
+      },
+    };
+  }
+  return deps;
 }
