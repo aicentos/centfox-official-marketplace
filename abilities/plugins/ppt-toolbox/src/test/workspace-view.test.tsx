@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { PluginFsApi } from "@astravia-org/plugin-sdk";
 import en from "../../locales/en.json";
 
 vi.mock("@astravia-org/plugin-sdk", () => ({
 	useTranslation: () => ({
 		locale: "en",
-		t: (key: string) => (en as Record<string, string>)[key] ?? key,
+		t: (key: string, values?: Record<string, string | number>) => {
+			let text = (en as Record<string, string>)[key] ?? key;
+			for (const [name, value] of Object.entries(values ?? {})) text = text.replace(`{{${name}}}`, String(value));
+			return text;
+		},
 	}),
 	useActiveConversation: () => ({ id: "conversation-1", cwd: "/workspace" }),
 }));
@@ -46,6 +50,10 @@ function memoryFs(files: Record<string, string>): PluginFsApi {
 			[...map.keys()]
 				.filter((path) => path.startsWith(`${root}/`))
 				.map((path) => ({ name: path.split("/").pop()!, path, relPath: path.slice(root.length + 1) })),
+		writeFile: async (path: string, content: string) => {
+			map.set(path, content);
+		},
+		createDirectory: async () => undefined,
 	} as unknown as PluginFsApi;
 }
 
@@ -62,16 +70,19 @@ const files = {
 const notify = vi.fn();
 const previewFile = vi.fn();
 const openWorkspaceView = vi.fn();
+const insertPrompt = vi.fn();
 
 beforeEach(() => {
 	notify.mockClear();
 	previewFile.mockClear();
 	openWorkspaceView.mockClear();
+	insertPrompt.mockClear();
 	const runtime: PptToolboxRuntime = {
 		fs: memoryFs(files),
 		notify,
 		openWorkspaceView,
 		previewFile,
+		insertPrompt,
 	};
 	setPptToolboxRuntime(runtime);
 });
@@ -83,6 +94,7 @@ afterEach(() => {
 		notify,
 		openWorkspaceView,
 		previewFile,
+		insertPrompt,
 	});
 });
 
@@ -102,5 +114,23 @@ describe("PPT Toolkit workspace view", () => {
 		const stage = document.querySelector(".ppt-stage > div") as HTMLElement | null;
 		expect(stage).toBeTruthy();
 		expect(stage?.getAttribute("style")).toContain("aspect-ratio");
+		expect(screen.queryByText(root)).toBeNull();
+	});
+
+	it("saves edited speaker notes and prefills a revision prompt", async () => {
+		render(<PptToolboxView />);
+		expect(await screen.findByText("Welcome everyone.")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["slides.notesEdit"]) }));
+		const textarea = screen.getByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.change(textarea, { target: { value: "Updated notes." } });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["slides.notesSave"]) }));
+
+		await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: en["slides.notesSaved"], variant: "success" }));
+		expect(await screen.findByText("Updated notes.")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.edit"]) }));
+		expect(insertPrompt).toHaveBeenCalledTimes(1);
+		expect(insertPrompt.mock.calls[0]?.[0]).toContain("Q4 Business Review");
 	});
 });

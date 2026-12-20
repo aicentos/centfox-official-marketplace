@@ -441,10 +441,12 @@ Master exports; new generated packages remain strict.
 
 Narration injection preserves animation and updates both p14 Choice/Fallback
 when bounce timing is present; unsupported nested timing fails safely.
-Direct-PPTX routes fingerprint source
+Direct-PPTX workflow routes fingerprint source
 object-animation timing before and after their allowed edits, then run
 structural package validation; they do not author or normalize animation
-effects.
+effects implicitly. An explicit direct-deck motion request uses the standalone
+`../scripts/pptx_motion_patch.py` CLI, which calls this shared writer for the
+slide's object timing and the transition core for visual transitions.
 
 ---
 

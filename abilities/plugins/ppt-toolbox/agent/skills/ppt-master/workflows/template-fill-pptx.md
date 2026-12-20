@@ -306,7 +306,9 @@ requests a replacement or removal. `keep` preserves direct and
 `mc:AlternateContent` transition effects without converting unknown effects to
 `fade`; explicit replacement removes the old logical carrier before writing one
 new carrier. If the user asks to change object-level animation order / timing /
-effects, treat that as a separate direct-PPTX animation customization task.
+effects, treat that as a separate direct-PPTX animation customization task:
+apply the standalone `scripts/pptx_motion_patch.py` CLI to the exported deck
+after template filling, then run `pptx_delivery_check.py`.
 
 ---
 

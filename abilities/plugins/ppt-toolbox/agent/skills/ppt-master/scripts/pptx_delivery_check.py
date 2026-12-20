@@ -500,6 +500,78 @@ def _unsafe_font_faces(faces: list[str]) -> list[str]:
     return unsafe
 
 
+_SLIDE_CHILD_ORDER = {
+    "cSld": 0,
+    "clrMapOvr": 1,
+    "transition": 2,
+    "timing": 3,
+    "extLst": 4,
+}
+_SLIDE_SHAPE_TAGS = frozenset({"sp", "pic", "graphicFrame", "grpSp", "cxnSp"})
+
+
+def _slide_structure_problems(slide_xml: bytes | str) -> list[str]:
+    """Check slide root, direct-child order, cSld uniqueness, and shape ids."""
+    try:
+        root = ET.fromstring(slide_xml)
+    except ET.ParseError as exc:
+        return [f"slide XML is not parseable: {exc}"]
+    if root.tag != f"{{{PRESENTATION_NS}}}sld":
+        return [f"root element is not p:sld (found {root.tag})"]
+
+    problems: list[str] = []
+    ranks: list[int] = []
+    seen: Counter[str] = Counter()
+    for child in root:
+        local = child.tag.rsplit("}", 1)[-1]
+        seen[local] += 1
+        if local in _SLIDE_CHILD_ORDER:
+            ranks.append(_SLIDE_CHILD_ORDER[local])
+        elif local == "AlternateContent":
+            descendants = {node.tag for node in child.iter()}
+            if f"{{{PRESENTATION_NS}}}transition" in descendants:
+                ranks.append(_SLIDE_CHILD_ORDER["transition"])
+            if f"{{{PRESENTATION_NS}}}timing" in descendants:
+                ranks.append(_SLIDE_CHILD_ORDER["timing"])
+    if ranks != sorted(ranks):
+        problems.append(
+            "children are not in cSld/clrMapOvr/transition/timing/extLst order"
+        )
+    if seen["cSld"] > 1:
+        problems.append(
+            f"slide has {seen['cSld']} p:cSld elements; expected at most 1"
+        )
+
+    has_timing = any(
+        child.tag == f"{{{PRESENTATION_NS}}}timing" for child in root
+    )
+    if not has_timing:
+        sp_tree = root.find(
+            f"{{{PRESENTATION_NS}}}cSld/{{{PRESENTATION_NS}}}spTree"
+        )
+        ids: list[str] = []
+        if sp_tree is not None:
+            for child in sp_tree:
+                local = child.tag.rsplit("}", 1)[-1]
+                if local not in _SLIDE_SHAPE_TAGS:
+                    continue
+                c_nv_pr = child.find(f".//{{{PRESENTATION_NS}}}cNvPr")
+                if c_nv_pr is None:
+                    continue
+                value = c_nv_pr.get("id")
+                if value:
+                    ids.append(value)
+        duplicate_ids = sorted(
+            key for key, count in Counter(ids).items() if count > 1
+        )
+        if duplicate_ids:
+            problems.append(
+                "duplicate shape cNvPr id(s) without timing: "
+                + ", ".join(duplicate_ids)
+            )
+    return problems
+
+
 def _motion_and_hidden_summary(
     path: Path,
     errors: list[dict[str, object]],
@@ -575,6 +647,15 @@ def _motion_and_hidden_summary(
                     )
 
                 slide_xml = package.zip.read(slide.part.path)
+                for problem in _slide_structure_problems(slide_xml):
+                    errors.append(
+                        _issue(
+                            "invalid_slide_structure",
+                            f"{slide.part.path}: {problem}",
+                            slide_index=slide.index,
+                            part=slide.part.path,
+                        )
+                    )
                 transition_problems = validate_slide_transition_xml(slide_xml)
                 for problem in transition_problems:
                     errors.append(

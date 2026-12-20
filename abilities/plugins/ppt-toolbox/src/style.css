@@ -8,7 +8,7 @@
 @plugin "@iconify/tailwind4";
 
 /* Follow the host theme switch, not the OS preference. */
-@custom-variant dark (&:is([data-mode="dark"] *));
+@custom-variant dark (&:is([data-mode="dark"] *, .dark *));
 
 .ppt-root {
   color-scheme: light;
@@ -30,7 +30,8 @@
   --ppt-shadow-pop: var(--shadow-xl);
 }
 
-[data-mode="dark"] .ppt-root {
+[data-mode="dark"] .ppt-root,
+.dark .ppt-root {
   color-scheme: dark;
   --ppt-raised: color-mix(in oklab, var(--card) 92%, var(--foreground) 8%);
   --ppt-inset: color-mix(in oklab, var(--card) 85%, var(--foreground) 15%);
@@ -72,11 +73,6 @@
     background: var(--ppt-well) !important;
     border-radius: 4px !important;
   }
-
-  .ppt-divider-r {
-    border-right: 1px solid var(--ppt-line-soft) !important;
-  }
-
 
   .ppt-divider-t {
     border-top: 1px solid var(--ppt-line-soft) !important;

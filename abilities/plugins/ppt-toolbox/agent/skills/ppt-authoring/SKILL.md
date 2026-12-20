@@ -1,13 +1,13 @@
 ---
 name: ppt-authoring
-description: Low-level python-pptx / OOXML helper toolbox (ppt_doctor, ppt_reader, rewrite/extend scripts, ppt_render, ppt_animations, ppt_validate). Do NOT use this to create a new presentation or deck — the ppt-master skill is the default pipeline (browser confirmation page → SVG slides → live preview → export). Use this only for scripted edits to an existing .pptx, after ppt-master explicitly delegates the export step, or when the user asks for raw python-pptx tooling.
+description: Low-level python-pptx / OOXML helper toolbox (ppt_doctor, ppt_reader, ppt_unpack, ppt_pack, ppt_render, ppt_lib, ppt_run). Do NOT use this to create a new presentation or deck — the ppt-master skill is the default pipeline (browser confirmation page → SVG slides → live preview → export). Use this only for scripted edits to an existing .pptx, after ppt-master explicitly delegates the export step, or when the user asks for raw python-pptx tooling. Animation, transition and delivery validation live in ppt-master (pptx_motion_patch.py, pptx_delivery_check.py).
 ---
 
 # PPT Toolkit
 
-> **Default route notice**: to create a new presentation ("做一份 PPT"), use the `ppt-master` skill — it runs the required browser confirmation page, SVG authoring, live preview and export. The scripts below are the low-level helper layer used after confirmation (and for scripted edits of existing .pptx).
+> **Default route notice**: to create a new presentation ("做一份 PPT"), use the `ppt-master` skill — it runs the required browser confirmation page, SVG authoring, live preview and export. The scripts below are the low-level helper layer used after confirmation (and for scripted edits of existing .pptx). Animation/transition patching and structural delivery validation are owned by `ppt-master` (`scripts/pptx_motion_patch.py`, `scripts/pptx_delivery_check.py`) and are not duplicated here.
 
-一个可运行的 PowerPoint 工具链：新建用 `python-pptx`，结构检查/动画/零损失编辑走 OOXML，
+一个可运行的 PowerPoint 工具链：新建用 `python-pptx`，零损失编辑走 OOXML，
 渲染 PNG 自查视觉效果。不要凭记忆写不熟悉的 API；先跑 doctor，再按任务路由读一份 reference。
 
 **脚本目录**：`SKILL_DIR` 由系统给出；下面所有命令中的 `$SKILL_DIR` 请替换为实际绝对路径。
@@ -25,12 +25,11 @@ python3 "$SKILL_DIR/scripts/ppt_doctor.py"
 ## Quick commands
 
 ```bash
-python3 "$SKILL_DIR/scripts/ppt_reader.py in.pptx --outline      # 大纲；--slide N 看单页；--json 机器可读
-python3 "$SKILL_DIR/scripts/ppt_unpack.py in.pptx work --force   # 解包 OOXML
-python3 "$SKILL_DIR/scripts/ppt_pack.py work out.pptx            # 重新打包
-python3 "$SKILL_DIR/scripts/ppt_validate.py out.pptx             # 结构/关系/顺序校验
-python3 "$SKILL_DIR/scripts/ppt_render.py out.pptx --out render  # 转 PDF→PNG 视觉验收
-python3 "$SKILL_DIR/scripts/ppt_animations.py out.pptx --transition fade --animate fade --slides all
+python3 "$SKILL_DIR/scripts/ppt_reader.py" in.pptx --outline      # 大纲；--slide N 看单页；--json 机器可读
+python3 "$SKILL_DIR/scripts/ppt_unpack.py" in.pptx work --force   # 解包 OOXML
+python3 "$SKILL_DIR/scripts/ppt_pack.py" work out.pptx            # 重新打包
+python3 "$SKILL_DIR/scripts/ppt_render.py" out.pptx --out render  # 转 PDF→PNG 视觉验收
+python3 "$SKILL_DIR/../ppt-master/scripts/pptx_delivery_check.py" out.pptx  # 交付结构校验
 ```
 
 ## Task routing
@@ -39,18 +38,18 @@ python3 "$SKILL_DIR/scripts/ppt_animations.py out.pptx --transition fade --anima
 | --- | --- | --- |
 | **新建演示文稿**（图片、形状、文字、表格、图表、备注） | 在工作目录写一个 `build.py`，`from ppt_lib import *`，用 `python3 "$SKILL_DIR/scripts/ppt_run.py" build.py` 运行 | `references/create.md` |
 | **修改已有 .pptx**（保留原版式/动画/媒体） | `ppt_unpack` → 只改必要 XML/部件 → `ppt_pack`；或写脚本用 `Presentation()` 打开后改内容再另存 | `references/editing.md` |
-| **切换动画 / 入场动画** | `ppt_animations.py` 直接改 slide XML 注入 `<p:transition>` / `<p:timing>` | `references/animations.md` |
-| **检查结果** | 始终 `ppt_validate.py`；能渲染就 `ppt_render.py` 后自己看 PNG | `references/validate-and-render.md` |
+| **检查结果** | 用 `ppt-master/scripts/pptx_delivery_check.py` 做结构校验；能渲染就 `ppt_render.py` 后自己看 PNG | `references/validate-and-render.md` |
+| **切换动画 / 对象动画** | 属于 `ppt-master`：用 `../ppt-master/scripts/pptx_motion_patch.py`（见其 `scripts/docs/pptx-animations.md`、`pptx-transitions.md`） |  |
 | **故障排查** | 先 doctor；看 stderr 的 `ERROR:` | `references/troubleshooting.md` |
 
 ## Non-negotiable workflow
 
 1. **READ first**：改已有文件先 `ppt_reader.py --outline`（必要时 `--slide N`），不要盲改。
-2. **ACT**：新建用 `ppt_lib` 精简脚本；局部改动用解包/打包或 python-pptx；动画只用 `ppt_animations.py` 或等价的最小心智 XML。
+2. **ACT**：新建用 `ppt_lib` 精简脚本；局部改动用解包/打包或 python-pptx；对象动画与切换交给 `ppt-master/scripts/pptx_motion_patch.py`，不要在本技能内重写 timing/transition XML。
 3. **VERIFY**：
-   - 每个输出都通过 `ppt_validate.py`；
+   - 每个输出都通过 `ppt-master/scripts/pptx_delivery_check.py`；
    - 有 LibreOffice 时用 `ppt_render.py` 渲染 PNG 并实际查看版式/字体/溢出/图片是否正常；
-   - 动画/切换报告修改了哪些页，并提醒用户在 PowerPoint/WPS 中最终确认播放效果。
+   - 动画/切换修改后，报告改了哪些页，并提醒用户在 PowerPoint/WPS 中最终确认播放效果。
 
 ## Core rules
 
@@ -68,28 +67,13 @@ python3 "$SKILL_DIR/scripts/ppt_animations.py out.pptx --transition fade --anima
 | `ppt_doctor.py` | 依赖与渲染工具自检，`--install` 安装 Python 包 |
 | `ppt_reader.py` | 读大纲/单页/备注/图片/动画标记（zip+XML，不破坏文件） |
 | `ppt_unpack.py` / `ppt_pack.py` | 解包 / 重新打包 `.pptx`（路径安全、原子写） |
-| `ppt_validate.py` | XML 可解析、关系可达、幻灯片子元素顺序、形状/动画 id 校验 |
 | `ppt_render.py` | LibreOffice → PDF → PNG 渲染验收 |
-| `ppt_animations.py` | 注入/清除切换动画与基础入场动画（`fade`/`appear`/`wipe-up`） |
 | `ppt_lib.py` | 创建/编辑辅助库：图片适配/透明度/圆角/阴影、形状、线条、富文本、表格、图表、备注、删/移页 |
 | `ppt_run.py` | 运行使用 `ppt_lib` 的构建脚本（自动设置 sys.path） |
 
 ## Boundaries
 
-- 音频/视频、SmartArt、Morph 切换等未被 `ppt_animations.py` 封装的能力：可以用 `unpack/pack` 直接编辑 OOXML 实现，但需自行校验。
-- 切换/动画 XML 由脚本按 ECMA-376 最小结构生成；最终请在目标 PowerPoint/WPS 版本中播放确认。
+- 动画、切换与交付结构校验不在本技能重复实现：使用 `ppt-master/scripts/pptx_motion_patch.py` 与 `pptx_delivery_check.py`；更复杂的 OOXML 变更走 `unpack/pack` 并自行校验。
+- 最终请在目标 PowerPoint/WPS 版本中播放确认。
 - 外部生成的 `.pptx` 可任意解包/编辑；不要为了套模板而整份重做导致版式丢失。
 - 不要用本工具箱处理 Word/Excel/PDF，那些由各自技能负责。
-
-## Live preview (Preview Studio)
-
-When the deliverable is SVG slides (e.g. a ppt-master project's `svg_output/`) or you want the user to review the deck in a browser, start the bundled zero-dependency Preview Studio in the background and report its URL:
-
-```bash
-node "$SKILL_DIR/../../../server/preview-studio/server.mjs" <project_dir>            # opens the browser; prints its URL
-node "$SKILL_DIR/../../../server/preview-studio/server.mjs" <project_dir> --no-browser   # remote / managed host
-```
-
-It watches `svg_output/` (falling back to `svg_final/`, `slides/`, then the project root), embeds `data-icon` placeholders and project images on the fly, and gives the user a thumbnail rail, overview grid (`G`), presenter mode (`F`, progress bar + timer), speaker notes (`N`, read from `notes.json` if present), zoom/pan, search and SSE live refresh. Health probe: `GET /api/health`; the UI's Exit button or `POST /api/exit` stops it. Ports start at 5050 and auto-advance when busy (`--port N` forces one; `--timeout 3600` idle shutdown, `0` disables).
-
-For `.pptx` files use `ppt_render.py` to render PNGs instead; for in-browser editing/annotation on a ppt-master project keep using ppt-master's own editor.

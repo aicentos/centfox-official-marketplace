@@ -21,6 +21,7 @@ export default definePlugin({
 			notify: (options) => ctx.ui.notify(options),
 			openWorkspaceView: () => ctx.ui.openWorkspaceView(PPT_TOOLBOX_VIEW_ID),
 			previewFile: (path) => ctx.ui.previewFile({ path }),
+			insertPrompt: (text) => ctx.conversation.insertText(text),
 		};
 		setPptToolboxRuntime(runtime);
 

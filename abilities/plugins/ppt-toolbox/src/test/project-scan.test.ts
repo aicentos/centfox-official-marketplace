@@ -4,6 +4,7 @@ import {
 	listPptProjects,
 	readPptProjectDetail,
 	renderSlideDataUrl,
+	writeSlideNotes,
 } from "../domain/project-scan";
 import {
 	deriveProjectStage,
@@ -74,6 +75,12 @@ function memoryFs(files: Record<string, MemFile>): PluginFsApi {
 				.filter((path) => path.startsWith(`${root}/`))
 				.map((path) => ({ name: path.split("/").pop()!, path, relPath: path.slice(root.length + 1) }))
 				.filter((file) => wanted.size === 0 || wanted.has(file.name));
+		}),
+		writeFile: vi.fn(async (path: string, content: string) => {
+			normalized.set(path, { content, modifiedAt: 9000 });
+		}),
+		createDirectory: vi.fn(async (dir: string) => {
+			normalized.set(`${dir}/`, { modifiedAt: 9000 });
 		}),
 	};
 	return api as unknown as PluginFsApi;
@@ -294,6 +301,38 @@ describe("project scanning", () => {
 		expect(projects[0]?.stage).toBe("confirming");
 	});
 
+	it("ignores bundled skill templates and schemas when discovering projects", async () => {
+		const files: Record<string, MemFile> = {
+			...sampleFiles(false, false),
+			["/workspace/abilities/plugins/ppt-toolbox/agent/skills/ppt-master/templates/brands/anthropic/templates/design_spec.md"]: {
+				content: "# Anthropic Brand Specification\n",
+			},
+			["/workspace/abilities/plugins/ppt-toolbox/agent/skills/ppt-master/templates/scaffolds/deck/exports/demo.pptx"]: {
+				content: "template",
+			},
+			["/workspace/schemas/design_spec.md"]: { content: "# Schema sample\n" },
+		};
+		const projects = await listPptProjects(memoryFs(files), cwd);
+		expect(projects.map((project) => project.root)).toEqual([projectRoot]);
+	});
+
+	it("writes speaker notes to the existing notes format", async () => {
+		const jsonFs = memoryFs(sampleFiles(false, false));
+		await writeSlideNotes(jsonFs, projectRoot, "01-cover.svg", "Updated welcome.");
+		const jsonWritten = await jsonFs.readFile(`${projectRoot}/notes.json`);
+		expect(JSON.parse(jsonWritten.content)["01-cover.svg"]).toBe("Updated welcome.");
+		expect(JSON.parse(jsonWritten.content)["02-chart.svg"]).toBe("Chart notes.");
+
+		const mdFiles: Record<string, MemFile> = {
+			[`${projectRoot}/design_spec.md`]: { content: designSpec },
+			[`${projectRoot}/svg_output/01-cover.svg`]: { content: `<svg viewBox="0 0 1280 720"><title>Cover</title></svg>` },
+			[`${projectRoot}/notes/01-cover.md`]: { content: "Old notes." },
+		};
+		const mdFs = memoryFs(mdFiles);
+		await writeSlideNotes(mdFs, projectRoot, "01-cover.svg", "New notes.");
+		expect((await mdFs.readFile(`${projectRoot}/notes/01-cover.md`)).content).toBe("New notes.\n");
+	});
+
 	it("records each slide's intrinsic aspect ratio in the detail", async () => {
 		const fs = memoryFs({
 			...sampleFiles(false, false),
@@ -311,16 +350,19 @@ describe("browser service and workspace tools", () => {
 	const openWorkspaceView = vi.fn();
 	const notify = vi.fn();
 	const previewFile = vi.fn();
+	const insertPrompt = vi.fn();
 
 	beforeEach(() => {
 		openWorkspaceView.mockClear();
 		notify.mockClear();
 		previewFile.mockClear();
+		insertPrompt.mockClear();
 		const runtime: PptToolboxRuntime = {
 			fs: memoryFs(sampleFiles(false, false)),
 			notify,
 			openWorkspaceView,
 			previewFile,
+			insertPrompt,
 		};
 		setPptToolboxRuntime(runtime);
 	});
@@ -347,6 +389,7 @@ describe("browser service and workspace tools", () => {
 			notify,
 			openWorkspaceView,
 			previewFile,
+			insertPrompt,
 		});
 		const tool = createPptBrowserServiceTool();
 		await expect(
@@ -387,6 +430,7 @@ describe("browser service and workspace tools", () => {
 			notify,
 			openWorkspaceView,
 			previewFile,
+			insertPrompt,
 		});
 	});
 });

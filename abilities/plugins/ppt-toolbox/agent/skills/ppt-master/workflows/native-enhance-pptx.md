@@ -60,7 +60,7 @@ source.pptx
 
 **Default — current write scope only**: Do not implement planned write modules inside this route yet. Keep mutations limited to notes, narration audio, timings, and page transitions.
 
-**Object animation boundary**: `delivery.check` reports existing object-animation presence, and apply proves its fingerprint is unchanged. It does not author or edit object animations. The shared animation writer builds a complete timing tree for generated slides and is not safe to append to an arbitrary native slide.
+**Object animation boundary**: `delivery.check` reports existing object-animation presence, and apply proves its fingerprint is unchanged. The workflow itself does not author or edit object animations. When the user explicitly requests object-level animation on an existing deck, use the standalone `scripts/pptx_motion_patch.py` CLI outside this workflow's implicit write scope; it calls the shared writer and transition core and replaces the whole slide timing tree rather than appending to it.
 
 ---
 

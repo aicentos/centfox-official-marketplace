@@ -115,7 +115,7 @@ or reusable scenario/content semantics.
 | Main-generated project with notes and exported deck | Shared [`generate-audio`](./stages/generate-audio.md) stage |
 | Arbitrary finished PPTX that must preserve visible slides | Enhance Native PPTX; its narration module invokes the same shared audio-stage rules |
 
-Object animation for generated SVG projects uses the animation stage. Native PPTX routes preserve existing object-animation fingerprints and do not silently claim an animation-editing capability.
+Object animation for generated SVG projects uses the animation stage. Native PPTX routes preserve existing object-animation fingerprints and do not silently claim an animation-editing capability. When the user explicitly asks to change transitions or object animation on a finished `.pptx`, run the standalone `scripts/pptx_motion_patch.py` CLI; it applies the shared transition and animation cores directly and validates the output.
 
 ---
 

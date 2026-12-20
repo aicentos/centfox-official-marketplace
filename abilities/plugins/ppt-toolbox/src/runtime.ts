@@ -13,6 +13,8 @@ export interface PptToolboxRuntime {
 	notify(options: PluginNotifyOptions): void;
 	openWorkspaceView(): void;
 	previewFile(path: string): void;
+	/** Fill the active conversation composer so the user can refine the deck. */
+	insertPrompt(text: string): void;
 }
 
 let activeRuntime: PptToolboxRuntime | undefined;

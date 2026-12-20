@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk";
 import type { PptProjectInfo } from "../../../domain/project";
+import { writeSlideNotes } from "../../../domain/project-scan";
 import { getPptToolboxRuntime } from "../../../runtime";
 import { Button } from "../../../shared/components/button";
 import {
@@ -63,10 +64,12 @@ function ProjectHeader({
 	project,
 	t,
 	onRefresh,
+	onEdit,
 }: {
 	project: PptProjectInfo;
 	t: (key: string, values?: Record<string, string | number>) => string;
 	onRefresh: () => void;
+	onEdit: () => void;
 }) {
 	const chips: string[] = [];
 	if (project.canvas) chips.push(project.canvas);
@@ -80,14 +83,8 @@ function ProjectHeader({
 
 	return (
 		<header className="flex min-w-0 flex-col gap-4">
-			<div className="flex min-w-0 items-start justify-between gap-3">
+			<div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
 				<div className="flex min-w-0 flex-col gap-1">
-					<div className="flex min-w-0 items-center gap-1.5 text-[11px] text-[var(--ppt-ink-faint)]">
-						<span className="icon-[solar--folder-bold] shrink-0 text-[12px]" aria-hidden="true" />
-						<span className="truncate font-mono" title={project.root}>
-							{project.relPath}
-						</span>
-					</div>
 					<h1 className="break-words text-[20px] font-bold leading-tight tracking-tight text-[var(--ppt-ink)]">
 						{project.title || project.name}
 					</h1>
@@ -99,9 +96,15 @@ function ProjectHeader({
 						</div>
 					) : null}
 				</div>
-				<Button variant="ghost" size="icon" onClick={onRefresh} title={t("view.refresh")} aria-label={t("view.refresh")}>
-					<span className="icon-[solar--refresh-bold] text-[14px]" aria-hidden="true" />
-				</Button>
+				<div className="flex shrink-0 items-center gap-1.5">
+					<Button variant="secondary" size="sm" onClick={onEdit}>
+						<span className="icon-[solar--pen-new-square-bold] text-[14px]" aria-hidden="true" />
+						{t("view.edit")}
+					</Button>
+					<Button variant="ghost" size="icon" onClick={onRefresh} title={t("view.refresh")} aria-label={t("view.refresh")}>
+						<span className="icon-[solar--refresh-bold] text-[14px]" aria-hidden="true" />
+					</Button>
+				</div>
 			</div>
 			<div className="ppt-card px-4 py-3.5">
 				<StageSteps stage={project.stage} t={t} />
@@ -115,7 +118,7 @@ function ProjectHeader({
 
 function LoadingSurface() {
 	return (
-		<div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-5 py-6 sm:px-7">
+		<div className="flex w-full flex-col gap-4 px-5 py-5 sm:px-6">
 			<div className="h-7 w-64 animate-pulse rounded bg-[var(--ppt-well)]" />
 			<div className="h-20 animate-pulse rounded-[10px] bg-[var(--ppt-raised)]" />
 			<div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -184,6 +187,30 @@ export function PptToolboxView() {
 		}
 	};
 
+	const handleSaveNotes = async (slideName: string, content: string): Promise<boolean> => {
+		const runtime = getPptToolboxRuntime();
+		if (!runtime || !activeDetail) return false;
+		try {
+			await writeSlideNotes(runtime.fs, activeDetail.root, slideName, content);
+			setRefreshVersion((value) => value + 1);
+			runtime.notify({ message: t("slides.notesSaved"), variant: "success" });
+			return true;
+		} catch (cause) {
+			runtime.notify({
+				message: t("slides.notesSaveFailed"),
+				variant: "error",
+				error: cause,
+			});
+			return false;
+		}
+	};
+
+	const handleEdit = (): void => {
+		const runtime = getPptToolboxRuntime();
+		if (!runtime || !selectedProject) return;
+		runtime.insertPrompt(t("view.editPrompt", { title: selectedProject.title || selectedProject.name }));
+	};
+
 	let main: ReactNode;
 	if (!cwd) {
 		main = <EmptySurface iconClass="icon-[solar--folder-open-bold]" title={t("view.noProject.title")} hint={t("view.noProject.hint")} />;
@@ -205,8 +232,8 @@ export function PptToolboxView() {
 		);
 	} else {
 		main = (
-			<div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4 px-5 py-6 sm:px-7">
-				<ProjectHeader project={selectedProject} t={t} onRefresh={handleRefresh} />
+			<div className="flex w-full flex-col gap-4 px-5 py-5 sm:px-6">
+				<ProjectHeader project={selectedProject} t={t} onRefresh={handleRefresh} onEdit={handleEdit} />
 
 				{activeDetail ? (
 					<ExportListCard
@@ -239,7 +266,13 @@ export function PptToolboxView() {
 				<div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
 					<div className="min-w-0">
 						{activeDetail ? (
-							<SlidePreview detail={activeDetail} slideImages={slideImages} loading={detailLoading} t={t} />
+							<SlidePreview
+								detail={activeDetail}
+								slideImages={slideImages}
+								loading={detailLoading}
+								t={t}
+								onSaveNotes={handleSaveNotes}
+							/>
 						) : (
 							<LoadingCard lines={4} />
 						)}
@@ -259,12 +292,11 @@ export function PptToolboxView() {
 	}
 
 	return (
-		<div className="ppt-root flex h-full min-h-0 w-full">
+		<div className="ppt-root flex h-full min-h-0 w-full flex-col gap-3 overflow-y-auto p-3 sm:gap-4 sm:p-4 md:flex-row md:overflow-hidden">
 			<ProjectList
 				projects={projects}
 				selectedRoot={selectedProject?.root ?? null}
 				loading={loading}
-				cwd={cwd}
 				t={t}
 				onSelect={(root) => {
 					setSelectedRoot(root);
@@ -272,7 +304,9 @@ export function PptToolboxView() {
 				}}
 				onRefresh={handleRefresh}
 			/>
-			<main className="flex min-w-0 flex-1 flex-col overflow-y-auto">{main}</main>
+			<main className="ppt-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[10px]">
+				<div className="min-h-0 flex-1 overflow-y-auto">{main}</div>
+			</main>
 		</div>
 	);
 }

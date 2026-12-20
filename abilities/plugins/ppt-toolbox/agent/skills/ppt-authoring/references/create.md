@@ -46,7 +46,7 @@ save(prs, "quarterly-review.pptx")
 
 Then run:
 ```bash
-python3 "$SKILL_DIR/scripts/ppt_validate.py" quarterly-review.pptx
+python3 "$SKILL_DIR/../ppt-master/scripts/pptx_delivery_check.py" quarterly-review.pptx
 python3 "$SKILL_DIR/scripts/ppt_render.py" quarterly-review.pptx --out render   # look at PNGs
 ```
 

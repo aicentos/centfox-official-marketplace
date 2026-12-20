@@ -38,7 +38,25 @@ import {
 	type AssetResolver,
 } from "./svg-slide";
 
-const IGNORED_SCAN_DIRS = ["node_modules", ".git", "dist", "build", "release", ".next", "vendor"];
+const IGNORED_SCAN_DIRS = [
+	"node_modules",
+	".git",
+	"dist",
+	"build",
+	"release",
+	".next",
+	"vendor",
+	"templates",
+	"schemas",
+];
+
+function isIgnoredProjectPath(normalizedPath: string): boolean {
+	const segments = normalizedPath.toLowerCase().split("/");
+	if (segments.includes("templates") || segments.includes("schemas")) return true;
+	// Bundled skill assets (icons, examples, scaffolds) are not user projects.
+	const joined = segments.join("/");
+	return joined.includes("/agent/skills/");
+}
 
 async function readTextIfExists(fs: PluginFsApi, path: string): Promise<string | undefined> {
 	try {
@@ -103,6 +121,7 @@ async function discoverProjectRoots(fs: PluginFsApi, cwd: string): Promise<strin
 		const allFiles = await fs.listFilesRecursive(cwd, { ignoredDirectories: IGNORED_SCAN_DIRS });
 		for (const file of allFiles) {
 			const normalized = file.path.replace(/\\/g, "/");
+			if (isIgnoredProjectPath(normalized)) continue;
 			if ((DESIGN_SPEC_FILES as readonly string[]).includes(file.name) || file.name === SPEC_LOCK_FILE) {
 				const parent = directoryOf(file.path);
 				if (parent) roots.add(parent);
@@ -420,6 +439,40 @@ async function readNotes(fs: PluginFsApi, root: string, slides: PptSlideEntry[])
 		}
 	}
 	return notes;
+}
+
+/**
+ * Persist one slide's speaker notes in the project's existing notes format:
+ * `notes.json` when present, otherwise `notes/<slide-stem>.md`.
+ */
+export async function writeSlideNotes(
+	fs: PluginFsApi,
+	root: string,
+	slideName: string,
+	content: string,
+): Promise<void> {
+	const text = content.replace(/\r\n/g, "\n").trimEnd();
+	const notesJsonPath = joinPath(root, "notes.json");
+	const notesJsonText = await readTextIfExists(fs, notesJsonPath);
+	const notesJson = parseJsonObject(notesJsonText);
+	if (notesJson) {
+		const key =
+			slideName in notesJson
+				? slideName
+				: fileStem(slideName) in notesJson
+					? fileStem(slideName)
+					: slideName;
+		notesJson[key] = text;
+		await fs.writeFile(notesJsonPath, `${JSON.stringify(notesJson, null, 2)}\n`);
+		return;
+	}
+	const notesDir = joinPath(root, NOTES_DIR);
+	try {
+		await fs.readDir(notesDir);
+	} catch {
+		await fs.createDirectory(notesDir);
+	}
+	await fs.writeFile(joinPath(notesDir, `${fileStem(slideName)}.md`), text ? `${text}\n` : "");
 }
 
 /** Full project detail, including slide SVG sources and speaker notes. */

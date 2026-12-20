@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import os
 import re
-import tempfile
 import zipfile
 from pathlib import Path
 
@@ -66,28 +65,6 @@ def read_zip(path: Path) -> dict[str, bytes]:
         raise PptError(f"不是合法的 ZIP/PPTX 包：{path}") from error
 
 
-def write_zip_atomic(path: Path, entries: dict[str, bytes]) -> None:
-    """原子写回 zip；保持 [Content_Types].xml 在首位，便于 Office 尽早识别。"""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    ordered = sorted(entries.items(), key=lambda item: (item[0] != "[Content_Types].xml", item[0]))
-    fd, temp_name = tempfile.mkstemp(prefix=".ppt-", suffix=".pptx", dir=str(path.parent))
-    os.close(fd)
-    try:
-        with zipfile.ZipFile(temp_name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            for name, data in ordered:
-                info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = 0o100644 << 16
-                archive.writestr(info, data, compresslevel=6)
-        os.replace(temp_name, path)
-    except BaseException:
-        try:
-            os.unlink(temp_name)
-        except OSError:
-            pass
-        raise
-
-
 def slide_parts(names: list[str]) -> list[tuple[int, str]]:
     parts: list[tuple[int, str]] = []
     for name in names:
@@ -95,11 +72,6 @@ def slide_parts(names: list[str]) -> list[tuple[int, str]]:
         if match:
             parts.append((int(match.group(1)), name))
     return sorted(parts)
-
-
-def slide_rels_name(slide_name: str) -> str:
-    directory, filename = slide_name.rsplit("/", 1)
-    return f"{directory}/_rels/{filename}.rels"
 
 
 def resolve_target(source_part: str, target: str) -> str:
@@ -141,25 +113,6 @@ def rels_of(entries: dict[str, bytes], part_name: str) -> dict[str, tuple[str, s
         if rid:
             result[rid] = (rel.get("Type", ""), rel.get("Target", ""))
     return result
-
-
-def slide_shape_ids(slide_root: etree._Element) -> list[str]:
-    """按文档顺序取幻灯片顶层形状的 cNvPr/@id。"""
-    ids: list[str] = []
-    sp_tree = slide_root.find(f"{qn('p:cSld')}/{qn('p:spTree')}")
-    if sp_tree is None:
-        return ids
-    for child in sp_tree:
-        local = etree.QName(child).localname
-        if local not in {"sp", "pic", "graphicFrame", "grpSp", "cxnSp"}:
-            continue
-        c_nv_pr = child.find(".//" + qn("p:cNvPr"))
-        if c_nv_pr is None:
-            continue
-        value = c_nv_pr.get("id")
-        if value and value.isdigit():
-            ids.append(value)
-    return ids
 
 
 def print_error(error: Exception, *, as_json: bool = False) -> int:

@@ -7,20 +7,30 @@ interface SlidePreviewProps {
 	slideImages: Record<string, string>;
 	loading: boolean;
 	t: (key: string, values?: Record<string, string | number>) => string;
+	onSaveNotes: (slideName: string, content: string) => Promise<boolean>;
 }
 
-export function SlidePreview({ detail, slideImages, loading, t }: SlidePreviewProps) {
+export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes }: SlidePreviewProps) {
 	const [index, setIndex] = useState(0);
+	const [editingNotes, setEditingNotes] = useState(false);
+	const [notesDraft, setNotesDraft] = useState("");
+	const [savingNotes, setSavingNotes] = useState(false);
 	const total = detail.slides.length;
 	const safeIndex = total > 0 ? Math.min(Math.max(index, 0), total - 1) : 0;
 	const slide = detail.slides[safeIndex];
 	const image = slide ? slideImages[slide.name] : undefined;
 	const notes = slide ? detail.notes[slide.name] : undefined;
+	const notesKey = `${detail.root}\n${slide?.name ?? ""}`;
 	const stageRatio = slide?.aspectRatio && Number.isFinite(slide.aspectRatio) && slide.aspectRatio > 0 ? slide.aspectRatio : 16 / 9;
 
 	useEffect(() => {
 		setIndex(0);
 	}, [detail.root]);
+
+	useEffect(() => {
+		setEditingNotes(false);
+		setSavingNotes(false);
+	}, [notesKey]);
 
 	// Keep the selection valid when the slide list shrinks between refreshes.
 	useEffect(() => {
@@ -29,6 +39,19 @@ export function SlidePreview({ detail, slideImages, loading, t }: SlidePreviewPr
 
 	const goPrev = (): void => setIndex((value) => Math.max(0, Math.min(value, total - 1) - 1));
 	const goNext = (): void => setIndex((value) => Math.min(total - 1, Math.min(value, total - 1) + 1));
+
+	const startEditNotes = (): void => {
+		setNotesDraft(notes ?? "");
+		setEditingNotes(true);
+	};
+
+	const saveNotes = async (): Promise<void> => {
+		if (!slide || savingNotes) return;
+		setSavingNotes(true);
+		const saved = await onSaveNotes(slide.name, notesDraft);
+		setSavingNotes(false);
+		if (saved) setEditingNotes(false);
+	};
 
 	return (
 		<section className="ppt-card flex min-w-0 flex-col p-4 sm:p-5">
@@ -39,11 +62,6 @@ export function SlidePreview({ detail, slideImages, loading, t }: SlidePreviewPr
 					<span className="ppt-inset rounded px-2 py-0.5 text-[11px] font-medium leading-none tabular-nums text-[var(--ppt-ink-faint)]">
 						{total}
 					</span>
-					{detail.slideDir ? (
-						<span className="hidden truncate font-mono text-[11px] text-[var(--ppt-ink-faint)] sm:inline">
-							{detail.slideDir}
-						</span>
-					) : null}
 				</div>
 				<div className="flex shrink-0 items-center gap-1.5">
 					{loading ? <span className="mr-1 text-[11px] text-[var(--ppt-ink-faint)]">{t("view.reading")}</span> : null}
@@ -159,13 +177,40 @@ export function SlidePreview({ detail, slideImages, loading, t }: SlidePreviewPr
 					) : null}
 
 					<div className="ppt-inset mt-3 rounded-[6px] px-3.5 py-3">
-						<div className="flex items-center gap-1.5">
-							<span className="icon-[solar--notes-bold] text-[14px] text-[var(--ppt-ink-faint)]" aria-hidden="true" />
-							<h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ppt-ink-faint)]">
-								{t("slides.notes")}
-							</h3>
+						<div className="flex items-center justify-between gap-2">
+							<div className="flex items-center gap-1.5">
+								<span className="icon-[solar--notes-bold] text-[14px] text-[var(--ppt-ink-faint)]" aria-hidden="true" />
+								<h3 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ppt-ink-faint)]">
+									{t("slides.notes")}
+								</h3>
+							</div>
+							{!editingNotes ? (
+								<Button variant="ghost" size="sm" onClick={startEditNotes}>
+									<span className="icon-[solar--pen-bold] text-[13px]" aria-hidden="true" />
+									{notes ? t("slides.notesEdit") : t("slides.notesAdd")}
+								</Button>
+							) : null}
 						</div>
-						{notes ? (
+						{editingNotes ? (
+							<div className="mt-2 flex flex-col gap-2">
+								<textarea
+									value={notesDraft}
+									onChange={(event) => setNotesDraft(event.target.value)}
+									rows={4}
+									placeholder={t("slides.notesPlaceholder")}
+									aria-label={t("slides.notes")}
+									className="w-full resize-y rounded-[6px] bg-[var(--ppt-surface)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--ppt-ink)] outline-none placeholder:text-[var(--ppt-ink-faint)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ppt-accent)]"
+								/>
+								<div className="flex items-center justify-end gap-1.5">
+									<Button variant="ghost" size="sm" onClick={() => setEditingNotes(false)} disabled={savingNotes}>
+										{t("slides.notesCancel")}
+									</Button>
+									<Button variant="primary" size="sm" onClick={() => void saveNotes()} disabled={savingNotes}>
+										{savingNotes ? t("slides.notesSaving") : t("slides.notesSave")}
+									</Button>
+								</div>
+							</div>
+						) : notes ? (
 							<p className="mt-1.5 whitespace-pre-wrap text-[12.5px] leading-relaxed text-[var(--ppt-ink-soft)]">{notes}</p>
 						) : (
 							<p className="mt-1.5 text-[12px] text-[var(--ppt-ink-faint)]">{t("slides.notesEmpty")}</p>

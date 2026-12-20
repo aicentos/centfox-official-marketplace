@@ -8,7 +8,7 @@ Prefer surgical edits. There are two safe paths:
 python3 "$SKILL_DIR/scripts/ppt_unpack.py" in.pptx work --force
 # edit only the parts you need under work/ (usually ppt/slides/slideN.xml, ppt/media/, rels)
 python3 "$SKILL_DIR/scripts/ppt_pack.py" work out.pptx
-python3 "$SKILL_DIR/scripts/ppt_validate.py" out.pptx
+python3 "$SKILL_DIR/../ppt-master/scripts/pptx_delivery_check.py" out.pptx
 ```
 
 Use `lxml.etree` with namespaces from `_ppt_common.py`:

@@ -16,10 +16,15 @@ defaults to `none`, exactly as before this validation upgrade.
 | Narration timing merge | `svg_to_pptx/pptx_package/narration.py` |
 | Public authoring contract | `references/animations.md` |
 | Customization stage | `workflows/stages/customize-animations.md` |
+| Standalone arbitrary-deck motion editor | `scripts/pptx_motion_patch.py` |
 
-**Hard rule**: only the generated SVG-to-PPTX route writes object
-animations. Direct-PPTX routes preserve source animations and run structural
-package validation; they do not resolve or author animation effects.
+**Hard rule**: workflow routes write object animations only through the
+generated SVG-to-PPTX route. Direct-PPTX workflow routes preserve source
+animations and run structural package validation; they do not resolve or author
+animation effects implicitly. The explicit exception is the standalone
+`scripts/pptx_motion_patch.py` CLI, which the user or an explicit direct-PPTX
+customization task invokes on a finished deck: it calls the shared writer and
+transition core and validates its own output.
 
 ---
 
@@ -230,6 +235,24 @@ row order, base and repeat-aware playback duration, absolute offset, object
 bounds, and narration-derived slide advance while adding only renderer-specific enhancement parameters. Video
 renderers must not bypass this read-back result and infer motion from sidecar
 delay values alone.
+
+### Standalone motion patch for an existing deck
+
+`scripts/pptx_motion_patch.py` applies the shared animation and transition
+cores to an arbitrary finished `.pptx` without SVG conversion:
+
+```bash
+python3 scripts/pptx_motion_patch.py deck.pptx --slides 1,3-5 --animate fade --duration 600
+python3 scripts/pptx_motion_patch.py deck.pptx --slides 2 --transition push --direction r --animate wipe_up --trigger after-previous
+python3 scripts/pptx_motion_patch.py deck.pptx --slides all --clear   # remove timing + transition carrier
+```
+
+- `--animate none` removes object timing; `--transition none` removes the visual
+  transition while preserving any advance timing.
+- `--direction` accepts `l/u/r/d` or full names; directional defaults follow the
+  master core (`left` is the default for `push`/`wipe`/`cover`).
+- The command rewrites atomically, keeps `[Content_Types].xml` first, and
+  prints a JSON report with `--json`.
 
 ---
 

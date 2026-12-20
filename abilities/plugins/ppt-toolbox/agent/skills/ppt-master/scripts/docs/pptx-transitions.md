@@ -13,10 +13,13 @@ read-back validation for every PPTX route.
 | Generated PPTX adapter | svg_to_pptx/pptx_package/builder.py |
 | Template Fill adapter | template_fill_pptx/transitions.py |
 | Native Enhance adapter | native_enhance_pptx_core.py |
+| Standalone motion patch CLI | scripts/pptx_motion_patch.py |
 | Public workflow | references/animations.md |
 
 **Hard rule**: adapters resolve route policy, then call the shared core. They
 must not build, replace, or patch a transition with route-local XML or regex.
+The standalone `pptx_motion_patch.py` CLI is an explicit direct-deck entry
+through the same core, not a workflow route policy.
 
 ---
 
