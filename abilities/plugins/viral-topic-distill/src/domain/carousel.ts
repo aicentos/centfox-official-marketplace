@@ -240,7 +240,7 @@ export function buildPageFromPlan(plan: CarouselPagePlan, index: number, size: {
   const bulletText = bullets.length ? bullets.map((b) => `• ${b.replace(/^[•·\-\d.、)\s]+/, "")}`).join("\n") : "";
   const bodyOrBullets = body || bulletText;
   const hasImage = Boolean(plan.imagePrompt);
-  const footer = footerBlock(palette, W, H, index, pad, template?.name ? "" : "爆款选题工作台");
+  const footer = footerBlock(palette, W, H, index, pad, template?.name ? "" : "爆款选题");
 
   if (layout === "cover") {
     blocks.push(

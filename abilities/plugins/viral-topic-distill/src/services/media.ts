@@ -131,7 +131,7 @@ function normalizeProgress(value: number | undefined): number {
 async function runJob(
   deps: AppDeps,
   job: PluginJob<PluginMediaArtifact>,
-  options: { onProgress?: (progress: MediaProgress) => void; timeoutMs?: number } = {},
+  options: { onProgress?: (progress: MediaProgress) => void; timeoutMs?: number; shouldCancel?: () => boolean } = {},
 ): Promise<{ url: string; blobId: string; mimeType: string }> {
   if (job.status === "failed") throw new Error(mediaErrorText(job.error));
   const timeoutMs = options.timeoutMs ?? 300_000;
@@ -139,6 +139,12 @@ async function runJob(
   let current: PluginJob<PluginMediaArtifact> = job;
   options.onProgress?.({ value: 0.05, phase: "任务已提交" });
   while (current.status === "queued" || current.status === "running") {
+    if (options.shouldCancel?.()) {
+      await deps.media.cancel?.(current.id).catch(() => undefined);
+      const abort = new Error(MEDIA_ERROR_TEXT.cancelled) as Error & { code?: string };
+      abort.code = "cancelled";
+      throw abort;
+    }
     if (Date.now() - started > timeoutMs) {
       await deps.media.cancel?.(current.id).catch(() => undefined);
       throw new Error(`生成超时（已等待 ${Math.round((Date.now() - started) / 1000)} 秒），请重试或换一个模型。`);
@@ -180,6 +186,7 @@ export async function generateImage(
     dimensions?: { width: number; height: number };
     onProgress?: (progress: MediaProgress) => void;
     timeoutMs?: number;
+    shouldCancel?: () => boolean;
   },
 ): Promise<{ url: string; blobId: string; mimeType: string; providerId: string; modelId?: string; prompt: string }> {
   if (!request.options.length) throw new Error(MEDIA_ERROR_TEXT["provider-unavailable"]);
@@ -196,7 +203,7 @@ export async function generateImage(
     ...(aspect ? { aspectRatio: aspect } : {}),
     inputs: [],
   });
-  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 180_000 });
+  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 180_000, shouldCancel: request.shouldCancel });
   return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
 }
 
@@ -213,6 +220,7 @@ export async function generateVideo(
     imageBlobId?: string;
     onProgress?: (progress: MediaProgress) => void;
     timeoutMs?: number;
+    shouldCancel?: () => boolean;
   },
 ): Promise<{ url: string; blobId: string; mimeType: string; providerId: string; modelId?: string; prompt: string }> {
   if (!request.options.length) throw new Error(MEDIA_ERROR_TEXT["provider-unavailable"]);
@@ -235,6 +243,6 @@ export async function generateVideo(
     ...(duration ? { durationSeconds: duration } : {}),
     inputs: wantsI2V && request.imageBlobId ? [{ kind: "image", mimeType: "image/png", source: { type: "plugin-blob", blobId: request.imageBlobId } }] : [],
   });
-  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 600_000 });
+  const result = await runJob(deps, job, { onProgress: request.onProgress, timeoutMs: request.timeoutMs ?? 600_000, shouldCancel: request.shouldCancel });
   return { ...result, providerId: option.providerId, modelId: option.modelId, prompt: request.prompt };
 }

@@ -1,5 +1,4 @@
 export const PLUGIN_ID = "viral-topic-distill";
-export const WORKSPACE_VIEW_ID = "workbench";
 export const ACTIVITY_TAB_ID = "viral-topic";
 export const TOOL_IDS = {
   collect: "viral_collect",

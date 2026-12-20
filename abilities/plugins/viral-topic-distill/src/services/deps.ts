@@ -34,6 +34,8 @@ export interface AppDeps {
   copyText(text: string): Promise<boolean>;
   /** 把提示词直接发送给宿主会话（使用宿主当前配置的模型开始工作）。 */
   sendPrompt?: (text: string, cwd?: string) => Promise<{ ok: boolean; queued?: boolean; error?: string }>;
+  /** 订阅宿主会话事件，用于把宿主 AI 的对话结果回填并渲染到插件面板。 */
+  onConversationEvent?: (listener: (event: { type: string; message?: { role?: string; text?: string }; delta?: string }) => void) => (() => void) | undefined;
   /** 可选：把本机 HTML 文件交给系统默认应用（外部浏览器）打开。 */
   shell?: { openPathWithDefaultApplication(path: string): Promise<void> };
   locale(): string;

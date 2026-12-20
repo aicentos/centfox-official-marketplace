@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 export function PlatformIcon({ source, size = 18 }: { source: string; size?: number }): ReactElement {
   const box = (bg: string, children: ReactElement, extraClass = ""): ReactElement => (
     <span
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[5px] ${extraClass}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-[4px] ${extraClass}`}
       style={{ width: size, height: size, background: bg }}
       aria-hidden="true"
     >
@@ -73,6 +73,6 @@ export function PlatformIcon({ source, size = 18 }: { source: string; size?: num
         </svg>,
       );
     default:
-      return box("#1638ff", <span style={{ color: "#fff", fontSize: size * 0.42, fontWeight: 800 }}>{source.slice(0, 2).toUpperCase()}</span>);
+      return box("var(--primary)", <span style={{ color: "#fff", fontSize: size * 0.42, fontWeight: 800 }}>{source.slice(0, 2).toUpperCase()}</span>);
   }
 }

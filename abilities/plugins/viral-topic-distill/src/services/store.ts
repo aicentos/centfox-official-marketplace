@@ -23,7 +23,7 @@ import {
 } from "../domain/carousel";
 import { EMPTY_RUN } from "../domain/types";
 import { parseSettings, type WorkbenchSettings } from "../domain/settings";
-import { coverDef, coverPrompt, digest, remakeInstruction, sourceOf } from "../domain/remake-text";
+import { coverDef, coverPrompt, digest, parseRemakePlan, parseTopics, remakeInstruction, sourceOf } from "../domain/remake-text";
 import { urlIn } from "../domain/format";
 import { collectRun } from "./collectors";
 import { insightsPrompt, parseInsights } from "../domain/insights";
@@ -31,6 +31,7 @@ import { parsePost } from "./post-parser";
 import { generateTopics, planRemake, resolveTextModel } from "./ai";
 import { generateImage, generateVideo, mediaOptions } from "./media";
 import { exportWithFfmpeg } from "./ffmpeg-export";
+import { applySrtToShots } from "./exporter";
 import type { AppDeps } from "./deps";
 import { SAMPLE_DATA } from "../reference/sample.generated";
 import { COVER_RATIOS } from "../domain/remake-text";
@@ -47,7 +48,7 @@ export interface RemakeState {
   post: RemakePost | null;
   plan: RemakePlan | null;
   assets: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string; shot?: number }>;
-  busy: null | "parse" | "plan" | "image" | "video" | "shots" | "ai";
+  busy: null | "parse" | "plan" | "image" | "video" | "shots" | "ai" | "local";
   error: string | null;
   message: string | null;
   aiResult: string | null;
@@ -89,6 +90,28 @@ export interface FavoriteTopic {
   ts: number;
 }
 
+export type HostTaskKind = "topics" | "materials" | "remake" | "template";
+
+export interface HostTaskState {
+  id: string;
+  kind: HostTaskKind;
+  label: string;
+  status: "queued" | "running" | "done" | "error";
+  text: string;
+  error?: string;
+  startedAt: number;
+  awaitingStart?: boolean;
+  meta?: { templateId?: string; templateName?: string };
+}
+
+export interface HostResultState {
+  kind: HostTaskKind;
+  label: string;
+  text: string;
+  items?: Array<{ title: string; body?: string }>;
+  at: number;
+}
+
 export interface WorkbenchState {
   loaded: boolean;
   settings: WorkbenchSettings;
@@ -112,6 +135,7 @@ export interface WorkbenchState {
   covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
   coverBusy: Record<number, boolean>;
   coverJobs: Record<number, CoverJob>;
+  coverCancel: Record<number, boolean>;
   taskQueue: CoverTask[];
   queueRunning: boolean;
   carouselPageJobs: Record<string, { progress: number; phase: string; startedAt: number }>;
@@ -121,15 +145,18 @@ export interface WorkbenchState {
   lastCarousel: CarouselDoc | null;
   carouselLibrary: CarouselDoc[];
   cancelRequested: boolean;
+  runToken: number;
   carouselBusy: null | "plan" | "image";
   carouselPageBusy: Record<string, boolean>;
-  shotBusy: Record<number, boolean>;
+  shotBusy: Record<number, "image" | "video" | "rewrite">;
   insights: Array<{ h: string; p: string }>;
   insightsBusy: boolean;
   insightsError: string | null;
   modelErrors: { ai: string | null; media: string | null };
   modelBusy: boolean;
   mediaProviderCount: number;
+  hostTask: HostTaskState | null;
+  hostResult: HostResultState | null;
   toast: { id: number; message: string; tone: "info" | "success" | "error" } | null;
 }
 
@@ -185,6 +212,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     covers: {},
     coverBusy: {},
     coverJobs: {},
+    coverCancel: {},
     taskQueue: [],
     queueRunning: false,
     carouselPageJobs: {},
@@ -194,6 +222,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     lastCarousel: null,
     carouselLibrary: [],
     cancelRequested: false,
+    runToken: 0,
     carouselBusy: null,
     carouselPageBusy: {},
     shotBusy: {},
@@ -203,6 +232,8 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     modelErrors: { ai: null, media: null },
     modelBusy: false,
     mediaProviderCount: 0,
+    hostTask: null,
+    hostResult: null,
     toast: null,
   };
 }
@@ -213,7 +244,7 @@ function nowId(prefix: string): string {
 
 function looksLikeRawJson(value: unknown): boolean {
   const text = String(value ?? "").trim();
-  return /^[{[\]]/.test(text) && /"[A-Za-z_][A-Za-z0-9_]*"\s*:/.test(text);
+  return /^[\[{]/.test(text) && /"[A-Za-z_][A-Za-z0-9_]*"\s*:/.test(text);
 }
 
 function cleanVisualPrompt(...candidates: Array<string | undefined | null>): string {
@@ -225,6 +256,107 @@ function cleanVisualPrompt(...candidates: Array<string | undefined | null>): str
     return text;
   }
   return "";
+}
+
+/** 为外部浏览器预览注入响应式缩放与文字换行修复，避免固定画布在窄窗口被裁切或文字溢出。 */
+export function decorateExternalHtml(html: string): string {
+  const css = `<style data-vt-preview="true">
+html,body{margin:0;padding:0;background:#e7e2d8;overflow-x:hidden}
+body{padding:16px;display:flex;flex-direction:column;align-items:center;gap:16px;min-height:100vh;box-sizing:border-box}
+.post{flex:0 0 auto;overflow:visible!important;height:auto!important;min-height:var(--canvas-h);box-sizing:border-box;overflow-wrap:anywhere!important;word-break:break-word!important}
+.post *{max-width:100%!important;box-sizing:border-box;overflow-wrap:anywhere!important;word-break:break-word!important;white-space:normal}
+.post img,.post svg{height:auto}
+</style>`;
+  const js = `<script data-vt-preview="true">
+(function(){
+  function fit(){
+    var avail=Math.max(280,document.documentElement.clientWidth-32);
+    var scale=Math.min(1,avail/1080);
+    document.querySelectorAll('.post').forEach(function(el){el.style.zoom=String(scale);});
+  }
+  fit();
+  window.addEventListener('resize',fit);
+})();
+</script>`;
+  let out = String(html ?? "");
+  out = out.includes("</head>") ? out.replace("</head>", css + "</head>") : css + out;
+  out = out.includes("</body>") ? out.replace("</body>", js + "</body>") : out + js;
+  return out;
+}
+
+function extractHostJson(text: string): unknown | null {
+  const raw = String(text ?? "");
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(raw);
+  const candidate = fenced?.[1]?.trim() ?? raw.slice(Math.max(0, raw.search(/[\[{]/)), Math.max(raw.lastIndexOf("}"), raw.lastIndexOf("]")) + 1);
+  if (!candidate) return null;
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    return null;
+  }
+}
+
+function parseHostTopicsText(text: string): Topic[] {
+  const direct = parseTopics(text);
+  if (direct.length) return direct;
+  const parsed = extractHostJson(text);
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object" && Array.isArray((parsed as { topics?: unknown }).topics)
+      ? (parsed as { topics: unknown[] }).topics
+      : [];
+  const out: Topic[] = [];
+  for (const item of rawList) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Record<string, unknown>;
+    const t = String(o.t ?? o.title ?? o.topic ?? "").trim();
+    if (!t) continue;
+    out.push({ t: t.slice(0, 120), why: String(o.why ?? o.reason ?? o.evidence ?? o.desc ?? "").trim().slice(0, 240), fmt: o.fmt != null ? String(o.fmt) : o.format != null ? String(o.format) : undefined });
+  }
+  if (out.length) return out;
+  // 兜底：解析 Markdown 编号/项目符号列表
+  for (const line of String(text ?? "").split("\n")) {
+    const m = /^\s*(?:\d+[.、)]|[-*•])\s*\*{0,2}([^*｜|:：]{2,80})\*{0,2}\s*[｜|:：—-]?\s*(.*)$/.exec(line);
+    if (!m?.[1]) continue;
+    const t = m[1].trim();
+    if (/^(适合|不适合|边界|注意|说明|总计|CTA)/i.test(t)) continue;
+    out.push({ t, why: (m[2] ?? "").replace(/^\*+|\*+$/g, "").trim().slice(0, 240) });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+function parseHostItemsText(text: string): Array<{ title: string; body?: string }> {
+  const parsed = extractHostJson(text);
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === "object"
+      ? ((parsed as Record<string, unknown>).insights ?? (parsed as Record<string, unknown>).items ?? (parsed as Record<string, unknown>).materials ?? [])
+      : [];
+  const out: Array<{ title: string; body?: string }> = [];
+  if (Array.isArray(rawList)) {
+    for (const item of rawList) {
+      if (typeof item === "string") {
+        out.push({ title: item.slice(0, 100) });
+      } else if (item && typeof item === "object") {
+        const o = item as Record<string, unknown>;
+        const title = String(o.title ?? o.h ?? o.name ?? o.topic ?? o.label ?? "").trim();
+        if (!title) continue;
+        out.push({ title: title.slice(0, 120), body: String(o.body ?? o.p ?? o.summary ?? o.desc ?? o.note ?? o.reason ?? "").trim().slice(0, 400) });
+      }
+    }
+  }
+  if (out.length) return out;
+  for (const line of String(text ?? "").split("\n")) {
+    const m = /^\s*(?:#{1,4}\s+|\d+[.、)]\s*|[-*•]\s+)(.+)$/.exec(line);
+    if (!m?.[1]) continue;
+    const body = m[1].replace(/^\*\*([^*]+)\*\*[：:]?\s*/, "$1：").trim();
+    if (body.length < 4) continue;
+    const split = body.split(/[：:｜|]/);
+    out.push({ title: (split[0] || body).slice(0, 80), body: split.length > 1 ? split.slice(1).join("：").trim().slice(0, 400) : undefined });
+    if (out.length >= 14) break;
+  }
+  return out;
 }
 
 function errorText(error: unknown): string {
@@ -549,6 +681,7 @@ export class WorkbenchStore {
         covers: {},
         coverJobs: {},
         coverBusy: {},
+        coverCancel: {},
         runId: id,
         activeTab: "T",
         history: [stored, ...this.state.history].slice(0, 20),
@@ -585,7 +718,25 @@ export class WorkbenchStore {
   }
 
   reset(): void {
-    this.set({ data: { ...EMPTY_RUN }, topics: [], covers: {}, coverJobs: {}, logs: [], activeTab: "T", runId: null, error: null, demo: false, progress: null });
+    this.set({
+      data: { ...EMPTY_RUN },
+      topics: [],
+      covers: {},
+      coverJobs: {},
+      coverCancel: {},
+      logs: [],
+      activeTab: "T",
+      runId: null,
+      error: null,
+      demo: false,
+      progress: null,
+      hostTask: null,
+      hostResult: null,
+      favoritesOpen: false,
+      carousel: null,
+      carouselBusy: null,
+      carouselPageBusy: {},
+    });
   }
 
   async generateTopics(): Promise<void> {
@@ -619,7 +770,7 @@ export class WorkbenchStore {
     if (!topic) return false;
     if (this.state.coverBusy[topicIndex]) return false;
     const startedAt = Date.now();
-    this.set({ coverBusy: { ...this.state.coverBusy, [topicIndex]: true }, error: null });
+    this.set({ coverBusy: { ...this.state.coverBusy, [topicIndex]: true }, coverCancel: { ...this.state.coverCancel, [topicIndex]: false }, error: null });
     this.setCoverJob(topicIndex, { status: "running", progress: 0.05, phase: "提交封面任务", startedAt });
     try {
       const option = this.state.imageOptions.find(
@@ -632,6 +783,7 @@ export class WorkbenchStore {
         modelId: option?.modelId,
         aspectRatio: ratio,
         dimensions: COVER_RATIOS[ratio]?.dims,
+        shouldCancel: () => Boolean(this.state.coverCancel[topicIndex]),
         onProgress: (p) => {
           this.setCoverJob(topicIndex, {
             status: p.value >= 0.95 ? "saving" : "running",
@@ -642,17 +794,29 @@ export class WorkbenchStore {
         },
       });
       const covers = { ...this.state.covers, [topicIndex]: [{ url: image.url, ratio, blobId: image.blobId }, ...(this.state.covers[topicIndex] ?? [])] };
-      this.set({ covers, coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
+      this.set({ covers, coverBusy: { ...this.state.coverBusy, [topicIndex]: false }, coverCancel: { ...this.state.coverCancel, [topicIndex]: false } });
       this.setCoverJob(topicIndex, { status: "done", progress: 1, phase: "生成完成", startedAt });
       this.showToast(`选题 ${topicIndex + 1} 封面生成完成`, "success");
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.set({ error: message, coverBusy: { ...this.state.coverBusy, [topicIndex]: false } });
-      this.setCoverJob(topicIndex, { status: "error", progress: 0, phase: "生成失败", startedAt, error: message });
-      this.showToast(`封面生成失败：${message}`, "error");
+      const cancelled = Boolean((error as { code?: string } | null)?.code === "cancelled" || this.state.coverCancel[topicIndex]);
+      this.set({ ...(cancelled ? {} : { error: message }), coverBusy: { ...this.state.coverBusy, [topicIndex]: false }, coverCancel: { ...this.state.coverCancel, [topicIndex]: false } });
+      if (cancelled) {
+        this.setCoverJob(topicIndex, { status: "cancelled", progress: 0, phase: "已取消生成", startedAt });
+        this.showToast(`已取消选题 ${topicIndex + 1} 的封面生成`, "info");
+      } else {
+        this.setCoverJob(topicIndex, { status: "error", progress: 0, phase: "生成失败", startedAt, error: message });
+        this.showToast(`封面生成失败：${message}`, "error");
+      }
       return false;
     }
+  }
+
+  cancelCover(topicIndex: number): void {
+    if (!this.state.coverBusy[topicIndex]) return;
+    this.set({ coverCancel: { ...this.state.coverCancel, [topicIndex]: true } });
+    this.setCoverJob(topicIndex, { ...(this.state.coverJobs[topicIndex] ?? { progress: 0, phase: "", startedAt: Date.now() }), status: "running", phase: "正在取消…" });
   }
 
   async enqueueAllCovers(): Promise<void> {
@@ -915,8 +1079,9 @@ export class WorkbenchStore {
     const r = this.state.remake;
     const plan = r.plan;
     const shot = plan?.shots?.[index];
-    if (!plan || !shot) return;
+    if (!plan || !shot || r.busy) return;
     const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
+    this.set({ shotBusy: { ...this.state.shotBusy, [index]: "rewrite" } });
     this.setRemake({ busy: "plan", error: null, message: `正在重写第 ${shot.no} 镜提示词…` });
     try {
       const result = await this.deps.ai.complete({
@@ -935,6 +1100,10 @@ export class WorkbenchStore {
       this.setRemake({ busy: null, message: `第 ${shot.no} 镜已重写`, plan: { ...plan, shots } });
     } catch (error) {
       this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
+    } finally {
+      const next = { ...this.state.shotBusy };
+      delete next[index];
+      this.set({ shotBusy: next });
     }
   }
 
@@ -953,7 +1122,13 @@ export class WorkbenchStore {
     this.setRemake({ url, busy: "parse", error: null, message: null });
     try {
       const post = await parsePost(this.deps, url);
-      this.setRemake({ post, busy: null, message: "解析完成", templateId: this.state.remake.templateId });
+      const usable = Boolean(post.title?.trim() || post.text?.trim() || post.images?.length || post.videoUrl || post.author?.name?.trim());
+      this.setRemake({
+        post,
+        busy: null,
+        message: usable ? `解析完成：${post.platform}${post.author?.name ? ` · ${post.author.name}` : ""}${post.images.length ? ` · ${post.images.length} 张图` : ""}` : "只拿到链接基础信息，未解析到正文 / 封面，可继续填写内容描述",
+        templateId: this.state.remake.templateId,
+      });
     } catch (error) {
       this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
     }
@@ -1011,16 +1186,31 @@ export class WorkbenchStore {
         return;
       }
     }
+    const usable = Boolean(
+      post.title?.trim() ||
+      post.text?.trim() ||
+      post.images?.length ||
+      post.videoUrl ||
+      post.author?.name?.trim() ||
+      Object.values(post.stats ?? {}).some((v) => v != null) ||
+      post.tags?.length,
+    );
+    if (!usable) {
+      this.setRemake({ error: "原帖解析没有拿到有效内容（标题 / 正文 / 封面 / 视频均为空），已停止生成方案。请换用可访问的完整链接，或直接在第 1 步填写内容描述后生成。" });
+      return;
+    }
     const r = this.state.remake;
     this.setRemake({ busy: "plan", error: null, message: null });
     try {
       const template = r.templateId ? this.findTemplateEntry(r.templateId) : undefined;
+      const previousAutoContinuity = r.plan?.continuity?.trim() ?? "";
       const result = await planRemake(this.deps, this.state.models, this.state.settings.textModel, {
         post,
         brief: r.brief,
         targetPlatform: r.targetPlatform,
         language: r.language,
         sound: r.sound,
+        continuity: r.continuity,
         template,
       });
       const plan = { ...result.plan };
@@ -1054,7 +1244,16 @@ export class WorkbenchStore {
         assets: r.assets,
       };
       const remakeHistory = [record, ...this.state.remakeHistory].slice(0, 20);
-      this.setRemake({ plan, busy: null, message: `方案已生成（${result.modelKey}）` });
+      // AI 推荐的全片连贯性：输入框为空或仍是上一次 AI 推荐值时自动填入；用户手改过则保留用户内容。
+      const currentContinuity = r.continuity.trim();
+      const autoContinuity = plan.continuity?.trim() ?? "";
+      const shouldFillContinuity = Boolean(autoContinuity) && (!currentContinuity || currentContinuity === previousAutoContinuity);
+      this.setRemake({
+        plan,
+        busy: null,
+        ...(shouldFillContinuity ? { continuity: autoContinuity } : {}),
+        message: `方案已生成（${result.modelKey}）${shouldFillContinuity ? "，已带出 AI 推荐的连贯性设定" : ""}`,
+      });
       this.set({ remakeHistory });
       await this.persistRemakes();
     } catch (error) {
@@ -1114,6 +1313,7 @@ export class WorkbenchStore {
     return true;
   }
 
+  /** 首选：把复刻指令直接发送给宿主会话，由宿主 AI 在对话中完成；结果会自动回填插件。 */
   async sendRemakeToAi(cwd = ""): Promise<void> {
     const r = this.state.remake;
     if (r.busy) return;
@@ -1122,22 +1322,22 @@ export class WorkbenchStore {
       this.setRemake({ error: "还没有可交给 AI 的复刻指令，请先生成复刻方案或在第 1 步填写内容。" });
       return;
     }
-    this.setRemake({ busy: "ai", error: null, message: null, aiResult: null });
-    let sendError = "";
-    if (this.deps.sendPrompt && this.deps.ai) {
-      try {
-        const sent = await this.deps.sendPrompt(text, cwd || undefined);
-        if (sent.ok) {
-          this.setRemake({ busy: null, message: sent.queued ? "已交给宿主 AI 排队执行（使用你配置的模型）" : "已交给宿主 AI，正在使用你配置的模型开始工作" });
-          this.showToast(sent.queued ? "已加入宿主 AI 队列" : "已交给宿主 AI 开始工作", "success");
-          return;
-        }
-        sendError = sent.error || "";
-      } catch (error) {
-        sendError = error instanceof Error ? error.message : String(error);
-      }
+    this.setRemake({ busy: "ai", error: null, message: null });
+    const prompt = `${text}\n\n请直接在对话里完成这项复刻任务；最后如能给出结构化方案，请在回复末尾附一个 JSON 代码块（字段：analysis、keep、swap、shots、instruction、title、mediaPrompt）。`;
+    const ok = await this.startHostTask("remake", "复刻同款", prompt, cwd);
+    this.setRemake({ busy: null, ...(ok ? { message: "已交给宿主 AI，完成后结果会自动渲染到复刻面板" } : { error: "交给宿主 AI 失败，可改用「插件内生成」在本面板直接完成。" }) });
+  }
+
+  /** 可选：不经过宿主对话，直接用宿主已配置的文本模型在插件面板内生成复刻结果。 */
+  async generateRemakeLocally(): Promise<void> {
+    const r = this.state.remake;
+    if (r.busy) return;
+    const text = this.remakeInstructionText().trim();
+    if (!text) {
+      this.setRemake({ error: "还没有复刻指令，请先生成复刻方案或在第 1 步填写内容。" });
+      return;
     }
-    // 回退：调用宿主已配置的文本模型直接执行，结果展示在插件里，保证按钮始终可用。
+    this.setRemake({ busy: "local", error: null, message: null, aiResult: null });
     try {
       const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
       const result = await this.deps.ai.complete({
@@ -1149,14 +1349,185 @@ export class WorkbenchStore {
       this.setRemake({
         busy: null,
         aiResult: result.text,
-        message: `已由宿主模型 ${resolved.modelKey ?? result.modelKey} 完成处理${sendError ? "（会话直发不可用，已在本页直接生成）" : ""}`,
+        message: `已由宿主模型 ${resolved.modelKey ?? result.modelKey} 在插件面板内完成处理`,
       });
-      this.showToast("宿主 AI 已完成处理，结果见下方", "success");
+      this.showToast("插件内已生成复刻结果，见下方", "success");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.setRemake({ busy: null, error: `交给 AI 失败：${sendError || message}` });
-      this.showToast(`交给 AI 失败：${sendError || message}`, "error");
+      this.setRemake({ busy: null, error: `插件内生成失败：${message}` });
+      this.showToast(`插件内生成失败：${message}`, "error");
     }
+  }
+
+  private async startHostTask(kind: HostTaskKind, label: string, prompt: string, cwd = "", meta?: HostTaskState["meta"]): Promise<boolean> {
+    const id = nowId("host");
+    this.set({
+      hostTask: { id, kind, label, status: "queued", text: "", startedAt: Date.now(), meta },
+      hostResult: this.state.hostResult?.kind === kind ? null : this.state.hostResult,
+      error: null,
+    });
+    if (!this.deps.sendPrompt) {
+      this.set({ hostTask: { id, kind, label, status: "error", text: "", error: "宿主当前不支持把任务直接发送到对话，请使用插件内生成。", startedAt: Date.now(), meta } });
+      this.showToast("无法直接发送到宿主会话，请改用插件内生成", "error");
+      return false;
+    }
+    const sent: { ok: boolean; queued?: boolean; error?: string } = await this.deps.sendPrompt(prompt, cwd || undefined).catch((error: unknown) => ({ ok: false, error: error instanceof Error ? error.message : String(error) }));
+    if (!sent.ok) {
+      this.set({ hostTask: { id, kind, label, status: "error", text: "", error: sent.error || "发送到宿主会话失败", startedAt: Date.now(), meta } });
+      this.showToast(`交给宿主 AI 失败：${sent.error || "发送失败"}`, "error");
+      return false;
+    }
+    this.set({ hostTask: { id, kind, label, status: sent.queued ? "queued" : "running", text: "", startedAt: Date.now(), awaitingStart: Boolean(sent.queued), meta } });
+    this.showToast(sent.queued ? "已加入宿主 AI 队列，完成后自动渲染到面板" : "已交给宿主 AI，完成后自动渲染到面板", "success");
+    return true;
+  }
+
+  async sendTopicsToAi(cwd = ""): Promise<boolean> {
+    const total = Object.values(this.state.data).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0);
+    if (!total) {
+      this.set({ error: "还没有数据。先点「开始搜集」「示例数据」或导入素材 JSON，再交给 AI 出选题。", activeTab: "T" });
+      return false;
+    }
+    const prompt = `你是社媒选题策划。以下是本次搜集的真实素材摘要与我的定位：\n定位：${this.state.settings.me || "未填写"}\n\n${digest(this.state.data, this.state.settings.form)}\n\n请基于真实数据给出 10 个带依据的选题。只引用摘要里的真实数据，不要编造播放量/点赞/评论。最后在回复末尾输出一个 JSON 代码块：\n\`\`\`json\n{"topics":[{"t":"选题标题","why":"依据，引用具体数据","fmt":"短视频|图文|长文"}]}\n\`\`\`\n在 JSON 前后可以用简短中文总结你的思路。`;
+    return this.startHostTask("topics", "选题策划", prompt, cwd);
+  }
+
+  async sendMaterialsToAi(cwd = ""): Promise<boolean> {
+    const total = Object.values(this.state.data).reduce((sum, value) => sum + (Array.isArray(value) ? value.length : 0), 0);
+    if (!total) {
+      this.showToast("还没有素材，先搜集或加载示例数据", "info");
+      return false;
+    }
+    const prompt = `你是内容策略分析师。请分析下面这批多平台爆款素材，提炼赛道洞察与可执行建议（不要编造数据）：\n\n${digest(this.state.data, this.state.settings.form)}\n\n最后在回复末尾输出 JSON 代码块：\n\`\`\`json\n{"insights":[{"title":"洞察标题","body":"基于数据的说明与行动建议"}]}\n\`\`\`\n（3-6 条；JSON 前可附简短总结。）`;
+    return this.startHostTask("materials", "爆款素材分析", prompt, cwd);
+  }
+
+  async sendTemplateToAi(template: TemplateEntry, cwd = ""): Promise<boolean> {
+    const guide = (template.guide || template.instructions || "").slice(0, 1800);
+    const prompt = `你是资深社媒图文编辑。请严格使用下面的模板规范，生成 6-8 页可编辑图文（中文）：\n模板：${template.name}（${template.nameEn ?? template.id}）\n简介：${template.summary}\n适用：${template.useWhen}\n模板规范摘要：${guide}\n\n最后在回复末尾只输出一个 JSON 代码块：\n\`\`\`json\n{"title":"图文标题","pages":[{"heading":"每页标题","body":"正文说明","bullets":["要点1","要点2"],"imagePrompt":"配图画面提示词","layout":"cover|statement|steps|list|comparison|quote|closing"}]}\n\`\`\`\n第 1 页 layout 用 cover，最后一页用 closing；相邻页不要同一版式；不要编造数据。`;
+    return this.startHostTask("template", `模板图文 · ${template.name}`, prompt, cwd, { templateId: template.id, templateName: template.name });
+  }
+
+  /** 接收宿主会话事件并累积当前交给宿主 AI 的任务文本。 */
+  handleConversationEvent(event: { type: string; message?: { role?: string; text?: string }; delta?: string }): void {
+    const task = this.state.hostTask;
+    if (!task) return;
+    if (event.type === "turn-start") {
+      if (task.status === "queued" || task.status === "running") {
+        this.set({ hostTask: { ...task, status: "running", awaitingStart: false, text: "" } });
+      }
+      return;
+    }
+    if (event.type === "message-added" && event.message?.role === "assistant") {
+      if (task.awaitingStart) return;
+      const next = String(event.message.text ?? "");
+      if (!next) return;
+      const text = next.length >= task.text.length ? next : task.text;
+      this.set({ hostTask: { ...task, status: "running", text } });
+      return;
+    }
+    if (event.type === "message-updated" && event.delta) {
+      if (task.awaitingStart) return;
+      if (task.text.endsWith(event.delta)) return;
+      this.set({ hostTask: { ...task, status: "running", text: task.text + event.delta } });
+      return;
+    }
+    if (event.type === "turn-end") {
+      if (task.status === "running" && !task.awaitingStart) void this.finalizeHostTask();
+    }
+  }
+
+  clearHostResult(): void {
+    this.set({ hostResult: null });
+  }
+
+  dismissHostTask(): void {
+    this.set({ hostTask: null });
+  }
+
+  async finalizeHostTask(): Promise<void> {
+    const task = this.state.hostTask;
+    if (!task) return;
+    const text = task.text.trim();
+    if (!text) {
+      this.set({ hostTask: { ...task, status: "error", error: "宿主 AI 没有返回内容（可能被中断或会话已切换），可重试或改用插件内生成。" } });
+      this.showToast("宿主 AI 没有返回内容，可重试或改用插件内生成", "error");
+      return;
+    }
+    const done = async (patch: Partial<WorkbenchState> = {}) => {
+      this.set({ ...patch, hostTask: { ...task, status: "done", text } });
+    };
+    if (task.kind === "topics") {
+      const topics = parseHostTopicsText(text);
+      if (topics.length) {
+        const history = this.state.history.map((run) => (run.id === this.state.runId ? { ...run, topics } : run));
+        await done({ topics, history, activeTab: "T", hostResult: null });
+        await this.persistHistory();
+        this.showToast(`宿主 AI 已生成 ${topics.length} 个选题并渲染到「选题」面板`, "success");
+        return;
+      }
+      await done({ activeTab: "T", hostResult: { kind: "topics", label: task.label, text, items: parseHostItemsText(text), at: Date.now() } });
+      this.showToast("宿主 AI 已返回选题结果，已渲染到「选题」面板", "success");
+      return;
+    }
+    if (task.kind === "materials") {
+      const items = parseHostItemsText(text);
+      await done({ activeTab: "M", hostResult: { kind: "materials", label: task.label, text, items, at: Date.now() } });
+      this.showToast(`宿主 AI 已返回 ${items.length || 1} 条素材洞察，已渲染到「爆款素材」面板`, "success");
+      return;
+    }
+    if (task.kind === "template") {
+      const plan = parseCarouselPlan(text);
+      if (plan) {
+        const template = task.meta?.templateId ? this.findTemplateEntry(task.meta.templateId) : undefined;
+        const ratio = template?.platform === "tiktok" ? "9:16" : template?.platform === "instagram" ? "4:5" : "3:4";
+        const draft = carouselFromPages(plan.pages, { title: plan.title || task.meta?.templateName || "图文", ratio, template });
+        this.openCarousel(draft);
+        await this.saveCarousel(draft);
+        await done({ hostResult: null });
+        this.showToast(`宿主 AI 已生成 ${draft.pages.length} 页图文并打开「图文画布」`, "success");
+        void this.autoGenerateCarouselImages();
+        return;
+      }
+      await done({ activeTab: "L", hostResult: { kind: "template", label: task.label, text, items: parseHostItemsText(text), at: Date.now() } });
+      this.showToast("宿主 AI 已返回模板结果，已渲染到「模板库」面板", "success");
+      return;
+    }
+    // remake
+    const parsed = parseRemakePlan(text);
+    const plan = parsed.plan && (parsed.plan.shots?.length || Object.keys(parsed.plan.analysis ?? {}).length)
+      ? {
+          ...parsed.plan,
+          instruction: parsed.plan.instruction && !looksLikeRawJson(parsed.plan.instruction)
+            ? parsed.plan.instruction
+            : this.remakeInstructionText(),
+          mediaPrompt: parsed.plan.mediaPrompt && !looksLikeRawJson(parsed.plan.mediaPrompt) ? parsed.plan.mediaPrompt : undefined,
+        }
+      : null;
+    if (plan) {
+      const latest = this.state.remakeHistory[0];
+      await done({ activeTab: "R", hostResult: null });
+      const autoContinuity = plan.continuity?.trim() ?? "";
+      const currentContinuity = this.state.remake.continuity.trim();
+      const previousAuto = this.state.remake.plan?.continuity?.trim() ?? "";
+      const shouldFillContinuity = Boolean(autoContinuity) && (!currentContinuity || currentContinuity === previousAuto);
+      this.updateRemake({
+        plan,
+        aiResult: text,
+        message: `宿主 AI 已完成复刻方案，结果已渲染到复刻面板${shouldFillContinuity ? "（已带出 AI 推荐的连贯性设定）" : ""}`,
+        error: null,
+        ...(shouldFillContinuity ? { continuity: autoContinuity } : {}),
+      });
+      if (latest && latest.url === this.state.remake.url) {
+        this.set({ remakeHistory: [{ ...latest, plan }, ...this.state.remakeHistory.slice(1)] });
+        void this.persistRemakes();
+      }
+      this.showToast("宿主 AI 已返回复刻方案并渲染到复刻面板", "success");
+      return;
+    }
+    await done({ activeTab: "R", hostResult: null });
+    this.updateRemake({ aiResult: text, message: "宿主 AI 已返回复刻结果，见下方", error: null });
+    this.showToast("宿主 AI 已返回复刻结果并渲染到复刻面板", "success");
   }
 
   async copyRemakeInstruction(): Promise<boolean> {
@@ -1171,7 +1542,7 @@ export class WorkbenchStore {
     if (this.deps.fs && this.deps.shell && path) {
       try {
         await this.deps.fs.createDirectory(dir);
-        await this.deps.fs.writeFile(path, options.html, "utf8");
+        await this.deps.fs.writeFile(path, decorateExternalHtml(options.html), "utf8");
         await this.deps.shell.openPathWithDefaultApplication(path);
         this.notify("已在外部浏览器打开 HTML 预览");
         return true;
@@ -1198,10 +1569,14 @@ export class WorkbenchStore {
       this.setRemake({ error: "先生成复刻方案，或填写你的内容描述。" });
       return;
     }
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false });
     this.setRemake({ busy: kind, error: null, message: null });
     const startedAt = Date.now();
     this.set({ mediaJob: { label: kind === "image" ? "生成封面图" : "生成视频", progress: 0.05, phase: "提交生成任务", startedAt } });
+    const cancelled = () => this.state.cancelRequested || token !== this.state.runToken;
     const onProgress = (p: { value: number; phase?: string }) => {
+      if (cancelled()) return;
       this.set({ mediaJob: { label: kind === "image" ? "生成封面图" : "生成视频", progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } });
     };
     try {
@@ -1221,8 +1596,13 @@ export class WorkbenchStore {
           modelId: option.modelId,
           aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
           onProgress,
+          shouldCancel: cancelled,
         });
         this.set({ mediaJob: null });
+        if (cancelled()) {
+          this.setRemake({ busy: null, message: "已取消生成" });
+          return;
+        }
         this.setRemake({
           busy: null,
           message: "图片已生成",
@@ -1238,8 +1618,13 @@ export class WorkbenchStore {
           aspectRatio: option.aspectRatios.includes(aspect) ? aspect : option.aspectRatios[0],
           durationSeconds: option.durations[0],
           onProgress,
+          shouldCancel: cancelled,
         });
         this.set({ mediaJob: null });
+        if (cancelled()) {
+          this.setRemake({ busy: null, message: "已取消生成" });
+          return;
+        }
         this.setRemake({
           busy: null,
           message: "视频已生成",
@@ -1250,6 +1635,10 @@ export class WorkbenchStore {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.set({ mediaJob: null });
+      if (cancelled()) {
+        this.setRemake({ busy: null, message: "已取消生成" });
+        return;
+      }
       this.setRemake({ busy: null, error: message });
       this.showToast(`生成失败：${message}`, "error");
     }
@@ -1259,9 +1648,17 @@ export class WorkbenchStore {
     const r = this.state.remake;
     const shot = r.plan?.shots[index];
     if (!shot || r.busy) return;
-    this.setRemake({ busy: "shots", error: null });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, shotBusy: { ...this.state.shotBusy, [index]: "image" } });
+    this.setRemake({ busy: "shots", error: null, message: `正在生成第 ${shot.no} 镜图片…` });
     const startedAt = Date.now();
     this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: 0.05, phase: "提交生成任务", startedAt } });
+    const cancelled = () => this.state.cancelRequested || token !== this.state.runToken;
+    const clearShotBusy = () => {
+      const next = { ...this.state.shotBusy };
+      delete next[index];
+      this.set({ shotBusy: next });
+    };
     try {
       const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
       if (!option) throw new Error("宿主里没有可用的图片模型，请先在 Centfox 设置里配置。");
@@ -1272,9 +1669,18 @@ export class WorkbenchStore {
         providerId: option.providerId,
         modelId: option.modelId,
         aspectRatio: option.aspectRatios.includes("9:16") ? "9:16" : option.aspectRatios[0],
-        onProgress: (p) => this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } }),
+        onProgress: (p) => {
+          if (cancelled()) return;
+          this.set({ mediaJob: { label: `生成第 ${shot.no} 镜图片`, progress: p.value, phase: p.value >= 0.95 ? "保存生成结果" : (p.phase ?? "模型生成中"), startedAt } });
+        },
+        shouldCancel: cancelled,
       });
       this.set({ mediaJob: null });
+      clearShotBusy();
+      if (cancelled()) {
+        this.setRemake({ busy: null, message: "已取消生成" });
+        return;
+      }
       this.setRemake({
         busy: null,
         message: `第 ${shot.no} 镜图片已生成`,
@@ -1284,9 +1690,37 @@ export class WorkbenchStore {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.set({ mediaJob: null });
+      clearShotBusy();
+      if (cancelled()) {
+        this.setRemake({ busy: null, message: "已取消生成" });
+        return;
+      }
       this.setRemake({ busy: null, error: message });
       this.showToast(`图片生成失败：${message}`, "error");
     }
+  }
+
+  /** 导入 SRT 字幕并同步到镜头（没有镜头时自动创建），对齐 Popost 字幕工作流。 */
+  applySrt(text: string): { ok: boolean; count: number; error?: string } {
+    const plan = this.state.remake.plan;
+    if (!plan) {
+      this.setRemake({ error: "先生成复刻方案，再导入 SRT 字幕。" });
+      return { ok: false, count: 0, error: "请先生成复刻方案" };
+    }
+    const { shots, count } = applySrtToShots(plan, text);
+    if (!count) {
+      this.setRemake({ error: "没有在 SRT 中解析到有效字幕条目。" });
+      return { ok: false, count: 0, error: "没有解析到有效字幕" };
+    }
+    const next = { ...plan, shots };
+    this.setRemake({ plan: next, error: null, message: `已导入 ${count} 条字幕并同步到镜头` });
+    const latest = this.state.remakeHistory[0];
+    if (latest && latest.url === this.state.remake.url) {
+      this.set({ remakeHistory: [{ ...latest, plan: next }, ...this.state.remakeHistory.slice(1)] });
+      void this.persistRemakes();
+    }
+    this.showToast(`已导入 ${count} 条 SRT 字幕`, "success");
+    return { ok: true, count };
   }
 
   updateShot(index: number, patch: Partial<RemakeShot>): void {
@@ -1308,10 +1742,19 @@ export class WorkbenchStore {
     const prompt = [shot.visualPrompt, shot.camera ? `Camera: ${shot.camera}` : "", shot.dialogue ? `Dialogue: ${shot.dialogue}` : "", shot.sound ? `Sound: ${shot.sound}` : ""]
       .filter(Boolean)
       .join("\n");
-    await this.generateRemakeMedia("video", prompt);
-    // 给刚生成的视频打上镜头标记，供时间线和导出使用。
-    const assets = this.state.remake.assets;
-    if (assets.length) this.setRemake({ assets: assets.map((a, i) => (i === 0 ? { ...a, shot: shot.no } : a)) });
+    this.set({ shotBusy: { ...this.state.shotBusy, [index]: "video" } });
+    try {
+      await this.generateRemakeMedia("video", prompt);
+      // 给刚生成的视频打上镜头标记，供时间线和导出使用。
+      if (!this.state.cancelRequested) {
+        const assets = this.state.remake.assets;
+        if (assets.length) this.setRemake({ assets: assets.map((a, i) => (i === 0 ? { ...a, shot: shot.no } : a)) });
+      }
+    } finally {
+      const next = { ...this.state.shotBusy };
+      delete next[index];
+      this.set({ shotBusy: next });
+    }
   }
 
   async generateAllShots(kind: "image" | "video"): Promise<void> {
@@ -1331,14 +1774,25 @@ export class WorkbenchStore {
           const assets = this.state.remake.assets;
           if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
         } else {
-          await this.generateRemakeMedia("video", shot.visualPrompt);
-          const assets = this.state.remake.assets;
-          if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
+          this.set({ shotBusy: { ...this.state.shotBusy, [i]: "video" } });
+          try {
+            await this.generateRemakeMedia("video", shot.visualPrompt);
+            if (!this.state.cancelRequested) {
+              const assets = this.state.remake.assets;
+              if (assets.length) this.setRemake({ assets: assets.map((a, idx) => (idx === 0 ? { ...a, shot: shot.no } : a)) });
+            }
+          } finally {
+            const next = { ...this.state.shotBusy };
+            delete next[i];
+            this.set({ shotBusy: next });
+          }
         }
       } catch (error) {
+        if (this.state.cancelRequested) break;
         this.setRemake({ busy: null, error: error instanceof Error ? error.message : String(error) });
         return;
       }
+      if (this.state.cancelRequested) break;
       if (this.state.remake.error) {
         this.setRemake({ busy: null });
         return;
@@ -1361,16 +1815,16 @@ export class WorkbenchStore {
   async generateAllCarouselImages(): Promise<void> {
     const doc = this.state.carousel;
     if (!doc || this.state.carouselBusy === "image") return;
-    this.set({ carouselBusy: "image", error: null });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, carouselBusy: "image", error: null });
     const missing = doc.pages.map((page, i) => ({ page, i })).filter(({ page }) => page.blocks.some((b) => b.type === "image" && !b.src));
     const targets = missing.length ? missing : doc.pages.map((page, i) => ({ page, i }));
-    this.set({ cancelRequested: false });
-    for (const { page, i } of targets) {
-      if (this.state.cancelRequested) break;
+    for (const { i } of targets) {
+      if (this.state.cancelRequested || token !== this.state.runToken) break;
       await this.generateCarouselPageImage(i);
       if (this.state.error) break;
     }
-    this.set({ carouselBusy: null, cancelRequested: false });
+    if (token === this.state.runToken) this.set({ carouselBusy: null, cancelRequested: false });
   }
 
   async ffmpegExport(cwd: string, plan: RemakePlan, assets: RemakeState["assets"], audio: { voiceover: RemakeState["voiceover"]; music: RemakeState["music"]; musicVolume: number }, width: number, height: number): Promise<{ blob: Blob; filename: string }> {
@@ -1439,8 +1893,18 @@ export class WorkbenchStore {
   }
 
   cancelBatch(): void {
-    this.set({ cancelRequested: true });
-    this.notify("已请求取消批量任务");
+    const remake = this.state.remake;
+    this.set({
+      cancelRequested: true,
+      runToken: this.state.runToken + 1,
+      carouselBusy: null,
+      carouselPlanStartedAt: null,
+      carouselPageJobs: {},
+      carouselPageBusy: {},
+      mediaJob: null,
+      ...(remake.busy ? { remake: { ...remake, busy: null, message: "已取消生成" } } : {}),
+    });
+    this.notify("已取消生成任务");
   }
 
   closeCarousel(): void {
@@ -1481,12 +1945,13 @@ export class WorkbenchStore {
       this.openCarousel(fallbackDoc);
       await this.saveCarousel(fallbackDoc);
       await this.autoGenerateCarouselImages();
-      this.showToast(`已生成 ${fallbackDoc.pages.length} 页可编辑图文，可逐页改字并生成配图`, "success");
+      this.showToast(`已打开图文画布，共 ${fallbackDoc.pages.length} 页草稿；可拖拽改版、AI 修改并导出`, "success");
       return;
     }
     // 先立即打开可编辑草稿，避免点击后等待模型生成造成“没有反应/卡顿”；AI 结果返回且用户未改动时再无缝替换为完整内容。
     const provisionalRaw = JSON.stringify(fallbackDoc.pages);
-    this.set({ carouselBusy: "plan", error: null, carouselPlanStartedAt: Date.now() });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, carouselBusy: "plan", error: null, carouselPlanStartedAt: Date.now() });
     this.openCarousel(fallbackDoc);
     let doc: CarouselDoc | null = null;
     const resolved = resolveTextModel(this.state.models, this.state.settings.textModel);
@@ -1497,6 +1962,10 @@ export class WorkbenchStore {
         temperature: 0.65,
         maxTokens: 4200,
       });
+      if (token !== this.state.runToken || this.state.cancelRequested) {
+        this.showToast("已取消生成，保留当前草稿", "info");
+        return;
+      }
       const plan = parseCarouselPlan(result.text);
       if (plan) {
         doc = { ...carouselFromPages(plan.pages, { title: plan.title || input.title, ratio, template: input.template }), id: fallbackDoc.id };
@@ -1507,7 +1976,7 @@ export class WorkbenchStore {
       const message = error instanceof Error ? error.message : String(error);
       this.showToast(`AI 生成图文失败，已保留内置草稿：${message}`, "info");
     } finally {
-      this.set({ carouselBusy: null, carouselPlanStartedAt: null });
+      if (token === this.state.runToken) this.set({ carouselBusy: null, carouselPlanStartedAt: null, cancelRequested: false });
     }
     const current = this.state.carousel;
     if (doc && current?.id === fallbackDoc.id && JSON.stringify(current.pages) === provisionalRaw) {
@@ -1590,11 +2059,12 @@ export class WorkbenchStore {
       this.showToast("宿主里没有可用的图片模型，已保留图片占位与提示词；配置图片模型后可在画布里一键生成。", "info");
       return;
     }
-    this.set({ carouselBusy: "image", error: null, cancelRequested: false });
+    const token = this.state.runToken;
+    this.set({ cancelRequested: false, carouselBusy: "image", error: null });
     let generated = 0;
     try {
       for (let i = 0; i < doc.pages.length; i += 1) {
-        if (this.state.cancelRequested) break;
+        if (this.state.cancelRequested || token !== this.state.runToken) break;
         const latest = this.state.carousel;
         const page = latest?.pages[i];
         if (!page) continue;
@@ -1605,9 +2075,9 @@ export class WorkbenchStore {
         generated += 1;
       }
     } finally {
-      this.set({ carouselBusy: null, cancelRequested: false });
+      if (token === this.state.runToken) this.set({ carouselBusy: null, cancelRequested: false });
     }
-    if (generated) this.showToast(`已自动生成 ${generated} 张真实配图，可在画布中逐页调整`, "success");
+    if (generated && !this.state.cancelRequested) this.showToast(`已自动生成 ${generated} 张真实配图，可在画布中逐页调整`, "success");
   }
 
   private newImageBlockForPage(doc: CarouselDoc, pageIndex: number, prompt: string): import("../domain/carousel").ImageBlock {
@@ -1827,6 +2297,13 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
     if (this.state.carouselPageBusy[page.id]) return;
     const headingBlock = page.blocks.find((b) => b.type === "text") as import("../domain/carousel").TextBlock | undefined;
     const text = prompt?.trim() || imageBlock?.prompt || `${headingBlock?.text ?? doc.title}，社交媒体配图，清晰主体，文字留白`;
+    const token = this.state.runToken;
+    const cancelled = () => this.state.cancelRequested || token !== this.state.runToken;
+    const clearJob = () => {
+      const jobs = { ...this.state.carouselPageJobs };
+      delete jobs[page.id];
+      this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+    };
     this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: true }, error: null });
     try {
       const option = this.state.imageOptions.find((o) => o.providerId === this.state.settings.imageProvider) ?? this.state.imageOptions[0];
@@ -1840,11 +2317,20 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
         modelId: option.modelId,
         aspectRatio: option.aspectRatios.includes(doc.ratio) ? doc.ratio : option.aspectRatios[0],
         onProgress: (p) => {
+          if (cancelled()) return;
           this.set({ carouselPageJobs: { ...this.state.carouselPageJobs, [page.id]: { progress: p.value, phase: p.phase ?? "模型生成中", startedAt } } });
         },
+        shouldCancel: cancelled,
       });
+      if (cancelled()) {
+        clearJob();
+        return;
+      }
       const latest = this.state.carousel;
-      if (!latest) return;
+      if (!latest) {
+        clearJob();
+        return;
+      }
       const pages = latest.pages.map((p, pi) => {
         if (pi !== pageIndex) return p;
         let patched = false;
@@ -1860,14 +2346,13 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
         }
         return { ...p, blocks };
       });
-      const jobs = { ...this.state.carouselPageJobs };
-      delete jobs[page.id];
-      this.set({ carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+      clearJob();
+      if (cancelled()) return;
       await this.saveCarousel({ ...latest, pages, updatedAt: Date.now() });
     } catch (error) {
-      const jobs = { ...this.state.carouselPageJobs };
-      delete jobs[page.id];
-      this.set({ error: error instanceof Error ? error.message : String(error), carouselPageBusy: { ...this.state.carouselPageBusy, [page.id]: false }, carouselPageJobs: jobs });
+      clearJob();
+      if (cancelled()) return;
+      this.set({ error: error instanceof Error ? error.message : String(error) });
       this.showToast(`配图生成失败：${error instanceof Error ? error.message : String(error)}`, "error");
     }
   }

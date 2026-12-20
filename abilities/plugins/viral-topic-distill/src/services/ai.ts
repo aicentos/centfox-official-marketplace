@@ -50,6 +50,7 @@ export async function planRemake(
     targetPlatform: string;
     language: string;
     sound: string;
+    continuity?: string;
     template?: TemplateEntry;
   },
 ): Promise<{ plan: RemakePlan; modelKey: string }> {

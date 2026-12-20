@@ -109,6 +109,7 @@ export interface RemakePost {
   stats?: Partial<Record<"views" | "likes" | "saves" | "comments" | "shares", number>>;
   tags?: string[];
   id?: string;
+  createdAt?: number;
 }
 
 export interface RemakeShot {
@@ -139,6 +140,8 @@ export interface RemakePlan {
   hashtags?: string[];
   instruction: string;
   mediaPrompt?: string;
+  /** AI 推荐的全片连贯性设定（人物 / 服装 / 场景 / 道具），生成方案时自动带出，用户可再改。 */
+  continuity?: string;
 }
 
 export interface RemakeRemakeRecord {

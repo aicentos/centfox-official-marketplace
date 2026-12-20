@@ -13,7 +13,7 @@ export function PageMiniPreview({ doc, page, width }: { doc: CarouselDoc; page: 
   const scale = width / doc.width;
   const height = Math.round(doc.height * scale);
   return (
-    <div className="relative overflow-hidden rounded-md bg-muted" style={{ width, height }}>
+    <div className="relative overflow-hidden rounded-md bg-[var(--vt-well)]" style={{ width, height }}>
       <div style={{ position: "absolute", left: 0, top: 0, width: doc.width, height: doc.height, background: page.background, transform: `scale(${scale})`, transformOrigin: "top left" }}>
         {page.blocks.map((block) => {
           const base: CSSProperties = { position: "absolute", left: block.x, top: block.y, width: block.width, height: block.height, overflow: "hidden" };

@@ -1,6 +1,6 @@
 {
   "name": "@astravia-marketplace/viral-topic-distill",
-  "version": "0.2.22",
+  "version": "0.2.67",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
     "@astravia-org/plugin-cli": "^0.1.7",
     "@astravia-org/plugin-sdk": "^0.3.13",
     "@astravia-org/plugin-vite": "^0.2.4",
+    "@astravia-org/ui": "^0.1.0",
     "@tailwindcss/vite": "^4.1.12",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.0",

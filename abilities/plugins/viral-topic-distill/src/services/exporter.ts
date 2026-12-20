@@ -1,4 +1,4 @@
-import type { CarouselBlock, CarouselDoc, ImageBlock } from "../domain/carousel";
+import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../domain/carousel";
 import type { CarouselPage as Page } from "../domain/carousel";
 import type { RemakePlan, RemakeShot } from "../domain/types";
 import { escHtml } from "../domain/format";
@@ -322,6 +322,144 @@ export function downloadBlob(filename: string, blob: Blob): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+/** 生成本组图文的系列计划（对齐 Popost series-plan）：每页信息增量、翻页理由与结尾 CTA。 */
+export function buildSeriesPlan(doc: CarouselDoc): string {
+  const titleOf = (page: CarouselPage) => {
+    const texts = page.blocks.filter((b): b is TextBlock => b.type === "text" && Boolean(b.text.trim())).sort((a, b) => b.fontSize - a.fontSize || a.y - b.y);
+    return texts[0]?.text.trim() ?? "";
+  };
+  const bodyOf = (page: CarouselPage) => {
+    const texts = page.blocks.filter((b): b is TextBlock => b.type === "text" && Boolean(b.text.trim())).sort((a, b) => b.fontSize - a.fontSize || a.y - b.y);
+    return texts.slice(1).map((b) => b.text.trim()).filter(Boolean).join(" / ").slice(0, 220);
+  };
+  const pages = doc.pages.map((page, i) => {
+    const next = doc.pages[i + 1];
+    return {
+      index: i + 1,
+      layout: (page.blocks.find((b) => b.type === "image") ? "image+" : "") + (bodyOf(page) ? "text" : "text-only"),
+      hook: titleOf(page),
+      message: bodyOf(page),
+      swipeReason: next ? `下一页：${titleOf(next) || `第 ${i + 2} 页`}` : "结尾兑现承诺并引导行动",
+      imagePrompt: page.blocks.find((b): b is ImageBlock => b.type === "image")?.prompt ?? "",
+      hasImage: page.blocks.some((b) => b.type === "image" && Boolean(b.src)),
+    };
+  });
+  const last = doc.pages[doc.pages.length - 1];
+  return JSON.stringify(
+    {
+      schemaVersion: 1,
+      source: "viral-topic-distill",
+      title: doc.title,
+      ratio: doc.ratio,
+      width: doc.width,
+      height: doc.height,
+      templateId: doc.templateId ?? null,
+      hook: pages[0]?.hook ?? doc.title,
+      promise: pages[0]?.message ?? "",
+      pages,
+      payoff: last ? bodyOf(last) || titleOf(last) : "",
+      cta: last ? titleOf(last) : "",
+      visualDirection: { theme: "editorial", paletteFromTemplate: doc.templateId ?? null, ratio: doc.ratio },
+    },
+    null,
+    2,
+  );
+}
+
+/** 生成图文交付自检清单（对齐 Popost quality-review）：真实检查每页空文案、缺图、越界与 CTA。 */
+export function buildCarouselChecklist(doc: CarouselDoc): string {
+  const titleOf = (page: CarouselPage) => page.blocks.find((b): b is TextBlock => b.type === "text" && Boolean(b.text.trim()))?.text.trim() ?? "";
+  const emptyTextPages: number[] = [];
+  const emptyImagePages: number[] = [];
+  const missingImageSrcPages: number[] = [];
+  const outOfBounds: string[] = [];
+  const denseText: string[] = [];
+  doc.pages.forEach((page, i) => {
+    const texts = page.blocks.filter((b): b is TextBlock => b.type === "text" && Boolean(b.text.trim()));
+    const images = page.blocks.filter((b): b is ImageBlock => b.type === "image");
+    if (!texts.length) emptyTextPages.push(i + 1);
+    if (!images.length) emptyImagePages.push(i + 1);
+    if (images.some((b) => !b.src)) missingImageSrcPages.push(i + 1);
+    for (const block of page.blocks) {
+      if (block.x < 0 || block.y < 0 || block.x + block.width > doc.width || block.y + block.height > doc.height) outOfBounds.push(`第 ${i + 1} 页 ${block.type === "text" ? block.text.slice(0, 12) || "文本块" : "图片块"}`);
+      if (block.type === "text" && block.text.trim()) {
+        const capacity = Math.max(1, Math.floor((block.width * block.height) / Math.max(1, (block.fontSize * block.fontSize) * 0.95)));
+        if (block.text.replace(/\s+/g, "").length > capacity) denseText.push(`第 ${i + 1} 页「${block.text.slice(0, 16)}」`);
+      }
+    }
+  });
+  const lastTitle = doc.pages.length ? titleOf(doc.pages[doc.pages.length - 1]) : "";
+  const hasCallToAction = /收藏|关注|评论|行动|现在|下一步|照着|试试|选|学|做/.test(`${lastTitle} ${doc.pages[doc.pages.length - 1]?.blocks.map((b) => (b.type === "text" ? b.text : "")).join(" ") ?? ""}`);
+  const list = (arr: number[]) => (arr.length ? arr.map((n) => `#${n}`).join("、") : "无");
+  return [
+    `# 图文交付自检清单 — ${doc.title}`,
+    "",
+    `- 画幅：${doc.ratio} · ${doc.width}×${doc.height} · 共 ${doc.pages.length} 页`,
+    `- 模板：${doc.templateName ?? "未使用模板"}`,
+    "",
+    "## 结构与内容",
+    `- 空文案页：${list(emptyTextPages)}`,
+    `- 无图片页：${list(emptyImagePages)}（没有配图时仅文字排版）`,
+    `- 有提示词但尚未生成真实图片的页：${list(missingImageSrcPages)}`,
+    `- 结尾行动页 / CTA：${hasCallToAction ? "已包含行动引导" : "未识别到明显行动引导，建议在结尾补充收藏/关注/下一步动作"}`,
+    `- 页面开头钩子：${doc.pages[0] ? titleOf(doc.pages[0]) || "（空）" : "（空）"}`,
+    "",
+    "## 版式检查",
+    `- 越界元素：${outOfBounds.length ? outOfBounds.join("；") : "无"}`,
+    `- 文字可能拥挤的块：${denseText.length ? denseText.join("；") : "无"}`,
+    "",
+    "## 发布前人工核对",
+    "- [ ] 手机宽度下逐页可读，标题不超过 2–3 行",
+    "- [ ] 图片主体没有拉伸变形，文字没有遮挡人物或关键产品",
+    "- [ ] 每页只传达一个新增信息，翻页有理由，结尾兑现开头承诺",
+    "- [ ] 发布文案、话题标签与封面标题已确认",
+    "",
+  ].join("\n");
+}
+
+/** 解析 SRT 字幕文件，返回起止时间与文本（对齐 Popost 字幕导入）。 */
+export function parseSrt(text: string): Array<{ start: number; end: number; text: string }> {
+  const blocks = String(text ?? "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n{2,}/);
+  const toSeconds = (h: number, m: number, s: number, ms: number) => h * 3600 + m * 60 + s + ms / 1000;
+  const cues: Array<{ start: number; end: number; text: string }> = [];
+  for (const block of blocks) {
+    const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    const timeIndex = lines.findIndex((l) => l.includes("-->"));
+    if (timeIndex < 0) continue;
+    const m = /(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})/.exec(lines[timeIndex]!);
+    if (!m) continue;
+    const body = lines.slice(timeIndex + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+    if (!body) continue;
+    const start = toSeconds(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4].padEnd(3, "0")));
+    const end = toSeconds(Number(m[5]), Number(m[6]), Number(m[7]), Number(m[8].padEnd(3, "0")));
+    cues.push({ start, end, text: body });
+  }
+  return cues;
+}
+
+/** 按 SRT 字幕更新镜头台词与时长；返回更新/新增的镜头数。 */
+export function applySrtToShots(plan: RemakePlan, srtText: string): { shots: RemakeShot[]; count: number } {
+  const cues = parseSrt(srtText);
+  if (!cues.length) return { shots: plan.shots ?? [], count: 0 };
+  const shots = [...(plan.shots ?? [])];
+  cues.forEach((cue, i) => {
+    const seconds = Math.max(1, Math.round(cue.end - cue.start));
+    const existing = shots[i];
+    if (existing) {
+      shots[i] = {
+        ...existing,
+        subtitle: cue.text,
+        dialogue: existing.dialogue?.trim() ? existing.dialogue : cue.text,
+        seconds: seconds || existing.seconds,
+      };
+    } else {
+      shots.push({ no: shots.length + 1, seconds, visualPrompt: cue.text.slice(0, 60), subtitle: cue.text, dialogue: cue.text });
+    }
+  });
+  return { shots, count: cues.length };
+}
+
 export async function exportCarousel(doc: CarouselDoc, format: "png" | "jpg" | "html" | "pdf" | "zip" | "svg", resolve: ImageResolver = defaultImageResolver): Promise<void> {
   const safeTitle = (doc.title || "图文").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
   if (format === "svg") {
@@ -357,6 +495,8 @@ export async function exportCarousel(doc: CarouselDoc, format: "png" | "jpg" | "
     files.push({ name: `${safeTitle}-${String(i + 1).padStart(2, "0")}.png`, data: new Uint8Array(await blob.arrayBuffer()) });
   }
   files.push({ name: "project.json", data: new TextEncoder().encode(JSON.stringify(doc, null, 2)) });
+  files.push({ name: "series-plan.json", data: new TextEncoder().encode(buildSeriesPlan(doc)) });
+  files.push({ name: "delivery-checklist.md", data: new TextEncoder().encode(buildCarouselChecklist(doc)) });
   files.push({ name: `${safeTitle}.html`, data: new TextEncoder().encode(buildHtmlExport(doc)) });
   downloadBlob(`${safeTitle}-图文.zip`, new Blob([buildZip(files) as BlobPart], { type: "application/zip" }));
 }

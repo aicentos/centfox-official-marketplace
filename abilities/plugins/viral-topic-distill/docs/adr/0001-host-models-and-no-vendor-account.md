@@ -2,13 +2,13 @@
 
 - 状态：Accepted
 - 日期：2026-12-19
-- 适用范围：`viral-topic-distill` 插件（爆款选题工作台）
+- 适用范围：`viral-topic-distill` 插件（爆款选题）
 
 ## 背景
 
 本插件借鉴了两个上游项目：
 
-- **viral-topic-distill**（MIT）：爆款选题工作台界面、数据口径、示例数据与选题流程；
+- **viral-topic-distill**（MIT）：爆款选题界面、数据口径、示例数据与选题流程；
 - **Popost**（CLIPCAT AI LTD）：复刻方法论、模板目录与模板规范、目标平台规格。
 
 两个上游都提供自己的账户 / API Key / 云端同步或付费数据接口（Popost 的账号与云端项目同步；

@@ -11,7 +11,7 @@ description: 爆款选题蒸馏与复刻同款。搜集 YouTube、TikTok、Reddi
 
 | 工具 | 作用 |
 | --- | --- |
-| `viral_collect` | 从公开网页抓取 YouTube / TikTok / Reddit / X / 小红书 / 抖音 的爆款素材，结果同步到「爆款选题工作台」面板 |
+| `viral_collect` | 从公开网页抓取 YouTube / TikTok / Reddit / X / 小红书 / 抖音 的爆款素材，结果同步到「爆款选题」面板 |
 | `viral_topics` | 用宿主文本模型把搜集到的数据合成 10 个带依据的选题（不编造数据） |
 | `viral_templates` | 检索 Popost 内置的 199 个社区视觉模板与 5 个通用结构 |
 | `viral_remake_plan` | 解析爆款链接（封面、文案、数据），生成拆解、保留/换掉、逐镜头方案、标题文案、标签与可编辑复刻指令 |
