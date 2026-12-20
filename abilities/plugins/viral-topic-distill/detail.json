@@ -10,7 +10,7 @@
         "No plugin API key",
         "Domestic and overseas host models",
         "Topic workbench + post remake",
-        "Activity tab and workspace view"
+        "Activity tab panel"
       ]
     },
     {
@@ -25,7 +25,7 @@
       "type": "feature-grid",
       "items": [
         {
-          "title": "Viral topic workbench",
+          "title": "Viral Topics",
           "description": "The left column takes keywords, a benchmark YouTube channel, Reddit communities and extra platforms; the right side shows platform cards, benchmark channel insights, comments, topics and covers.",
           "icon": "solar:chart-2-linear"
         },
@@ -81,7 +81,7 @@
       "items": [
         {
           "title": "Open the workbench",
-          "description": "Use the Viral Topics tab in an activity panel or the full workspace view from the sidebar."
+          "description": "Open the Viral Topics tab from an activity panel."
         },
         {
           "title": "Collect and distill",
