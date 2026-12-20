@@ -39,6 +39,8 @@ import { COVER_RATIOS } from "../../../domain/remake-text";
 export type ActiveTab = "T" | "M" | "R" | "L";
 
 export interface RemakeState {
+  /** 当前复刻对应的历史记录 id（用于同步生成的素材与方案改动）。 */
+  recordId: string;
   url: string;
   brief: string;
   targetPlatform: string;
@@ -130,6 +132,9 @@ export interface WorkbenchState {
   history: StoredRun[];
   favorites: FavoriteTopic[];
   favoritesOpen: boolean;
+  /** 用户从收藏/工具进入工作台后，收起收藏时仍停留在工作台而不是跳回首页。 */
+  pinned: boolean;
+  customTemplates: TemplateEntry[];
   remakeHistory: RemakeRemakeRecord[];
   remake: RemakeState;
   covers: Record<number, Array<{ url: string; ratio: string; blobId?: string }>>;
@@ -169,6 +174,7 @@ const REMAKES_FILE = "remakes.json";
 
 function emptyRemake(): RemakeState {
   return {
+    recordId: "",
     url: "",
     brief: "",
     targetPlatform: "同原平台",
@@ -209,6 +215,8 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     history: [],
     favorites: [],
     favoritesOpen: false,
+    pinned: false,
+    customTemplates: [],
     remakeHistory: [],
     remake: emptyRemake(),
     covers: {},
@@ -443,7 +451,7 @@ export class WorkbenchStore {
   }
 
   private async loadInternal(): Promise<void> {
-    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw, carouselRaw, carouselLibraryRaw, tasksRaw] = await Promise.all([
+    const [settingsRaw, historyRaw, favoritesRaw, remakesRaw, carouselRaw, carouselLibraryRaw, tasksRaw, customTemplatesRaw] = await Promise.all([
       this.deps.storage.read(SETTINGS_FILE).catch(() => null),
       this.deps.storage.read(HISTORY_FILE).catch(() => null),
       this.deps.storage.read(FAVORITES_FILE).catch(() => null),
@@ -451,6 +459,7 @@ export class WorkbenchStore {
       this.deps.storage.read("last-carousel.json").catch(() => null),
       this.deps.storage.read("carousels.json").catch(() => null),
       this.deps.storage.read("tasks.json").catch(() => null),
+      this.deps.storage.read("custom-templates.json").catch(() => null),
     ]);
     let settings = parseSettings(settingsRaw ? safeJson(settingsRaw) : null);
     const history = parseArray<StoredRun>(historyRaw).slice(0, 20);
@@ -467,7 +476,9 @@ export class WorkbenchStore {
       taskQueue: parseArray<CoverTask>(tasksRaw)
         .slice(0, 60)
         .map((task) => (task.status === "running" ? { ...task, status: "error" as const, error: "上次运行中断，可点击重试" } : task)),
+      customTemplates: parseArray<TemplateEntry>(customTemplatesRaw).filter((template) => template && typeof template.id === "string" && typeof template.name === "string").slice(0, 100),
     };
+    this.templates = [...this.state.customTemplates, ...this.baseTemplates];
     this.emit();
     await this.refreshModels();
     if (!settings.textModel && this.state.models?.defaultModel) {
@@ -596,7 +607,7 @@ export class WorkbenchStore {
   }
 
   setFavoritesOpen(open: boolean): void {
-    this.set({ favoritesOpen: open });
+    this.set({ favoritesOpen: open, ...(open ? { pinned: true } : {}) });
   }
 
   async collect(): Promise<void> {
@@ -736,6 +747,7 @@ export class WorkbenchStore {
       hostTask: null,
       hostResult: null,
       favoritesOpen: false,
+      pinned: false,
       carousel: null,
       carouselBusy: null,
       carouselPageBusy: {},
@@ -934,7 +946,23 @@ export class WorkbenchStore {
   openRun(id: string): void {
     const run = this.state.history.find((r) => r.id === id);
     if (!run) return;
-    this.set({ runId: run.id, data: run.data, topics: run.topics, settings: { ...this.state.settings, form: run.form }, activeTab: "T", demo: false, error: null });
+    this.set({
+      runId: run.id,
+      data: run.data,
+      topics: run.topics,
+      logs: Array.isArray(run.data.runs) ? run.data.runs : [],
+      covers: {},
+      coverBusy: {},
+      coverJobs: {},
+      coverCancel: {},
+      insights: [],
+      insightsError: null,
+      hostResult: null,
+      settings: { ...this.state.settings, form: run.form },
+      activeTab: "T",
+      demo: false,
+      error: null,
+    });
   }
 
   async deleteRun(id: string): Promise<void> {
@@ -1071,11 +1099,8 @@ export class WorkbenchStore {
   }
 
   private persistRemakePlan(plan: RemakePlan): void {
-    const latest = this.state.remakeHistory[0];
-    if (latest && latest.url === this.state.remake.url) {
-      this.set({ remakeHistory: [{ ...latest, plan }, ...this.state.remakeHistory.slice(1)] });
-      void this.persistRemakes();
-    }
+    void plan;
+    this.syncCurrentRemakeRecord();
   }
 
   async rewriteShotPrompt(index: number): Promise<void> {
@@ -1139,10 +1164,12 @@ export class WorkbenchStore {
 
   setRemakeAudio(patch: Partial<Pick<RemakeState, "voiceover" | "music" | "musicVolume">>): void {
     this.setRemake({ ...patch, error: null, message: null });
+    this.syncCurrentRemakeRecord();
   }
 
   setSubtitleStyle(patch: Partial<RemakeState["subtitleStyle"]>): void {
     this.setRemake({ subtitleStyle: { ...this.state.remake.subtitleStyle, ...patch } });
+    this.syncCurrentRemakeRecord();
   }
 
   updateRemake(form: Partial<RemakeState>): void {
@@ -1152,12 +1179,106 @@ export class WorkbenchStore {
       if (t && !form.brief && !this.state.remake.brief) patch.brief = `${t.useWhen} ${t.instructions}`;
     }
     this.setRemake({ ...patch, error: null, message: null });
+    if (this.state.remake.recordId) this.syncCurrentRemakeRecord();
   }
 
+  private baseTemplates: readonly TemplateEntry[] = [];
   private templates: readonly TemplateEntry[] = [];
 
   setTemplateCatalog(templates: readonly TemplateEntry[]): void {
-    this.templates = templates;
+    this.baseTemplates = templates;
+    this.templates = [...this.state.customTemplates, ...templates];
+  }
+
+  listTemplates(): readonly TemplateEntry[] {
+    return this.templates;
+  }
+
+  private async persistCustomTemplates(): Promise<void> {
+    await this.deps.storage.write("custom-templates.json", JSON.stringify(this.state.customTemplates.slice(0, 100))).catch(() => {});
+  }
+
+  /** 解析并导入用户模板（支持单个模板、模板数组或导出的模板包），校验必填字段并合并到模板库。 */
+  async importTemplates(raw: string): Promise<{ ok: boolean; added: number; error?: string }> {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(String(raw ?? ""));
+    } catch {
+      const error = "模板文件不是有效的 JSON";
+      this.showToast(error, "error");
+      return { ok: false, added: 0, error };
+    }
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { templates?: unknown[] }).templates)
+        ? (parsed as { templates: unknown[] }).templates
+        : [parsed];
+    const baseIds = new Set(this.baseTemplates.map((template) => template.id));
+    const custom = [...this.state.customTemplates];
+    let added = 0;
+    for (const rawItem of list) {
+      if (!rawItem || typeof rawItem !== "object") continue;
+      const item = rawItem as Record<string, unknown>;
+      const name = String(item.name ?? item.nameEn ?? "").trim();
+      const summary = String(item.summary ?? item.summaryEn ?? item.useWhen ?? "").trim();
+      if (!name || !summary) continue;
+      const rawId = String(item.id ?? name).trim().toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || `custom-template-${Date.now()}`;
+      let id = rawId;
+      if (baseIds.has(id) || custom.some((tpl) => tpl.id === id && !rawId.startsWith("custom"))) {
+        // 导入的是与内置模板同 id 的自定义副本时，避免覆盖内置模板
+        if (baseIds.has(rawId) && !custom.some((tpl) => tpl.id === rawId)) id = `${rawId}-custom`;
+      }
+      let suffix = 2;
+      while (custom.some((tpl, index) => tpl.id === id && index !== custom.findIndex((x) => x.id === rawId))) {
+        id = `${rawId}-${suffix}`;
+        suffix += 1;
+      }
+      const platform = ["xiaohongshu", "tiktok", "instagram", "generic"].includes(String(item.platform)) ? String(item.platform) : "generic";
+      const template: TemplateEntry = {
+        id,
+        platform,
+        name,
+        ...(typeof item.nameEn === "string" && item.nameEn.trim() ? { nameEn: item.nameEn.trim() } : {}),
+        summary,
+        ...(typeof item.summaryEn === "string" && item.summaryEn.trim() ? { summaryEn: item.summaryEn.trim() } : {}),
+        useWhen: String(item.useWhen ?? summary).trim(),
+        instructions: String(item.instructions ?? summary).trim(),
+        output: String(item.output ?? "可编辑图文（图文画布）").trim(),
+        previews: Array.isArray(item.previews) ? item.previews.map(String).filter(Boolean).slice(0, 12) : [],
+        goals: Array.isArray(item.goals) ? item.goals.map(String).filter(Boolean).slice(0, 20) : [],
+        ...(Array.isArray(item.categories) ? { categories: item.categories.map(String).filter(Boolean).slice(0, 12) } : {}),
+        ...(typeof item.layout === "string" ? { layout: item.layout } : {}),
+        ...(typeof item.palette === "number" ? { palette: item.palette } : {}),
+        ...(typeof item.guide === "string" ? { guide: item.guide } : {}),
+      };
+      const existing = custom.findIndex((tpl) => tpl.id === template.id);
+      if (existing >= 0) custom[existing] = template;
+      else custom.unshift(template);
+      added += 1;
+    }
+    if (!added) {
+      const error = "没有可导入的有效模板（至少需要 name 与 summary）";
+      this.showToast(error, "error");
+      return { ok: false, added: 0, error };
+    }
+    const next = custom.slice(0, 100);
+    this.set({ customTemplates: next });
+    this.templates = [...next, ...this.baseTemplates];
+    await this.persistCustomTemplates();
+    this.showToast(`已导入 ${added} 个模板，可在模板库中筛选使用`, "success");
+    return { ok: true, added };
+  }
+
+  async removeCustomTemplate(id: string): Promise<void> {
+    const next = this.state.customTemplates.filter((template) => template.id !== id);
+    this.set({ customTemplates: next });
+    this.templates = [...next, ...this.baseTemplates];
+    await this.persistCustomTemplates();
+    this.showToast("已删除自定义模板", "info");
+  }
+
+  exportTemplatePack(templates: readonly TemplateEntry[]): string {
+    return JSON.stringify({ schemaVersion: 1, kind: "viral-template-pack", exportedAt: new Date().toISOString(), templates }, null, 2);
   }
 
   private findTemplateEntry(id: string): TemplateEntry | undefined {
@@ -1257,6 +1378,7 @@ export class WorkbenchStore {
       const shouldFillBrief = Boolean(autoBrief) && (!currentBrief || currentBrief === previousAutoBrief);
       const filled = [shouldFillBrief ? "我的内容" : "", shouldFillContinuity ? "连贯性设定" : ""].filter(Boolean);
       this.setRemake({
+        recordId: id,
         plan,
         busy: null,
         ...(shouldFillBrief ? { brief: autoBrief } : {}),
@@ -1622,6 +1744,7 @@ export class WorkbenchStore {
           message: "图片已生成",
           assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: basePrompt }, ...r.assets],
         });
+        this.syncCurrentRemakeRecord();
         this.showToast("封面图已生成", "success");
       } else {
         const result = await generateVideo(this.deps, {
@@ -1644,6 +1767,7 @@ export class WorkbenchStore {
           message: "视频已生成",
           assets: [{ kind: "video", url: result.url, blobId: result.blobId, prompt: basePrompt }, ...r.assets],
         });
+        this.syncCurrentRemakeRecord();
         this.showToast("视频已生成", "success");
       }
     } catch (error) {
@@ -1700,6 +1824,7 @@ export class WorkbenchStore {
         message: `第 ${shot.no} 镜图片已生成`,
         assets: [{ kind: "image", url: result.url, blobId: result.blobId, prompt: prompt }, ...r.assets],
       });
+      this.syncCurrentRemakeRecord();
       this.showToast(`第 ${shot.no} 镜图片已生成`, "success");
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1763,6 +1888,7 @@ export class WorkbenchStore {
       if (!this.state.cancelRequested) {
         const assets = this.state.remake.assets;
         if (assets.length) this.setRemake({ assets: assets.map((a, i) => (i === 0 ? { ...a, shot: shot.no } : a)) });
+        this.syncCurrentRemakeRecord();
       }
     } finally {
       const next = { ...this.state.shotBusy };
@@ -1814,16 +1940,7 @@ export class WorkbenchStore {
     }
     this.setRemake({ busy: null, message: this.state.cancelRequested ? "已取消批量生成" : `已生成全部 ${shots.length} 镜头${kind === "image" ? "图片" : "视频"}` });
     this.set({ cancelRequested: false });
-    const plan = this.state.remake.plan;
-    const post = this.state.remake.post;
-    if (plan && post) {
-      const id = this.state.remakeHistory[0]?.id;
-      if (id) {
-        const remakeHistory = this.state.remakeHistory.map((rec) => (rec.id === id ? { ...rec, assets: this.state.remake.assets } : rec));
-        this.set({ remakeHistory });
-        await this.persistRemakes();
-      }
-    }
+    this.syncCurrentRemakeRecord();
   }
 
   async generateAllCarouselImages(): Promise<void> {
@@ -1876,11 +1993,7 @@ export class WorkbenchStore {
     const nextAsset = { ...asset, ...(options.shot !== undefined ? { shot: options.shot } : {}) };
     this.setRemake({ assets: [nextAsset, ...existing] });
     this.set({ activeTab: "R" });
-    const record = this.state.remakeHistory[0];
-    if (record) {
-      this.set({ remakeHistory: [{ ...record, assets: this.state.remake.assets }, ...this.state.remakeHistory.slice(1)] });
-      await this.persistRemakes();
-    }
+    this.syncCurrentRemakeRecord();
   }
 
   /** 记录最近一次交付目录，供面板显示与用户定位文件。 */
@@ -2436,10 +2549,41 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
     }
   }
 
+  /** 把当前复刻面板的方案、素材、连贯性等同步回对应的历史记录并落盘。 */
+  private syncCurrentRemakeRecord(): void {
+    const r = this.state.remake;
+    let index = r.recordId ? this.state.remakeHistory.findIndex((item) => item.id === r.recordId) : -1;
+    if (index < 0 && r.url) index = this.state.remakeHistory.findIndex((item) => item.url === r.url);
+    if (index < 0) index = this.state.remakeHistory.findIndex((item) => item.plan === r.plan && item.assets === r.assets);
+    if (index < 0) return;
+    const record = this.state.remakeHistory[index]!;
+    const next: RemakeRemakeRecord = {
+      ...record,
+      url: r.url || record.url,
+      brief: r.brief,
+      targetPlatform: r.targetPlatform,
+      language: r.language,
+      sound: r.sound,
+      templateId: r.templateId || undefined,
+      post: r.post ?? record.post,
+      plan: r.plan ?? record.plan,
+      assets: r.assets,
+      continuity: r.continuity,
+      subtitleStyle: r.subtitleStyle,
+      voiceover: r.voiceover,
+      music: r.music,
+      musicVolume: r.musicVolume,
+    };
+    const remakeHistory = this.state.remakeHistory.map((item, i) => (i === index ? next : item));
+    this.set({ remakeHistory });
+    void this.persistRemakes();
+  }
+
   openRemakeRecord(id: string): void {
     const rec = this.state.remakeHistory.find((item) => item.id === id);
     if (!rec) return;
     this.setRemake({
+      recordId: rec.id,
       url: rec.url,
       brief: rec.brief,
       targetPlatform: rec.targetPlatform,
@@ -2449,6 +2593,12 @@ ${JSON.stringify({ background: page.background, blocks: page.blocks })}
       post: rec.post ?? null,
       plan: rec.plan ?? null,
       assets: rec.assets ?? [],
+      continuity: rec.continuity ?? "",
+      ...(rec.subtitleStyle ? { subtitleStyle: rec.subtitleStyle } : {}),
+      voiceover: rec.voiceover ?? null,
+      music: rec.music ?? null,
+      musicVolume: rec.musicVolume ?? 0.25,
+      aiResult: null,
       error: null,
       message: null,
       busy: null,

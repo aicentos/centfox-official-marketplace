@@ -160,7 +160,12 @@ export interface RemakeRemakeRecord {
   templateId?: string;
   post?: RemakePost;
   plan?: RemakePlan;
-  assets?: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string }>;
+  assets?: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string; shot?: number }>;
+  continuity?: string;
+  subtitleStyle?: { position: "bottom" | "top"; size: "small" | "medium" | "large"; bgOpacity: number };
+  voiceover?: { name: string; dataUrl: string } | null;
+  music?: { name: string; dataUrl: string } | null;
+  musicVolume?: number;
 }
 
 export interface TemplateEntry {

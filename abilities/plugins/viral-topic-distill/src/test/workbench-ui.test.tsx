@@ -314,6 +314,33 @@ describe("Viral Topic Workbench UI", () => {
     else expect(grid.className).toContain("auto-fit");
   });
 
+  it("stays on the workbench when collapsing favorites without current work", async () => {
+    const { store } = await setup();
+    act(() => store.setFavoritesOpen(true));
+    expect(await screen.findByText(/我的选题收藏/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "收起" }));
+    await waitFor(() => expect(screen.queryByText(/我的选题收藏/)).toBeNull());
+    expect(screen.queryByText(/今天该做什么选题/)).toBeNull();
+    expect(screen.getByText(/搜集完数据后/)).toBeTruthy();
+  });
+
+  it("places the history close button at the far right and supports template import UI", async () => {
+    const { store } = await setup();
+    act(() => store.setFavoritesOpen(true));
+    expect(await screen.findByText(/我的选题收藏/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "历史记录" }));
+    const dialog = await screen.findByRole("dialog", { name: "历史记录" });
+    const buttons = within(dialog).getAllByRole("button");
+    const exportIndex = buttons.findIndex((b) => b.textContent?.includes("导出备份"));
+    const closeIndex = buttons.findIndex((b) => b.getAttribute("aria-label") === "关闭历史记录");
+    expect(exportIndex).toBeGreaterThan(-1);
+    expect(closeIndex).toBeGreaterThan(exportIndex);
+    fireEvent.click(within(dialog).getByRole("button", { name: "关闭历史记录" }));
+    store.setActiveTab("L");
+    expect(await screen.findByText("导入模板")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /导出我的模板/ })).toBeTruthy();
+  });
+
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {
     await setup();
     await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));

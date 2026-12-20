@@ -1,10 +1,10 @@
 import type { PluginAgentToolRegistration } from "@astravia-org/plugin-sdk";
 import { TOOL_IDS } from "../plugin-ids";
 import { findTemplate } from "../domain/remake-text";
-import { ALL_TEMPLATES } from "../reference/template-index";
+import type { WorkbenchStore } from "../features/workbench/services/store";
 import { SCOPES } from "./tool-helpers";
 
-export function createTemplatesTool(): PluginAgentToolRegistration<{ query?: string; platform?: string; limit?: number }> {
+export function createTemplatesTool(store: WorkbenchStore): PluginAgentToolRegistration<{ query?: string; platform?: string; limit?: number }> {
 const tool: PluginAgentToolRegistration<any> = {
   id: TOOL_IDS.templates,
   label: "检索社区模板",
@@ -21,8 +21,9 @@ const tool: PluginAgentToolRegistration<any> = {
   },
   scope_use: [...SCOPES],
   handler: async ({ trigger }) => {
+    await store.load();
     const input = (trigger.input ?? {}) as { query?: string; platform?: string; limit?: number };
-    const hits = findTemplate(ALL_TEMPLATES, input.query ?? "", input.platform);
+    const hits = findTemplate(store.listTemplates(), input.query ?? "", input.platform);
     return { total: hits.length, items: hits.slice(0, input.limit ?? 10).map((t) => ({ id: t.id, platform: t.platform, name: t.name, summary: t.summary, useWhen: t.useWhen, output: t.output })) };
   },
 };

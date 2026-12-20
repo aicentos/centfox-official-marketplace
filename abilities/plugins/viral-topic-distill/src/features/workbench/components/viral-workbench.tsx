@@ -58,17 +58,18 @@ export function ViralWorkbench({
   const total = countWorkbenchItems(state);
   const busy = state.busy !== null;
   const hasWork = busy || state.demo || total > 0 || state.topics.length > 0 || Boolean(state.runId);
-  const showIntro = !hasWork && state.activeTab === "T" && !state.favoritesOpen;
+  const showIntro = !hasWork && state.activeTab === "T" && !state.favoritesOpen && !state.pinned;
   const failed = state.logs.filter((l) => !l.ok).length;
 
+  const templates = useMemo(() => [...state.customTemplates, ...ALL_TEMPLATES], [state.customTemplates]);
   const tabCounts = useMemo(
     () => ({
       T: state.topics.length,
       M: total,
       R: state.remakeHistory.length,
-      L: ALL_TEMPLATES.length,
+      L: templates.length,
     }),
-    [state.topics.length, total, state.remakeHistory.length],
+    [state.topics.length, total, state.remakeHistory.length, templates.length],
   );
 
   const showEvidence = (topicIndex: number, sourceKey: string, why: string) => {
@@ -258,9 +259,9 @@ export function ViralWorkbench({
                     onRemake={remakeFromUrl}
                   />
                 ) : state.activeTab === "R" ? (
-                  <RemakePane store={store} state={state} templates={ALL_TEMPLATES} />
+                  <RemakePane store={store} state={state} templates={templates} />
                 ) : (
-                  <TemplatesPane store={store} state={state} templates={ALL_TEMPLATES} />
+                  <TemplatesPane store={store} state={state} templates={templates} />
                 )}
               </div>
             </div>

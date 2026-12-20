@@ -26,7 +26,7 @@ export function registerTools(ctx: PluginContext, deps: AppDeps, store: Workbenc
     ctx.agent.registerTool(createPipelineTool(deps, store, openWorkbench)),
     ctx.agent.registerTool(createCollectTool(store, openWorkbench)),
     ctx.agent.registerTool(createTopicsTool(store, openWorkbench)),
-    ctx.agent.registerTool(createTemplatesTool()),
+    ctx.agent.registerTool(createTemplatesTool(store)),
     ctx.agent.registerTool(createRemakeTool(store, openWorkbench)),
     ctx.agent.registerTool(createMediaTool(deps, store, openWorkbench)),
     ctx.agent.registerTool(createHistoryTool(store)),
