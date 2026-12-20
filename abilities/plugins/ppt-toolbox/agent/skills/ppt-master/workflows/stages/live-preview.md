@@ -29,10 +29,11 @@ description: Main-pipeline editor stage for starting live preview and applying s
 **Precondition**: no preview service running on this project.
 
 ```bash
-python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --daemon
+node ${SKILL_DIR}/../../preview_studio/server.mjs <project_path> --no-browser   # viewer / presenter (default)
+python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --daemon       # full SVG editor + annotations
 ```
 
-(Plain mode — no `--live`. The `--live` flag is reserved for Step 6's auto-startup.)
+Preview Studio (default) is the richer viewer: thumbnails, overview grid, presenter mode with timer, notes, zoom/pan, search and live refresh without Python dependencies. Start the Flask editor instead only when the user wants direct in-browser SVG edits or annotation markers. (Plain mode — no `--live`; `--live` is reserved for Step 6's auto-startup.)
 
 The launcher binds `127.0.0.1:5050` (or the next free port), starts the server in the background, waits for `GET /api/health` to prove the server is accepting requests, writes runtime files under `<project_path>/live_preview/`, opens the browser on a local desktop when possible, and edits `<project_path>/svg_output/` in place. After it prints the running URL, tell the user in their language, in one short message:
 

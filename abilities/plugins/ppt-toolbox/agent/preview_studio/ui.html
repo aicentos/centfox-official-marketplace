@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Preview Studio</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #111821;
+    --panel-2: #16202c;
+    --line: #223041;
+    --ink: #e8eef5;
+    --muted: #8fa1b5;
+    --faint: #5d6c7d;
+    --accent: #4cc2ff;
+    --accent-ink: #052030;
+    --ok: #3ddc97;
+    --danger: #ff6b6b;
+    --radius: 10px;
+    --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  }
+  html[data-theme="light"] {
+    --bg: #eef2f6;
+    --panel: #ffffff;
+    --panel-2: #f4f7fa;
+    --line: #d7e0ea;
+    --ink: #14202b;
+    --muted: #55677a;
+    --faint: #8a9bad;
+    --accent: #0b7fc7;
+    --accent-ink: #ffffff;
+    --shadow: 0 14px 40px rgba(15, 35, 55, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  .app { display: flex; flex-direction: column; height: 100%; }
+
+  /* ── top bar ─────────────────────────────────────────────── */
+  .topbar {
+    height: 50px; flex: 0 0 50px; display: flex; align-items: center; gap: 10px;
+    padding: 0 12px; background: var(--panel); border-bottom: 1px solid var(--line);
+    user-select: none;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand .dot {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  .brand .live { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .brand .live.off { color: var(--faint); }
+  .brand strong { letter-spacing: .02em; }
+  .project {
+    max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--muted); font-size: 12px; padding-left: 10px; border-left: 1px solid var(--line);
+  }
+  .spacer { flex: 1; }
+  .counter { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .counter b { color: var(--ink); font-size: 14px; }
+  .toolbtn {
+    height: 30px; min-width: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    transition: background .12s, color .12s, border-color .12s; white-space: nowrap;
+  }
+  .toolbtn:hover { background: var(--panel-2); color: var(--ink); }
+  .toolbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .toolbtn.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .toolbtn.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .toolbtn.primary:hover { filter: brightness(1.08); color: var(--accent-ink); }
+  .toolbtn.danger:hover { color: var(--danger); }
+  .toolbtn svg { width: 15px; height: 15px; display: block; }
+  .divider { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
+  .zoomval { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+
+  /* ── workspace ──────────────────────────────────────────── */
+  .work { flex: 1; min-height: 0; display: flex; }
+  .thumbs {
+    width: 188px; flex: 0 0 188px; background: var(--panel); border-right: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .search { padding: 8px; border-bottom: 1px solid var(--line); }
+  .search input {
+    width: 100%; height: 28px; border-radius: 7px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--ink); padding: 0 8px; outline: none; font: inherit;
+  }
+  .search input:focus { border-color: var(--accent); }
+  .thumb-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .thumb {
+    border: 1px solid transparent; border-radius: var(--radius); background: var(--panel-2);
+    padding: 5px; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 4px;
+    transition: border-color .12s, transform .12s;
+  }
+  .thumb:hover { border-color: var(--line); }
+  .thumb.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #fff; border-radius: 5px; display: block; }
+  .thumb .meta { display: flex; gap: 5px; align-items: baseline; min-width: 0; }
+  .thumb .num { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .thumb .ttl { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .thumb.active .ttl { color: var(--ink); }
+
+  .stage-wrap { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .stage {
+    flex: 1; min-height: 0; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--muted) 16%, transparent) 1px, transparent 0) 0 0 / 22px 22px;
+    cursor: default;
+  }
+  .stage.pannable { cursor: grab; }
+  .stage.panning { cursor: grabbing; }
+  .slide-wrap { position: relative; transform-origin: center center; will-change: transform; }
+  .slide-wrap > svg { width: 100%; height: 100%; display: block; box-shadow: var(--shadow); border-radius: 4px; background: #fff; }
+  .loading { color: var(--muted); font-size: 13px; }
+  .empty {
+    text-align: center; color: var(--muted); max-width: 420px; padding: 24px;
+  }
+  .empty h2 { font-size: 16px; color: var(--ink); margin: 0 0 6px; font-weight: 600; }
+  .empty p { margin: 0; font-size: 12px; line-height: 1.7; }
+  .nav-arrow {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 38px; height: 64px;
+    border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--panel) 80%, transparent);
+    color: var(--ink); cursor: pointer; opacity: 0; transition: opacity .15s, background .15s; display: flex; align-items: center; justify-content: center;
+  }
+  .stage:hover .nav-arrow { opacity: 1; }
+  .nav-arrow:hover { background: var(--panel-2); }
+  .nav-arrow.prev { left: 12px; }
+  .nav-arrow.next { right: 12px; }
+  .nav-arrow:disabled { display: none; }
+  .nav-arrow svg { width: 18px; height: 18px; }
+  .toast {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%) translateY(8px);
+    background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 999px;
+    padding: 6px 14px; font-size: 12px; box-shadow: var(--shadow); opacity: 0; pointer-events: none;
+    transition: opacity .2s, transform .2s; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .notes {
+    width: 260px; flex: 0 0 260px; background: var(--panel); border-left: 1px solid var(--line);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .notes header { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .notes .body { flex: 1; overflow-y: auto; padding: 12px; }
+  .notes h3 { margin: 0 0 4px; font-size: 14px; line-height: 1.45; }
+  .notes .file { font-size: 11px; color: var(--faint); word-break: break-all; margin-bottom: 10px; }
+  .notes .txt { font-size: 12.5px; line-height: 1.75; white-space: pre-wrap; color: var(--ink); }
+  .notes .none { color: var(--faint); font-size: 12px; }
+  .hidden { display: none !important; }
+
+  /* ── overview ───────────────────────────────────────────── */
+  .overlay {
+    position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(10px); display: flex; flex-direction: column;
+  }
+  .overlay header { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+  .overlay header h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .grid { flex: 1; overflow-y: auto; padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; align-content: start; }
+  .card {
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden;
+    cursor: pointer; text-align: left; padding: 0; transition: border-color .12s, transform .12s;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .card img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #fff; display: block; }
+  .card .cap { padding: 7px 10px; display: flex; gap: 6px; align-items: baseline; }
+  .card .cap span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .card .cap b { font-weight: 500; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ── present mode ───────────────────────────────────────── */
+  .present { position: fixed; inset: 0; z-index: 60; background: #05080c; color: #fff; display: flex; align-items: center; justify-content: center; }
+  .present .frame { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .present .frame > svg { max-width: 100vw; max-height: 100vh; width: auto; height: auto; display: block; }
+  .present .bar { position: absolute; left: 0; top: 0; height: 3px; background: var(--accent); width: 0; transition: width .2s ease; }
+  .present .hud {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px; display: flex; align-items: center; gap: 14px;
+    background: linear-gradient(180deg, transparent, rgba(0,0,0,.55)); font-size: 12px; color: rgba(255,255,255,.72);
+    opacity: 0; transition: opacity .2s;
+  }
+  .present:hover .hud, .present .hud.show { opacity: 1; }
+  .present .hud .grow { flex: 1; }
+  .present .hud button { background: rgba(255,255,255,.1); border: 0; color: #fff; border-radius: 7px; padding: 4px 10px; cursor: pointer; }
+  .present .hud button:hover { background: rgba(255,255,255,.2); }
+  .present .p-nav {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 76px; border: 0; border-radius: 12px;
+    background: rgba(255,255,255,.07); color: #fff; cursor: pointer; opacity: 0; transition: opacity .2s;
+  }
+  .present:hover .p-nav { opacity: 1; }
+  .present .p-nav:hover { background: rgba(255,255,255,.16); }
+  .present .p-nav.prev { left: 16px; }
+  .present .p-nav.next { right: 16px; }
+  .present .p-nav:disabled { opacity: 0 !important; pointer-events: none; }
+  .present .p-nav svg { width: 20px; height: 20px; }
+
+  /* ── stopped ────────────────────────────────────────────── */
+  .stopped { position: fixed; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; text-align: center; }
+  .stopped h2 { margin: 0; font-size: 18px; }
+  .stopped p { margin: 0; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .thumbs { position: absolute; z-index: 20; top: 50px; bottom: 0; left: 0; box-shadow: var(--shadow); }
+    .notes { position: absolute; z-index: 20; top: 50px; bottom: 0; right: 0; box-shadow: var(--shadow); }
+    .project { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>Preview Studio</strong>
+      <span id="live" class="live off">● live</span>
+      <span id="project" class="project"></span>
+    </div>
+    <div class="spacer"></div>
+    <span id="counter" class="counter"></span>
+    <div class="divider"></div>
+    <button class="toolbtn" id="btnThumbs" title="Toggle thumbnails (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="13" width="8" height="7" rx="1.5"/></svg></button>
+    <button class="toolbtn" id="btnGrid" title="Overview (G)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+    <button class="toolbtn" id="btnNotes" title="Notes (N)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></button>
+    <button class="toolbtn" id="btnTheme" title="Theme (D)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 0 18 3 3 0 0 0 0-6 3 3 0 0 1 0-6 3 3 0 0 0 0-6z"/></svg></button>
+    <div class="divider"></div>
+    <button class="toolbtn" id="btnZoomOut" title="Zoom out (−)">−</button>
+    <span id="zoomval" class="zoomval">100%</span>
+    <button class="toolbtn" id="btnZoomIn" title="Zoom in (+)">+</button>
+    <button class="toolbtn" id="btnFit" title="Fit (0)">Fit</button>
+    <div class="divider"></div>
+    <button class="toolbtn primary" id="btnPresent" title="Present (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 5l11 7-11 7z"/></svg><span id="presentLabel">Present</span></button>
+    <button class="toolbtn danger" id="btnExit" title="Exit preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg><span id="exitLabel">Exit</span></button>
+  </header>
+
+  <div class="work">
+    <aside class="thumbs" id="thumbs">
+      <div class="search"><input id="search" type="search" placeholder="Search slides…" /></div>
+      <div class="thumb-list" id="thumbList"></div>
+    </aside>
+
+    <main class="stage-wrap">
+      <div class="stage" id="stage">
+        <div id="slideWrap" class="slide-wrap"></div>
+        <div id="empty" class="empty hidden">
+          <h2 id="emptyTitle">Waiting for slides…</h2>
+          <p id="emptyHint"></p>
+        </div>
+        <button class="nav-arrow prev" id="navPrev" title="Previous (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="nav-arrow next" id="navNext" title="Next (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>
+        <div id="toast" class="toast"></div>
+      </div>
+    </main>
+
+    <aside class="notes hidden" id="notes">
+      <header id="notesHead">Speaker notes</header>
+      <div class="body">
+        <h3 id="noteTitle"></h3>
+        <div id="noteFile" class="file"></div>
+        <div id="noteText" class="txt"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay hidden" id="overview">
+  <header>
+    <h2 id="overviewTitle">Overview</h2>
+    <div class="spacer"></div>
+    <span id="overviewCount" class="counter"></span>
+    <button class="toolbtn" id="btnGridClose">Close (Esc)</button>
+  </header>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="present hidden" id="present">
+  <div class="bar" id="presentBar"></div>
+  <div class="frame" id="presentFrame"></div>
+  <button class="p-nav prev" id="pPrev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="p-nav next" id="pNext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg></button>
+  <div class="hud" id="presentHud">
+    <span id="pCounter">0 / 0</span>
+    <span id="pTimer">00:00</span>
+    <div class="grow"></div>
+    <button id="pExit">退出演示 (Esc)</button>
+  </div>
+</div>
+
+<div class="stopped hidden" id="stopped">
+  <h2 id="stoppedTitle">Preview stopped</h2>
+  <p id="stoppedHint">You can close this tab.</p>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const zh = (navigator.language || "en").toLowerCase().startsWith("zh");
+  const L = zh ? {
+    present: "演示", exit: "退出", presentHint: "全屏播放", exitHint: "退出预览",
+    notes: "演讲者备注", noNotes: "这一页没有备注。", file: "文件",
+    search: "搜索幻灯片…", overview: "总览", close: "关闭",
+    emptyTitle: "等待幻灯片…",
+    emptyHint: "预览会随 svg_output/ 里的幻灯片自动刷新。在对话中让 Agent 继续生成，页面会实时更新。",
+    toast: "幻灯片已更新", stopped: "预览已停止", stoppedHint: "可以关闭此标签页；回到对话继续工作。",
+    fit: "自适应", zoomOut: "缩小", zoomIn: "放大",
+  } : {
+    present: "Present", exit: "Exit", presentHint: "Full-screen presentation", exitHint: "Exit preview",
+    notes: "Speaker notes", noNotes: "No notes for this slide.", file: "File",
+    search: "Search slides…", overview: "Overview", close: "Close",
+    emptyTitle: "Waiting for slides…",
+    emptyHint: "The preview refreshes automatically as slide SVGs land in svg_output/. Keep the agent generating and this page will update live.",
+    toast: "Slides updated", stopped: "Preview stopped", stoppedHint: "You can close this tab and return to the conversation.",
+    fit: "Fit", zoomOut: "Zoom out", zoomIn: "Zoom in",
+  };
+
+  const state = {
+    slides: [], index: 0, zoom: 1, fitScale: 1, vbW: 1280, vbH: 720,
+    panX: 0, panY: 0, thumbs: true, notes: false, overview: false, presenting: false,
+    search: "", theme: localStorage.getItem("ps-theme") || "dark",
+    presentStarted: 0, timer: null, dragged: false,
+  };
+
+  const els = {
+    slideWrap: $("slideWrap"), stage: $("stage"), empty: $("empty"), emptyTitle: $("emptyTitle"), emptyHint: $("emptyHint"),
+    thumbList: $("thumbList"), thumbs: $("thumbs"), notes: $("notes"), noteTitle: $("noteTitle"), noteFile: $("noteFile"), noteText: $("noteText"),
+    grid: $("grid"), overview: $("overview"), present: $("present"), presentFrame: $("presentFrame"), presentBar: $("presentBar"),
+    pCounter: $("pCounter"), pTimer: $("pTimer"), counter: $("counter"), project: $("project"), live: $("live"), toast: $("toast"),
+    zoomval: $("zoomval"), search: $("search"), stopped: $("stopped"),
+  };
+
+  els.emptyHint.textContent = L.emptyHint;
+  els.emptyTitle.textContent = L.emptyTitle;
+  $("presentLabel").textContent = L.present;
+  $("exitLabel").textContent = L.exit;
+  $("btnPresent").title = L.presentHint;
+  $("btnExit").title = L.exitHint;
+  $("btnNotes").title = L.notes + " (N)";
+  $("btnFit").title = L.fit + " (0)";
+  $("btnZoomOut").title = L.zoomOut + " (−)";
+  $("btnZoomIn").title = L.zoomIn + " (+)";
+  $("overviewTitle").textContent = L.overview;
+  $("btnGridClose").textContent = L.close + " (Esc)";
+  $("stoppedTitle").textContent = L.stopped;
+  $("stoppedHint").textContent = L.stoppedHint;
+  $("pExit").textContent = zh ? "退出演示 (Esc)" : "Exit (Esc)";
+  els.search.placeholder = L.search;
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  document.documentElement.dataset.theme = state.theme;
+
+  const current = () => state.slides[state.index] || null;
+
+  function setSlide(i, push = true) {
+    if (!state.slides.length) return;
+    state.index = Math.max(0, Math.min(state.slides.length - 1, i));
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+    if (push) history.replaceState(null, "", "#" + (state.index + 1));
+    renderCurrent();
+    renderThumbs();
+    renderNotes();
+    if (state.overview) renderGrid();
+  }
+
+  function applyTransform() {
+    const s = state.fitScale * state.zoom;
+    els.slideWrap.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${s})`;
+    els.zoomval.textContent = Math.round(state.zoom * 100) + "%";
+    els.stage.classList.toggle("pannable", state.zoom > 1.01);
+  }
+
+  function measure() {
+    const rect = els.stage.getBoundingClientRect();
+    state.fitScale = Math.min(rect.width / state.vbW, rect.height / state.vbH) * 0.94;
+    els.slideWrap.style.width = state.vbW + "px";
+    els.slideWrap.style.height = state.vbH + "px";
+    applyTransform();
+  }
+
+  let loadSeq = 0;
+  async function renderCurrent() {
+    const slide = current();
+    if (!slide) {
+      els.slideWrap.innerHTML = "";
+      els.empty.classList.remove("hidden");
+      els.counter.textContent = "";
+      return;
+    }
+    els.empty.classList.add("hidden");
+    els.counter.innerHTML = `<b>${String(state.index + 1).padStart(2, "0")}</b> / ${String(state.slides.length).padStart(2, "0")}`;
+    els.navPrev.disabled = state.index === 0;
+    els.navNext.disabled = state.index === state.slides.length - 1;
+    const seq = ++loadSeq;
+    try {
+      const res = await fetch(`/slide/${encodeURIComponent(slide.name)}?t=${Date.now()}`);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const text = await res.text();
+      if (seq !== loadSeq) return;
+      els.slideWrap.innerHTML = text;
+      const svg = els.slideWrap.querySelector("svg");
+      if (svg) {
+        const vb = svg.viewBox && svg.viewBox.baseVal;
+        if (vb && vb.width && vb.height) { state.vbW = vb.width; state.vbH = vb.height; }
+        else {
+          const w = parseFloat(svg.getAttribute("width")) || 1280;
+          const h = parseFloat(svg.getAttribute("height")) || 720;
+          state.vbW = w; state.vbH = h;
+          svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        }
+        svg.removeAttribute("width"); svg.removeAttribute("height");
+        svg.style.width = "100%"; svg.style.height = "100%";
+      }
+      measure();
+      if (state.presenting) renderPresentSlide(text);
+    } catch (err) {
+      if (seq === loadSeq) els.slideWrap.innerHTML = `<div class="loading">${String(err)}</div>`;
+    }
+  }
+
+  function renderThumbs() {
+    const q = state.search.trim().toLowerCase();
+    els.thumbList.innerHTML = "";
+    state.slides.forEach((s, i) => {
+      if (q && !`${s.title} ${s.name}`.toLowerCase().includes(q)) return;
+      const b = document.createElement("button");
+      b.className = "thumb" + (i === state.index ? " active" : "");
+      b.innerHTML = `<img loading="lazy" src="/slide/${encodeURIComponent(s.name)}?t=${s.updatedAt || ""}" alt="" /><span class="meta"><span class="num">${String(i + 1).padStart(2, "0")}</span><span class="ttl">${escapeHtml(s.title)}</span></span>`;
+      b.addEventListener("click", () => setSlide(i));
+      els.thumbList.appendChild(b);
+    });
+  }
+
+  function renderNotes() {
+    const s = current();
+    if (!s) { els.noteTitle.textContent = ""; els.noteFile.textContent = ""; els.noteText.innerHTML = ""; return; }
+    els.noteTitle.textContent = s.title;
+    els.noteFile.textContent = `${L.file}: ${s.name}`;
+    els.noteText.innerHTML = s.notes ? escapeHtml(s.notes) : `<span class="none">${L.noNotes}</span>`;
+  }
+
+  function renderGrid() {
+    els.grid.innerHTML = "";
+    state.slides.forEach((s, i) => {
+      const b = document.createElement("button");
+      b.className = "card";
+      b.innerHTML = `<img loading="lazy" src="/slide/${encodeURIComponent(s.name)}?t=${s.updatedAt || ""}" alt="" /><span class="cap"><span>${String(i + 1).padStart(2, "0")}</span><b>${escapeHtml(s.title)}</b></span>`;
+      b.addEventListener("click", () => { setOverview(false); setSlide(i); });
+      els.grid.appendChild(b);
+    });
+    $("overviewCount").textContent = `${state.slides.length} ` + (zh ? "页" : "slides");
+  }
+
+  function setOverview(on) {
+    state.overview = on;
+    els.overview.classList.toggle("hidden", !on);
+    $("btnGrid").classList.toggle("on", on);
+    if (on) renderGrid();
+  }
+
+  function setNotes(on) {
+    state.notes = on;
+    els.notes.classList.toggle("hidden", !on);
+    $("btnNotes").classList.toggle("on", on);
+  }
+
+  function setThumbs(on) {
+    state.thumbs = on;
+    els.thumbs.classList.toggle("hidden", !on);
+    $("btnThumbs").classList.toggle("on", on);
+    setTimeout(() => { measure(); }, 0);
+  }
+
+  function escapeHtml(v) {
+    return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // ── present mode ───────────────────────────────────────────
+  function presentSlideText(text) {
+    return text;
+  }
+  function renderPresentSlide(text) {
+    els.presentFrame.innerHTML = text;
+    const svg = els.presentFrame.querySelector("svg");
+    if (svg) {
+      const vb = svg.viewBox && svg.viewBox.baseVal;
+      if (vb && vb.width && vb.height) svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
+      svg.removeAttribute("width"); svg.removeAttribute("height");
+      svg.style.width = "auto"; svg.style.height = "auto"; svg.style.maxWidth = "100vw"; svg.style.maxHeight = "100vh";
+    }
+    updatePresentHud();
+  }
+  async function enterPresent() {
+    if (!state.slides.length) return;
+    state.presenting = true;
+    state.presentStarted = Date.now();
+    els.present.classList.remove("hidden");
+    try { await document.documentElement.requestFullscreen?.(); } catch { /* fullscreen optional */ }
+    const s = current();
+    if (s) {
+      try {
+        const res = await fetch(`/slide/${encodeURIComponent(s.name)}?t=${Date.now()}`);
+        renderPresentSlide(await res.text());
+      } catch { /* keep empty */ }
+    }
+    clearInterval(state.timer);
+    state.timer = setInterval(updatePresentHud, 500);
+  }
+  function exitPresent() {
+    state.presenting = false;
+    els.present.classList.add("hidden");
+    clearInterval(state.timer);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }
+  function updatePresentHud() {
+    if (!state.presenting) return;
+    const n = state.slides.length || 1;
+    els.pCounter.textContent = `${state.index + 1} / ${state.slides.length}`;
+    els.presentBar.style.width = `${((state.index + 1) / n) * 100}%`;
+    const secs = Math.floor((Date.now() - state.presentStarted) / 1000);
+    const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+    const ss = String(secs % 60).padStart(2, "0");
+    els.pTimer.textContent = `${mm}:${ss}`;
+    $("pPrev").disabled = state.index === 0;
+    $("pNext").disabled = state.index === state.slides.length - 1;
+  }
+
+  // ── data ───────────────────────────────────────────────────
+  let lastPayload = "";
+  async function refreshSlides(reloadCurrent = false) {
+    try {
+      const res = await fetch(`/api/slides?t=${Date.now()}`);
+      const data = await res.json();
+      const sig = JSON.stringify(data.slides.map((s) => [s.name, s.title, s.notes]));
+      const changed = sig !== lastPayload;
+      const prevName = current()?.name;
+      if (changed) lastPayload = sig;
+      state.slides = data.slides || [];
+      els.project.textContent = data.project ? `${data.project}${data.dir && data.dir !== "." ? " / " + data.dir : ""}` : "";
+      // keep the same slide after a reload
+      if (prevName) {
+        const found = state.slides.findIndex((s) => s.name === prevName);
+        if (found >= 0) state.index = found;
+      }
+      if (state.index >= state.slides.length) state.index = Math.max(0, state.slides.length - 1);
+      renderThumbs();
+      renderNotes();
+      if (state.overview) renderGrid();
+      if (reloadCurrent || changed) await renderCurrent();
+      if (state.presenting) {
+        const s = current();
+        if (s) {
+          const r = await fetch(`/slide/${encodeURIComponent(s.name)}?t=${Date.now()}`);
+          if (r.ok) renderPresentSlide(await r.text());
+        }
+      }
+      if (changed && state.slides.length) showToast(`${L.toast} · ${state.slides.length}`);
+    } catch { /* server gone → the SSE error handler shows it */ }
+  }
+
+  let toastTimer = null;
+  function showToast(text) {
+    els.toast.textContent = text;
+    els.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove("show"), 1800);
+  }
+
+  // ── events ─────────────────────────────────────────────────
+  function connectEvents() {
+    const es = new EventSource("/api/events");
+    es.addEventListener("hello", () => { els.live.classList.remove("off"); });
+    es.addEventListener("change", () => { refreshSlides(true); });
+    es.onopen = () => { els.live.classList.remove("off"); };
+    es.onerror = () => { els.live.classList.add("off"); };
+  }
+
+  $("btnThumbs").addEventListener("click", () => setThumbs(!state.thumbs));
+  $("btnGrid").addEventListener("click", () => setOverview(!state.overview));
+  $("btnGridClose").addEventListener("click", () => setOverview(false));
+  $("btnNotes").addEventListener("click", () => setNotes(!state.notes));
+  $("btnTheme").addEventListener("click", () => {
+    state.theme = state.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = state.theme;
+    localStorage.setItem("ps-theme", state.theme);
+  });
+  const zoomBy = (factor) => { state.zoom = Math.max(0.25, Math.min(4, state.zoom * factor)); applyTransform(); };
+  $("btnZoomIn").addEventListener("click", () => zoomBy(1.15));
+  $("btnZoomOut").addEventListener("click", () => zoomBy(1 / 1.15));
+  $("btnFit").addEventListener("click", () => { state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); });
+  $("btnPresent").addEventListener("click", enterPresent);
+  $("pExit").addEventListener("click", exitPresent);
+  $("navPrev").addEventListener("click", () => setSlide(state.index - 1));
+  $("navNext").addEventListener("click", () => setSlide(state.index + 1));
+  $("pPrev").addEventListener("click", () => setSlide(state.index - 1, false));
+  $("pNext").addEventListener("click", () => setSlide(state.index + 1, false));
+  $("btnExit").addEventListener("click", async () => {
+    try { await fetch("/api/exit", { method: "POST" }); } catch { /* ignore */ }
+    els.stopped.classList.remove("hidden");
+    exitPresent();
+  });
+  els.search.addEventListener("input", () => { state.search = els.search.value; renderThumbs(); });
+
+  // drag to pan (when zoomed)
+  let drag = null;
+  els.stage.addEventListener("pointerdown", (e) => {
+    if (state.zoom <= 1.01 || e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
+    els.stage.classList.add("panning");
+    els.stage.setPointerCapture?.(e.pointerId);
+  });
+  els.stage.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    state.panX = drag.panX + (e.clientX - drag.x);
+    state.panY = drag.panY + (e.clientY - drag.y);
+    applyTransform();
+  });
+  const endDrag = () => { drag = null; els.stage.classList.remove("panning"); };
+  els.stage.addEventListener("pointerup", endDrag);
+  els.stage.addEventListener("pointercancel", endDrag);
+
+  els.stage.addEventListener("wheel", (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    zoomBy(e.deltaY < 0 ? 1.08 : 1 / 1.08);
+  }, { passive: false });
+
+  document.addEventListener("keydown", (e) => {
+    const target = e.target;
+    const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+    if (typing) { if (e.key === "Escape") target.blur(); return; }
+    if (e.key === "Escape") {
+      if (state.presenting) exitPresent();
+      else if (state.overview) setOverview(false);
+      return;
+    }
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); setSlide(state.index + 1, !state.presenting); if (state.presenting) updatePresentHud(); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); setSlide(state.index - 1, !state.presenting); if (state.presenting) updatePresentHud(); }
+    else if (e.key === "Home") { setSlide(0, !state.presenting); }
+    else if (e.key === "End") { setSlide(state.slides.length - 1, !state.presenting); }
+    else if (e.key === "g" || e.key === "G") setOverview(!state.overview);
+    else if (e.key === "f" || e.key === "F") { if (state.presenting) exitPresent(); else enterPresent(); }
+    else if (e.key === "n" || e.key === "N") setNotes(!state.notes);
+    else if (e.key === "t" || e.key === "T") setThumbs(!state.thumbs);
+    else if (e.key === "d" || e.key === "D") $("btnTheme").click();
+    else if (e.key === "+" || e.key === "=") zoomBy(1.15);
+    else if (e.key === "-" || e.key === "_") zoomBy(1 / 1.15);
+    else if (e.key === "0") { state.zoom = 1; state.panX = 0; state.panY = 0; applyTransform(); }
+  });
+
+  window.addEventListener("resize", () => measure());
+  window.addEventListener("hashchange", () => {
+    const n = parseInt(location.hash.replace(/^#\/?/, ""), 10);
+    if (Number.isFinite(n) && n >= 1) setSlide(n - 1, false);
+  });
+
+  // ── boot ───────────────────────────────────────────────────
+  (async () => {
+    const h = parseInt(location.hash.replace(/^#\/?/, ""), 10);
+    if (Number.isFinite(h) && h >= 1) state.index = h - 1;
+    await refreshSlides(true);
+    connectEvents();
+    setInterval(() => { /* keep-alive heartbeat for idle timeout */ if (!document.hidden) fetch("/api/health").catch(() => {}); }, 300000);
+  })();
+})();
+</script>
+</body>
+</html>

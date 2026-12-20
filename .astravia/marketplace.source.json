@@ -2561,9 +2561,9 @@
     {
       "type": "plugin",
       "slug": "ppt-toolbox",
-      "name": "PPT Toolbox",
-      "description": "Create, read and edit PowerPoint presentations from one Deck standard, with an editable source file and in-page preview.",
-      "version": "0.3.0",
+      "name": "PPT Toolkit",
+      "description": "Create, edit, animate and visually verify PowerPoint presentations (.pptx) with a Python toolchain (python-pptx + OOXML + LibreOffice rendering), plus the bundled PPT Master workflow (browser confirm page, SVG slides, live preview) and the zero-dependency Preview Studio viewer.",
+      "version": "0.3.1",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -2577,20 +2577,25 @@
         "powerpoint",
         "pptx",
         "slides",
-        "deck",
-        "outline"
+        "python",
+        "animation",
+        "template",
+        "image"
       ],
       "detail": {
         "i18n": {
           "zh": {
-            "name": "PPT 工具箱",
-            "description": "按统一标准创建、读取与编辑 PowerPoint 演示文稿，保留可编辑源文件并在应用内逐页预览。",
+            "name": "PPT工具箱",
+            "description": "用 Python 工具链创建、编辑、加动画并渲染验收 PowerPoint 演示文稿（.pptx），并附 PPT Master 确认页/实时预览工作流与零依赖 Preview Studio 预览器。",
             "tags": [
               "演示文稿",
               "PowerPoint",
               "PPT",
               "幻灯片",
-              "大纲"
+              "Python",
+              "动画",
+              "模板",
+              "图片"
             ]
           }
         }
