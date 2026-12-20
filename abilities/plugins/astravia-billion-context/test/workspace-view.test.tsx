@@ -143,12 +143,13 @@ describe("activity", () => {
     expect(f.request.mock.calls.some(([, req]) => req.path === "/__bili/overview")).toBe(false);
   });
 
-  it("opens the full dashboard on the service's current address", async () => {
+  it("opens the plugin's own full dashboard page", async () => {
     const { f, user } = mount({ providers: [] });
 
     await user.click(await screen.findByRole("button", { name: "activity.openDashboard" }));
 
-    await waitFor(() => expect(f.ui.openExternal).toHaveBeenCalledWith(`${f.address()}/`));
+    expect(f.ui.openWorkspaceView).toHaveBeenCalledWith("dashboard");
+    expect(f.ui.openExternal).not.toHaveBeenCalled();
   });
 
   it("credits billion-context with a working link", async () => {

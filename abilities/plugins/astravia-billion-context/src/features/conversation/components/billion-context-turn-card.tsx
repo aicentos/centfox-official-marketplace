@@ -11,10 +11,12 @@ import { useGatewayProviders } from "../../providers/hooks/use-gateway-providers
 import { useServiceStatus } from "../../service/hooks/use-service-status";
 
 /**
- * The conversation's compact compression strip. It replaces the raw ACP marker text
+ * The conversation's compression strip. It replaces the raw ACP marker text
  * (disabled in the proxy config via `compress.visibilityMarkers: false`) with a
- * single card that says what compression has saved and opens the full page.
- * It stays out of the way whenever compression is not active.
+ * card that says what compression has saved, in details, and opens the page.
+ * It fills the conversation column the footer gives it, so its edges line up
+ * with the messages above it. It stays out of the way whenever compression is
+ * not active.
  */
 export function BillionContextTurnCard({ billionContext }: { billionContext: BillionContext }): ReactElement | null {
   const { t } = useTranslation();
@@ -28,19 +30,40 @@ export function BillionContextTurnCard({ billionContext }: { billionContext: Bil
   const detail = activity && folds > 0
     ? `${t("turnCard.saved", { tokens: formatTokenCount(activity.savedTokens) })} · ${t(countKey("turnCard.folds", folds), { count: folds })}`
     : t("turnCard.idle");
+  const facts = activity && folds > 0
+    ? [
+      t("turnCard.net", { tokens: formatTokenCount(activity.netSavedTokens) }),
+      t(countKey("turnCard.requests", activity.requests), { count: activity.requests }),
+      t("turnCard.hit", { pct: activity.cacheHitPercent })
+    ]
+    : [];
   return (
-    <div className="bc-root px-4 pb-3 pt-1">
-      <div className="bc-panel mx-auto flex max-w-3xl items-center gap-3 px-3 py-2.5">
+    <div className="bc-root w-full pb-3 pt-1">
+      <div className="bc-panel flex w-full items-start gap-3 px-3 py-2.5">
         <span className="bc-inset flex size-8 shrink-0 items-center justify-center text-primary">
           <Icon name="compress" className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[12px] font-medium text-foreground">Billion Context</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-[12px] font-medium text-foreground">Billion Context</p>
+            <Button variant="ghost" icon="arrowRight" className="-my-1 shrink-0" onClick={() => billionContext.openWorkspace()}>
+              {t("turnCard.open")}
+            </Button>
+          </div>
           <p className="truncate text-[11px] tabular-nums text-muted-foreground">{detail}</p>
+          {facts.length > 0 ? (
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {facts.map((fact, index) => (
+                <li
+                  key={fact}
+                  className={`bc-inset px-2 py-0.5 text-[11px] tabular-nums ${index === 0 ? "font-medium text-foreground" : "text-muted-foreground"}`}
+                >
+                  {fact}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
-        <Button variant="ghost" icon="arrowRight" onClick={() => billionContext.openWorkspace()}>
-          {t("turnCard.open")}
-        </Button>
       </div>
     </div>
   );

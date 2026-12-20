@@ -95,13 +95,15 @@ describe("user-visible text", () => {
 
   it("has a translation for every key the plugin asks for, and none it no longer uses", () => {
     const source = sourceFiles(resolve(root, "src")).map((file) => readFileSync(file, "utf8")).join("\n");
-    const literals = new Set([...source.matchAll(/["%]((?:view|service|provider|activity|setup|attribution|turnCard|error)\.[\w.]+)["%]/gu)].map((match) => match[1]!));
+    const literals = new Set([...source.matchAll(/["%]((?:view|dashboard|service|provider|activity|setup|attribution|turnCard|error)\.[\w.]+)["%]/gu)].map((match) => match[1]!));
     // plugin.json's %name% and %description%, and the keys the source composes from a template literal.
     const composed = [
       "name", "description",
       ...["installing", "starting", "ready", "stopping", "stopped", "failed", "disabled"].map((phase) => `service.phase.${phase}`),
       ...["compressing", "direct", "off"].map((routing) => `provider.state.${routing}`),
-      ...["sessions", "requests", "compressions", "sent", "saved"].map((total) => `activity.total.${total}`)
+      ...["sessions", "requests", "compressions", "sent", "saved"].map((total) => `activity.total.${total}`),
+      ...["net", "folds", "average"].map((fact) => `dashboard.hero.${fact}`),
+      ...["sessions", "requests", "input", "cached", "output", "hit", "cost", "savedUsd"].map((stat) => `dashboard.stat.${stat}`)
     ];
     const counted = [...source.matchAll(/countKey\(\s*"([\w.]+)"|"(setup\.summary\.(?:compressing|direct))"/gu)].map((match) => (match[1] ?? match[2])!);
     const expected = new Set([

@@ -1,6 +1,6 @@
 import type { Disposable, PluginContext, PluginServiceStatus, PluginWorkspaceViewHeader } from "@astravia-org/plugin-sdk";
 import { loadAutoStart, saveAutoStart } from "./auto-start-preference";
-import { SERVICE_ID, WORKSPACE_VIEW_ID } from "./constants";
+import { DASHBOARD_VIEW_ID, SERVICE_ID, WORKSPACE_VIEW_ID } from "./constants";
 import { parseProxyOverview, PROXY_OVERVIEW_PATH, type ProxyActivity } from "./domain/proxy-activity";
 import { countSwitchedOn } from "./domain/provider-routing";
 import { toDisplayErrorMessage } from "./error-message";
@@ -148,8 +148,7 @@ export function createBillionContext(context: PluginContext): BillionContext {
       return parseProxyOverview(response.body);
     },
     async openDashboard() {
-      const { baseUrl } = await context.services.connection(SERVICE_ID);
-      await context.ui.openExternal(`${baseUrl}/`);
+      context.ui.openWorkspaceView(DASHBOARD_VIEW_ID);
     },
     openLink: (url) => context.ui.openExternal(url),
     openWorkspace: () => context.ui.openWorkspaceView(WORKSPACE_VIEW_ID),

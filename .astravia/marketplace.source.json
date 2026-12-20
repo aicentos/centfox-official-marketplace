@@ -2665,7 +2665,7 @@
       "slug": "astravia-billion-context",
       "name": "Billion Context",
       "description": "Compress long conversations for the model providers you already use in Astravia, with a service that runs on your computer, so they stay within the model's context window.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia / ranxianglei",
