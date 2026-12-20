@@ -4,7 +4,7 @@ import type { CollectInput } from "../domain/types";
 import type { WorkbenchStore } from "../features/workbench/services/store";
 import { SCOPES, summaryOf } from "./tool-helpers";
 
-export function createCollectTool(store: WorkbenchStore): PluginAgentToolRegistration<Partial<CollectInput>> {
+export function createCollectTool(store: WorkbenchStore, openWorkbench?: () => void): PluginAgentToolRegistration<Partial<CollectInput>> {
 const tool: PluginAgentToolRegistration<any> = {
   id: TOOL_IDS.collect,
   label: "搜集爆款素材",
@@ -27,6 +27,7 @@ const tool: PluginAgentToolRegistration<any> = {
   scope_use: [...SCOPES],
   timeoutMs: 180_000,
   handler: async ({ trigger }) => {
+    await store.load();
     const input = (trigger.input ?? {}) as Partial<CollectInput>;
     const current = store.getState().settings.form;
     const next: CollectInput = {
@@ -42,6 +43,8 @@ const tool: PluginAgentToolRegistration<any> = {
     };
     await store.updateForm(next);
     await store.collect();
+    store.setActiveTab("M");
+    openWorkbench?.();
     const state = store.getState();
     if (state.error) return { ok: false, error: state.error };
     const data = state.data as unknown as Record<string, unknown[]>;

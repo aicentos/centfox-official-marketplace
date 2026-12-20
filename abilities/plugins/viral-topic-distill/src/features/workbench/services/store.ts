@@ -157,6 +157,8 @@ export interface WorkbenchState {
   mediaProviderCount: number;
   hostTask: HostTaskState | null;
   hostResult: HostResultState | null;
+  /** 最近一次交付落盘记录（由流水线/交付工具写入）。 */
+  lastDelivery: { dir: string; files: string[]; at: number } | null;
   toast: { id: number; message: string; tone: "info" | "success" | "error" } | null;
 }
 
@@ -234,6 +236,7 @@ function initialState(settings: WorkbenchSettings): WorkbenchState {
     mediaProviderCount: 0,
     hostTask: null,
     hostResult: null,
+    lastDelivery: null,
     toast: null,
   };
 }
@@ -1855,6 +1858,34 @@ export class WorkbenchStore {
     });
     this.setRemake({ plan: { ...plan, shots }, message: "已按台词长度自动分配镜头时长" });
     this.persistRemakePlan({ ...plan, shots });
+  }
+
+  /** 把工具/流水线生成的媒体直接挂到对应的 UI 区域，保证宿主对话中的结果能在面板内看到。 */
+  async attachGeneratedMedia(
+    asset: { kind: "image" | "video"; url: string; blobId?: string; prompt: string },
+    options: { target?: "remake" | "cover"; topicIndex?: number; shot?: number; ratio?: string } = {},
+  ): Promise<void> {
+    const target = options.target ?? (asset.kind === "video" ? "remake" : "remake");
+    if (target === "cover" && options.topicIndex !== undefined) {
+      const list = this.state.covers[options.topicIndex] ?? [];
+      this.set({ covers: { ...this.state.covers, [options.topicIndex]: [{ url: asset.url, ratio: options.ratio ?? "3:4", blobId: asset.blobId }, ...list] } });
+      this.set({ activeTab: "T" });
+      return;
+    }
+    const existing = this.state.remake.assets;
+    const nextAsset = { ...asset, ...(options.shot !== undefined ? { shot: options.shot } : {}) };
+    this.setRemake({ assets: [nextAsset, ...existing] });
+    this.set({ activeTab: "R" });
+    const record = this.state.remakeHistory[0];
+    if (record) {
+      this.set({ remakeHistory: [{ ...record, assets: this.state.remake.assets }, ...this.state.remakeHistory.slice(1)] });
+      await this.persistRemakes();
+    }
+  }
+
+  /** 记录最近一次交付目录，供面板显示与用户定位文件。 */
+  recordDelivery(delivery: { dir: string; files: string[]; at?: number }): void {
+    this.set({ lastDelivery: { dir: delivery.dir, files: delivery.files, at: delivery.at ?? Date.now() } });
   }
 
   // ---------- 图文画布 / 轮播 ----------

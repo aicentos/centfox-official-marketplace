@@ -5,7 +5,7 @@ import type { AppDeps } from "../features/workbench/services/deps";
 import type { WorkbenchStore } from "../features/workbench/services/store";
 import { SCOPES } from "./tool-helpers";
 
-export function createMediaTool(deps: AppDeps, store: WorkbenchStore): PluginAgentToolRegistration<{ kind: "image" | "video"; prompt: string; aspectRatio?: string; durationSeconds?: number; providerId?: string; modelId?: string }> {
+export function createMediaTool(deps: AppDeps, store: WorkbenchStore, openWorkbench?: () => void): PluginAgentToolRegistration<{ kind: "image" | "video"; prompt: string; aspectRatio?: string; durationSeconds?: number; providerId?: string; modelId?: string; topicIndex?: number; attach?: "remake" | "cover" | "none" }> {
 const tool: PluginAgentToolRegistration<any> = {
   id: TOOL_IDS.media,
   label: "用宿主模型生成媒体",
@@ -20,6 +20,8 @@ const tool: PluginAgentToolRegistration<any> = {
       durationSeconds: { type: "number", description: "Video duration in seconds." },
       providerId: { type: "string", description: "Optional media provider id." },
       modelId: { type: "string", description: "Optional model id." },
+      topicIndex: { type: "integer", minimum: 0, description: "Optional topic index; attach an image result to that topic's cover gallery." },
+      attach: { type: "string", enum: ["remake", "cover", "none"], description: "Where the result should be rendered in the plugin UI (default: cover when topicIndex is set, otherwise remake)." },
     },
     required: ["kind", "prompt"],
     additionalProperties: false,
@@ -27,7 +29,8 @@ const tool: PluginAgentToolRegistration<any> = {
   scope_use: [...SCOPES],
   timeoutMs: 300_000,
   handler: async ({ trigger }) => {
-    const input = (trigger.input ?? { kind: "image", prompt: "" }) as { kind: "image" | "video"; prompt: string; aspectRatio?: string; durationSeconds?: number; providerId?: string; modelId?: string };
+    await store.load();
+    const input = (trigger.input ?? { kind: "image", prompt: "" }) as { kind: "image" | "video"; prompt: string; aspectRatio?: string; durationSeconds?: number; providerId?: string; modelId?: string; topicIndex?: number; attach?: "remake" | "cover" | "none" };
     const state = store.getState();
     const options = input.kind === "image" ? state.imageOptions : state.videoOptions;
     if (!options.length) return { ok: false, error: input.kind === "image" ? "宿主里没有可用的图片模型，请先在 Astravia 设置里配置。" : "宿主里没有可用的视频模型，请先在 Astravia 设置里配置。" };
@@ -45,7 +48,15 @@ const tool: PluginAgentToolRegistration<any> = {
           modelId: option.modelId,
           aspectRatio: input.aspectRatio,
         });
-        return { ok: true, kind: "image", url: result.url, blobId: result.blobId, providerId: result.providerId, modelId: result.modelId };
+        const target = input.attach ?? (input.topicIndex !== undefined ? "cover" : "remake");
+        if (input.attach !== "none") {
+          await store.attachGeneratedMedia(
+            { kind: "image", url: result.url, blobId: result.blobId, prompt: input.prompt },
+            target === "cover" && input.topicIndex !== undefined ? { target: "cover", topicIndex: input.topicIndex, ratio: input.aspectRatio ?? "3:4" } : { target: "remake" },
+          );
+          openWorkbench?.();
+        }
+        return { ok: true, kind: "image", url: result.url, blobId: result.blobId, providerId: result.providerId, modelId: result.modelId, rendered: input.attach !== "none", target };
       }
       const result = await generateVideo(deps, {
         prompt: input.prompt,
@@ -55,7 +66,14 @@ const tool: PluginAgentToolRegistration<any> = {
         aspectRatio: input.aspectRatio,
         durationSeconds: input.durationSeconds,
       });
-      return { ok: true, kind: "video", url: result.url, blobId: result.blobId, providerId: result.providerId, modelId: result.modelId };
+      if (input.attach !== "none") {
+        await store.attachGeneratedMedia(
+          { kind: "video", url: result.url, blobId: result.blobId, prompt: input.prompt },
+          { target: "remake", ...(input.topicIndex !== undefined ? { shot: input.topicIndex + 1 } : {}) },
+        );
+        openWorkbench?.();
+      }
+      return { ok: true, kind: "video", url: result.url, blobId: result.blobId, providerId: result.providerId, modelId: result.modelId, rendered: input.attach !== "none", target: "remake" };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }

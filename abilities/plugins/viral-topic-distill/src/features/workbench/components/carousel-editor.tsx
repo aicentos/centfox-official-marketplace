@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
-import { RATIO_SIZES, blockId, emptyPage, imageBlock, textBlock } from "../../../domain/carousel";
+import { RATIO_SIZES, blockId, emptyPage, imageBlock, resizeCarouselDoc, textBlock } from "../../../domain/carousel";
 import type { WorkbenchStore } from "../services/store";
 import { exportCarousel, downloadBlob, buildHtmlExport, buildSeriesPlan, buildCarouselChecklist } from "../services/exporter";
 import { Button } from "../../../shared/components/button";
@@ -850,8 +850,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   };
 
   const changeRatio = (ratio: CarouselDoc["ratio"]) => {
-    const size = RATIO_SIZES[ratio];
-    mutate((current) => ({ ...current, ratio, width: size.width, height: size.height }));
+    mutate((current) => resizeCarouselDoc(current, ratio));
+    setNotice(`已切换为 ${ratio} 画幅，内容已等比适配新画布`);
+    window.setTimeout(() => fitScale(), 0);
   };
 
   const runExport = async (format: "png" | "jpg" | "html" | "pdf" | "zip" | "svg") => {
@@ -951,13 +952,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           </Button>
         ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <div className="vt-editor-zoom flex items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5">
-            <Button size="icon" variant="ghost" className="size-6" title="缩小画布（−）" aria-label="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
-            <span className="w-9 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
-            <Button size="icon" variant="ghost" className="size-6" title="放大画布（+）" aria-label="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
-            <Button size="icon" variant="ghost" className="size-6" title="适合窗口（0）" aria-label="适应画布" onClick={fitScale}>⤢</Button>
-            <Button size="icon" variant="ghost" className="size-6" icon="alignLeft" title="水平居中视图" aria-label="水平居中视图" onClick={() => { const el = stageRef.current; if (el) el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2); }} />
-          </div>
           <Button size="icon" variant="ghost" icon="settings" title="属性面板" aria-label="打开属性面板" className="vt-narrow-only" onClick={() => setInspectorOpen((v) => !v)} />
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
@@ -1015,7 +1009,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           ref={stageRef}
-          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-canvas)] p-4 sm:p-6"
+          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-canvas)] px-4 pt-12 pb-4 sm:px-6 sm:pt-12 sm:pb-6"
           onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -1035,23 +1029,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 onCancel={() => store.cancelBatch()}
                 compact
               />
-            </div>
-          ) : null}
-          {!aiOpen ? (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-[var(--vt-radius-control)] border border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-2.5 py-1.5 text-[11px] leading-none text-muted-foreground">
-              <span className="font-mono">{Math.round(scale * 100)}%</span>
-              <span className="opacity-40">|</span>
-              <span className="font-mono">{draft.width} × {draft.height}</span>
-              <span className="opacity-40">|</span>
-              <span className="min-w-0 truncate">
-                {selected
-                  ? selected.type === "text"
-                    ? `已选文字：${selected.text.slice(0, 14) || "空白"} · Enter 改字 · +/− 缩放 · Alt+↑↓ 图层`
-                    : `已选图片：${selected.alt || selected.prompt || "图片"} · 拖动 8 点缩放 · +/− 缩放 · Alt+↑↓ 图层`
-                  : pageSelected
-                    ? "已选整页 · Enter 改字 · Alt+C/V 样式 · PgUp/PgDn 翻页"
-                    : "点击元素编辑 · 双击/Enter 改字 · 拖动 8 点缩放 · Alt+C/V 复制粘贴样式"}
-              </span>
             </div>
           ) : null}
           <div className="mx-auto flex w-fit items-start justify-center gap-4">
@@ -1497,7 +1474,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>
                 ) : (
-                  <p className="text-[12px] leading-relaxed text-muted-foreground">点击舞台上的文字块编辑；双击或按 Enter 可直接改字。拖动移动，拖动八个控制点缩放。</p>
+                  <p className="m-0 text-[12px] text-muted-foreground">选中文字块后可改字号、字重、对齐与颜色。</p>
                 )}
               </div>
             ) : panel === "image" ? (
@@ -1595,7 +1572,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>
                 ) : (
-                  <p className="text-[12px] leading-relaxed text-muted-foreground">选中一个图片块后可上传本地图片、填入地址或用宿主图片模型生成配图。也可以点上方「用宿主图片模型生成配图」直接补全当前页。</p>
+                  <p className="m-0 text-[12px] text-muted-foreground">选中图片块后可替换、裁剪、调色或生成配图。</p>
                 )}
                 <Button icon="spark" busy={busy === "image"} onClick={() => void generatePageImage()}>为当前页生成 / 更新配图</Button>
               </div>
@@ -1620,7 +1597,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 </div>
                 <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
                 <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">画幅比例<SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])}>{Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}</SelectInput></label>
-                <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">画布 {draft.width}×{draft.height} · 共 {draft.pages.length} 页</p>
+                <p className="m-0 text-[11px] text-muted-foreground">画布 {draft.width}×{draft.height} · {draft.pages.length} 页</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   <Button variant="secondary" onClick={() => addPage(pageIndex)}>+ 新页</Button>
                   <Button variant="secondary" onClick={() => duplicatePage(pageIndex)}>复制当前页</Button>
@@ -1650,9 +1627,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   批量生成全部缺图页面
                 </Button>
                 <Button variant="ghost" onClick={() => deletePage(pageIndex)}>删除当前页</Button>
-                <div className="mt-2 rounded-xl bg-[var(--vt-inset)] p-2.5 text-[12px] leading-relaxed text-muted-foreground">
-                  快捷键：Ctrl/Cmd+Z 撤销，Ctrl/Cmd+D 复制选中块，Enter 改字，+/− 缩放，Alt+↑↓ 图层，Alt+C/V 复制粘贴样式，方向键微调，Delete 删除，Esc 取消选择。
-                </div>
               </div>
             ) : panel === "layers" ? (
               <div className="flex flex-col gap-1.5">
@@ -1689,7 +1663,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">导出会按当前页面渲染，图片需要可被浏览器读取（本地上传、宿主生成、或允许跨域的 https 图片）。</p>
+                <p className="m-0 text-[11px] text-muted-foreground">图片需为浏览器可读来源：上传、宿主生成或允许跨域 https。</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(["png", "jpg", "svg", "html", "pdf", "zip"] as const).map((fmt) => (
                     <Button key={fmt} variant={fmt === "zip" ? "primary" : "secondary"} busy={busy === fmt} onClick={() => void runExport(fmt)}>
@@ -1742,16 +1716,40 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 </label>
                 <Button variant="secondary" icon="copy" onClick={() => void store.copyText(buildHtmlExport(draftRef.current))}>复制 HTML</Button>
                 <Button variant="ghost" icon="download" onClick={() => downloadBlob(`${draft.title || "图文"}.html`, new Blob([buildHtmlExport(draftRef.current)], { type: "text/html" }))}>快速下载 HTML</Button>
-                <p className="m-0 text-[11px] text-muted-foreground">ZIP 内含每页 PNG、project.json 与 HTML。</p>
+                <p className="m-0 text-[11px] text-muted-foreground">ZIP 含每页 PNG、工程 JSON 与 HTML。</p>
               </div>
             )}
           </div>
         </aside>
       </div>
-      <footer className="flex h-8 min-w-0 shrink-0 items-center gap-3 overflow-hidden border-t border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 text-[11px] leading-none text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate">{notice || "修改自动保存在本地 · 可随时返回继续编辑"}</span>
-        <span className="vt-footer-hint shrink-0">拖拽移动 · 拖动角点缩放</span>
-        <span className="vt-footer-hint shrink-0">导出 PNG / JPG / SVG / HTML / PDF / ZIP · 工程 JSON</span>
+      <footer className="flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-t border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 text-[11px] leading-none text-muted-foreground">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <span className={`size-1.5 shrink-0 rounded-full ${notice ? "bg-primary" : "bg-emerald-500/70"}`} aria-hidden="true" />
+          <span className="min-w-0 truncate" title={notice || "修改自动保存在本地"}>{notice || "已自动保存"}</span>
+          {selected ? (
+            <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">
+              {selected.type === "text" ? "已选文字" : "已选图片"}
+            </span>
+          ) : pageSelected ? (
+            <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">已选整页</span>
+          ) : null}
+          <span className="hidden shrink-0 font-mono md:inline">{draft.width}×{draft.height}</span>
+        </span>
+        <div className="flex shrink-0 items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5" role="group" aria-label="画布缩放与翻页">
+          <Button size="icon" variant="ghost" className="size-6" title="缩小画布（−）" aria-label="缩小画布" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
+          <button type="button" className="min-w-10 rounded px-1 py-1 text-center font-mono text-[11px] tabular-nums hover:bg-[var(--vt-wash)]" title="点击切换到 100%" aria-label={`当前缩放 ${Math.round(scale * 100)}%，点击切换到 100%`} onClick={() => setScale(1)}>{Math.round(scale * 100)}%</button>
+          <Button size="icon" variant="ghost" className="size-6" title="放大画布（+）" aria-label="放大画布" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
+          <Button size="icon" variant="ghost" className="size-6" title="适应窗口（0）" aria-label="适应窗口" onClick={fitScale}>⤢</Button>
+          <Button size="icon" variant="ghost" className="size-6" icon="alignLeft" title="水平居中视图" aria-label="水平居中视图" onClick={() => { const el = stageRef.current; if (el) el.scrollLeft = Math.max(0, (el.scrollWidth - el.clientWidth) / 2); }} />
+        </div>
+        <span className="hidden h-5 w-px shrink-0 bg-[var(--vt-line-soft)] sm:block" aria-hidden="true" />
+        <div className="hidden shrink-0 items-center gap-0.5 sm:flex" role="group" aria-label="页面切换">
+          <Button size="icon" variant="ghost" className="size-6 rotate-[-90deg]" icon="arrowUp" title="上一页（PgUp）" aria-label="底部快捷上一页" disabled={pageIndex <= 0} onClick={() => goPage(-1)} />
+          <span className="min-w-10 text-center font-mono text-[11px] tabular-nums">{pageIndex + 1}/{draft.pages.length}</span>
+          <Button size="icon" variant="ghost" className="size-6 rotate-[-90deg]" icon="arrowDown" title="下一页（PgDn）" aria-label="底部快捷下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => goPage(1)} />
+          <Button size="icon" variant="ghost" className="size-6" icon="plus" title="底部快捷新增页面" aria-label="底部快捷新增页面" onClick={() => addPage(pageIndex)} />
+        </div>
+        <span className="vt-footer-hint hidden shrink-0 lg:inline">{selected ? "Enter 改字 · +/− 缩放 · Alt+↑↓ 图层" : "双击改字 · 拖角缩放 · Alt+C/V 样式"}</span>
       </footer>
       {ctxMenu ? (() => {
         const block = page.blocks.find((b) => b.id === ctxMenu.blockId);

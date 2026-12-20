@@ -7,4 +7,5 @@ export const TOOL_IDS = {
   remakePlan: "viral_remake_plan",
   media: "viral_generate_media",
   history: "viral_history",
+  pipeline: "viral_pipeline",
 } as const;

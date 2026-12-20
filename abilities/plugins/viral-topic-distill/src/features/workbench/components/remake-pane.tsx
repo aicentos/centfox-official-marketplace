@@ -295,9 +295,9 @@ export function RemakePane({
   return (
     <div className="flex flex-col gap-4">
       <section className="rounded-xl bg-card p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex items-start gap-2">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] text-[var(--vt-accent-ink)]"><Icon name="copy" className="size-3.5" /></span>
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="m-0 text-[15px] font-bold">粘贴任意链接复刻</h2>
             <p className="m-0 text-[12px] text-muted-foreground">抖音、小红书、X、TikTok、YouTube、B 站等链接都行；没有链接也可以直接在第 1 步填写你的内容描述，再点「生成复刻方案」由宿主模型直接出方案。</p>
           </div>
@@ -323,10 +323,12 @@ export function RemakePane({
       </section>
 
       <section className="rounded-xl bg-card p-4">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex items-start gap-2">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">1</span>
-          <h3 className="m-0 text-[14px] font-bold">我的内容与目标</h3>
-          <span className="text-[12px] text-muted-foreground">写清楚主题、人物或产品；比例、时长和交付物会跟着目标平台走</span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h3 className="m-0 shrink-0 text-[14px] font-bold">我的内容与目标</h3>
+            <span className="min-w-0 text-[12px] text-muted-foreground">写清楚主题、人物或产品；比例、时长和交付物会跟着目标平台走</span>
+          </div>
         </div>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -412,11 +414,13 @@ export function RemakePane({
 
       {r.post ? (
         <section className="rounded-xl bg-card p-4">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="mb-3 flex items-start gap-2">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">2</span>
-            <h3 className="m-0 text-[14px] font-bold">原帖解析预览</h3>
-            <span className="flex-1" />
-            <Button size="sm" icon="star" onClick={() => void store.saveRemakeInspiration()}>保存到我的灵感</Button>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <h3 className="m-0 min-w-0 shrink-0 text-[14px] font-bold">原帖解析预览</h3>
+              <span className="min-w-0 flex-1" />
+              <Button size="sm" icon="star" className="shrink-0" onClick={() => void store.saveRemakeInspiration()}>保存到我的灵感</Button>
+            </div>
           </div>
           <PostPreview store={store} state={state} />
         </section>
@@ -424,10 +428,12 @@ export function RemakePane({
 
       <section className="rounded-xl bg-card p-4">
         <div className="mb-3 flex min-w-0 flex-col gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex min-w-0 items-start gap-2">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--vt-accent-soft)] font-mono text-[12px] font-bold text-[var(--vt-accent-ink)]">3</span>
-            <h3 className="m-0 text-[14px] font-bold">复刻方案与生成</h3>
-            <span className="min-w-0 text-[12px] text-muted-foreground">交给 AI（首选）会在宿主对话中完成并把结果自动渲染回本面板；也可选「插件内生成」直接在本面板完成</span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h3 className="m-0 shrink-0 text-[14px] font-bold">复刻方案与生成</h3>
+              <span className="min-w-0 text-[12px] text-muted-foreground">交给 AI（首选）会在宿主对话中完成并把结果自动渲染回本面板；也可选「插件内生成」直接在本面板完成</span>
+            </div>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Button icon="copy" onClick={() => void store.copyRemakeInstruction()}>复制指令</Button>
@@ -752,6 +758,25 @@ export function RemakePane({
           </p>
         )}
       </section>
+
+      {state.lastDelivery ? (
+        <section className="rounded-xl bg-card p-4" aria-label="最近交付文件">
+          <div className="mb-2 flex items-start gap-2">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"><Icon name="download" className="size-3.5" /></span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="m-0 shrink-0 text-[14px] font-bold">最近交付文件</h3>
+              <span className="text-[12px] text-muted-foreground">{state.lastDelivery.files.length} 个文件</span>
+              <Button size="sm" icon="copy" className="ml-auto shrink-0" onClick={() => void store.copyText(state.lastDelivery!.dir)}>复制目录</Button>
+            </div>
+          </div>
+          <p className="m-0 break-all rounded-lg bg-[var(--vt-inset)] px-2.5 py-2 font-mono text-[11px] text-muted-foreground">{state.lastDelivery.dir}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {state.lastDelivery.files.map((file) => (
+              <span key={file} className="rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] text-muted-foreground">{file}</span>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactElement } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import type { CarouselBlock, ImageBlock, TextBlock } from "../../../domain/carousel";
 import { Button } from "../../../shared/components/button";
 
@@ -11,7 +11,7 @@ const ALIGNS: ReadonlyArray<readonly [TextBlock["align"], "alignLeft" | "alignCe
   ["right", "alignRight", "右对齐"],
 ];
 
-const TOOLBAR_HEIGHT = 36;
+const DEFAULT_TOOLBAR_HEIGHT = 36;
 
 interface QuickToolbarProps {
   block: CarouselBlock | null;
@@ -55,15 +55,43 @@ export function CarouselQuickToolbar({
   onPasteStyle,
   canPasteStyle,
 }: QuickToolbarProps): ReactElement | null {
+  const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ width: 0, height: DEFAULT_TOOLBAR_HEIGHT });
+
+  useLayoutEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setSize((prev) => (Math.abs(prev.width - rect.width) < 1 && Math.abs(prev.height - rect.height) < 1 ? prev : { width: rect.width, height: rect.height }));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [block?.id, block?.type, pageSelected]);
+
   if (!block && !pageSelected) return null;
 
+  const toolbarHeight = size.height || DEFAULT_TOOLBAR_HEIGHT;
+  const toolbarWidth = size.width || 360;
   let style: CSSProperties;
   if (block) {
     const blockTop = block.y * scale;
     const blockLeft = block.x * scale;
-    const above = blockTop - TOOLBAR_HEIGHT - 8;
-    const top = above >= 2 ? above : Math.min(Math.max(2, pageHeight - TOOLBAR_HEIGHT), blockTop + block.height * scale + 8);
-    const left = Math.max(2, Math.min(blockLeft, Math.max(2, pageWidth - 320)));
+    const blockBottom = blockTop + block.height * scale;
+    const above = blockTop - toolbarHeight - 8;
+    const below = blockBottom + 8;
+    // 优先放到选区上方；上方放不下且下方有空间才放下方；上下都放不下时贴页面上方悬浮，绝不压住选中内容。
+    const top = above >= 2 ? above : below + toolbarHeight <= pageHeight ? below : above;
+    const maxLeft = Math.max(2, pageWidth - toolbarWidth - 2);
+    const left = Math.max(2, Math.min(blockLeft, maxLeft));
     style = { left, top };
   } else {
     style = { left: "50%", top: 8, transform: "translateX(-50%)" };
@@ -161,10 +189,11 @@ export function CarouselQuickToolbar({
 
   return (
     <div
+      ref={toolbarRef}
       data-quick-toolbar
       role="toolbar"
       aria-label="选中元素快捷操作"
-      className="vt-pop vt-quick-toolbar absolute z-30 flex max-w-[calc(100%-6px)] flex-wrap items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-card px-1 py-1"
+      className="vt-pop vt-quick-toolbar absolute z-30 flex flex-nowrap items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-card px-1 py-1 whitespace-nowrap"
       style={style}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}

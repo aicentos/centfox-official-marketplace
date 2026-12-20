@@ -98,4 +98,13 @@ describe("CarouselQuickToolbar", () => {
     expect(props.onAddImage).toHaveBeenCalled();
     expect(props.onAiEdit).toHaveBeenCalled();
   });
+
+  it("never overlaps a tall block when the toolbar cannot fit above or below", () => {
+    const props = baseProps();
+    const block = textBlock({ text: "长文", x: 0, y: 0, width: 300, height: 1300, fontSize: 32, fontWeight: 500, align: "left", color: "#11141a" });
+    render(<CarouselQuickToolbar {...props} block={block} scale={0.4} pageWidth={432} pageHeight={540} />);
+    const toolbar = screen.getByRole("toolbar", { name: "选中元素快捷操作" });
+    const top = Number.parseFloat(toolbar.style.top);
+    expect(top).toBeLessThanOrEqual(block.y * 0.4 - 36);
+  });
 });

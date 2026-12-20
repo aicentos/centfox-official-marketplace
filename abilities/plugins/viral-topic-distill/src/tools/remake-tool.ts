@@ -3,7 +3,7 @@ import { TOOL_IDS } from "../plugin-ids";
 import type { WorkbenchStore } from "../features/workbench/services/store";
 import { SCOPES } from "./tool-helpers";
 
-export function createRemakeTool(store: WorkbenchStore): PluginAgentToolRegistration<{ url: string; brief?: string; targetPlatform?: string; language?: string; sound?: string; templateId?: string; modelKey?: string }> {
+export function createRemakeTool(store: WorkbenchStore, openWorkbench?: () => void): PluginAgentToolRegistration<{ url: string; brief?: string; targetPlatform?: string; language?: string; sound?: string; templateId?: string; modelKey?: string }> {
 const tool: PluginAgentToolRegistration<any> = {
   id: TOOL_IDS.remakePlan,
   label: "生成复刻方案",
@@ -26,6 +26,7 @@ const tool: PluginAgentToolRegistration<any> = {
   scope_use: [...SCOPES],
   timeoutMs: 150_000,
   handler: async ({ trigger }) => {
+    await store.load();
     const input = (trigger.input ?? { url: "" }) as { url: string; brief?: string; targetPlatform?: string; language?: string; sound?: string; templateId?: string; modelKey?: string };
     const url = String(input.url ?? "").trim();
     if (!url) return { ok: false, error: "url is required" };
@@ -43,7 +44,9 @@ const tool: PluginAgentToolRegistration<any> = {
     await store.planRemake();
     const r = store.getState().remake;
     if (r.error) return { ok: false, error: r.error };
-    return { ok: true, post: r.post, plan: r.plan, instruction: r.plan?.instruction ?? "" };
+    store.setActiveTab("R");
+    openWorkbench?.();
+    return { ok: true, post: r.post, plan: r.plan, instruction: r.plan?.instruction ?? "", rendered: true };
   },
 };
 

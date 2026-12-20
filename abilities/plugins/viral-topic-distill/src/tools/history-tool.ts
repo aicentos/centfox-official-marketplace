@@ -11,6 +11,7 @@ const tool: PluginAgentToolRegistration<any> = {
   parameters: { type: "object", properties: { limit: { type: "integer", minimum: 1, maximum: 20 } }, additionalProperties: false },
   scope_use: [...SCOPES],
   handler: async ({ trigger }) => {
+    await store.load();
     const limit = ((trigger.input as { limit?: number } | undefined)?.limit ?? 5) | 0;
     const state = store.getState();
     return {

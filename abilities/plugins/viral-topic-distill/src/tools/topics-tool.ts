@@ -3,7 +3,7 @@ import { TOOL_IDS } from "../plugin-ids";
 import type { WorkbenchStore } from "../features/workbench/services/store";
 import { SCOPES } from "./tool-helpers";
 
-export function createTopicsTool(store: WorkbenchStore): PluginAgentToolRegistration<{ modelKey?: string; profile?: string; count?: number }> {
+export function createTopicsTool(store: WorkbenchStore, openWorkbench?: () => void): PluginAgentToolRegistration<{ modelKey?: string; profile?: string; count?: number }> {
 const tool: PluginAgentToolRegistration<any> = {
   id: TOOL_IDS.topics,
   label: "生成选题清单",
@@ -21,6 +21,7 @@ const tool: PluginAgentToolRegistration<any> = {
   scope_use: [...SCOPES],
   timeoutMs: 120_000,
   handler: async ({ trigger }) => {
+    await store.load();
     const input = (trigger.input ?? {}) as { modelKey?: string; profile?: string; count?: number };
     if (input.modelKey || input.profile) {
       await store.updateSettings({ ...(input.modelKey ? { textModel: input.modelKey } : {}), ...(input.profile ? { me: input.profile } : {}) });
@@ -28,6 +29,8 @@ const tool: PluginAgentToolRegistration<any> = {
     const total = Object.values(store.getState().data).reduce((s, v) => s + (Array.isArray(v) ? v.length : 0), 0);
     if (!total) return { ok: false, error: "还没有素材数据，请先调用 viral_collect。" };
     await store.generateTopics();
+    store.setActiveTab("T");
+    openWorkbench?.();
     const state = store.getState();
     if (state.error && !state.topics.length) return { ok: false, error: state.error };
     return { ok: true, modelKey: state.settings.textModel, count: state.topics.length, topics: state.topics };

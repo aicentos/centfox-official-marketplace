@@ -186,6 +186,31 @@ describe("Viral Topic Workbench UI", () => {
     await waitFor(() => expect(document.querySelector("[data-crop-layer]")).toBeNull());
   });
 
+  it("renders the latest delivery folder card in the remake panel", async () => {
+    const { store } = await setup();
+    store.recordDelivery({ dir: "/tmp/ws/viral-topic-distill-delivery/demo", files: ["01-form.json", "remake-plan.md"] });
+    store.setActiveTab("R");
+    expect(await screen.findByText("最近交付文件")).toBeTruthy();
+    expect(screen.getByText("2 个文件")).toBeTruthy();
+    expect(screen.getByText("/tmp/ws/viral-topic-distill-delivery/demo")).toBeTruthy();
+    expect(screen.getByText("remake-plan.md")).toBeTruthy();
+  });
+
+  it("exposes compact zoom and page quick controls in the bottom status bar", async () => {
+    const { store } = await setup();
+    store.loadDemo();
+    await store.createCarouselFromTopic(0, false);
+    await waitFor(() => expect(document.querySelector("[data-carousel-page]")).toBeTruthy());
+    expect(screen.getByText("已自动保存")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "缩小画布" })).toBeTruthy();
+    const before = screen.getByRole("button", { name: /当前缩放/ }).textContent;
+    fireEvent.click(screen.getByRole("button", { name: "放大画布" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /当前缩放/ }).textContent).not.toBe(before));
+    expect(screen.getByRole("button", { name: "适应窗口" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "底部快捷下一页" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "适应画布" })).toBeNull();
+  });
+
   it("opens the tutorial dialog and renders text/image/video model fields as unified cards with inline refresh", async () => {
     await setup();
     await userEvent.click(screen.getByRole("button", { name: /使用教程/ }));
