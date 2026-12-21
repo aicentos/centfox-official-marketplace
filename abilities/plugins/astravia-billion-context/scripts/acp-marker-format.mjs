@@ -53,10 +53,13 @@ export function patchAcpMarkerFormat(source) {
     next,
     "function buildVisibilityMarker(toolName,result){",
     "function recordProbeFailures(",
-    `${BUILD_VISIBILITY_MARKER}function recordProbeFailures(`,
+    BUILD_VISIBILITY_MARKER,
     "buildVisibilityMarker"
   );
 
   if (!next.includes("> **[ACP]**")) throw new Error("ACP marker patch: rewritten marker missing");
+  if (next.includes("function recordProbeFailures(function recordProbeFailures(")) {
+    throw new Error("ACP marker patch: brace boundary duplicated");
+  }
   return next;
 }

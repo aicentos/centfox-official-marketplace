@@ -40,14 +40,18 @@ describe("the packaged service", () => {
 
   it("injects the browser dashboard theme after the vendor stylesheet without touching its logic", () => {
     const theme = readFileSync(resolve(root, "service/web-ui-theme.css"), "utf8");
+    const enhance = readFileSync(resolve(root, "service/web-ui-enhance.js"), "utf8");
     expect(theme).toContain("Browser dashboard visual layer");
     expect(theme).not.toMatch(/[`]|\$\{/u);
+    expect(enhance).not.toMatch(/[`\\]|\$\{|<\/script/iu);
     const chunks = new AdmZip(archive).getEntries().filter((entry) => entry.entryName.startsWith("node_modules/billion-context/dist/chunks/"));
     const themed = chunks.filter((entry) => entry.getData().toString("utf8").includes("data-bili-web-theme"));
     expect(themed).toHaveLength(1);
     const bundle = themed[0]!.getData().toString("utf8");
     expect(bundle).toContain("<style data-bili-web-theme=\"true\">" + theme + "</style>");
     expect(bundle).toContain("<style>${WEB_STYLES}</style>");
+    expect(bundle).toContain('<script data-bili-web-enhance="true">' + enhance + "</script>");
+    expect(bundle).toContain("<script>${WEB_CLIENT}</script>");
   });
 
   it("rewrites ACP visibility markers into Markdown callouts while keeping legacy parsing", () => {
