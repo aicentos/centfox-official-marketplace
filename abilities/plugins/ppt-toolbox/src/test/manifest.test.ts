@@ -107,7 +107,7 @@ describe("插件清单与 Skill 展示", () => {
 		expect(manifest.version).toBe(pkg.version);
 		expect(ability.version).toBe(pkg.version);
 		const catalog = readJson<{ abilities: Array<{ slug: string; name: string; version: string }> }>(
-			"../../../../../.astravia/marketplace.source.json",
+			"../../../../../.centfox/marketplace.source.json",
 		);
 		const entry = catalog.abilities.find((item) => item.slug === "ppt-toolbox");
 		expect(entry).toMatchObject({ name: "PPT Toolkit", version: pkg.version });
