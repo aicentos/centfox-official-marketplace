@@ -28,10 +28,26 @@ describe("conversation turn card", () => {
     active = createBillionContext(f.context);
     const { container } = render(<BillionContextTurnCard billionContext={active} />);
 
-    expect(await screen.findByText(/turnCard\.saved .* · turnCard\.folds\.other 2/u)).toBeTruthy();
-    expect(screen.getByText("turnCard.net 7.6k")).toBeTruthy();
-    expect(screen.getByText("turnCard.requests.other 14")).toBeTruthy();
-    expect(screen.getByText("turnCard.hit 91")).toBeTruthy();
+    expect(await screen.findByText("turnCard.netLabel")).toBeTruthy();
+    expect(screen.getByText("turnCard.status")).toBeTruthy();
+    expect(screen.getByText("turnCard.activeProviders.one 1")).toBeTruthy();
+    expect(screen.getByText("turnCard.foldsLabel")).toBeTruthy();
+    expect(screen.getByText("turnCard.cacheLabel")).toBeTruthy();
+    expect(screen.getByText("turnCard.requestsLabel")).toBeTruthy();
+
+    const primary = container.querySelector(".bc-turn-tile-primary");
+    expect(primary?.textContent).toContain("7.6k");
+    expect(primary?.textContent).toContain("Token");
+    expect(primary?.textContent).toContain("turnCard.gross 8k");
+
+    const tiles = [...container.querySelectorAll(".bc-turn-tile")];
+    const tileText = (label: string) => tiles.find((tile) => tile.textContent?.includes(label))?.textContent ?? "";
+    expect(tileText("turnCard.foldsLabel")).toContain("2");
+    expect(tileText("turnCard.cacheLabel")).toContain("91%");
+    expect(tileText("turnCard.cacheLabel")).toContain("turnCard.cacheHint");
+    expect(tileText("turnCard.requestsLabel")).toContain("14");
+    expect(tileText("turnCard.requestsLabel")).toContain("turnCard.sessions.one 1");
+
     expect(container.firstElementChild?.className).toContain("w-full");
     expect(container.querySelector(".max-w-3xl, .px-4")).toBeNull();
   });
@@ -41,6 +57,9 @@ describe("conversation turn card", () => {
     active = createBillionContext(f.context);
     const { container } = render(<BillionContextTurnCard billionContext={active} />);
 
+    expect(await screen.findByText("turnCard.idle")).toBeTruthy();
+    expect(screen.getByText("turnCard.idleHint")).toBeTruthy();
+    expect(container.querySelector(".bc-turn-metrics")).toBeNull();
     await userEvent.setup().click(await screen.findByRole("button", { name: "turnCard.open" }));
     expect(f.ui.openWorkspaceView).toHaveBeenCalledWith("overview");
   });

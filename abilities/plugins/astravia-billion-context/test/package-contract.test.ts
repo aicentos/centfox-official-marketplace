@@ -87,7 +87,7 @@ describe("how the host starts it", () => {
       BILI_CONFLICT_SCAN: "0",
       BILI_ANNOUNCEMENTS_URL: "http://127.0.0.1:${ASTRAVIA_SERVICE_PORT}/__bili/remote-notices-disabled"
     });
-    expect(buildProxyConfig([])).toMatchObject({ autoUpdate: false, advisoryCheck: false, releaseNotesCheck: false, storage: { sqliteAutoDownload: false }, compress: { visibilityMarkers: false } });
+    expect(buildProxyConfig([])).toMatchObject({ autoUpdate: false, advisoryCheck: false, releaseNotesCheck: false, storage: { sqliteAutoDownload: false }, compress: { visibilityMarkers: true } });
   });
 
   it("declares the permissions the plugin uses and the host contract it needs", () => {

@@ -13,11 +13,11 @@ export type ProxyConfig = {
   releaseNotesCheck: false;
   storage: { sqliteAutoDownload: false };
   /**
-   * The proxy's ACP visibility marker is injected as plain assistant text, and the
-   * host has no message-level slot to render it as a card. Keep it off; the plugin's
-   * own turn card carries the compression summary in the conversation instead.
+   * Match the upstream plugin: the proxy emits its own ACP visibility markers
+   * into the assistant stream so the user gets feedback in the middle of the
+   * conversation whenever it compresses, restores, searches or reports status.
    */
-  compress: { visibilityMarkers: false };
+  compress: { visibilityMarkers: true };
   providers: Record<string, ProviderEntry>;
 };
 
@@ -59,7 +59,7 @@ export function buildProxyConfig(providers: readonly PluginGatewayProvider[]): P
     advisoryCheck: false,
     releaseNotesCheck: false,
     storage: { sqliteAutoDownload: false },
-    compress: { visibilityMarkers: false },
+    compress: { visibilityMarkers: true },
     providers: sorted(table)
   };
 }
