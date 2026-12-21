@@ -118,7 +118,12 @@ function optionValues(spec: Record<string, unknown>, name: string): string[] {
 
 export function normalizeCanvasCatalog(raw: unknown): CanvasCatalog {
   const models: CanvasCatalogModel[] = [];
-  for (const entry of asArray(raw)) {
+  // 画布 `GET /api/models` 的响应是 `{ code: 0, data: { models: [...] } }`：
+  // 先拆外层信封再交给 asArray，否则对象 data 会被当成列表以外的字段而返回空目录。
+  const envelope = asRecord(raw);
+  const data = asRecord(envelope.data);
+  const listSource = Array.isArray(raw) ? raw : Object.keys(data).length > 0 ? data : envelope;
+  for (const entry of asArray(listSource)) {
     const record = asRecord(entry);
     const id = text(record.id);
     const kind = kindOf(record);

@@ -233,6 +233,15 @@ async function main() {
   const catalogModule = await loadModule("server/src/canvas/canvas-catalog.ts", "canvas-catalog");
 
   {
+    const nested = catalogModule.normalizeCanvasCatalog({ code: 0, data: { models: MODEL_SAMPLES } });
+    check(
+      "拆开 { code, data: { models } } 信封后仍能读出目录",
+      nested.models.length === 5 && nested.counts.image === 2 && nested.counts.video === 1,
+      JSON.stringify(nested.counts),
+    );
+  }
+
+  {
     const catalog = catalogModule.normalizeCanvasCatalog(catalogSample());
     check("目录按 kind 归类（chat → text，未知能力丢弃）", catalog.models.length === 5, `models=${catalog.models.length}`);
     check(

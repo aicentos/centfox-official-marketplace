@@ -105,12 +105,18 @@ const toJs = (code) =>
 const pieces = [
   sliceBlock("LAYOUT_STEP_X"),
   sliceBlock("LAYOUT_STEP_Y"),
+  sliceBlock("DEFAULT_GAP"),
   sliceBlock("codedError", { isFunction: true }),
   sliceBlock("BUILTIN_NODE_TYPES"),
   // compileWorkflow 依赖它把 content/text 落到各类型真正读取的字段；抽少了会变成
   // ReferenceError，被 attempt() 吞成 ok:false，看起来像"编译器坏了"。
   sliceBlock("normalizeNodeMetadata", { isFunction: true }),
   sliceBlock("defaultNodeSize", { isFunction: true }),
+  // 自动避让布局：编译工作流时按节点真实宽高找空位，避免竖版节点上下重叠。
+  sliceBlock("nodeRect", { isFunction: true }),
+  sliceBlock("rectsOverlap", { isFunction: true }),
+  sliceBlock("findFreePosition", { isFunction: true }),
+  sliceBlock("occupiedRects", { isFunction: true }),
   sliceBlock("compileWorkflow", { isFunction: true }),
 ].map(toJs);
 
@@ -244,6 +250,39 @@ const secondType = TYPES[1] ?? TYPES[0];
   );
   const created = value.operations.find((op) => op.type === "create_node");
   check("用户给出的 position 不被自动布局覆盖", created.node.position.x === 42 && created.node.position.y === 7, JSON.stringify(created.node.position));
+}
+
+// 6.5 自动布局按真实高度避让：同列竖版图片/视频不会上下重叠
+{
+  const workflow = {
+    nodes: [
+      { key: "a", type: "image", metadata: { aspectRatio: "9:16" } },
+      { key: "b", type: "video", metadata: { aspectRatio: "9:16" } },
+      { key: "c", type: "image", metadata: { aspectRatio: "9:16" } },
+    ],
+    edges: [],
+  };
+  const { value } = attempt(workflow, { nodes: [], connections: [] });
+  const created = value.operations.filter((op) => op.type === "create_node").map((op) => op.node);
+  const overlaps = created.some((node, index) =>
+    created.slice(index + 1).some((other) => {
+      const gap = 24;
+      return (
+        node.position.x < other.position.x + other.width + gap &&
+        node.position.x + node.width + gap > other.position.x &&
+        node.position.y < other.position.y + other.height + gap &&
+        node.position.y + node.height + gap > other.position.y
+      );
+    }),
+  );
+  check(
+    "同列多节点按真实高度错开（无重叠）",
+    created.length === 3 &&
+      new Set(created.map((node) => node.position.x)).size === 1 &&
+      new Set(created.map((node) => node.position.y)).size === 3 &&
+      !overlaps,
+    created.map((node) => `${node.type}:${node.width}x${node.height}@${node.position.x},${node.position.y}`).join(" | "),
+  );
 }
 
 // 7. run 缺省不触发生成（静态断言：它决定是否花钱，不能靠默认值猜）

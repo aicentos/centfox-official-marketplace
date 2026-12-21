@@ -486,7 +486,11 @@ async function main() {
       const duplicated = await callTool(shim.base, "duplicate_node", { canvas_id: "canvas-verify", node_id: "node-a" });
       const parsed = JSON.parse(textOf(duplicated));
       check("duplicate_node 生成新节点 id", parsed.node_id && parsed.node_id !== "node-a", String(parsed.node_id));
-      check("duplicate_node 默认偏移 80/80", parsed.position?.x === 180 && parsed.position?.y === 280, JSON.stringify(parsed.position));
+      check(
+        "duplicate_node 默认位置避开源节点（不再固定 +80/+80 重叠）",
+        Number.isFinite(parsed.position?.x) && Number.isFinite(parsed.position?.y) && parsed.position.x >= 180 && parsed.position.y >= 280,
+        JSON.stringify(parsed.position),
+      );
       check("duplicate_node 说明连线要另接", /connect_nodes/.test(String(parsed.note)), String(parsed.note));
     }
 
