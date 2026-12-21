@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactElement } from "react";
 import type { CarouselBlock, CarouselDoc, CarouselPage, ImageBlock, TextBlock } from "../../../domain/carousel";
-import { RATIO_SIZES, blockId, emptyPage, imageBlock, textBlock } from "../../../domain/carousel";
-import type { WorkbenchStore } from "../../../services/store";
-import { exportCarousel, downloadBlob, buildHtmlExport, buildSeriesPlan, buildCarouselChecklist } from "../../../services/exporter";
+import { RATIO_SIZES, blockId, emptyPage, imageBlock, resizeCarouselDoc, textBlock } from "../../../domain/carousel";
+import type { WorkbenchStore } from "../services/store";
+import { exportCarousel, downloadBlob, buildHtmlExport, buildSeriesPlan, buildCarouselChecklist } from "../services/exporter";
 import { Button } from "../../../shared/components/button";
 import { SelectInput, TextArea, TextInput } from "../../../shared/components/field";
 import { Icon, type IconName } from "../../../shared/components/icons";
 import { SmartImage } from "../../../shared/components/smart-image";
-import { coverFor } from "../../../assets/covers";
+import { coverFor } from "../../../assets/covers/index";
 import { FlowProgress } from "./flow-progress";
 import { PageMiniPreview } from "./page-mini-preview";
+import { CarouselQuickToolbar, TEXT_COLOR_SWATCHES } from "./carousel-quick-toolbar";
 
 type PanelTab = "text" | "image" | "page" | "layers" | "export";
+type ResizeDir = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -208,12 +210,27 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       }
     }
   }, [doc]);
-  const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; mode: "move" | "resize"; moved: boolean } | null>(null);
+  const drag = useRef<{ id: string; startX: number; startY: number; x: number; y: number; w: number; h: number; mode: "move" | "resize"; dir?: ResizeDir; moved: boolean } | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiInstruction, setAiInstruction] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
+  const [aiPresetOpen, setAiPresetOpen] = useState(false);
+  const [editingSelection, setEditingSelection] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [progressMinimized, setProgressMinimized] = useState(false);
+  const [aiStartedAt, setAiStartedAt] = useState<number | null>(null);
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [previewImg, setPreviewImg] = useState<{ src: string; alt: string } | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const [refImageFailed, setRefImageFailed] = useState(false);
+  const [cropId, setCropId] = useState<string | null>(null);
+  const cropDrag = useRef<{ id: string; startX: number; startY: number; fx: number; fy: number; boxW: number; boxH: number; moved: boolean } | null>(null);
+  const aiInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const titleMeasureRef = useRef<HTMLSpanElement | null>(null);
+  const [titleWidth, setTitleWidth] = useState(120);
+  const aiEditToken = useRef(0);
+  const autoTitleRef = useRef("");
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; blockId: string } | null>(null);
   useEffect(() => {
@@ -243,17 +260,25 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   }, [previewImg]);
   const draftRef = useRef(draft);
   draftRef.current = draft;
-  const styleClipboard = useRef<Partial<TextBlock> | null>(null);
+  const styleClipboard = useRef<{ type: "text" | "image"; patch: Partial<CarouselBlock> } | null>(null);
   const dragLayer = useRef<number | null>(null);
 
   const page = draft.pages[Math.min(pageIndex, draft.pages.length - 1)] ?? draft.pages[0]!;
+  const referenceSrc = draft.referenceImages?.length
+    ? draft.referenceImages[Math.min(pageIndex, draft.referenceImages.length - 1)] ?? ""
+    : "";
+  useEffect(() => {
+    setRefImageFailed(false);
+  }, [referenceSrc]);
   const fitScale = useCallback(() => {
     const el = stageRef.current;
     if (!el) return;
     const width = el.clientWidth - 72;
     const height = el.clientHeight - 72;
     if (width <= 0 || height <= 0) return;
-    setScale(Math.max(0.12, Math.min(1, Math.min(width / draftRef.current.width, height / draftRef.current.height))));
+    const next = Math.max(0.12, Math.min(1, Math.min(width / draftRef.current.width, height / draftRef.current.height)));
+    setScale(next);
+    setNotice(`已适应窗口 · ${Math.round(next * 100)}%`);
   }, []);
   useEffect(() => {
     const el = stageRef.current;
@@ -274,6 +299,72 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     };
   }, [fitScale, doc.id]);
   const selected = page.blocks.find((b) => b.id === selectedId) ?? null;
+  useEffect(() => {
+    if (cropId && selectedId !== cropId) setCropId(null);
+  }, [cropId, selectedId]);
+  useEffect(() => {
+    setEditingSelection(false);
+  }, [editingId]);
+  useEffect(() => {
+    setComparing(false);
+    setCropId(null);
+    setPreviewImg(null);
+    setRefImageFailed(false);
+    setHelpOpen(false);
+    setProgressMinimized(false);
+    autoTitleRef.current = "";
+  }, [draft.id]);
+  const docImages = useMemo(() => {
+    const seen: string[] = [];
+    for (const item of draft.pages) {
+      for (const block of item.blocks) {
+        if (block.type === "image" && block.src && !seen.includes(block.src)) seen.push(block.src);
+      }
+    }
+    return seen.slice(0, 12);
+  }, [draft.pages]);
+  const pageBgColors = useMemo(() => {
+    const hex = /^#[0-9a-f]{6}$/i;
+    return Array.from(new Set(draft.pages.map((item) => item.background).filter((color) => hex.test(color)).map((color) => color.toLowerCase()))).slice(0, 6);
+  }, [draft.pages]);
+  const docColors = useMemo(() => {
+    const hex = /^#[0-9a-f]{6}$/i;
+    const set = new Set<string>();
+    for (const item of draft.pages) {
+      if (hex.test(item.background)) set.add(item.background.toLowerCase());
+      for (const block of item.blocks) {
+        if (block.type === "text") {
+          if (hex.test(block.color)) set.add(block.color.toLowerCase());
+          if (block.background && hex.test(block.background)) set.add(block.background.toLowerCase());
+        }
+      }
+    }
+    return Array.from(set).slice(0, 8);
+  }, [draft.pages]);
+  const aiPresets = useMemo(() => {
+    const list: string[] = [];
+    if (selected?.type === "image") {
+      list.push("换成更贴合的配图", "黑白/复古滤镜", "主体居中并调亮", "重写画面提示词");
+      if (!selected.src) list.unshift("补全这张配图的画面描述");
+      if (!selected.filter) list.push("试一下鲜明高对比滤镜");
+      if (selected.fit === "cover") list.push("完整显示主体，不裁切");
+      if (selected.prompt) list.push("让画面更有故事感与光线层次");
+    } else if (selected?.type === "text") {
+      list.push("更短更有冲击力", "字号放大更醒目", "换成强调色底", "优化对齐与留白", "中文表达更自然");
+      const plain = selected.text.replace(/\s+/g, "");
+      if (plain.length > 28) list.unshift("精简到两行以内，保留核心信息");
+      if (/\d/.test(selected.text)) list.push("突出数字重点，做成数据强调");
+      if (!selected.background) list.push("加一个柔和底色卡片");
+      if (!/[。！？!?]$/.test(selected.text.trim())) list.push("结尾加一句行动引导");
+      if (selected.align === "left") list.push("标题改为居中对齐");
+      if (selected.fontSize < 44) list.push("作为标题时放大字号并加粗");
+    } else {
+      list.push("整体配色更高级", "重排本页布局", "精简本页文字", "换一种版式");
+      if (page.blocks.length >= 4) list.push("对齐并统一各元素间距");
+      if (page.blocks.length <= 1) list.push("补充一张配图与一句说明");
+    }
+    return Array.from(new Set(list)).slice(0, 10);
+  }, [page.blocks.length, selected]);
 
   const apply = useCallback(
     (next: CarouselDoc, pushHistory = true) => {
@@ -366,6 +457,142 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     [draft.height, draft.width, page.blocks, selectedId, updateBlock],
   );
 
+  const copySelectedStyle = useCallback(() => {
+    if (!selected) return;
+    if (selected.type === "text") {
+      styleClipboard.current = {
+        type: "text",
+        patch: {
+          fontSize: selected.fontSize,
+          fontWeight: selected.fontWeight,
+          fontFamily: selected.fontFamily,
+          color: selected.color,
+          align: selected.align,
+          lineHeight: selected.lineHeight,
+          letterSpacing: selected.letterSpacing,
+          background: selected.background,
+          radius: selected.radius,
+          padding: selected.padding,
+          opacity: selected.opacity,
+        },
+      };
+      setNotice("已复制文字样式，选中另一个文字块后点「粘贴样式」或按 Alt+V");
+    } else {
+      styleClipboard.current = {
+        type: "image",
+        patch: {
+          fit: selected.fit,
+          radius: selected.radius,
+          opacity: selected.opacity,
+          zoom: selected.zoom,
+          focalX: selected.focalX,
+          focalY: selected.focalY,
+          filter: selected.filter,
+        },
+      };
+      setNotice("已复制图片样式，选中另一个图片块后点「粘贴样式」或按 Alt+V");
+    }
+  }, [selected]);
+
+  const pasteSelectedStyle = useCallback(() => {
+    if (!selectedId || !selected) return;
+    const clip = styleClipboard.current;
+    if (!clip || clip.type !== selected.type) return;
+    updateBlock(selectedId, clip.patch);
+    setNotice(clip.type === "text" ? "已粘贴文字样式" : "已粘贴图片样式");
+  }, [selected, selectedId, updateBlock]);
+
+  const beginTextEdit = useCallback((id: string) => {
+    past.current.push(clone(draftRef.current));
+    future.current = [];
+    setEditingId(id);
+    setSelectedId(id);
+    setPageSelected(false);
+  }, []);
+
+  const scaleSelectedBlock = useCallback(
+    (delta: number) => {
+      if (!selectedId) return;
+      const block = page.blocks.find((b) => b.id === selectedId);
+      if (!block) return;
+      const factor = 1 + delta;
+      updateBlock(selectedId, {
+        width: Math.max(60, Math.round(block.width * factor)),
+        height: Math.max(36, Math.round(block.height * factor)),
+      });
+    },
+    [page.blocks, selectedId, updateBlock],
+  );
+
+  const reorderSelected = useCallback(
+    (delta: 1 | -1) => {
+      if (!selectedId) return;
+      mutatePage((p) => {
+        const index = p.blocks.findIndex((b) => b.id === selectedId);
+        const next = index + delta;
+        if (index < 0 || next < 0 || next >= p.blocks.length) return p;
+        const blocks = [...p.blocks];
+        const [moved] = blocks.splice(index, 1);
+        blocks.splice(next, 0, moved!);
+        return { ...p, blocks };
+      });
+    },
+    [mutatePage, selectedId],
+  );
+
+  const derivedTitle = useMemo(() => {
+    const firstPage = draft.pages[0];
+    if (!firstPage) return "";
+    const texts = firstPage.blocks
+      .filter((block): block is TextBlock => block.type === "text" && Boolean(block.text.trim()))
+      .sort((a, b) => b.fontSize - a.fontSize || a.y - b.y);
+    const raw = (texts[0]?.text ?? "").replace(/\s+/g, " ").trim();
+    return raw.slice(0, 24);
+  }, [draft.pages]);
+
+  useEffect(() => {
+    if (!derivedTitle) return;
+    const current = draftRef.current.title.trim();
+    const generic = !current || /^(未命名|新建图文|图文|图文草稿|复刻图文|无标题|草稿|未命名图文)$/.test(current);
+    if (!generic && current !== autoTitleRef.current) return;
+    if (current === derivedTitle) {
+      autoTitleRef.current = derivedTitle;
+      return;
+    }
+    autoTitleRef.current = derivedTitle;
+    mutate((doc) => ({ ...doc, title: derivedTitle }), false);
+  }, [derivedTitle, mutate]);
+
+  useLayoutEffect(() => {
+    const measure = titleMeasureRef.current;
+    const text = draft.title || "自动生成标题，可点击编辑";
+    let measured = measure ? measure.getBoundingClientRect().width : 0;
+    if (!measured) measured = Array.from(text).reduce((sum, ch) => sum + (ch.charCodeAt(0) > 255 ? 14 : 8), 0);
+    const next = Math.ceil(Math.max(80, measured + 20));
+    setTitleWidth((prev) => (Math.abs(prev - next) < 1 ? prev : next));
+  }, [draft.title]);
+
+  useEffect(() => {
+    if (!aiBusy) return;
+    setClockNow(Date.now());
+    const timer = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [aiBusy]);
+
+  useEffect(() => {
+    if (!helpOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setHelpOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [helpOpen]);
+
+  const hasProgress = state.carouselBusy === "plan" || state.carouselBusy === "image" || Boolean(state.carouselPageJobs[page.id]) || Boolean(state.carouselPageBusy[page.id]);
+  useEffect(() => {
+    if (!hasProgress) setProgressMinimized(false);
+  }, [hasProgress]);
+
   const distributeBlocks = useCallback(
     (axis: "x" | "y") => {
       const blocks = [...page.blocks];
@@ -413,6 +640,45 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       }
       if (typing) return;
       const meta = event.metaKey || event.ctrlKey;
+      if (meta && event.altKey && event.key.toLowerCase() === "c") {
+        event.preventDefault();
+        copySelectedStyle();
+        return;
+      }
+      if (meta && event.altKey && event.key.toLowerCase() === "v") {
+        event.preventDefault();
+        pasteSelectedStyle();
+        return;
+      }
+      if (event.key === "Enter" && selected?.type === "text" && !editingId) {
+        event.preventDefault();
+        beginTextEdit(selected.id);
+        return;
+      }
+      if (event.key === "0" && !meta) {
+        event.preventDefault();
+        fitScale();
+        return;
+      }
+      if ((event.key === "+" || event.key === "=" || event.key === "-") && !meta) {
+        event.preventDefault();
+        const delta = event.key === "-" ? -0.05 : 0.05;
+        if (selectedId) scaleSelectedBlock(delta);
+        else setScale((current) => Math.max(0.15, Math.min(1, Math.round((current + delta) * 100) / 100)));
+        return;
+      }
+      if (event.altKey && selectedId && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        reorderSelected(event.key === "ArrowUp" ? 1 : -1);
+        return;
+      }
+      if (!selectedId && !pageSelected && (event.key === "PageUp" || event.key === "PageDown" || event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        const delta = event.key === "PageUp" || event.key === "ArrowLeft" ? -1 : 1;
+        setPageIndex((i) => Math.max(0, Math.min(draftRef.current.pages.length - 1, i + delta)));
+        setEditingId(null);
+        return;
+      }
       if (meta && event.key.toLowerCase() === "a") {
         event.preventDefault();
         setEditingId(null);
@@ -454,15 +720,15 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [deleteSelected, duplicateSelected, nudge, redo, selectedId, undo]);
+  }, [beginTextEdit, copySelectedStyle, deleteSelected, duplicateSelected, editingId, fitScale, nudge, pageSelected, pasteSelectedStyle, redo, reorderSelected, scaleSelectedBlock, selected, selectedId, undo]);
 
-  const startDrag = (event: ReactPointerEvent, block: CarouselBlock, mode: "move" | "resize") => {
+  const startDrag = (event: ReactPointerEvent, block: CarouselBlock, mode: "move" | "resize", dir?: ResizeDir) => {
     if (editingId === block.id) return;
     event.stopPropagation();
     event.preventDefault();
     setSelectedId(block.id);
     setPageSelected(false);
-    drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, mode, moved: false };
+    drag.current = { id: block.id, startX: event.clientX, startY: event.clientY, x: block.x, y: block.y, w: block.width, h: block.height, mode, dir, moved: false };
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
   };
 
@@ -499,7 +765,38 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       setSnapGuides({ x: guideX, y: guideY });
       updateBlock(d.id, { x: nx, y: ny }, false);
     } else {
-      updateBlock(d.id, { width: Math.round(Math.max(60, block.width + dx)), height: Math.round(Math.max(36, block.height + dy)) }, false);
+      const dir = d.dir ?? "se";
+      const minW = 60;
+      const minH = 36;
+      let nx = d.x;
+      let ny = d.y;
+      let nw = d.w;
+      let nh = d.h;
+      if (dir.includes("e")) nw = Math.max(minW, d.w + dx);
+      if (dir.includes("s")) nh = Math.max(minH, d.h + dy);
+      if (dir.includes("w")) {
+        nx = d.x + dx;
+        nw = d.w - dx;
+        if (nw < minW) {
+          nw = minW;
+          nx = d.x + d.w - minW;
+        }
+        nx = Math.max(0, nx);
+        nw = Math.min(draft.width - nx, d.x + d.w - nx);
+      }
+      if (dir.includes("n")) {
+        ny = d.y + dy;
+        nh = d.h - dy;
+        if (nh < minH) {
+          nh = minH;
+          ny = d.y + d.h - minH;
+        }
+        ny = Math.max(0, ny);
+        nh = Math.min(draft.height - ny, d.y + d.h - ny);
+      }
+      nw = Math.min(Math.max(minW, Math.round(nw)), draft.width - Math.round(nx));
+      nh = Math.min(Math.max(minH, Math.round(nh)), draft.height - Math.round(ny));
+      updateBlock(d.id, { x: Math.round(nx), y: Math.round(ny), width: nw, height: nh }, false);
     }
   };
 
@@ -509,24 +806,33 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
       if (d.moved) {
         past.current.push(clone(draftRef.current));
         future.current = [];
-      } else if (d.mode === "move") {
-        setAiError("");
-        setAiOpen(true);
       }
       drag.current = null;
     }
     setSnapGuides({ x: null, y: null });
   };
 
+  const cancelAiEdit = () => {
+    aiEditToken.current += 1;
+    setAiBusy(false);
+    setAiStartedAt(null);
+    setAiError("");
+    setNotice("已取消宿主 AI 修改");
+  };
+
   const submitAiEdit = async () => {
     const instruction = aiInstruction.trim();
     if (!instruction || aiBusy) return;
+    const token = aiEditToken.current + 1;
+    aiEditToken.current = token;
+    setAiStartedAt(Date.now());
     setAiBusy(true);
     setAiError("");
     try {
       const result = selected
         ? await store.aiEditCarouselBlock(pageIndex, selected.id, instruction)
         : await store.aiEditCarouselPage(pageIndex, instruction);
+      if (token !== aiEditToken.current) return;
       if (!result.ok) {
         setAiError(result.error ?? "AI 修改失败，请重试。");
         return;
@@ -539,12 +845,16 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         draftRef.current = clone(latest);
       }
       setAiInstruction("");
+      setAiPresetOpen(false);
       setAiOpen(false);
       setNotice("宿主 AI 已完成二次修改");
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : String(error));
+      if (token === aiEditToken.current) setAiError(error instanceof Error ? error.message : String(error));
     } finally {
-      setAiBusy(false);
+      if (token === aiEditToken.current) {
+        setAiBusy(false);
+        setAiStartedAt(null);
+      }
     }
   };
 
@@ -585,7 +895,7 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   const uploadImage = (file: File | undefined) => {
     if (!file || !selected || selected.type !== "image") return;
     const reader = new FileReader();
-    reader.onload = () => updateBlock(selected.id, { src: String(reader.result ?? "") });
+    reader.onload = () => updateBlock(selected.id, { src: String(reader.result ?? ""), zoom: 1, focalX: 0.5, focalY: 0.5 });
     reader.readAsDataURL(file);
   };
 
@@ -652,8 +962,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
   };
 
   const changeRatio = (ratio: CarouselDoc["ratio"]) => {
-    const size = RATIO_SIZES[ratio];
-    mutate((current) => ({ ...current, ratio, width: size.width, height: size.height }));
+    mutate((current) => resizeCarouselDoc(current, ratio));
+    setNotice(`已切换为 ${ratio} 画幅，内容已等比适配新画布`);
+    window.setTimeout(() => fitScale(), 0);
   };
 
   const runExport = async (format: "png" | "jpg" | "html" | "pdf" | "zip" | "svg") => {
@@ -694,11 +1005,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     setEditingId(null);
     setAiOpen(false);
   };
-  const HANDLE_POSITIONS: CSSProperties[] = [
-    { left: -4, top: -4 }, { left: "50%", top: -4, marginLeft: -4 }, { right: -4, top: -4 },
-    { left: -4, top: "50%", marginTop: -4 }, { right: -4, top: "50%", marginTop: -4 },
-    { left: -4, bottom: -4 }, { left: "50%", bottom: -4, marginLeft: -4 },
+  const HANDLE_DEFS: Array<{ dir: ResizeDir; style: CSSProperties; cursor: string }> = [
+    { dir: "nw", style: { left: -4, top: -4 }, cursor: "nwse-resize" },
+    { dir: "n", style: { left: "50%", top: -4, marginLeft: -4 }, cursor: "ns-resize" },
+    { dir: "ne", style: { right: -4, top: -4 }, cursor: "nesw-resize" },
+    { dir: "e", style: { right: -4, top: "50%", marginTop: -4 }, cursor: "ew-resize" },
+    { dir: "se", style: { right: -4, bottom: -4 }, cursor: "nwse-resize" },
+    { dir: "s", style: { left: "50%", bottom: -4, marginLeft: -4 }, cursor: "ns-resize" },
+    { dir: "sw", style: { left: -4, bottom: -4 }, cursor: "nesw-resize" },
+    { dir: "w", style: { left: -4, top: "50%", marginTop: -4 }, cursor: "ew-resize" },
   ];
+  const canPasteStyle = Boolean(selected && styleClipboard.current?.type === selected.type);
   const layerItems = useMemo(() => page.blocks.map((b) => ({ id: b.id, label: b.type === "text" ? `文字 · ${b.text.slice(0, 18) || "空白"}` : `图片 · ${b.alt || b.prompt || "图片"}` })), [page.blocks]);
   const pageJob = state.carouselPageJobs[page.id];
   const pageGenerating = state.carouselBusy === "plan" || state.carouselBusy === "image" || Boolean(pageJob) || Boolean(state.carouselPageBusy[page.id]);
@@ -707,37 +1024,42 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
     <div className={`vt-carousel-root vt-root absolute inset-0 z-[120] flex min-w-0 flex-col overflow-hidden bg-background text-foreground${inspectorOpen ? " vt-inspector-open" : ""}`}>
       <header className="flex h-12 min-w-0 shrink-0 flex-nowrap items-center gap-2 overflow-x-auto border-b border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 whitespace-nowrap [scrollbar-width:none]">
         <Button size="icon" variant="ghost" icon="close" title="关闭画布（自动保存）" aria-label="关闭图文画布" onClick={() => store.closeCarousel()} />
-        <div className="vt-editor-title flex min-w-0 shrink flex-col justify-center">
+        <div className="vt-editor-title relative flex min-w-0 items-center">
+          <span ref={titleMeasureRef} aria-hidden="true" className="pointer-events-none invisible absolute top-0 left-0 px-1.5 text-[13px] font-bold whitespace-pre">{draft.title || "自动生成标题，可点击编辑"}</span>
           <TextInput
             value={draft.title}
-            onChange={(e) => mutate((c) => ({ ...c, title: e.target.value }), false)}
+            onChange={(e) => { autoTitleRef.current = ""; mutate((c) => ({ ...c, title: e.target.value }), false); }}
             aria-label="图文画布标题"
-            className="vt-editor-title-input w-full min-w-0"
+            title={draft.title || "自动生成标题，可编辑"}
+            placeholder="自动生成标题，可点击编辑"
+            style={{ width: `${Math.min(460, Math.max(92, titleWidth))}px` }}
+            className="vt-editor-title-input min-w-0 max-w-full font-bold"
           />
-          <span className="vt-editor-sub mt-0.5 w-full truncate px-1.5 text-[11px] leading-none text-muted-foreground">
-            {draft.pages.length} 页 · {draft.ratio} · 自动保存
-          </span>
         </div>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--vt-line-soft)]" aria-hidden="true" />
         <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon" variant="ghost" icon="arrowUp" title="上一页" aria-label="上一页" disabled={pageIndex <= 0} onClick={() => goPage(-1)} className="rotate-[-90deg]" />
-          <span className="min-w-8 text-center font-mono text-[11px] text-muted-foreground">{pageIndex + 1}/{draft.pages.length}</span>
-          <Button size="icon" variant="ghost" icon="arrowDown" title="下一页" aria-label="下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => goPage(1)} className="rotate-[-90deg]" />
-          <Button size="icon" variant="ghost" icon="plus" title="添加新页面" aria-label="添加新页面" onClick={() => addPage(pageIndex)} />
+          <Button size="icon" variant="ghost" icon="undo" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
+          <Button size="icon" variant="ghost" icon="redo" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon" variant="ghost" icon="history" title="撤销（⌘/Ctrl+Z）" aria-label="撤销" disabled={!past.current.length} onClick={undo} />
-          <Button size="icon" variant="ghost" icon="refresh" title="重做（⌘/Ctrl+Shift+Z）" aria-label="重做" disabled={!future.current.length} onClick={redo} />
-        </div>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--vt-line-soft)]" aria-hidden="true" />
         <SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])} aria-label="画幅" className="h-7 w-20 px-2 text-[11.5px]">
           {Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}
         </SelectInput>
+        {draft.referenceImages?.length ? (
+          <Button
+            size="sm"
+            variant={comparing ? "primary" : "secondary"}
+            icon="image"
+            className="vt-compare-toggle shrink-0"
+            aria-pressed={comparing}
+            title="与解析原帖的参考图并排对比（只读）"
+            onClick={() => setComparing((value) => !value)}
+          >
+            {comparing ? "关闭对比" : "对比参考"}
+          </Button>
+        ) : null}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <div className="vt-editor-zoom flex items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5">
-            <Button size="icon" variant="ghost" title="缩小" aria-label="缩小" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))}>−</Button>
-            <span className="w-9 text-center font-mono text-[11px] text-muted-foreground">{Math.round(scale * 100)}%</span>
-            <Button size="icon" variant="ghost" title="放大" aria-label="放大" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))}>＋</Button>
-            <Button size="icon" variant="ghost" title="适合窗口" aria-label="适应画布" onClick={fitScale}>⤢</Button>
-          </div>
+          <Button size="icon" variant="ghost" icon="help" title="使用教程与快捷指引" aria-label="画布使用教程" aria-expanded={helpOpen} onClick={() => setHelpOpen((v) => !v)} />
           <Button size="icon" variant="ghost" icon="settings" title="属性面板" aria-label="打开属性面板" className="vt-narrow-only" onClick={() => setInspectorOpen((v) => !v)} />
           <Button variant="primary" icon="download" busy={busy === "png"} onClick={() => void runExport("png")}>导出 PNG</Button>
         </div>
@@ -749,10 +1071,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
           <div className="flex h-9 shrink-0 items-center gap-2 px-3">
             <span className="text-[12px] font-bold">页面</span>
             <span className="font-mono text-[11px] text-muted-foreground">{draft.pages.length}</span>
-            <span className="ml-auto flex items-center gap-0.5">
-              <Button size="icon" variant="ghost" icon="plus" title="新增页面" aria-label="新增页面" onClick={() => addPage(pageIndex)} />
-              <Button size="icon" variant="ghost" icon="duplicate" title="复制当前页" aria-label="复制当前页" onClick={() => duplicatePage(pageIndex)} />
-            </span>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2.5 pb-2">
             {draft.pages.map((p, i) => {
@@ -795,55 +1113,85 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           ref={stageRef}
-          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-canvas)] p-4 sm:p-6"
+          className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-[var(--vt-canvas)] px-4 pt-12 pb-4 sm:px-6 sm:pt-12 sm:pb-6"
           onPointerDown={(event) => { if (event.target === event.currentTarget) { setSelectedId(null); setPageSelected(false); setEditingId(null); setAiOpen(false); } }}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
         >
-          {state.carouselBusy === "plan" ? (
-            <div className="pointer-events-none absolute left-1/2 top-4 z-30 w-[min(92%,420px)] -translate-x-1/2">
-              <FlowProgress label="宿主 AI 正在生成完整图文内容" phase="当前先展示可编辑草稿，生成完成后自动替换" progress={0.45} startedAt={state.carouselPlanStartedAt ?? undefined} onCancel={() => store.cancelBatch()} compact />
+          {!progressMinimized && state.carouselBusy === "plan" ? (
+            <div className="pointer-events-auto absolute left-1/2 top-4 z-30 w-[min(92%,420px)] -translate-x-1/2" onPointerDown={(event) => event.stopPropagation()}>
+              <FlowProgress
+                label="宿主 AI 正在生成完整图文内容"
+                phase="当前先展示可编辑草稿，生成完成后自动替换"
+                progress={0.45}
+                startedAt={state.carouselPlanStartedAt ?? undefined}
+                onMinimize={() => setProgressMinimized(true)}
+                onCancel={() => store.cancelBatch()}
+                compact
+              />
             </div>
           ) : null}
-          {(pageJob || state.carouselBusy === "image") ? (
+          {!progressMinimized && (pageJob || state.carouselBusy === "image") ? (
             <div className="pointer-events-auto absolute left-1/2 top-4 z-30 w-[min(92%,430px)] -translate-x-1/2" onPointerDown={(event) => event.stopPropagation()}>
               <FlowProgress
                 label={`第 ${pageIndex + 1} 页正在用宿主图片模型生成配图`}
                 phase={pageJob?.phase ?? Object.values(state.carouselPageJobs).find((j) => j)?.phase ?? "模型生成中…"}
                 progress={pageJob?.progress ?? 0.05}
                 startedAt={pageJob?.startedAt}
+                onMinimize={() => setProgressMinimized(true)}
                 onCancel={() => store.cancelBatch()}
                 compact
               />
             </div>
           ) : null}
-          {!aiOpen ? (
-            <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-[var(--vt-radius-control)] border border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-2.5 py-1.5 text-[11px] leading-none text-muted-foreground">
-              <span className="font-mono">{Math.round(scale * 100)}%</span>
-              <span className="opacity-40">|</span>
-              <span className="font-mono">{draft.width} × {draft.height}</span>
-              <span className="opacity-40">|</span>
-              <span className="min-w-0 truncate">
-                {selected
-                  ? selected.type === "text"
-                    ? `已选文字：${selected.text.slice(0, 14) || "空白"}`
-                    : `已选图片：${selected.alt || selected.prompt || "图片"}`
-                  : pageSelected
-                    ? "已选整页"
-                    : "点击元素编辑 · 双击改字"}
-              </span>
-            </div>
+          {progressMinimized && hasProgress ? (
+            <button
+              type="button"
+              onClick={() => setProgressMinimized(false)}
+              title="展开生成进度"
+              aria-label="展开生成进度"
+              className="vt-pop absolute top-3 right-3 z-30 flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground"
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              <span className="vt-flow-dot inline-flex size-2 rounded-full bg-primary" aria-hidden="true" />
+              <span>生成中 {Math.round(Math.max(0.02, Math.min(1, pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05))) * 100)}%</span>
+              <span className="text-muted-foreground">· 展开</span>
+            </button>
           ) : null}
-          <div
-            className={`vt-page-frame relative mx-auto overflow-hidden ${pageSelected ? "vt-page-selected" : ""}`}
-            data-selected={pageSelected ? "true" : undefined}
-            style={{ width: draft.width * scale, height: draft.height * scale }}
-          >
+          <div className="mx-auto flex w-fit items-start justify-center gap-4">
+            {comparing && draft.referenceImages?.length ? (
+              <aside
+                className="vt-compare-pane relative shrink-0 overflow-hidden rounded-[10px] bg-[var(--vt-inset)]"
+                aria-label="参考图对比"
+                style={{ width: draft.width * scale, height: draft.height * scale }}
+              >
+                <span className="pointer-events-none absolute top-2 left-2 z-10 rounded bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">
+                  参考图 · 第 {Math.min(pageIndex + 1, draft.referenceImages.length)}/{draft.referenceImages.length} 张 · 只读
+                </span>
+                {refImageFailed ? (
+                  <div className="grid h-full w-full place-items-center px-4 text-center text-[12px] text-muted-foreground">参考图加载失败，可切换页码或稍后重试</div>
+                ) : (
+                  <img
+                    src={draft.referenceImages[Math.min(pageIndex, draft.referenceImages.length - 1)]}
+                    alt="原帖参考图"
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    className="h-full w-full object-contain"
+                    onError={() => setRefImageFailed(true)}
+                  />
+                )}
+              </aside>
+            ) : null}
+          <div className="relative shrink-0" style={{ width: draft.width * scale, height: draft.height * scale }}>
             {pageSelected ? (
               <span className="pointer-events-none absolute -top-7 left-0 z-10 rounded-md bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">已选中整页 · 可用 AI 重排</span>
             ) : null}
             <div
-              style={{ ...pageStyle, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
+              className={`vt-page-frame absolute inset-0 ${pageSelected ? "vt-page-selected" : ""}`}
+              data-selected={pageSelected ? "true" : undefined}
+            >
+            <div
+              style={{ ...pageStyle, borderRadius: Math.round(10 / Math.max(0.05, scale)), transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", left: 0, top: 0, overflow: "hidden", cursor: "default" }}
               data-carousel-page
               onPointerDown={(event) => {
                 if ((event.target as HTMLElement).closest?.("[data-block-id]")) return;
@@ -863,6 +1211,21 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   <div
                     key={block.id}
                     style={{ ...blockCss(block), cursor: editingId === block.id ? "text" : "move", outline: isSelected ? "3px solid var(--primary)" : undefined, outlineOffset: 2 }}
+                    onDragOver={(event) => { if (block.type === "image") event.preventDefault(); }}
+                    onDrop={(event) => {
+                      if (block.type !== "image") return;
+                      const file = event.dataTransfer?.files?.[0];
+                      if (!file || !file.type.startsWith("image/")) return;
+                      event.preventDefault();
+                      event.stopPropagation();
+                      if (file.size > 8 * 1024 * 1024) {
+                        setNotice("图片超过 8MB，请压缩后再替换");
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => updateBlock(block.id, { src: String(reader.result ?? ""), zoom: 1, focalX: 0.5, focalY: 0.5, fit: "cover" });
+                      reader.readAsDataURL(file);
+                    }}
                     onPointerDown={(event) => {
                       if (editingId === block.id) return;
                       event.stopPropagation();
@@ -940,8 +1303,11 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         autoFocus
                         value={block.text}
                         onChange={(e) => updateBlock(block.id, { text: e.target.value }, false)}
-                        onBlur={() => setEditingId(null)}
+                        onBlur={() => { setEditingId(null); setEditingSelection(false); }}
                         onKeyDown={(e) => { if (e.key === "Escape") setEditingId(null); }}
+                        onSelect={(e) => { const el = e.currentTarget; setEditingSelection(el.selectionStart !== el.selectionEnd); }}
+                        onKeyUp={(e) => { const el = e.currentTarget; setEditingSelection(el.selectionStart !== el.selectionEnd); }}
+                        onMouseUp={(e) => { const el = e.currentTarget; setEditingSelection(el.selectionStart !== el.selectionEnd); }}
                         onPointerDown={(e) => e.stopPropagation()}
                         aria-label="编辑文字"
                         style={{ width: "100%", height: "100%", border: 0, outline: 0, resize: "none", background: "transparent", color: "inherit", font: "inherit", lineHeight: "inherit", letterSpacing: "inherit", textAlign: "inherit", padding: 0 }}
@@ -951,72 +1317,204 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     )}
                     {isSelected && editingId !== block.id ? (
                       <>
-                        {HANDLE_POSITIONS.map((pos, hi) => (
-                          <span key={hi} className="vt-block-handle" style={pos} aria-hidden="true" />
+                        {HANDLE_DEFS.map((handle) => (
+                          <span
+                            key={handle.dir}
+                            role="presentation"
+                            className="vt-block-handle"
+                            data-resize-dir={handle.dir}
+                            onPointerDown={(event) => startDrag(event, block, "resize", handle.dir)}
+                            style={{ ...handle.style, cursor: handle.cursor, pointerEvents: "auto" }}
+                          />
                         ))}
-                        <span
-                          role="presentation"
-                          className="vt-block-handle"
-                          onPointerDown={(event) => startDrag(event, block, "resize")}
-                          style={{ right: -4, bottom: -4, cursor: "nwse-resize", pointerEvents: "auto" }}
-                        />
                       </>
                     ) : null}
                   </div>
                 );
               })}
             </div>
+            </div>
+            <CarouselQuickToolbar
+              block={editingId === selected?.id && !editingSelection ? null : selected}
+              pageSelected={pageSelected && !selected}
+              scale={scale}
+              pageWidth={draft.width * scale}
+              pageHeight={draft.height * scale}
+              onPatch={(patch) => { if (selected) updateBlock(selected.id, patch); }}
+              onEditText={() => { if (selected?.type === "text") beginTextEdit(selected.id); }}
+              onDuplicate={duplicateSelected}
+              onDelete={deleteSelected}
+              onAiEdit={() => { setAiError(""); setAiOpen(true); }}
+              onPreviewImage={() => { if (selected?.type === "image" && selected.src) setPreviewImg({ src: selected.src, alt: selected.alt || selected.prompt || "图片预览" }); }}
+              onAddText={() => addText("subheading")}
+              onAddImage={addImage}
+              onCopyStyle={copySelectedStyle}
+              onPasteStyle={pasteSelectedStyle}
+              canPasteStyle={canPasteStyle}
+            />
+            {selected?.type === "image" && cropId === selected.id ? (
+              <>
+                <div
+                  data-crop-layer
+                  role="group"
+                  tabIndex={0}
+                  aria-label="裁剪对齐区域：拖动或用方向键调整焦点"
+                  className="absolute z-20 touch-none overflow-hidden rounded-[var(--vt-radius-control)] border-2 border-primary bg-black/20"
+                  style={{ left: selected.x * scale, top: selected.y * scale, width: selected.width * scale, height: selected.height * scale, cursor: "grab" }}
+                  onKeyDown={(event) => {
+                    const step = event.shiftKey ? 0.1 : 0.02;
+                    let fx = selected.focalX ?? 0.5;
+                    let fy = selected.focalY ?? 0.5;
+                    if (event.key === "ArrowLeft") fx -= step;
+                    else if (event.key === "ArrowRight") fx += step;
+                    else if (event.key === "ArrowUp") fy -= step;
+                    else if (event.key === "ArrowDown") fy += step;
+                    else return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    updateBlock(selected.id, {
+                      focalX: Math.max(0, Math.min(1, Math.round(fx * 100) / 100)),
+                      focalY: Math.max(0, Math.min(1, Math.round(fy * 100) / 100)),
+                    });
+                  }}
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+                    cropDrag.current = {
+                      id: selected.id,
+                      startX: event.clientX,
+                      startY: event.clientY,
+                      fx: selected.focalX ?? 0.5,
+                      fy: selected.focalY ?? 0.5,
+                      boxW: Math.max(1, selected.width * scale),
+                      boxH: Math.max(1, selected.height * scale),
+                      moved: false,
+                    };
+                  }}
+                  onPointerMove={(event) => {
+                    const dragState = cropDrag.current;
+                    if (!dragState) return;
+                    const dx = event.clientX - dragState.startX;
+                    const dy = event.clientY - dragState.startY;
+                    if (Math.abs(dx) <= 2 && Math.abs(dy) <= 2) return;
+                    if (!dragState.moved) {
+                      dragState.moved = true;
+                      past.current.push(clone(draftRef.current));
+                      future.current = [];
+                    }
+                    const patch: Partial<ImageBlock> = {
+                      focalX: Math.max(0, Math.min(1, Math.round((dragState.fx - dx / dragState.boxW) * 1000) / 1000)),
+                      focalY: Math.max(0, Math.min(1, Math.round((dragState.fy - dy / dragState.boxH) * 1000) / 1000)),
+                    };
+                    if (selected.fit === "cover") patch.zoom = Math.max(1.05, selected.zoom ?? 1);
+                    updateBlock(dragState.id, patch, false);
+                  }}
+                  onPointerUp={() => { cropDrag.current = null; }}
+                  onPointerCancel={() => { cropDrag.current = null; }}
+                >
+                  <span className="pointer-events-none absolute inset-0 grid place-items-center">
+                    <span className="rounded bg-black/60 px-2 py-1 text-[11px] font-semibold text-white">拖动图片调整裁剪焦点 · 完成后点「完成裁剪」</span>
+                  </span>
+                </div>
+                <div
+                  role="toolbar"
+                  aria-label="裁剪对齐"
+                  className="vt-pop absolute z-30 flex items-center gap-1 rounded-[var(--vt-radius-control)] bg-card px-1 py-1"
+                  style={{ left: Math.max(2, Math.min(selected.x * scale, Math.max(2, draft.width * scale - 220))), top: Math.min(Math.max(2, draft.height * scale - 36), selected.y * scale + selected.height * scale + 8) }}
+                  onPointerDown={(event) => event.stopPropagation()}
+                >
+                  <Button size="sm" variant={selected.fit === "cover" ? "primary" : "ghost"} className="h-6 px-2 text-[11px]" aria-pressed={selected.fit === "cover"} onClick={() => updateBlock(selected.id, { fit: "cover" })}>裁剪填满</Button>
+                  <Button size="sm" variant={selected.fit === "contain" ? "primary" : "ghost"} className="h-6 px-2 text-[11px]" aria-pressed={selected.fit === "contain"} onClick={() => updateBlock(selected.id, { fit: "contain" })}>完整显示</Button>
+                  <Button size="sm" variant="secondary" className="h-6 px-2 text-[11px]" onClick={() => setCropId(null)}>完成裁剪</Button>
+                </div>
+              </>
+            ) : null}
+          </div>
           </div>
         </div>
 
                 {aiOpen ? (
-        <div className="vt-pop absolute bottom-3 left-1/2 z-[60] max-h-[calc(100%-24px)] w-[min(calc(100%-24px),620px)] -translate-x-1/2 overflow-y-auto rounded-xl bg-card p-4" onPointerDown={(event) => event.stopPropagation()}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[13px] font-bold"><Icon name="spark" className="size-4 text-primary" />让宿主 AI 二次修改</div>
-              <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
-                {selected
-                  ? selected.type === "text"
-                    ? `正在修改文字块：「${selected.text.slice(0, 30) || "空白"}」`
-                    : `正在修改图片块：「${selected.alt || selected.prompt || "图片"}」`
-                  : `正在修改整页（第 ${pageIndex + 1} 页）· 点击空白处或按 ⌘/Ctrl+A 选中整页`}
-              </p>
-            </div>
-            <Button size="sm" variant="ghost" icon="close" title="关闭 AI 修改" onClick={() => { setAiOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
+        <div className="vt-pop absolute bottom-3 left-1/2 z-[60] w-[min(calc(100%-24px),560px)] -translate-x-1/2 rounded-2xl bg-card p-2.5" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="flex items-center gap-2 px-1 pb-1.5">
+            <Icon name="spark" className="size-3.5 shrink-0 text-primary" />
+            <span className="min-w-0 flex-1 truncate text-[12.5px] font-bold">让宿主 AI 修改</span>
+            <span className="shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] text-muted-foreground">{selected ? (selected.type === "text" ? "文字块" : "图片块") : `整页 · 第 ${pageIndex + 1} 页`}</span>
+            <Button size="icon" variant="ghost" className="size-6" icon="close" title="关闭 AI 修改" onClick={() => { setAiOpen(false); setAiPresetOpen(false); setAiError(""); }} aria-label="关闭 AI 修改" />
           </div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {(selected?.type === "image"
-              ? ["换成更贴合的配图", "黑白/复古滤镜", "主体居中并调亮", "重写画面提示词"]
-              : selected?.type === "text"
-                ? ["更短更有冲击力", "字号放大更醒目", "换成强调色底", "优化对齐与留白", "中文表达更自然"]
-                : ["整体配色更高级", "重排本页布局", "精简本页文字", "换一种版式"]
-            ).map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                disabled={aiBusy}
-                onClick={() => setAiInstruction(chip)}
-                className={`rounded-full px-2.5 py-1 text-[12px] transition-colors ${aiInstruction === chip ? "bg-[var(--vt-accent-soft)] font-semibold text-[var(--vt-accent-ink)]" : "bg-[var(--vt-inset)] text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-          <TextArea
-            value={aiInstruction}
-            onChange={(e) => setAiInstruction(e.target.value)}
-            onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submitAiEdit(); if (e.key === "Escape") setAiOpen(false); }}
-            rows={2}
-            aria-label="AI 修改说明"
-            placeholder={selected ? "告诉宿主 AI 怎么改这一处，例如：标题更短更有冲击力，换成深色描边…" : "告诉宿主 AI 怎么重排这一页，例如：做成杂志感，左侧大图右侧导语…"}
-            className="mt-2 min-h-0 resize-none py-2 text-[12.5px] leading-relaxed"
-          />
-          {aiError ? <p className="mt-1.5 text-[12px] text-red-500 dark:text-red-400">{aiError}</p> : null}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0 flex-1 basis-[220px] text-[11px] leading-snug text-muted-foreground">点击元素=局部修改；点击空白处/⌘Ctrl+A=选中整页重排；拖动不会弹窗。</span>
-            <div className="flex shrink-0 gap-1.5">
-              <Button size="sm" variant="ghost" onClick={() => setAiOpen(false)}>取消</Button>
-              <Button size="sm" variant="primary" icon="spark" busy={aiBusy} disabled={!aiInstruction.trim() || aiBusy} onClick={() => void submitAiEdit()}>让宿主 AI 修改</Button>
+          <div className="relative">
+            {aiPresetOpen && aiPresets.length ? (
+              <div role="listbox" aria-label="推荐指令" className="vt-pop absolute bottom-full left-0 z-10 mb-1.5 max-h-52 w-full overflow-y-auto rounded-xl bg-card p-1.5">
+                {aiPresets.map((preset, index) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    role="option"
+                    aria-selected={aiInstruction === preset}
+                    disabled={aiBusy}
+                    onClick={() => { setAiInstruction(preset); setAiPresetOpen(false); aiInputRef.current?.focus(); }}
+                    className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors ${aiInstruction === preset ? "bg-[var(--vt-accent-soft)] font-semibold text-[var(--vt-accent-ink)]" : "text-foreground hover:bg-[var(--vt-wash)]"}`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{preset}</span>
+                    {index === 0 ? <span className="shrink-0 rounded bg-[var(--vt-inset)] px-1 py-0.5 font-mono text-[11px] text-muted-foreground">Tab</span> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="vt-ai-composer rounded-2xl bg-[var(--vt-inset)] p-2">
+              <textarea
+                ref={aiInputRef}
+                value={aiInstruction}
+                onChange={(e) => setAiInstruction(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Tab" && !e.shiftKey && !aiBusy && aiPresets.length) {
+                    e.preventDefault();
+                    const index = aiPresets.indexOf(aiInstruction);
+                    const next = aiPresets[(index + 1) % aiPresets.length] ?? aiPresets[0];
+                    if (next) setAiInstruction(next);
+                    setAiPresetOpen(false);
+                    return;
+                  }
+                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    void submitAiEdit();
+                    return;
+                  }
+                  if (e.key === "Escape") setAiOpen(false);
+                }}
+                rows={2}
+                aria-label="AI 修改说明"
+                placeholder={selected ? (selected.type === "text" ? "描述想怎么改这段文字…" : "描述想怎么改这张图片…") : "描述想怎么重排这一页…"}
+                className="vt-ai-input min-h-9 w-full px-1 py-0.5 text-[13px] leading-relaxed"
+              />
+              {aiError ? <p className="mt-1 mb-0 px-1 text-[12px] text-red-500 dark:text-red-400">{aiError}</p> : null}
+              <div className="mt-1 flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="spark"
+                  aria-expanded={aiPresetOpen}
+                  aria-haspopup="listbox"
+                  aria-label="预设提示词"
+                  title="选择预设提示词（Tab 直接填入第一条推荐）"
+                  onClick={() => setAiPresetOpen((value) => !value)}
+                >
+                  预设
+                </Button>
+                <Button
+                  size="sm"
+                  variant={aiBusy ? "secondary" : "primary"}
+                  className="group ml-auto h-7 rounded-full px-2"
+                  icon={aiBusy ? "close" : "arrowUp"}
+                  disabled={!aiBusy && !aiInstruction.trim()}
+                  aria-label={aiBusy ? "取消生成" : "发送给宿主 AI"}
+                  title={aiBusy ? "取消生成" : "发送给宿主 AI（⌘/Ctrl+Enter）"}
+                  onClick={() => { if (aiBusy) cancelAiEdit(); else void submitAiEdit(); }}
+                >
+                  <span className="max-w-0 overflow-hidden opacity-0 transition-all duration-150 group-hover:max-w-16 group-hover:opacity-100 group-focus-visible:max-w-16 group-focus-visible:opacity-100">{aiBusy ? "取消" : "发送"}</span>
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -1084,9 +1582,26 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">文字色 <input type="color" value={selected.color.startsWith("#") ? selected.color : "#11141a"} onChange={(e) => updateBlock(selected.id, { color: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
                       <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">底色 <input type="color" value={selected.background?.startsWith("#") ? selected.background : "#ffffff"} onChange={(e) => updateBlock(selected.id, { background: e.target.value })} className="h-6 w-8 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
                     </div>
+                    <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                      文字色快捷
+                      <div className="flex flex-wrap gap-1">
+                        {Array.from(new Set([...TEXT_COLOR_SWATCHES, ...docColors])).map((colorItem) => (
+                          <button key={colorItem} type="button" aria-label={`文字色 ${colorItem}`} aria-pressed={selected.color.toLowerCase() === colorItem} onClick={() => updateBlock(selected.id, { color: colorItem })} className="size-5 rounded-[var(--vt-radius-tile)] border border-[var(--vt-line-soft)]" style={{ background: colorItem }} />
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                      底色快捷
+                      <div className="flex flex-wrap gap-1">
+                        <button type="button" aria-label="文字无底色" aria-pressed={!selected.background} onClick={() => updateBlock(selected.id, { background: undefined })} className="h-5 rounded-[var(--vt-radius-tile)] border border-[var(--vt-line-soft)] bg-transparent px-1.5 text-[11px] text-muted-foreground">无</button>
+                        {Array.from(new Set(["#ffffff", "#f5f6f8", "#11141a", ...docColors])).map((colorItem) => (
+                          <button key={colorItem} type="button" aria-label={`文字底色 ${colorItem}`} aria-pressed={selected.background?.toLowerCase() === colorItem} onClick={() => updateBlock(selected.id, { background: colorItem })} className="size-5 rounded-[var(--vt-radius-tile)] border border-[var(--vt-line-soft)]" style={{ background: colorItem }} />
+                        ))}
+                      </div>
+                    </div>
                     <div className="flex gap-1">
-                      {(["left", "center", "right"] as const).map((a) => (
-                        <Button key={a} size="sm" variant={selected.align === a ? "primary" : "secondary"} className="flex-1" onClick={() => updateBlock(selected.id, { align: a })}>{a === "left" ? "左" : a === "center" ? "中" : "右"}</Button>
+                      {([["left", "alignLeft", "左对齐"], ["center", "alignCenter", "居中对齐"], ["right", "alignRight", "右对齐"]] as const).map(([a, icon, label]) => (
+                        <Button key={a} size="sm" variant={selected.align === a ? "primary" : "secondary"} className="flex-1" icon={icon} aria-label={label} aria-pressed={selected.align === a} onClick={() => updateBlock(selected.id, { align: a })}>{a === "left" ? "左" : a === "center" ? "中" : "右"}</Button>
                       ))}
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1095,6 +1610,12 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       </label>
                       <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">圆角
                         <TextInput type="number" value={selected.radius ?? 0} onChange={(e) => updateBlock(selected.id, { radius: Math.max(0, Number(e.target.value) || 0) })} />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">字距（px）
+                        <TextInput type="number" step="0.5" value={selected.letterSpacing ?? 0} onChange={(e) => updateBlock(selected.id, { letterSpacing: Number(e.target.value) || 0 })} />
+                      </label>
+                      <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">不透明度 {Math.round((selected.opacity ?? 1) * 100)}%
+                        <input type="range" min={0} max={100} step={1} value={Math.round((selected.opacity ?? 1) * 100)} onChange={(e) => updateBlock(selected.id, { opacity: Number(e.target.value) / 100 })} aria-label="文字不透明度" />
                       </label>
                     </div>
                                         <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
@@ -1109,19 +1630,13 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       </div>
                     </div>
                     <div className="flex gap-1.5">
-                      <Button className="flex-1" icon="copy" onClick={() => {
-                        const b = selected;
-                        styleClipboard.current = { fontSize: b.fontSize, fontWeight: b.fontWeight, fontFamily: b.fontFamily, color: b.color, align: b.align, lineHeight: b.lineHeight, background: b.background, radius: b.radius, padding: b.padding };
-                        setNotice("已复制文字样式，选中另一个文字块后点「粘贴样式」");
-                      }}>复制样式</Button>
-                      <Button className="flex-1" disabled={!styleClipboard.current} onClick={() => {
-                        if (styleClipboard.current) updateBlock(selected.id, styleClipboard.current);
-                      }}>粘贴样式</Button>
+                      <Button variant="secondary" className="flex-1" icon="copy" title="复制样式（Alt+C）" onClick={copySelectedStyle}>复制样式</Button>
+                      <Button variant="secondary" className="flex-1" title="粘贴样式（Alt+V）" disabled={!canPasteStyle} onClick={pasteSelectedStyle}>粘贴样式</Button>
                     </div>
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>
                 ) : (
-                  <p className="text-[12px] leading-relaxed text-muted-foreground">点击舞台上的文字块编辑；双击可直接改字。拖动移动，右下角蓝点缩放。</p>
+                  <p className="m-0 text-[12px] text-muted-foreground">选中文字块后可改字号、字重、对齐与颜色。</p>
                 )}
               </div>
             ) : panel === "image" ? (
@@ -1133,6 +1648,22 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     <label className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-[var(--vt-inset)] px-2.5 py-1.5 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                       本地上传图片<input type="file" accept="image/*" className="hidden" onChange={(e) => uploadImage(e.target.files?.[0])} />
                     </label>
+                    <div className="flex gap-1.5">
+                      <Button variant={cropId === selected.id ? "primary" : "secondary"} className="flex-1" icon="image" aria-pressed={cropId === selected.id} onClick={() => setCropId(cropId === selected.id ? null : selected.id)}>{cropId === selected.id ? "完成裁剪" : "裁剪对齐"}</Button>
+                      <Button variant="secondary" className="flex-1" onClick={() => updateBlock(selected.id, { zoom: 1, focalX: 0.5, focalY: 0.5 })}>重置裁剪</Button>
+                    </div>
+                    {docImages.filter((srcItem) => srcItem !== selected.src).length ? (
+                      <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                        替换为本文档已有图片
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {docImages.filter((srcItem) => srcItem !== selected.src).slice(0, 8).map((srcItem) => (
+                            <button key={srcItem} type="button" title="替换图片" aria-label="替换为已有图片" onClick={() => updateBlock(selected.id, { src: srcItem, zoom: 1, focalX: 0.5, focalY: 0.5 })} className="aspect-square overflow-hidden rounded-[var(--vt-radius-tile)] bg-[var(--vt-inset)]">
+                              <img src={srcItem} alt="" className="h-full w-full object-cover" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                     {selected.src ? (
                       <Button variant="secondary" icon="image" onClick={() => setPreviewImg({ src: selected.src, alt: selected.alt || selected.prompt || "图片预览" })}>预览大图（也可双击画布图片）</Button>
                     ) : null}
@@ -1155,18 +1686,19 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         裁剪焦点
                         <div className="grid grid-cols-3 gap-1">
                           {([
-                            [0, 0, "↖"], [0.5, 0, "↑"], [1, 0, "↗"],
-                            [0, 0.5, "←"], [0.5, 0.5, "·"], [1, 0.5, "→"],
-                            [0, 1, "↙"], [0.5, 1, "↓"], [1, 1, "↘"],
-                          ] as const).map(([fx, fy, label]) => (
+                            [0, 0, "arrowUpLeft", "左上"], [0.5, 0, "arrowUp", "上"], [1, 0, "arrowUpRight", "右上"],
+                            [0, 0.5, "arrowLeft", "左"], [0.5, 0.5, "dot", "居中"], [1, 0.5, "arrowRight", "右"],
+                            [0, 1, "arrowDownLeft", "左下"], [0.5, 1, "arrowDown", "下"], [1, 1, "arrowDownRight", "右下"],
+                          ] as const).map(([fx, fy, icon, label]) => (
                             <button
                               key={`${fx}-${fy}`}
                               type="button"
                               aria-label={`裁剪焦点 ${label}`}
+                              title={`裁剪焦点：${label}`}
                               onClick={() => updateBlock(selected.id, { focalX: fx, focalY: fy })}
-                              className={`h-6 rounded bg-[var(--vt-inset)] text-[11px] transition-colors ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "bg-[var(--vt-accent-soft)] font-bold text-[var(--vt-accent-ink)]" : "text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
+                              className={`flex h-6 items-center justify-center rounded bg-[var(--vt-inset)] transition-colors ${(selected.focalX ?? 0.5) === fx && (selected.focalY ?? 0.5) === fy ? "bg-[var(--vt-accent-soft)] text-[var(--vt-accent-ink)]" : "text-muted-foreground hover:bg-[var(--vt-well)] hover:text-foreground"}`}
                             >
-                              {label}
+                              <Icon name={icon} className="size-3.5" />
                             </button>
                           ))}
                         </div>
@@ -1181,6 +1713,9 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                         <option value="brightness(1.08) saturate(0.9) blur(1px)">柔和氛围</option>
                       </SelectInput>
                     </label>
+                    <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">不透明度 {Math.round((selected.opacity ?? 1) * 100)}%
+                      <input type="range" min={0} max={100} step={1} value={Math.round((selected.opacity ?? 1) * 100)} onChange={(e) => updateBlock(selected.id, { opacity: Number(e.target.value) / 100 })} aria-label="图片不透明度" />
+                    </label>
                     <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">AI 画面提示词
                       <TextArea value={selected.prompt ?? ""} onChange={(e) => updateBlock(selected.id, { prompt: e.target.value })} rows={3} />
                     </label>
@@ -1193,10 +1728,14 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       <Button size="sm" variant="secondary" onClick={() => alignSelected("center-y")}>垂直居中</Button>
                       <Button size="sm" variant="secondary" onClick={() => alignSelected("bottom")}>下</Button>
                     </div>
+                    <div className="flex gap-1.5">
+                      <Button variant="secondary" className="flex-1" icon="copy" title="复制样式（Alt+C）" onClick={copySelectedStyle}>复制样式</Button>
+                      <Button variant="secondary" className="flex-1" title="粘贴样式（Alt+V）" disabled={!canPasteStyle} onClick={pasteSelectedStyle}>粘贴样式</Button>
+                    </div>
                     <div className="flex gap-1.5"><Button className="flex-1" icon="copy" onClick={duplicateSelected}>复制</Button><Button className="flex-1" variant="ghost" onClick={deleteSelected}>删除</Button></div>
                   </>
                 ) : (
-                  <p className="text-[12px] leading-relaxed text-muted-foreground">选中一个图片块后可上传本地图片、填入地址或用宿主图片模型生成配图。也可以点上方「用宿主图片模型生成配图」直接补全当前页。</p>
+                  <p className="m-0 text-[12px] text-muted-foreground">选中图片块后可替换、裁剪、调色或生成配图。</p>
                 )}
                 <Button icon="spark" busy={busy === "image"} onClick={() => void generatePageImage()}>为当前页生成 / 更新配图</Button>
               </div>
@@ -1211,9 +1750,17 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                     compact
                   />
                 ) : null}
+                <div className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                  页面背景快捷
+                  <div className="flex flex-wrap gap-1">
+                    {Array.from(new Set(["#ffffff", "#f5f6f8", "#11141a", "#f1ece3", "#0c1424", "#e9efe6", "#fbf0f2", ...pageBgColors])).map((colorItem) => (
+                      <button key={colorItem} type="button" aria-label={`页面背景 ${colorItem}`} aria-pressed={page.background.toLowerCase() === colorItem} onClick={() => mutatePage((p) => ({ ...p, background: colorItem }))} className="size-5 rounded-[var(--vt-radius-tile)] border border-[var(--vt-line-soft)]" style={{ background: colorItem }} />
+                    ))}
+                  </div>
+                </div>
                 <label className="flex items-center gap-2 text-[12px] text-muted-foreground">页面背景 <input type="color" value={page.background.startsWith("#") ? page.background : "#f5f6f8"} onChange={(e) => mutatePage((p) => ({ ...p, background: e.target.value }))} className="h-7 w-10 cursor-pointer rounded-[var(--vt-radius-tile)] border-0 bg-transparent" /></label>
                 <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">画幅比例<SelectInput value={draft.ratio} onChange={(e) => changeRatio(e.target.value as CarouselDoc["ratio"])}>{Object.keys(RATIO_SIZES).map((r) => <option key={r} value={r}>{r}</option>)}</SelectInput></label>
-                <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">画布 {draft.width}×{draft.height} · 共 {draft.pages.length} 页</p>
+                <p className="m-0 text-[11px] text-muted-foreground">画布 {draft.width}×{draft.height} · {draft.pages.length} 页</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   <Button variant="secondary" onClick={() => addPage(pageIndex)}>+ 新页</Button>
                   <Button variant="secondary" onClick={() => duplicatePage(pageIndex)}>复制当前页</Button>
@@ -1243,9 +1790,6 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                   批量生成全部缺图页面
                 </Button>
                 <Button variant="ghost" onClick={() => deletePage(pageIndex)}>删除当前页</Button>
-                <div className="mt-2 rounded-xl bg-[var(--vt-inset)] p-2.5 text-[12px] leading-relaxed text-muted-foreground">
-                  快捷键：Ctrl/Cmd+Z 撤销，Ctrl/Cmd+D 复制选中块，方向键微调，Shift+方向键 10px，Delete 删除，Esc 取消选择。
-                </div>
               </div>
             ) : panel === "layers" ? (
               <div className="flex flex-col gap-1.5">
@@ -1273,16 +1817,16 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                       className={`flex cursor-grab items-center gap-1.5 rounded-lg px-2 py-1.5 transition-colors ${item.id === selectedId ? "bg-[var(--vt-accent-soft)]" : "bg-[var(--vt-inset)] hover:bg-[var(--vt-well)]"}`}
                     >
                       <button type="button" className="min-w-0 flex-1 truncate rounded px-0.5 text-left text-[12px] hover:text-[var(--vt-accent-ink)]" onClick={() => { setSelectedId(item.id); setPanel(block.type === "image" ? "image" : "text"); }}>{item.label}</button>
-                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })}>↑</button>
-                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-foreground" aria-label="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })}>↓</button>
-                      <button type="button" className="rounded px-1 text-[11px] text-muted-foreground hover:bg-[var(--vt-wash)] hover:text-red-500 dark:hover:text-red-400" aria-label="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }}>×</button>
+                      <Button size="icon" variant="ghost" icon="arrowUp" className="size-6" aria-label="上移图层" title="上移图层" disabled={i === page.blocks.length - 1} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.min(blocks.length, i + 1), 0, b!); return { ...p, blocks }; })} />
+                      <Button size="icon" variant="ghost" icon="arrowDown" className="size-6" aria-label="下移图层" title="下移图层" disabled={i === 0} onClick={() => mutatePage((p) => { const blocks = [...p.blocks]; const [b] = blocks.splice(i, 1); blocks.splice(Math.max(0, i - 1), 0, b!); return { ...p, blocks }; })} />
+                      <Button size="icon" variant="ghost" icon="close" className="size-6 text-red-600 dark:text-red-400" aria-label="删除图层" title="删除图层" onClick={() => { setSelectedId(item.id); mutatePage((p) => ({ ...p, blocks: p.blocks.filter((b) => b.id !== item.id) })); }} />
                     </div>
                   );
                 }) : <p className="text-[12px] text-muted-foreground">这一页还没有图层。</p>}
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                <p className="m-0 text-[12px] leading-relaxed text-muted-foreground">导出会按当前页面渲染，图片需要可被浏览器读取（本地上传、宿主生成、或允许跨域的 https 图片）。</p>
+                <p className="m-0 text-[11px] text-muted-foreground">图片需为浏览器可读来源：上传、宿主生成或允许跨域 https。</p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {(["png", "jpg", "svg", "html", "pdf", "zip"] as const).map((fmt) => (
                     <Button key={fmt} variant={fmt === "zip" ? "primary" : "secondary"} busy={busy === fmt} onClick={() => void runExport(fmt)}>
@@ -1335,17 +1879,139 @@ export function CarouselEditor({ store, doc }: { store: WorkbenchStore; doc: Car
                 </label>
                 <Button variant="secondary" icon="copy" onClick={() => void store.copyText(buildHtmlExport(draftRef.current))}>复制 HTML</Button>
                 <Button variant="ghost" icon="download" onClick={() => downloadBlob(`${draft.title || "图文"}.html`, new Blob([buildHtmlExport(draftRef.current)], { type: "text/html" }))}>快速下载 HTML</Button>
-                <p className="m-0 text-[11px] text-muted-foreground">ZIP 内含每页 PNG、project.json 与 HTML。</p>
+                <p className="m-0 text-[11px] text-muted-foreground">ZIP 含每页 PNG、工程 JSON 与 HTML。</p>
               </div>
             )}
           </div>
         </aside>
       </div>
-      <footer className="flex h-8 min-w-0 shrink-0 items-center gap-3 overflow-hidden border-t border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 text-[11px] leading-none text-muted-foreground">
-        <span className="min-w-0 flex-1 truncate">{notice || "修改自动保存在本地 · 可随时返回继续编辑"}</span>
-        <span className="vt-footer-hint shrink-0">拖拽移动 · 拖动角点缩放</span>
-        <span className="vt-footer-hint shrink-0">导出 PNG / JPG / SVG / HTML / PDF / ZIP · 工程 JSON</span>
+      <footer className="flex h-10 min-w-0 shrink-0 items-center gap-2 overflow-hidden border-t border-[var(--vt-line-soft)] bg-[var(--vt-surface)] px-3 text-[11px] leading-none text-muted-foreground">
+        {aiBusy ? (
+          <span role="status" aria-live="polite" className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="relative h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-[var(--vt-well)]">
+              <i className="vt-flow-bar absolute inset-y-0 left-0 w-1/2 rounded-full bg-primary" />
+            </span>
+            <span className="min-w-0 truncate font-semibold text-foreground">宿主 AI 正在修改{selected ? (selected.type === "text" ? "文字" : "图片") : "本页"} · 已用时 {Math.max(0, Math.round((clockNow - (aiStartedAt ?? clockNow)) / 1000))}s</span>
+          </span>
+        ) : (pageJob || state.carouselBusy === "plan" || state.carouselBusy === "image") ? (
+          <button
+            type="button"
+            aria-live="polite"
+            aria-label="底部展开生成进度"
+            title="点击查看生成进度"
+            onClick={() => setProgressMinimized(false)}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-left"
+          >
+            <span className="relative h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-[var(--vt-well)]">
+              <i className="vt-flow-bar absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: `${Math.round(Math.max(0.04, Math.min(1, pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05))) * 100)}%` }} />
+            </span>
+            <span className="min-w-0 truncate font-semibold text-foreground">
+              {pageJob ? `第 ${pageIndex + 1} 页配图生成中` : state.carouselBusy === "plan" ? "宿主 AI 正在生成图文" : "正在生成配图"} · {Math.round(Math.max(0.04, Math.min(1, pageJob?.progress ?? (state.carouselBusy === "plan" ? 0.45 : 0.05))) * 100)}%
+            </span>
+            {progressMinimized ? <span className="shrink-0 text-muted-foreground">· 点击展开</span> : null}
+          </button>
+        ) : (
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <span className={`size-1.5 shrink-0 rounded-full ${notice ? "bg-primary" : "bg-emerald-500/70"}`} aria-hidden="true" />
+            <span className="min-w-0 truncate" title={notice || "修改自动保存在本地"}>{notice || "已自动保存"}</span>
+            {selected ? (
+              <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">
+                {selected.type === "text" ? "已选文字" : "已选图片"}
+              </span>
+            ) : pageSelected ? (
+              <span className="hidden shrink-0 rounded bg-[var(--vt-inset)] px-1.5 py-0.5 text-[11px] font-semibold text-foreground sm:inline-flex">已选整页</span>
+            ) : null}
+            <span className="hidden shrink-0 font-mono md:inline">{draft.width}×{draft.height}</span>
+          </span>
+        )}
+        <div className="flex shrink-0 items-center gap-0.5 rounded-[var(--vt-radius-control)] bg-[var(--vt-inset)] p-0.5" role="group" aria-label="画布缩放与翻页">
+          <Button size="icon" variant="ghost" icon="minus" className="size-6" title="缩小画布（−）" aria-label="缩小画布" onClick={() => setScale((s) => Math.max(0.15, +(s - 0.05).toFixed(2)))} />
+          <button type="button" className="min-w-10 rounded px-1 py-1 text-center font-mono text-[11px] tabular-nums hover:bg-[var(--vt-wash)]" title="点击切换到 100%" aria-label={`当前缩放 ${Math.round(scale * 100)}%，点击切换到 100%`} onClick={() => setScale(1)}>{Math.round(scale * 100)}%</button>
+          <Button size="icon" variant="ghost" icon="plus" className="size-6" title="放大画布（+）" aria-label="放大画布" onClick={() => setScale((s) => Math.min(1, +(s + 0.05).toFixed(2)))} />
+          <Button size="icon" variant="ghost" icon="fit" className="size-6" title="适应窗口（0）" aria-label="适应窗口" onClick={fitScale} />
+          <Button
+            size="icon"
+            variant="ghost"
+            icon="centerHorizontal"
+            className="size-6"
+            title="水平居中视图"
+            aria-label="水平居中视图"
+            onClick={() => {
+              const el = stageRef.current;
+              if (!el) return;
+              const left = Math.max(0, (el.scrollWidth - el.clientWidth) / 2);
+              if (typeof el.scrollTo === "function") el.scrollTo({ left, behavior: "smooth" });
+              else el.scrollLeft = left;
+              setNotice("视图已水平居中");
+            }}
+          />
+        </div>
+        <span className="hidden h-5 w-px shrink-0 bg-[var(--vt-line-soft)] sm:block" aria-hidden="true" />
+        <div className="hidden shrink-0 items-center gap-0.5 sm:flex" role="group" aria-label="页面切换">
+          <Button size="icon" variant="ghost" className="size-6 rotate-[-90deg]" icon="arrowUp" title="上一页（PgUp）" aria-label="底部快捷上一页" disabled={pageIndex <= 0} onClick={() => goPage(-1)} />
+          <span className="min-w-10 text-center font-mono text-[11px] tabular-nums">{pageIndex + 1}/{draft.pages.length}</span>
+          <Button size="icon" variant="ghost" className="size-6 rotate-[-90deg]" icon="arrowDown" title="下一页（PgDn）" aria-label="底部快捷下一页" disabled={pageIndex >= draft.pages.length - 1} onClick={() => goPage(1)} />
+          <Button size="icon" variant="ghost" className="size-6" icon="plus" title="底部快捷新增页面" aria-label="底部快捷新增页面" onClick={() => addPage(pageIndex)} />
+        </div>
       </footer>
+      {helpOpen ? (
+        <div className="absolute inset-0 z-[140] flex items-center justify-center bg-black/35 p-4" onPointerDown={(event) => { if (event.target === event.currentTarget) setHelpOpen(false); }}>
+          <div role="dialog" aria-modal="true" aria-label="画布使用教程" className="vt-pop flex max-h-[min(78vh,640px)] w-[min(100%,600px)] flex-col rounded-2xl bg-card">
+            <div className="flex items-center gap-2 border-b border-[var(--vt-line-soft)] px-4 py-3">
+              <Icon name="help" className="size-4 text-primary" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[14px] font-bold">画布使用教程与快捷指引</div>
+                <div className="text-[11px] text-muted-foreground">排版、缩放、生成与交付的常用操作</div>
+              </div>
+              <Button size="icon" variant="ghost" icon="close" title="关闭教程" aria-label="关闭教程" onClick={() => setHelpOpen(false)} />
+            </div>
+            <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4 text-[12.5px] leading-relaxed">
+              <section className="rounded-xl bg-[var(--vt-inset)] p-3">
+                <b className="block text-[12.5px]">1. 选中与编辑</b>
+                <p className="m-0 mt-1 text-muted-foreground">点击文字或图片选中，上方出现快捷工具条（可多行显示，不遮挡文本框）；双击或按 Enter 直接改字；点击空白处（或 ⌘/Ctrl+A）选中整页让 AI 重排；拖动移动，拖动八个控制点缩放。</p>
+              </section>
+              <section className="rounded-xl bg-[var(--vt-inset)] p-3">
+                <b className="block text-[12.5px]">2. 画布与缩放</b>
+                <p className="m-0 mt-1 text-muted-foreground">底部状态栏提供 − / 百分比（点击切 100%）/ + / 适应窗口 / 水平居中，以及上一页 / 页码 / 下一页 / 新增页面；顶部切换画幅时内容会等比缩放居中适配，不裁切文字；解析原帖的参考图可在顶部「对比参考」并排查看。</p>
+              </section>
+              <section className="rounded-xl bg-[var(--vt-inset)] p-3">
+                <b className="block text-[12.5px]">3. 图片与文字样式</b>
+                <p className="m-0 mt-1 text-muted-foreground">图片支持裁剪对齐（拖动调整焦点）、裁剪填满/完整显示、从已有图片替换、拖入本地图片替换、滤镜、不透明度；文字支持字号、字重、字体、颜色、底色、对齐、行高、字距、内边距、圆角与不透明度，可复制/粘贴样式。</p>
+              </section>
+              <section className="rounded-xl bg-[var(--vt-inset)] p-3">
+                <b className="block text-[12.5px]">4. 宿主 AI 修改</b>
+                <p className="m-0 mt-1 text-muted-foreground">快捷工具条或属性栏的 AI 按钮打开底部对话框：点击「预设」选择推荐指令（随选中文字/图片/整页变化），或在输入框按 Tab 填入推荐；右侧发送按钮悬停显示「发送」，生成中切换为「取消」。</p>
+              </section>
+              <section className="rounded-xl bg-[var(--vt-inset)] p-3">
+                <b className="block text-[12.5px]">5. 生成与交付</b>
+                <p className="m-0 mt-1 text-muted-foreground">生成中的进度条可点「最小化」收进顶部按钮后台继续；标题自动取封面首句，可点击二次编辑；页数与自动保存、选中元素显示在底部状态栏；导出支持 PNG / JPG / SVG / HTML / PDF / ZIP、工程 JSON、系列计划与交付自检清单。</p>
+              </section>
+              <section className="rounded-xl bg-[var(--vt-inset)] p-3">
+                <b className="block text-[12.5px]">6. 快捷键</b>
+                <div className="mt-1.5 grid gap-1.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))] text-[12px]">
+                  {([
+                    ["⌘/Ctrl + Z / Shift+Z", "撤销 / 重做"],
+                    ["⌘/Ctrl + D", "复制选中元素"],
+                    ["Enter", "编辑选中文字"],
+                    ["+ / −", "缩放选中块或画布"],
+                    ["0", "适应窗口"],
+                    ["Alt + ↑ / ↓", "上移 / 下移图层"],
+                    ["Alt + C / V", "复制 / 粘贴元素样式"],
+                    ["PgUp / PgDn", "上一页 / 下一页"],
+                    ["方向键（Shift 10px）", "微移选中元素"],
+                    ["Delete / Esc", "删除选中 / 取消选择"],
+                  ] as const).map(([keys, action]) => (
+                    <div key={keys} className="flex items-center justify-between gap-2 rounded-lg bg-[var(--vt-well)] px-2 py-1">
+                      <span className="font-mono text-[11px] text-foreground">{keys}</span>
+                      <span className="shrink-0 text-[11px] text-muted-foreground">{action}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {ctxMenu ? (() => {
         const block = page.blocks.find((b) => b.id === ctxMenu.blockId);
         if (!block) return null;

@@ -11,6 +11,7 @@ export function FlowProgress({
   compact = false,
   onRetry,
   onCancel,
+  onMinimize,
 }: {
   label: string;
   phase?: string;
@@ -20,6 +21,7 @@ export function FlowProgress({
   compact?: boolean;
   onRetry?: () => void;
   onCancel?: () => void;
+  onMinimize?: () => void;
 }): ReactElement {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -47,6 +49,9 @@ export function FlowProgress({
         <span className="min-w-0 flex-1 truncate font-bold text-foreground">{label}</span>
         <span className="shrink-0 font-mono text-[12px] text-primary">{pct}%</span>
         {startedAt ? <span className="shrink-0 font-mono text-[11px] text-muted-foreground">已用时 {elapsed}s</span> : null}
+        {onMinimize ? (
+          <Button size="sm" variant="ghost" title="最小化到顶部按钮（后台继续生成）" aria-label="最小化生成进度" onClick={onMinimize}>最小化</Button>
+        ) : null}
         {onCancel ? (
           <Button size="sm" variant="ghost" onClick={onCancel}>取消</Button>
         ) : null}

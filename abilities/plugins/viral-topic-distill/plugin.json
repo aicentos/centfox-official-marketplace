@@ -1,7 +1,7 @@
 {
   "id": "viral-topic-distill",
   "name": "%name%",
-  "version": "0.2.67",
+  "version": "0.2.84",
   "pluginApiVersion": "^2.11.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {
@@ -29,7 +29,9 @@
     "shell.openExternal",
     "shell.open-external-app",
     "browser.read",
-    "agent.command.run"
+    "agent.command.run",
+    "browser.interact",
+    "browser.profile.persist"
   ],
   "network": {
     "allowedHosts": [
@@ -86,17 +88,27 @@
       "channels.weixin.qq.com",
       "mp.weixin.qq.com",
       "*.qpic.cn",
-      "mmbiz.qpic.cn"
+      "mmbiz.qpic.cn",
+      "*.snssdk.com",
+      "*.douyinvod.com",
+      "*.zjcdn.com",
+      "*.amemv.com",
+      "*.douyincdn.com",
+      "*.bytecdn.cn",
+      "*.pstatp.com",
+      "*.ixigua.com",
+      "finder.video.qq.com"
     ]
   },
   "agent": {
     "skillPaths": [
-      "agent/skills/viral-topic-distill"
+      "agent/skills"
     ],
     "skillPresentation": {
-      "defaultVisibility": "visible",
+      "defaultVisibility": "hidden",
       "skills": {
         "viral-topic-distill": {
+          "defaultVisibility": "visible",
           "displayName": "%skill.name%",
           "displayDescription": "%skill.description%"
         }
@@ -110,7 +122,7 @@
   ],
   "description": "%description%",
   "author": "Aicentos Community",
-  "icon": "assets/icon.png",
+  "icon": "agent/skills/viral-topic-distill/assets/icon.png",
   "defaultLocale": "zh",
   "browser": {
     "allowedHosts": [
@@ -162,6 +174,7 @@
     ]
   },
   "commands": [
-    "ffmpeg"
+    "ffmpeg",
+    "osascript"
   ]
 }

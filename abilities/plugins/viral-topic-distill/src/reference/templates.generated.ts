@@ -1,4 +1,4 @@
-// AUTO-GENERATED from Popost skills/popost/templates/community/*/template.json
+// AUTO-GENERATED from bundled community template definitions
 import type { TemplateEntry } from "../domain/types";
 
 export const TEMPLATE_CATALOG: readonly TemplateEntry[] = [

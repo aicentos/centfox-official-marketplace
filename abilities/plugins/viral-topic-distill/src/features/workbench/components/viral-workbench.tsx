@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 import type { SourceKey } from "../../../domain/types";
 import { PLATFORM_META } from "../../../domain/remake-text";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { ALL_TEMPLATES } from "../../../reference/template-index";
 import { channelInsights, groupComments } from "../../../domain/insights";
 import { fmt } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { WorkbenchTopbar } from "./workbench-topbar";
 import { SidebarForm } from "./sidebar-form";
 import { IntroHero } from "./intro-hero";
@@ -16,14 +17,9 @@ import { RemakePane } from "./remake-pane";
 import { TemplatesPane } from "./templates-pane";
 import { CarouselEditor } from "./carousel-editor";
 import { HostTaskBanner } from "./host-ai-view";
-
-function useWorkbenchState(store: WorkbenchStore): WorkbenchState {
-  return useSyncExternalStore(store.subscribe, store.getState, store.getState);
-}
-
-function countOf(state: WorkbenchState): number {
-  return (["yt", "tt", "ch", "cm", "rd", "x", "xhs", "dy", "bili", "wx"] as SourceKey[]).reduce((sum, k) => sum + (state.data[k] as unknown[]).length, 0);
-}
+import { countWorkbenchItems, useWorkbenchState } from "../hooks/use-workbench-state";
+import { useContainerWidth } from "../hooks/use-container-width";
+import { useSidebarResize } from "../hooks/use-sidebar-resize";
 
 export function ViralWorkbench({
   store,
@@ -39,63 +35,10 @@ export function ViralWorkbench({
   const initialized = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const [containerWidth, setContainerWidth] = useState(0);
+  const containerWidth = useContainerWidth(rootRef);
   const [configOpen, setConfigOpen] = useState(!compact);
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    try {
-      const saved = Number(window.localStorage.getItem("vt-sidebar-width"));
-      return Number.isFinite(saved) && saved >= 232 && saved <= 440 ? saved : 272;
-    } catch {
-      return 272;
-    }
-  });
-  const sidebarWidthRef = useRef(sidebarWidth);
-  sidebarWidthRef.current = sidebarWidth;
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("vt-sidebar-width", String(sidebarWidth));
-    } catch {
-      /* ignore */
-    }
-  }, [sidebarWidth]);
-
-  // 仅隐藏宿主页头标题文字，绝不移除整条页头（窗口控件/侧栏按钮仍由宿主提供）。
-  useEffect(() => {
-    if (compact) return;
-    const style = document.createElement("style");
-    style.dataset.vtHostHeader = "true";
-    style.textContent = 'html.vt-hide-host-title [data-theme-surface-root="app.pageHeader"] h1{display:none!important}';
-    document.head.appendChild(style);
-    document.documentElement.classList.add("vt-hide-host-title");
-    return () => {
-      document.documentElement.classList.remove("vt-hide-host-title");
-      style.remove();
-    };
-  }, [compact]);
-
-  const startSidebarResize = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!wide) return;
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = sidebarWidthRef.current;
-    const maxWidth = Math.max(280, Math.min(440, (containerWidth || 1100) - 420));
-    const onMove = (moveEvent: PointerEvent) => {
-      setSidebarWidth(Math.max(232, Math.min(maxWidth, Math.round(startWidth + moveEvent.clientX - startX))));
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-      document.body.style.userSelect = "";
-      document.body.style.cursor = "";
-    };
-    document.body.style.userSelect = "none";
-    document.body.style.cursor = "col-resize";
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
-  };
+  const wide = containerWidth >= 860;
+  const { sidebarWidth, startSidebarResize } = useSidebarResize(wide, containerWidth);
 
   useEffect(() => {
     store.setTemplateCatalog(ALL_TEMPLATES);
@@ -112,36 +55,21 @@ export function ViralWorkbench({
     return () => clearInterval(timer);
   }, [store]);
 
-  useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const measure = () => setContainerWidth(el.getBoundingClientRect().width || el.clientWidth);
-    measure();
-    if (typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", measure);
-      return () => window.removeEventListener("resize", measure);
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const wide = containerWidth >= 860;
-
-  const total = countOf(state);
+  const total = countWorkbenchItems(state);
   const busy = state.busy !== null;
   const hasWork = busy || state.demo || total > 0 || state.topics.length > 0 || Boolean(state.runId);
-  const showIntro = !hasWork && state.activeTab === "T" && !state.favoritesOpen;
+  const showIntro = !hasWork && state.activeTab === "T" && !state.favoritesOpen && !state.pinned;
   const failed = state.logs.filter((l) => !l.ok).length;
 
+  const templates = useMemo(() => [...state.customTemplates, ...ALL_TEMPLATES], [state.customTemplates]);
   const tabCounts = useMemo(
     () => ({
       T: state.topics.length,
       M: total,
       R: state.remakeHistory.length,
-      L: ALL_TEMPLATES.length,
+      L: templates.length,
     }),
-    [state.topics.length, total, state.remakeHistory.length],
+    [state.topics.length, total, state.remakeHistory.length, templates.length],
   );
 
   const showEvidence = (topicIndex: number, sourceKey: string, why: string) => {
@@ -221,16 +149,16 @@ export function ViralWorkbench({
               <IntroHero store={store} state={state} />
             </div>
           ) : (
-            <div className="w-full min-w-0 max-w-none px-5 py-4">
+            <div className="w-full min-w-0 max-w-none px-5 pt-4 pb-8">
               <div className="flex min-w-0 flex-col gap-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <h1 className="m-0 min-w-0 truncate text-[20px] leading-tight font-extrabold tracking-tight whitespace-nowrap">
-                    {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? `正在搜集…（已返回 ${state.logs.length} 项）` : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "Popost 模板库" : "搜集结果"}
+                    {state.demo ? "示例：AI 视频赛道" : state.busy === "collect" ? `正在搜集…（已返回 ${state.logs.length} 项）` : state.busy === "topics" ? "正在生成选题…" : state.activeTab === "R" ? "复刻同款" : state.activeTab === "L" ? "社区模板库" : "搜集结果"}
                   </h1>
                   {state.demo ? <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-400">示例数据</span> : null}
                   <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-2 text-[12px] whitespace-nowrap text-muted-foreground">
-                    <span><b className="font-mono text-foreground">{total}</b> 条内容</span>
-                    {containerWidth >= 640 ? <span className="inline">· 调用记录 <b className="font-mono text-foreground">{state.logs.length || "—"}</b>{failed ? `（${failed} 次未取到数据）` : ""}</span> : null}
+                    <span className="inline-flex items-center gap-1"><MetricChip tone="accent">{total}</MetricChip> 条内容</span>
+                    {containerWidth >= 640 ? <span className="inline-flex items-center gap-1">· 调用记录 <MetricChip tone={failed ? "amber" : "neutral"}>{state.logs.length || "—"}</MetricChip>{failed ? <span className="text-amber-600 dark:text-amber-400">（{failed} 次未取到数据）</span> : null}</span> : null}
                     {state.lastCarousel && !state.carousel ? <Button size="sm" variant="soft" icon="spark" onClick={() => state.lastCarousel && store.openCarousel(state.lastCarousel)}>继续上次图文</Button> : null}
                     {state.runId ? <Button size="sm" variant="ghost" onClick={() => store.reset()}>回首页</Button> : null}
                   </div>
@@ -244,17 +172,24 @@ export function ViralWorkbench({
                       const ch = state.data.ch.length ? channelInsights(state.data.ch, state.settings.form.channel) : null;
                       const groups = state.data.cm.length ? groupComments(state.data.cm) : [];
                       const topGroup = groups[0];
+                      const topicCount = state.topics.length;
+                      const imageTopics = state.topics.filter((topic) => /图文/.test(topic.fmt ?? "")).length;
+                      const videoTopics = topicCount - imageTopics;
                       return [
                         { label: "内容总数", value: String(total), hint: `${platformKeys.length} 个平台有数据` },
                         { label: "最高平台", value: topKey ? topKey.toUpperCase() : "—", hint: topKey ? `${(state.data[topKey] as unknown[]).length} 条` : "暂无" },
                         { label: "对标频道短视频中位数", value: ch ? fmt(ch.shortMedian) : "—", hint: ch ? `长视频 ${fmt(ch.longMedian)}` : "未填频道" },
                         { label: "评论区首要需求", value: topGroup ? topGroup.label : "—", hint: topGroup ? `${topGroup.count} 条 · ${fmt(topGroup.likes)} 赞` : "未抓取热评" },
+                        { label: "搜集到的选题", value: String(topicCount), hint: topicCount ? `${imageTopics} 个图文 · ${videoTopics} 个视频方向` : "可去选题页生成" },
                       ];
                     })().map((kpi) => (
-                      <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl bg-card px-3.5 py-3">
-                        <div className="truncate text-[11px] font-medium text-muted-foreground">{kpi.label}</div>
-                        <div className="mt-1 font-mono text-[20px] leading-none font-extrabold">{kpi.value}</div>
-                        <div className="mt-1.5 truncate text-[11px] text-muted-foreground">{kpi.hint}</div>
+                      <div key={kpi.label} className="vt-kpi min-w-0 rounded-xl bg-[var(--vt-accent-soft)] px-3.5 py-3">
+                        <div className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-foreground/75">
+                          <span className="size-1.5 shrink-0 rounded-full bg-[var(--vt-accent-ink)]" aria-hidden="true" />
+                          <span className="truncate">{kpi.label}</span>
+                        </div>
+                        <div className="mt-1 truncate font-mono text-[20px] leading-none font-extrabold text-[var(--vt-accent-ink)]" title={kpi.value}>{kpi.value}</div>
+                        <div className="mt-1.5 truncate text-[11px] text-foreground/65">{kpi.hint}</div>
                       </div>
                     ))}
                   </div>
@@ -292,20 +227,21 @@ export function ViralWorkbench({
 
                 <div role="tablist" aria-label="工作台分区" className="vt-tabs flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto p-1 whitespace-nowrap rounded-lg [scrollbar-width:none]">
                   {([
-                    ["T", `选题${tabCounts.T ? ` ${tabCounts.T}` : ""}`],
-                    ["M", `爆款素材${tabCounts.M ? ` ${tabCounts.M}` : ""}`],
-                    ["R", "复刻"],
-                    ["L", `模板库 ${tabCounts.L}`],
-                  ] as const).map(([key, label]) => (
+                    ["T", "选题", tabCounts.T, "accent"],
+                    ["M", "爆款素材", tabCounts.M, "emerald"],
+                    ["R", "复刻", tabCounts.R, "amber"],
+                    ["L", "模板库", tabCounts.L, "violet"],
+                  ] as const).map(([key, label, count, tone]) => (
                     <button
                       key={key}
                       type="button"
                       role="tab"
                       aria-selected={state.activeTab === key}
                       onClick={() => store.setActiveTab(key)}
-                      className={`shrink-0 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${state.activeTab === key ? "font-bold text-foreground" : "text-muted-foreground hover:text-foreground"}`}
                     >
-                      {label}
+                      <span>{label}</span>
+                      {count ? <MetricChip tone={tone}>{count}</MetricChip> : null}
                     </button>
                   ))}
                 </div>
@@ -323,9 +259,9 @@ export function ViralWorkbench({
                     onRemake={remakeFromUrl}
                   />
                 ) : state.activeTab === "R" ? (
-                  <RemakePane store={store} state={state} templates={ALL_TEMPLATES} />
+                  <RemakePane store={store} state={state} templates={templates} />
                 ) : (
-                  <TemplatesPane store={store} state={state} templates={ALL_TEMPLATES} />
+                  <TemplatesPane store={store} state={state} templates={templates} />
                 )}
               </div>
             </div>
@@ -336,11 +272,11 @@ export function ViralWorkbench({
       {state.toast ? (
         <div
           role="status"
-          className={`vt-toast pointer-events-auto absolute bottom-4 left-1/2 z-[200] flex max-w-[min(92%,32rem)] -translate-x-1/2 items-center gap-2 rounded-xl px-4 py-2.5 text-[12.5px] font-semibold ${
+          className={`vt-toast pointer-events-auto absolute right-4 bottom-4 left-auto z-[200] flex max-w-[min(calc(100%-2rem),24rem)] translate-x-0 items-center gap-2 rounded-xl px-4 py-2.5 text-[12.5px] font-semibold ${
             state.toast.tone === "error"
-              ? "border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
+              ? "bg-red-500/10 text-red-600 dark:text-red-400"
               : state.toast.tone === "success"
-                ? "border border-emerald-500/30 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+                ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
                 : "bg-card text-foreground"
           }`}
         >

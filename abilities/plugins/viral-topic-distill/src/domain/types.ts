@@ -14,6 +14,8 @@ export interface VideoItem {
   collects?: number;
   comments?: number;
   shares?: number;
+  /** 公开索引兜底结果的爆款热度分（由摘要里的点赞/播放/收藏等信号估算）。 */
+  heat?: number;
   id?: string;
 }
 
@@ -142,6 +144,8 @@ export interface RemakePlan {
   mediaPrompt?: string;
   /** AI 推荐的全片连贯性设定（人物 / 服装 / 场景 / 道具），生成方案时自动带出，用户可再改。 */
   continuity?: string;
+  /** AI 推荐的「我的内容」改写建议，用户未填写时自动带出，用户可再改。 */
+  briefSuggestion?: string;
 }
 
 export interface RemakeRemakeRecord {
@@ -156,7 +160,12 @@ export interface RemakeRemakeRecord {
   templateId?: string;
   post?: RemakePost;
   plan?: RemakePlan;
-  assets?: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string }>;
+  assets?: Array<{ kind: "image" | "video"; url: string; blobId?: string; prompt: string; shot?: number }>;
+  continuity?: string;
+  subtitleStyle?: { position: "bottom" | "top"; size: "small" | "medium" | "large"; bgOpacity: number };
+  voiceover?: { name: string; dataUrl: string } | null;
+  music?: { name: string; dataUrl: string } | null;
+  musicVolume?: number;
 }
 
 export interface TemplateEntry {
@@ -175,7 +184,7 @@ export interface TemplateEntry {
   /** 由模板名/分类映射出的版式与配色预设。 */
   layout?: string;
   palette?: number;
-  /** Popost 社区模板的完整 TEMPLATE.md 规范（通用模板放 scenario）。 */
+  /** 社区模板的完整 TEMPLATE.md 规范（通用模板放 scenario）。 */
   guide?: string;
 }
 

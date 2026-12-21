@@ -1,0 +1,174 @@
+{
+  "title-rise": {
+    "cues": [
+      {
+        "at": 0.12,
+        "cue": "whoosh",
+        "gain": 0.4
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "stagger-bullets": {
+    "cues": [
+      {
+        "at": 0.2,
+        "cue": "tick",
+        "gain": 0.3
+      },
+      {
+        "at": 0.55,
+        "cue": "tick",
+        "gain": 0.3
+      },
+      {
+        "at": 0.9,
+        "cue": "tick",
+        "gain": 0.3
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "stat-counter": {
+    "cues": [
+      {
+        "at": 0.1,
+        "cue": "tick",
+        "gain": 0.3
+      },
+      {
+        "at": 0.55,
+        "cue": "tick",
+        "gain": 0.3
+      },
+      {
+        "at": 1.1,
+        "cue": "tick",
+        "gain": 0.3
+      },
+      {
+        "at": 1.65,
+        "cue": "pop",
+        "gain": 0.4
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "mask-reveal": {
+    "cues": [
+      {
+        "at": 0.08,
+        "cue": "swish",
+        "gain": 0.35
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "ken-burns-push": {
+    "cues": [
+      {
+        "at": 0,
+        "cue": "whoosh",
+        "gain": 0.25
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "split-compare": {
+    "cues": [
+      {
+        "at": 0.15,
+        "cue": "whoosh",
+        "gain": 0.4
+      },
+      {
+        "at": 0.6,
+        "cue": "tick",
+        "gain": 0.3
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "quote-fade": {
+    "cues": [
+      {
+        "at": 0.2,
+        "cue": "swish",
+        "gain": 0.3
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "polaroid-pop": {
+    "cues": [
+      {
+        "at": 0.15,
+        "cue": "pop",
+        "gain": 0.45
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "ticker-scroll": {
+    "cues": [
+      {
+        "at": 0.05,
+        "cue": "tick",
+        "gain": 0.25
+      },
+      {
+        "at": 0.55,
+        "cue": "tick",
+        "gain": 0.25
+      },
+      {
+        "at": 1.05,
+        "cue": "tick",
+        "gain": 0.25
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "gradient-sweep": {
+    "cues": [
+      {
+        "at": 0.1,
+        "cue": "whoosh",
+        "gain": 0.3
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "chapter-wipe": {
+    "cues": [
+      {
+        "at": 0.05,
+        "cue": "swipe",
+        "gain": 0.4
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  },
+  "pulse-cta": {
+    "cues": [
+      {
+        "at": 0.2,
+        "cue": "pop",
+        "gain": 0.35
+      }
+    ],
+    "moved": 0,
+    "removed": 0
+  }
+}

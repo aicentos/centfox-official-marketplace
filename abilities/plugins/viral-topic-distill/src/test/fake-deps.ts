@@ -1,5 +1,5 @@
 import type { PluginAiCompleteRequest, PluginAiModelListResult, PluginMediaProviderDescriptor, PluginJob } from "@astravia-org/plugin-sdk";
-import type { AppDeps, FetchLikeResponse } from "../services/deps";
+import type { AppDeps, FetchLikeResponse } from "../features/workbench/services/deps";
 
 export interface FakeState {
   files: Record<string, string>;
@@ -12,7 +12,7 @@ export interface FakeState {
 }
 
 export function createFakeDeps(options: {
-  fetch?: (url: string, init?: { method?: string; headers?: Record<string, string>; json?: unknown }) => FetchLikeResponse | Promise<FetchLikeResponse>;
+  fetch?: (url: string, init?: { method?: string; headers?: Record<string, string>; json?: unknown; responseType?: "text" | "base64" }) => FetchLikeResponse | Promise<FetchLikeResponse>;
   complete?: (request: PluginAiCompleteRequest) => string | Promise<string>;
   providers?: PluginMediaProviderDescriptor[];
   models?: PluginAiModelListResult;

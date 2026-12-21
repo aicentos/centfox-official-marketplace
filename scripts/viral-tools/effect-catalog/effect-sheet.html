@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>viral-carousel-effects · 特效预览</title>
+  <script>window.__VT_FX__ = { ready: true, start: Date.now };</script>
+  <style>
+
+:root { color-scheme: dark; --vt-bg: #14161e; --vt-panel: #1e2029; --vt-line: #2f3340; --vt-ink: #dde1ec; --vt-muted: #9aa1b2; --vt-accent: #7c8cff; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--vt-bg); color: var(--vt-ink); font: 14px/1.5 system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+.vt-fx-sheet { max-width: 1120px; margin: 0 auto; padding: 24px; }
+.vt-fx-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 20px; }
+.vt-fx-header h1 { margin: 0; font-size: 20px; }
+.vt-fx-header p { margin: 0; color: var(--vt-muted); flex: 1 1 260px; }
+.vt-fx-actions { display: flex; gap: 8px; }
+.vt-fx-actions button { border: 0; border-radius: 8px; padding: 7px 12px; background: var(--vt-panel); color: var(--vt-ink); cursor: pointer; font: inherit; }
+.vt-fx-actions button:hover { background: #2a2e3d; }
+.vt-fx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+.vt-fx-card { border-radius: 12px; background: var(--vt-panel); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.vt-fx-card h2 { margin: 0; font-size: 14px; }
+.vt-fx-card p { margin: 0; font-size: 12px; color: var(--vt-muted); }
+.vt-fx-stage { height: 120px; border-radius: 10px; background: #161821; overflow: hidden; display: grid; place-items: center; }
+.vt-fx-chip { padding: 10px 14px; border-radius: 10px; background: #2a2f44; color: #fff; font-weight: 700; font-size: 16px; max-width: 86%; text-align: center; }
+.vt-fx-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--vt-muted); }
+.vt-fx-tag { border-radius: 999px; padding: 1px 8px; background: #262a38; }
+
+@keyframes vt-fx-title-rise {
+  0% { opacity: 0; transform: translateY(28px) scale(0.98); }
+  60% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.vt-fx-title-rise {
+  animation-name: vt-fx-title-rise;
+  animation-duration: 2.4s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+@keyframes vt-fx-stagger-bullets {
+  0% { opacity: 0; transform: translateX(-22px); }
+  45% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.vt-fx-stagger-bullets {
+  animation-name: vt-fx-stagger-bullets;
+  animation-duration: 3.2s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+@keyframes vt-fx-stat-counter {
+  0% { opacity: 0.2; transform: translateY(10px) scale(0.96); }
+  40% { opacity: 1; transform: translateY(0) scale(1.04); }
+  70% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.vt-fx-stat-counter {
+  animation-name: vt-fx-stat-counter;
+  animation-duration: 2.8s;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+@keyframes vt-fx-mask-reveal {
+  0% { opacity: 1; clip-path: inset(0 100% 0 0); }
+  80% { opacity: 1; clip-path: inset(0 0% 0 0); }
+  100% { opacity: 1; clip-path: inset(0 0% 0 0); }
+}
+.vt-fx-mask-reveal {
+  animation-name: vt-fx-mask-reveal;
+  animation-duration: 2.2s;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+  overflow: hidden;
+}
+
+@keyframes vt-fx-ken-burns-push {
+  0% { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
+  50% { opacity: 1; transform: scale(1.06) translate3d(-1%, -1%, 0); }
+  100% { opacity: 1; transform: scale(1.12) translate3d(-2%, -1.5%, 0); }
+}
+.vt-fx-ken-burns-push {
+  animation-name: vt-fx-ken-burns-push;
+  animation-duration: 4s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+  transform-origin: center center;
+}
+
+@keyframes vt-fx-split-compare {
+  0% { opacity: 0; transform: translateX(-18px); }
+  50% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.vt-fx-split-compare {
+  animation-name: vt-fx-split-compare;
+  animation-duration: 3s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+  overflow: hidden;
+}
+
+@keyframes vt-fx-quote-fade {
+  0% { opacity: 0; filter: blur(6px); }
+  70% { opacity: 1; filter: blur(0px); }
+  100% { opacity: 1; filter: blur(0px); }
+}
+.vt-fx-quote-fade {
+  animation-name: vt-fx-quote-fade;
+  animation-duration: 2.6s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+}
+
+@keyframes vt-fx-polaroid-pop {
+  0% { opacity: 0; transform: scale(0.86) rotate(-6deg); }
+  65% { opacity: 1; transform: scale(1.03) rotate(1.5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+.vt-fx-polaroid-pop {
+  animation-name: vt-fx-polaroid-pop;
+  animation-duration: 2.2s;
+  animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  will-change: transform, opacity;
+  transform-origin: center center;
+}
+
+@keyframes vt-fx-ticker-scroll {
+  0% { opacity: 1; transform: translateX(0); }
+  100% { opacity: 1; transform: translateX(-32%); }
+}
+.vt-fx-ticker-scroll {
+  animation-name: vt-fx-ticker-scroll;
+  animation-duration: 3s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+  white-space: nowrap;
+}
+
+@keyframes vt-fx-gradient-sweep {
+  0% { opacity: 0.35; transform: translateX(-60%); }
+  50% { opacity: 0.9; transform: translateX(0%); }
+  100% { opacity: 0.35; transform: translateX(60%); }
+}
+.vt-fx-gradient-sweep {
+  animation-name: vt-fx-gradient-sweep;
+  animation-duration: 2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+@keyframes vt-fx-chapter-wipe {
+  0% { opacity: 1; clip-path: polygon(0 0, 0 0, 0 100%, 0 100%); }
+  85% { opacity: 1; clip-path: polygon(0 0, 110% 0, 110% 100%, 0 100%); }
+  100% { opacity: 1; clip-path: polygon(0 0, 110% 0, 110% 100%, 0 100%); }
+}
+.vt-fx-chapter-wipe {
+  animation-name: vt-fx-chapter-wipe;
+  animation-duration: 1.6s;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+@keyframes vt-fx-pulse-cta {
+  0% { opacity: 0.92; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0.92; transform: scale(1); }
+}
+.vt-fx-pulse-cta {
+  animation-name: vt-fx-pulse-cta;
+  animation-duration: 2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+.vt-fx-stage { position: relative; display: grid; place-items: center; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .vt-fx-stage [class^="vt-fx-"] { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; }
+}
+
+  </style>
+</head>
+<body data-vt-fx-sheet="true">
+  <div class="vt-fx-sheet">
+    <header class="vt-fx-header">
+      <h1>特效预设预览</h1>
+      <p>共 12 个预设：纯 CSS 关键帧驱动，可离线打开；支持播放、暂停与重播。</p>
+      <div class="vt-fx-actions">
+        <button type="button" data-vt-fx-action="play">播放</button>
+        <button type="button" data-vt-fx-action="pause">暂停</button>
+        <button type="button" data-vt-fx-action="restart">重播</button>
+      </div>
+    </header>
+    <main class="vt-fx-grid">
+      <article class="vt-fx-card" data-preset="title-rise" data-category="text">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-title-rise" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">标题上浮</div></div>
+        <h2>标题上浮 <span class="vt-fx-tag">title-rise</span></h2>
+        <p>标题自下而上淡入并轻微放大，适合封面首屏与章节开头。</p>
+        <div class="vt-fx-meta"><span>text</span><span>2.4s</span></div>
+        <div class="vt-fx-meta"><span>0.12s whoosh</span><span>system</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="stagger-bullets" data-category="text">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-stagger-bullets" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">要点逐条滑入</div></div>
+        <h2>要点逐条滑入 <span class="vt-fx-tag">stagger-bullets</span></h2>
+        <p>三条要点依次从左侧滑入，每条带一次短促提示音。</p>
+        <div class="vt-fx-meta"><span>text</span><span>3.2s</span></div>
+        <div class="vt-fx-meta"><span>0.2s tick · 0.55s tick · 0.9s tick</span><span>system</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="stat-counter" data-category="text">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-stat-counter" data-vt-fx-anim style="font-family: ui-monospace,Menlo,monospace">数字滚动</div></div>
+        <h2>数字滚动 <span class="vt-fx-tag">stat-counter</span></h2>
+        <p>数据指标从 0 滚动到目标值，末尾以弹出强调。</p>
+        <div class="vt-fx-meta"><span>text</span><span>2.8s</span></div>
+        <div class="vt-fx-meta"><span>0.1s tick · 0.55s tick · 1.1s tick · 1.65s pop</span><span>mono</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="mask-reveal" data-category="layout">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-mask-reveal" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">遮罩横向揭示</div></div>
+        <h2>遮罩横向揭示 <span class="vt-fx-tag">mask-reveal</span></h2>
+        <p>内容由左向右以裁剪遮罩揭示，适合大标题与图片横幅。</p>
+        <div class="vt-fx-meta"><span>layout</span><span>2.2s</span></div>
+        <div class="vt-fx-meta"><span>0.08s swish</span><span>system</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="ken-burns-push" data-category="image">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-ken-burns-push" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">图片缓慢推近</div></div>
+        <h2>图片缓慢推近 <span class="vt-fx-tag">ken-burns-push</span></h2>
+        <p>静态配图缓慢推近并平移，为照片与产品图增加呼吸感。</p>
+        <div class="vt-fx-meta"><span>image</span><span>4s</span></div>
+        <div class="vt-fx-meta"><span>0s whoosh</span><span>system</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="split-compare" data-category="layout">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-split-compare" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">左右对比分屏</div></div>
+        <h2>左右对比分屏 <span class="vt-fx-tag">split-compare</span></h2>
+        <p>左右两栏分别从两侧滑入形成对比，再轻微归位。</p>
+        <div class="vt-fx-meta"><span>layout</span><span>3s</span></div>
+        <div class="vt-fx-meta"><span>0.15s whoosh · 0.6s tick</span><span>system</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="quote-fade" data-category="text">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-quote-fade" data-vt-fx-anim style="font-family: Georgia,&#39;Songti SC&#39;,&#39;Noto Serif SC&#39;,serif">引语淡入</div></div>
+        <h2>引语淡入 <span class="vt-fx-tag">quote-fade</span></h2>
+        <p>引用文案柔和高亮淡入，适合观点页与访谈摘录。</p>
+        <div class="vt-fx-meta"><span>text</span><span>2.6s</span></div>
+        <div class="vt-fx-meta"><span>0.2s swish</span><span>serif</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="polaroid-pop" data-category="image">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-polaroid-pop" data-vt-fx-anim style="font-family: &#39;Kaiti SC&#39;,&#39;STKaiti&#39;,cursive">拍立得弹出</div></div>
+        <h2>拍立得弹出 <span class="vt-fx-tag">polaroid-pop</span></h2>
+        <p>图片卡片带旋转弹性弹出，适合手账与生活记录版式。</p>
+        <div class="vt-fx-meta"><span>image</span><span>2.2s</span></div>
+        <div class="vt-fx-meta"><span>0.15s pop</span><span>hand</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="ticker-scroll" data-category="motion">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-ticker-scroll" data-vt-fx-anim style="font-family: ui-monospace,Menlo,monospace">底部滚动条</div></div>
+        <h2>底部滚动条 <span class="vt-fx-tag">ticker-scroll</span></h2>
+        <p>底部横条持续横向滚动，制造持续信息流与节奏感。</p>
+        <div class="vt-fx-meta"><span>motion</span><span>3s</span></div>
+        <div class="vt-fx-meta"><span>0.05s tick · 0.55s tick · 1.05s tick</span><span>mono</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="gradient-sweep" data-category="motion">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-gradient-sweep" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">渐变扫光</div></div>
+        <h2>渐变扫光 <span class="vt-fx-tag">gradient-sweep</span></h2>
+        <p>高光从左到右扫过卡片或按钮，用于强调关键内容。</p>
+        <div class="vt-fx-meta"><span>motion</span><span>2s</span></div>
+        <div class="vt-fx-meta"><span>0.1s whoosh</span><span>system</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="chapter-wipe" data-category="motion">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-chapter-wipe" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">章节擦除转场</div></div>
+        <h2>章节擦除转场 <span class="vt-fx-tag">chapter-wipe</span></h2>
+        <p>整页由斜向色块擦除切入下一章节，适合多页图文的页间过渡。</p>
+        <div class="vt-fx-meta"><span>motion</span><span>1.6s</span></div>
+        <div class="vt-fx-meta"><span>0.05s swipe</span><span>system</span></div>
+      </article>
+      <article class="vt-fx-card" data-preset="pulse-cta" data-category="motion">
+        <div class="vt-fx-stage"><div class="vt-fx-chip vt-fx-pulse-cta" data-vt-fx-anim style="font-family: &#39;PingFang SC&#39;,&#39;Microsoft YaHei&#39;,system-ui,sans-serif">行动号召呼吸</div></div>
+        <h2>行动号召呼吸 <span class="vt-fx-tag">pulse-cta</span></h2>
+        <p>按钮或结尾引导语做轻微呼吸缩放，提示点击与关注。</p>
+        <div class="vt-fx-meta"><span>motion</span><span>2s</span></div>
+        <div class="vt-fx-meta"><span>0.2s pop</span><span>system</span></div>
+      </article>
+    </main>
+  </div>
+  <noscript>当前预览需要 JavaScript 才能切换播放状态；静态画面与预设列表仍然可见。</noscript>
+  <script>(function () {
+  var sheet = document.querySelector('[data-vt-fx-sheet]');
+  if (!sheet) return;
+  sheet.setAttribute('data-vt-fx-mounted', 'true');
+})();</script>
+  <script>(function () {
+  var root = document.querySelector("[data-vt-fx-sheet]");
+  if (!root) return;
+  function targets() { return root.querySelectorAll("[data-vt-fx-anim]"); }
+  function setState(mode) {
+    targets().forEach(function (el) {
+      el.style.animationPlayState = mode;
+    });
+    root.setAttribute("data-vt-fx-state", mode);
+  }
+  root.querySelectorAll("[data-vt-fx-action]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var action = button.getAttribute("data-vt-fx-action");
+      if (action === "play") setState("running");
+      else if (action === "pause") setState("paused");
+      else if (action === "restart") {
+        targets().forEach(function (el) {
+          el.style.animation = "none";
+          void el.offsetWidth;
+          el.style.animation = "";
+        });
+        setState("running");
+      }
+    });
+  });
+  setState("running");
+})();</script>
+</body>
+</html>

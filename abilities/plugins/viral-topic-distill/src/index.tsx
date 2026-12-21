@@ -1,11 +1,12 @@
+import { useState } from "react";
 import { definePlugin, type Disposable, type PluginContext } from "@astravia-org/plugin-sdk";
 import { logger } from "@astravia-org/plugin-sdk/logger";
 import { ViralWorkbench } from "./features/workbench/components/viral-workbench";
 import { PanelBoundary } from "./features/workbench/components/panel-boundary";
 import { LogoMark } from "./shared/components/icons";
 import { ACTIVITY_TAB_ID, PLUGIN_ID } from "./plugin-ids";
-import { createAppDeps } from "./services/plugin-deps";
-import { WorkbenchStore } from "./services/store";
+import { createAppDeps } from "./features/workbench/services/plugin-deps";
+import { WorkbenchStore } from "./features/workbench/services/store";
 import { registerTools } from "./tools/register-tools";
 // Tailwind pipeline only — business CSS here would leak into the host page.
 import "./style.css";
@@ -15,9 +16,14 @@ const log = logger.child("viral-topic-distill");
 const REQUIRED = ["ui.slot.activity-tab", "storage.read", "storage.write"] as const;
 const OPTIONAL = ["network.fetch", "ai.complete", "media.generate", "agent.tools.register", "agent.tools.control", "shell.openExternal", "shell.open-external-app", "agent.session.write", "agent.session.read", "fs.read", "fs.write"] as const;
 
+function PluginTabIcon({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!url || failed) return <LogoMark className="size-4" />;
+  return <img src={url} alt="" className="size-4 shrink-0 object-contain" draggable={false} onError={() => setFailed(true)} />;
+}
+
 function tabIcon(ctx: PluginContext) {
-  if (ctx.plugin.iconUrl) return <img src={ctx.plugin.iconUrl} alt="" className="size-4 shrink-0 object-contain" draggable={false} />;
-  return <LogoMark className="size-4" />;
+  return <PluginTabIcon url={ctx.plugin.iconUrl} />;
 }
 
 export default definePlugin({

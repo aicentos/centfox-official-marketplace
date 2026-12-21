@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRedditListing, parseTikTokHtml, parseYouTubeComments, parseYouTubeInitialData, parseYouTubeRss, youtubeVideosFromHtml } from "../services/collectors";
+import { parseRedditListing, parseTikTokHtml, parseYouTubeComments, parseYouTubeInitialData, parseYouTubeRss, youtubeVideosFromHtml } from "../features/workbench/services/collectors";
 import { parseTopics, parseRemakePlan, digest, findTemplate, remakeInstruction } from "../domain/remake-text";
 import { ALL_TEMPLATES } from "../reference/template-index";
 import { YT_SEARCH_HTML, REDDIT_JSON, TIKTOK_HTML, REMAKE_PLAN_JSON } from "./fake-deps";
@@ -89,7 +89,7 @@ describe("topic / remake text helpers", () => {
     expect(text).toContain("茶庄");
   });
 
-  it("bundles Popost templates and finds them by keyword and platform", () => {
+  it("bundles community templates and finds them by keyword and platform", () => {
     expect(ALL_TEMPLATES.length).toBe(204);
     expect(ALL_TEMPLATES.filter((t) => t.platform === "generic")).toHaveLength(5);
     const hits = findTemplate(ALL_TEMPLATES, "对比", "generic");

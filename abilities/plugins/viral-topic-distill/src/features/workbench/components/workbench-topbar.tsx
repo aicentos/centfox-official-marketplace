@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { ModelPicker } from "@astravia-org/plugin-sdk";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { Button } from "../../../shared/components/button";
 import { Icon, LogoMark } from "../../../shared/components/icons";
 import { SolarIcon } from "../../../shared/components/solar-icons";
@@ -220,7 +220,7 @@ export function WorkbenchTopbar({
             <Button size="sm" className="px-1.5" variant="ghost" title="历史记录、收藏与备份" aria-haspopup="dialog" aria-expanded={open === "history"} onClick={(e) => togglePopover("history", e.currentTarget)}>
               <SolarIcon name="history" className="size-4 shrink-0" />
               {containerWidth >= 620 ? <span>历史记录</span> : null}
-              <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length || ""}</span>
+              <span className="text-[11px] text-muted-foreground">{state.history.length + state.remakeHistory.length + state.carouselLibrary.length || ""}</span>
             </Button>
             {open === "history" && popoverStyle ? (
               <PluginPortal>
@@ -229,12 +229,12 @@ export function WorkbenchTopbar({
                   <b className="text-[14px] font-bold">历史记录</b>
                   <span className="text-[12px] text-muted-foreground">存在插件存储里</span>
                   <span className="flex-1" />
-                  <Button size="icon" variant="ghost" icon="close" title="关闭历史记录" aria-label="关闭历史记录" onClick={() => setOpen(null)} />
                   <Button size="sm" variant="secondary" onClick={() => void exportBackup()}>导出备份</Button>
                   <label className="inline-flex cursor-pointer items-center rounded-lg bg-[var(--vt-inset)] px-2.5 py-1 text-[12px] font-semibold hover:bg-[var(--vt-wash)]">
                     导入
                     <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => void importBackup(e.target.files?.[0])} />
                   </label>
+                  <Button size="icon" variant="ghost" className="ml-auto shrink-0" icon="close" title="关闭历史记录" aria-label="关闭历史记录" onClick={() => setOpen(null)} />
                 </div>
                 <div role="tablist" aria-label="历史记录分类" className="vt-tabs mx-4 mb-2 flex items-center gap-1 rounded-lg p-1">
                   {([["S", `搜集 ${state.history.length}`], ["R", `复刻 ${state.remakeHistory.length}`], ["C", `图文 ${state.carouselLibrary.length}`]] as const).map(([k, label]) => (
@@ -421,7 +421,7 @@ export function WorkbenchTopbar({
             <SolarIcon name="help" className="size-4 shrink-0" />
             {containerWidth >= 620 ? <span>使用教程</span> : null}
           </Button>
-          <Button size="sm" className="px-1.5" variant={state.activeTab === "L" ? "primary" : "ghost"} title="Popost 模板库" onClick={() => { setOpen(null); store.setActiveTab(state.activeTab === "L" ? "T" : "L"); }}>
+          <Button size="sm" className="px-1.5" variant={state.activeTab === "L" ? "primary" : "ghost"} title="社区模板库" onClick={() => { setOpen(null); store.setActiveTab(state.activeTab === "L" ? "T" : "L"); }}>
             <SolarIcon name="layers" className="size-4 shrink-0" />
             {containerWidth >= 520 ? <span>模板库</span> : null}
           </Button>

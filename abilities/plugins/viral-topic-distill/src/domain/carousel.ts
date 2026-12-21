@@ -62,6 +62,8 @@ export interface CarouselDoc {
   templateId?: string;
   templateName?: string;
   pages: CarouselPage[];
+  /** 解析原帖得到的参考图（最多 9 张），用于画布内并排对比；只读，不参与导出。 */
+  referenceImages?: string[];
   updatedAt: number;
 }
 
@@ -88,6 +90,48 @@ export const RATIO_SIZES: Record<CarouselRatio, { width: number; height: number 
   "1:1": { width: 1080, height: 1080 },
   "16:9": { width: 1920, height: 1080 },
 };
+
+/**
+ * 切换画幅时把每页内容等比缩放到新画布并居中，避免旧尺寸的文字/图片在新比例下越界或被裁切。
+ * 只缩放坐标、尺寸与字号/圆角/内边距，保持各块相对排布与文字换行比例。
+ */
+export function resizeCarouselDoc(doc: CarouselDoc, ratio: CarouselRatio): CarouselDoc {
+  const size = RATIO_SIZES[ratio];
+  const oldW = doc.width || size.width;
+  const oldH = doc.height || size.height;
+  if (oldW === size.width && oldH === size.height) return { ...doc, ratio };
+  const factor = Math.min(size.width / oldW, size.height / oldH);
+  const offsetX = (size.width - oldW * factor) / 2;
+  const offsetY = (size.height - oldH * factor) / 2;
+  const round = (value: number) => Math.round(value * 100) / 100;
+  const pages = doc.pages.map((page) => ({
+    ...page,
+    blocks: page.blocks.map((block) => {
+      const width = Math.max(32, Math.round(block.width * factor));
+      const height = Math.max(24, Math.round(block.height * factor));
+      const x = Math.round(Math.min(size.width - width, Math.max(0, block.x * factor + offsetX)));
+      const y = Math.round(Math.min(size.height - height, Math.max(0, block.y * factor + offsetY)));
+      const shared = {
+        x,
+        y,
+        width,
+        height,
+        ...(block.radius !== undefined ? { radius: Math.max(0, Math.round(block.radius * factor)) } : {}),
+      };
+      if (block.type === "text") {
+        return {
+          ...block,
+          ...shared,
+          fontSize: Math.max(12, Math.round(block.fontSize * factor)),
+          ...(block.letterSpacing !== undefined ? { letterSpacing: round(block.letterSpacing * factor) } : {}),
+          ...(block.padding !== undefined ? { padding: Math.max(0, Math.round(block.padding * factor)) } : {}),
+        };
+      }
+      return { ...block, ...shared };
+    }),
+  }));
+  return { ...doc, ratio, width: size.width, height: size.height, pages };
+}
 
 let idCounter = 0;
 export function blockId(prefix = "b"): string {

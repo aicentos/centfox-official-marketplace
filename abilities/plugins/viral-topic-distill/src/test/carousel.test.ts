@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCapCutDraft, buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildSvgExport, buildZip, timelineJson } from "../services/exporter";
+import { buildCapCutDraft, buildHtmlExport, buildPdfFromJpegs, buildSrt, buildStoryboardMarkdown, buildSvgExport, buildZip, timelineJson } from "../features/workbench/services/exporter";
 import {
   RATIO_SIZES,
   carouselFromPages,
@@ -171,5 +171,40 @@ describe("carousel editor model", () => {
     const tl = JSON.parse(timelineJson(plan, "茶庄", [{ kind: "image", url: "https://cdn/x.png", prompt: "teacup", shot: 1 }]));
     expect(tl.duration).toBe(7);
     expect(tl.clips[0].asset.url).toBe("https://cdn/x.png");
+  });
+});
+
+describe("ratio change layout adaptation", () => {
+  it("scales and centers every block inside the new canvas without clipping", async () => {
+    const { resizeCarouselDoc, RATIO_SIZES, emptyPage, textBlock, imageBlock } = await import("../domain/carousel");
+    const size = RATIO_SIZES["3:4"];
+    const doc = {
+      id: "doc-1",
+      title: "t",
+      ratio: "3:4" as const,
+      width: size.width,
+      height: size.height,
+      updatedAt: 1,
+      pages: [{
+        ...emptyPage("#000000"),
+        blocks: [
+          textBlock({ text: "标题", x: 80, y: 1100, width: 900, height: 240, fontSize: 72, fontWeight: 800, align: "left", color: "#fff" }),
+          imageBlock({ x: 80, y: 200, width: 920, height: 600, fit: "cover" }),
+        ],
+      }],
+    };
+    const next = resizeCarouselDoc(doc, "16:9");
+    expect(next.width).toBe(1920);
+    expect(next.height).toBe(1080);
+    expect(next.ratio).toBe("16:9");
+    for (const block of next.pages[0]!.blocks) {
+      expect(block.x).toBeGreaterThanOrEqual(0);
+      expect(block.y).toBeGreaterThanOrEqual(0);
+      expect(block.x + block.width).toBeLessThanOrEqual(next.width);
+      expect(block.y + block.height).toBeLessThanOrEqual(next.height);
+    }
+    const text = next.pages[0]!.blocks.find((b) => b.type === "text")!;
+    expect(text.type === "text" ? text.fontSize : 0).toBeLessThan(72);
+    expect(next.pages[0]!.blocks[0]!.y).toBeGreaterThan(doc.pages[0]!.blocks[1]!.y * 0.5);
   });
 });

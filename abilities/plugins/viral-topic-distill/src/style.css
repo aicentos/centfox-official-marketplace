@@ -12,8 +12,11 @@
    这样 .bg-card 工具类自身就输出 --vt-raised，不再需要靠高特异性 !important 去覆盖它，
    hover:bg-[var(--vt-wash)] 等交互态工具类可以正常生效。 */
 @theme inline {
-  --color-card: var(--vt-raised);
-  --color-popover: var(--vt-popover);
+  /* 必须带回退到宿主同名 token：--vt-* 只定义在插件根容器上，而 @theme 变量会被挂到 @scope 根元素
+     （宿主可能复用 data-astravia-plugin-root 包裹插件图标等零散节点）；没有回退时该变量在 scope 根上
+     是无效值，会让同 scope 内的宿主工具类一起解析失败。 */
+  --color-card: var(--vt-raised, var(--card));
+  --color-popover: var(--vt-popover, var(--popover));
 }
 
 /* ==========================================================================
@@ -257,6 +260,23 @@
     background: color-mix(in oklab, var(--primary) 34%, transparent) !important;
     color: inherit !important;
   }
+  /* 面板内文字必须支持鼠标选择复制（宿主可能对插件容器设置了 user-select:none）。 */
+  .vt-root,
+  .vt-root * {
+    -webkit-user-select: text !important;
+    user-select: text !important;
+  }
+  .vt-root button,
+  .vt-root button *,
+  .vt-root [role="tab"],
+  .vt-root [role="tab"] *,
+  .vt-root [role="switch"],
+  .vt-root [role="switch"] *,
+  .vt-root .vt-block-handle,
+  .vt-root .vt-quick-toolbar {
+    -webkit-user-select: none !important;
+    user-select: none !important;
+  }
   .vt-root textarea::selection,
   .vt-root input::selection {
     background: color-mix(in oklab, var(--primary) 42%, transparent) !important;
@@ -377,6 +397,9 @@
     background: color-mix(in oklab, var(--vt-accent) 12%, var(--vt-raised)) !important;
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--vt-accent) 45%, transparent) !important;
   }
+  .vt-root .vt-platform-stat-value {
+    color: var(--vt-accent-ink) !important;
+  }
   .vt-root .vt-platform-stat[data-active="true"] .vt-platform-stat-value {
     color: var(--vt-accent-strong) !important;
   }
@@ -490,10 +513,30 @@
   .vt-root .vt-workbench-body.vt-body-wide {
     display: grid !important;
     grid-template-columns: var(--vt-sidebar-w, 272px) 6px minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
     column-gap: 0 !important;
     row-gap: 0 !important;
     gap: 0 !important;
     overflow: hidden !important;
+  }
+  .vt-root .vt-workbench-body.vt-body-wide > aside {
+    min-height: 0 !important;
+    height: 100% !important;
+    overflow: hidden !important;
+  }
+  /* 宽屏下主纸面占满网格行高度并在自身内部滚动，避免内容撑高网格行后被外层 overflow:hidden 裁掉底部。 */
+  .vt-root .vt-workbench-body.vt-body-wide > .vt-sheet {
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+  .vt-root .vt-workbench-body.vt-workbench-stack > .vt-sheet {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    flex: 0 0 auto !important;
   }
   /* 活动栏 tab：顶栏与主体统一 8px 左右外边距，两者左边缘对齐。 */
   .vt-root.vt-workbench.vt-compact .vt-masthead {
@@ -848,7 +891,10 @@
     container-type: inline-size !important;
   }
   .vt-root .vt-editor-title {
-    width: 168px !important;
+    flex: 0 1 auto !important;
+    width: auto !important;
+    min-width: 88px !important;
+    max-width: min(460px, 50vw) !important;
   }
   /* 顶栏控件多：窄宽度改为可换行（不再横向挤出/裁掉按钮），两行时仍保持右侧缩放/导出组靠右。 */
   .vt-root .vt-carousel-root > header {
@@ -864,11 +910,15 @@
     .vt-root .vt-editor-film {
       width: 132px !important;
     }
+    .vt-root .vt-compare-pane,
+    .vt-root .vt-compare-toggle {
+      display: none !important;
+    }
     .vt-root .vt-editor-inspector {
       width: 224px !important;
     }
     .vt-root .vt-editor-title {
-      width: 120px !important;
+      max-width: min(320px, 46vw) !important;
     }
   }
   @container (max-width: 860px) {
@@ -879,7 +929,7 @@
       width: 204px !important;
     }
     .vt-root .vt-editor-title {
-      width: 104px !important;
+      max-width: min(280px, 44vw) !important;
     }
   }
   @container (max-width: 620px) {
@@ -898,7 +948,7 @@
       display: none !important;
     }
     .vt-root .vt-editor-title {
-      width: 120px !important;
+      max-width: min(260px, 42vw) !important;
     }
     .vt-root .vt-editor-inspector {
       position: absolute !important;
@@ -954,5 +1004,32 @@
     border: 1.5px solid var(--vt-card) !important;
     pointer-events: none !important;
     z-index: 4 !important;
+  }
+
+  /* 画布 AI 修改输入框：统一无边框聚焦样式，避免宿主默认 textarea 边框 */
+  .vt-root .vt-ai-composer {
+    transition: box-shadow 150ms ease, background-color 150ms ease;
+  }
+  .vt-root .vt-ai-composer:focus-within {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary) 45%, transparent);
+    background: color-mix(in oklab, var(--primary) 6%, var(--vt-inset)) !important;
+  }
+  .vt-root .vt-ai-input {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    resize: none !important;
+    color: var(--foreground) !important;
+    font: inherit;
+  }
+  .vt-root .vt-ai-input:focus {
+    border: 0 !important;
+    outline: 0 !important;
+    box-shadow: none !important;
+  }
+  .vt-root .vt-ai-input::placeholder {
+    color: var(--muted-foreground) !important;
+    opacity: 0.8;
   }
 }

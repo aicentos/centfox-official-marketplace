@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WorkbenchStore, decorateExternalHtml } from "../services/store";
+import { WorkbenchStore, decorateExternalHtml } from "../features/workbench/services/store";
 import { createFakeDeps } from "./fake-deps";
 import { ALL_TEMPLATES } from "../reference/template-index";
 

@@ -1,5 +1,5 @@
 import { useState, type ReactElement } from "react";
-import type { WorkbenchState, WorkbenchStore } from "../../../services/store";
+import type { WorkbenchState, WorkbenchStore } from "../services/store";
 import { SAMPLE_DATA } from "../../../reference/sample.generated";
 import { fmt } from "../../../domain/format";
 import { Button } from "../../../shared/components/button";

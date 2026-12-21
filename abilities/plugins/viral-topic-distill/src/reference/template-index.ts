@@ -3,7 +3,7 @@ import { GENERIC_TEMPLATES } from "./generic-templates.generated";
 import { TEMPLATE_CATALOG } from "./templates.generated";
 import { TEMPLATE_GUIDES } from "./template-guides.generated";
 
-/** 把 Popost 的 5 个通用结构模板也折成同一张目录，供 UI 选择与检索。 */
+/** 把 5 个通用结构模板也折成同一张目录，供 UI 选择与检索。 */
 function genericEntry(t: GenericTemplate): TemplateEntry {
   const lines = t.scenario.split("\n").map((line) => line.trim()).filter(Boolean);
   return {

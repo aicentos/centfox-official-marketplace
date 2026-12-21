@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { useActivityTab } from "@astravia-org/plugin-sdk";
 import type { TemplateEntry } from "../../../domain/types";
-import type { WorkbenchStore } from "../../../services/store";
+import type { WorkbenchStore } from "../services/store";
 import { Button } from "../../../shared/components/button";
+import { MetricChip } from "../../../shared/components/metric-chip";
 import { PluginPortal } from "../../../shared/components/plugin-portal";
 import { GENERIC_TEMPLATE_HTML } from "../../../reference/generic-template-html.generated";
 import { TemplateCover } from "./template-cover";
 import { SelectInput, TextInput } from "../../../shared/components/field";
-import type { WorkbenchState } from "../../../services/store";
+import type { WorkbenchState } from "../services/store";
 import { HostResultCard } from "./host-ai-view";
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -78,6 +79,26 @@ export function TemplatesPane({
     store.setActiveTab("R");
     store.notify(`已套用模板：${t.name}`);
   };
+  const downloadJson = (filename: string, content: string) => {
+    const blob = new Blob([content], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  };
+  const importFile = async (file?: File | null) => {
+    if (!file) return;
+    const text = await file.text();
+    const result = await store.importTemplates(text);
+    if (result.ok) {
+      setPlatform("all");
+      setCategory("all");
+      setQuery("");
+      setVisible(60);
+    }
+  };
+  const customIds = new Set(state.customTemplates.map((tpl) => tpl.id));
 
   return (
     <div className="flex flex-col gap-4">
@@ -94,7 +115,31 @@ export function TemplatesPane({
           <option value="all">全部分类</option>
           {categories.map((c) => <option key={c} value={c}>{c}</option>)}
         </SelectInput>
-        <span className="ml-auto text-[12px] text-muted-foreground">共 {templates.length} 个模板 · 来自 Popost 模板库</span>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
+            共 <MetricChip tone="violet">{templates.length}</MetricChip> 个模板{state.customTemplates.length ? <span>· 自定义 <MetricChip tone="amber">{state.customTemplates.length}</MetricChip></span> : " · 来自社区模板库"}
+          </span>
+          <label className="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[var(--vt-inset)] px-2.5 text-[12px] font-semibold whitespace-nowrap hover:bg-[var(--vt-wash)]">
+            导入模板
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              aria-label="导入模板文件"
+              onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void importFile(file); }}
+            />
+          </label>
+          <Button
+            size="sm"
+            variant="secondary"
+            icon="download"
+            disabled={!state.customTemplates.length}
+            title="导出自己导入的模板（JSON，可再次导入）"
+            onClick={() => downloadJson("我的模板.json", store.exportTemplatePack(state.customTemplates))}
+          >
+            导出我的模板
+          </Button>
+        </span>
       </div>
 
       {filtered.length ? (
@@ -105,7 +150,10 @@ export function TemplatesPane({
               <div className="flex flex-1 flex-col gap-1.5 p-3">
                 <div className="flex items-start gap-2">
                   <h3 className="m-0 min-w-0 flex-1 text-[14px] leading-snug font-bold break-words">{t.name}</h3>
-                  <span className="shrink-0 rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{PLATFORM_LABELS[t.platform] ?? t.platform}</span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    {customIds.has(t.id) ? <span className="rounded-full bg-[var(--vt-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--vt-accent-ink)]">自定义</span> : null}
+                    <span className="rounded-full bg-[var(--vt-well)] px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{PLATFORM_LABELS[t.platform] ?? t.platform}</span>
+                  </span>
                 </div>
                 {t.nameEn && t.nameEn !== t.id ? <div className="text-[11px] text-muted-foreground">{t.nameEn}</div> : null}
                 <p className="m-0 text-[12px] leading-relaxed break-words text-foreground/80">{t.summary}</p>
@@ -132,7 +180,7 @@ export function TemplatesPane({
                   </Button>
                   <Button
                     variant="secondary"
-                    className="w-full"
+                    className="h-auto w-full py-1.5 text-center leading-snug whitespace-normal"
                     icon="spark"
                     busy={generatingId === t.id}
                     title="在插件全屏「图文画布」编辑器中生成并打开：可拖拽排版、改字换图、AI 修改与导出"
@@ -152,7 +200,7 @@ export function TemplatesPane({
                   {GENERIC_TEMPLATE_HTML[t.id] ? (
                     <Button
                       variant="ghost"
-                      className="w-full"
+                      className="h-auto w-full py-1.5 text-center leading-snug whitespace-normal"
                       icon="external"
                       busy={previewOpening === t.id}
                       onClick={async () => {
@@ -160,7 +208,7 @@ export function TemplatesPane({
                         setPreviewOpening(t.id);
                         try {
                           await store.openHtmlInBrowser({
-                            name: `${t.id}-popost-template`,
+                            name: `${t.id}-community-template`,
                             html: GENERIC_TEMPLATE_HTML[t.id]!,
                             cwd: tab.cwd ?? undefined,
                           });
@@ -175,6 +223,20 @@ export function TemplatesPane({
                   {t.guide ? (
                     <Button variant="ghost" className="w-full" onClick={() => setGuideTemplate(t)}>查看完整模板规范</Button>
                   ) : null}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button
+                      size="sm"
+                      icon="download"
+                      onClick={() => downloadJson(`${t.id}.json`, store.exportTemplatePack([t]))}
+                    >
+                      导出模板
+                    </Button>
+                    {customIds.has(t.id) ? (
+                      <Button size="sm" variant="ghost" className="text-red-600 dark:text-red-400" icon="trash" onClick={() => void store.removeCustomTemplate(t.id)}>删除模板</Button>
+                    ) : (
+                      <Button size="sm" variant="ghost" disabled>内置模板</Button>
+                    )}
+                  </div>
                   <p className="m-0 px-1 text-center text-[11px] leading-relaxed text-muted-foreground">生成后在「图文画布」里可拖拽排版、改字换图与导出。</p>
                 </div>
               </div>
