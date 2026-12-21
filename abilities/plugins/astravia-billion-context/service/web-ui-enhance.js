@@ -337,6 +337,90 @@
     var sub = $(".page-head .sub", page);
     return [h ? h.textContent.trim() : "", sub ? sub.textContent.trim() : ""];
   }
+  /* Sessions table: give the fixed columns readable defaults so the 13-column
+     table scrolls horizontally instead of squeezing every cell. A table the
+     user already resized carries .columns-resized and is left alone. */
+  var TABLE_WIDTHS = [null, 116, 88, 112, 58, 78, 78, 78, 168, 78, 60, 48, 64];
+  function tuneTableColumns() {
+    $$(".twide table.data").forEach(function (table) {
+      if (table.classList.contains("columns-resized")) return;
+      if (table.getAttribute("data-bc-cols") === "1") return;
+      var cols = $$("colgroup col", table);
+      if (cols.length < TABLE_WIDTHS.length) return;
+      TABLE_WIDTHS.forEach(function (width, index) {
+        if (width) cols[index].style.width = width + "px";
+      });
+      table.setAttribute("data-bc-cols", "1");
+    });
+  }
+
+  /* Config quick fields arrive as one flat list of inline-styled rows.
+     Classify each row so the stylesheet can render it as a settings item. */
+  function decorateQuickFields() {
+    var wrap = doc.getElementById("quick-fields");
+    if (!wrap) return;
+    if (wrap.style.display !== "grid") {
+      wrap.style.display = "grid";
+      wrap.style.gridTemplateColumns = "minmax(0, 1fr)";
+      wrap.style.gap = "10px";
+    }
+    Array.prototype.forEach.call(wrap.children, function (row) {
+      if (row.nodeType !== 1 || row.hidden) return;
+      if (row.getAttribute("data-bc-row") === "1") return;
+      var text = (row.textContent || "").trim();
+      var controls = row.querySelectorAll("input,select,textarea,button");
+      if (!text && controls.length === 0) { row.hidden = true; return; }
+      row.setAttribute("data-bc-row", "1");
+      var styleAttr = row.getAttribute("style") || "";
+      var buttons = row.querySelectorAll("button").length;
+      if (row.querySelector('input[type="checkbox"]')) row.classList.add("bc-set-toggle");
+      else if (row.querySelector(".editor, textarea")) row.classList.add("bc-set-stack");
+      else if (row.querySelector("#quick-tiers-t1")) row.classList.add("bc-set-stack");
+      else if (buttons >= 2 && !row.querySelector("label")) row.classList.add("bc-set-block");
+      else if (styleAttr.indexOf("font-size: 12px") >= 0 || styleAttr.indexOf("font-size:12px") >= 0) row.classList.add("bc-set-hint");
+      else if (row.querySelector("select, .field-input") || row.querySelector('input[type="number"]') || buttons > 0) row.classList.add("bc-set-row");
+      else row.classList.add("bc-set-hint");
+    });
+    ["save-quick", "save-summary", "save-pricing", "save-file"].forEach(function (id) {
+      var save = doc.getElementById(id);
+      if (save && save.parentNode) save.parentNode.classList.add("bc-form-actions");
+    });
+  }
+
+  /* Logs: split the single inline filter row into a filter row and a status/actions row. */
+  function decorateLogs() {
+    var search = doc.getElementById("log-search");
+    if (!search) return;
+    if (search.closest(".bc-log-bar")) return;
+    var bar = search.parentNode;
+    if (!bar) return;
+    bar.setAttribute("data-bc-bar", "1");
+    bar.className = "bc-log-bar";
+    bar.style.display = "block";
+    bar.style.marginBottom = "12px";
+    var mainRow = el("div", "bc-log-bar-main");
+    var footRow = el("div", "bc-log-bar-foot");
+    Array.prototype.slice.call(bar.children).forEach(function (node) {
+      var id = node.id;
+      if (id === "log-count" || id === "log-dl" || id === "log-dl-all") footRow.appendChild(node);
+      else mainRow.appendChild(node);
+    });
+    bar.appendChild(mainRow);
+    bar.appendChild(footRow);
+    $$("label", mainRow).forEach(function (label) {
+      label.classList.add("bc-log-toggle");
+      label.removeAttribute("style");
+    });
+    var lines = doc.getElementById("log-lines");
+    if (lines) lines.classList.add("bc-log-select");
+  }
+
+  function enhancePages() {
+    tuneTableColumns();
+    decorateQuickFields();
+    decorateLogs();
+  }
+
   var titleNode = doc.getElementById("bc-page-title");
   var subNode = doc.getElementById("bc-page-sub");
   var sessionsBadge = doc.getElementById("bc-nav-sessions-count");
@@ -359,6 +443,7 @@
       }
     }
     decorateStats();
+    enhancePages();
   }
 
   var scheduled = false;
@@ -369,6 +454,7 @@
     raf(function () { scheduled = false; syncShell(); });
   }
   syncShell();
+  enhancePages();
   window.addEventListener("hashchange", scheduleSync);
   doc.addEventListener("click", function (ev) {
     var target = ev.target && ev.target.closest ? ev.target.closest("a[data-nav], .btn, button") : null;
