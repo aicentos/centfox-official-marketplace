@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "type": "plugin",
   "slug": "viral-topic-distill",
-  "version": "0.2.67",
-  "icon": "assets/icon.png",
+  "version": "0.2.84",
+  "icon": "agent/skills/viral-topic-distill/assets/icon.png",
   "detail": {
     "format": "blocks",
     "path": "detail.json",
@@ -22,7 +22,7 @@
       },
       {
         "key": "license",
-        "value": "MIT / Popost LicenseRef-Popost"
+        "value": "MIT AND LicenseRef-Popost"
       }
     ],
     "i18n": {
@@ -30,5 +30,6 @@
         "path": "detail.zh.json"
       }
     }
-  }
+  },
+  "license": "MIT AND LicenseRef-Popost"
 }
