@@ -2658,7 +2658,7 @@
       "source": {
         "path": "abilities/plugins/astravia-theme-pack"
       },
-      "minAppVersion": "0.1.0"
+      "minAppVersion": "0.1.7"
     },
     {
       "type": "plugin",
@@ -2699,7 +2699,7 @@
       "source": {
         "path": "abilities/plugins/astravia-billion-context"
       },
-      "minAppVersion": "0.1.0"
+      "minAppVersion": "0.1.7"
     }
   ],
   "version": "0.4.88"
