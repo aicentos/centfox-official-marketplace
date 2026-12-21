@@ -16,7 +16,7 @@ import { EmptySurface } from "./empty-surface";
 import { ExportListCard } from "./export-list-card";
 import { ProjectList } from "./project-list";
 import { ServiceBanner } from "./service-banner";
-import { SlidePreview } from "./slide-preview";
+import { SlidePreview, type SlideSelection } from "./slide-preview";
 import { StageSteps } from "./stage-steps";
 
 function MetaChip({ children }: { children: ReactNode }) {
@@ -137,7 +137,7 @@ export function PptToolboxView() {
 	const [selectedRoot, setSelectedRoot] = useState<string | null>(null);
 	const [refreshVersion, setRefreshVersion] = useState(0);
 	const [editOpen, setEditOpen] = useState(false);
-	const [editSlide, setEditSlide] = useState<{ number: number; name: string; title: string } | null>(null);
+	const [editSlide, setEditSlide] = useState<{ number: number; name: string; title: string; selection?: SlideSelection | null } | null>(null);
 	const [editRequest, setEditRequest] = useState("");
 	const [editSending, setEditSending] = useState(false);
 
@@ -209,7 +209,7 @@ export function PptToolboxView() {
 		}
 	};
 
-	const openEdit = (slide?: { number: number; name: string; title: string }): void => {
+	const openEdit = (slide?: { number: number; name: string; title: string; selection?: SlideSelection | null }): void => {
 		setEditSlide(slide ?? null);
 		setEditRequest("");
 		setEditOpen(true);
@@ -219,8 +219,16 @@ export function PptToolboxView() {
 		if (!selectedProject) return "";
 		const head = t("view.editPrompt", { title: selectedProject.title || selectedProject.name });
 		const target = editSlide ? `\n${t("view.editTargetSlide", { number: editSlide.number, name: editSlide.name })}` : "";
-		const body = editRequest.trim() || (editSlide ? `${t("slides.editThis")}（${editSlide.title}）` : "");
-		return `${head}${target}${body ? `\n${body}` : ""}`;
+		const region = editSlide?.selection
+			? `\n${t("view.editTargetSelection", {
+					x: Math.round(editSlide.selection.x * 100),
+					y: Math.round(editSlide.selection.y * 100),
+					w: Math.round(editSlide.selection.w * 100),
+					h: Math.round(editSlide.selection.h * 100),
+				})}`
+			: "";
+		const body = editRequest.trim() || (editSlide ? `${editSlide.selection ? t("slides.editSelection") : t("slides.editThis")}（${editSlide.title}）` : "");
+		return `${head}${target}${region}${body ? `\n${body}` : ""}`;
 	};
 
 	const copyEditPrompt = async (): Promise<void> => {
@@ -322,7 +330,7 @@ export function PptToolboxView() {
 								loading={detailLoading}
 								t={t}
 								onSaveNotes={handleSaveNotes}
-								onEditSlide={(name, title) => openEdit({ number: activeDetail.slides.find((item) => item.name === name)?.number ?? 1, name, title })}
+								onEditSlide={(name, title, selection) => openEdit({ number: activeDetail.slides.find((item) => item.name === name)?.number ?? 1, name, title, selection })}
 							/>
 						) : (
 							<LoadingCard lines={4} />
@@ -378,7 +386,15 @@ export function PptToolboxView() {
 							</Button>
 						</div>
 						<p className="text-[12px] leading-relaxed text-[var(--ppt-ink-soft)]">
-							{editSlide ? t("view.editTargetSlide", { number: editSlide.number, name: editSlide.name }) : t("view.editTargetAll")} · {selectedProject.title || selectedProject.name}
+							{editSlide ? t("view.editTargetSlide", { number: editSlide.number, name: editSlide.name }) : t("view.editTargetAll")}
+							{editSlide?.selection
+								? ` · ${t("view.editTargetSelection", {
+										x: Math.round(editSlide.selection.x * 100),
+										y: Math.round(editSlide.selection.y * 100),
+										w: Math.round(editSlide.selection.w * 100),
+										h: Math.round(editSlide.selection.h * 100),
+									})}`
+								: ""} · {selectedProject.title || selectedProject.name}
 						</p>
 						<textarea
 							value={editRequest}

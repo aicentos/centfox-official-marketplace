@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { PptProjectDetail } from "../../../domain/project";
 import { Button } from "../../../shared/components/button";
 
@@ -8,7 +8,15 @@ interface SlidePreviewProps {
 	loading: boolean;
 	t: (key: string, values?: Record<string, string | number>) => string;
 	onSaveNotes: (slideName: string, content: string) => Promise<boolean>;
-	onEditSlide?: (slideName: string, slideTitle: string) => void;
+	onEditSlide?: (slideName: string, slideTitle: string, selection?: SlideSelection | null) => void;
+}
+
+export interface SlideSelection {
+	/** Normalised 0..1 coordinates relative to the rendered slide. */
+	x: number;
+	y: number;
+	w: number;
+	h: number;
 }
 
 export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes, onEditSlide }: SlidePreviewProps) {
@@ -21,6 +29,9 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes, onE
 	const slide = detail.slides[safeIndex];
 	const image = slide ? slideImages[slide.name] : undefined;
 	const [imageFailed, setImageFailed] = useState(false);
+	const [selection, setSelection] = useState<SlideSelection | null>(null);
+	const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+	const selectRef = useRef<HTMLDivElement | null>(null);
 	const notes = slide ? detail.notes[slide.name] : undefined;
 	const notesKey = `${detail.root}\n${slide?.name ?? ""}`;
 	const stageRatio = slide?.aspectRatio && Number.isFinite(slide.aspectRatio) && slide.aspectRatio > 0 ? slide.aspectRatio : 16 / 9;
@@ -36,7 +47,9 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes, onE
 
 	useEffect(() => {
 		setImageFailed(false);
-	}, [image]);
+		setSelection(null);
+		setDragStart(null);
+	}, [image, notesKey]);
 
 	// Keep the selection valid when the slide list shrinks between refreshes.
 	useEffect(() => {
@@ -58,6 +71,53 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes, onE
 		setSavingNotes(false);
 		if (saved) setEditingNotes(false);
 	};
+
+	const pointOf = (event: ReactPointerEvent<HTMLElement>): { x: number; y: number } | null => {
+		const rect = selectRef.current?.getBoundingClientRect();
+		if (!rect || rect.width <= 0 || rect.height <= 0) return null;
+		const clamp = (value: number) => Math.max(0, Math.min(1, value));
+		return { x: clamp((event.clientX - rect.left) / rect.width), y: clamp((event.clientY - rect.top) / rect.height) };
+	};
+	const startSelection = (event: ReactPointerEvent<HTMLDivElement>): void => {
+		if (!image || imageFailed) return;
+		const point = pointOf(event);
+		if (!point) return;
+		event.preventDefault();
+		try {
+			event.currentTarget.setPointerCapture(event.pointerId);
+		} catch {
+			/* jsdom / unsupported pointer capture */
+		}
+		setSelection(null);
+		setDragStart(point);
+	};
+	const moveSelection = (event: ReactPointerEvent<HTMLDivElement>): void => {
+		if (!dragStart) return;
+		const point = pointOf(event);
+		if (!point) return;
+		setSelection({
+			x: Math.min(dragStart.x, point.x),
+			y: Math.min(dragStart.y, point.y),
+			w: Math.abs(point.x - dragStart.x),
+			h: Math.abs(point.y - dragStart.y),
+		});
+	};
+	const finishSelection = (event: ReactPointerEvent<HTMLDivElement>): void => {
+		if (!dragStart) return;
+		const point = pointOf(event) ?? dragStart;
+		const next = {
+			x: Math.min(dragStart.x, point.x),
+			y: Math.min(dragStart.y, point.y),
+			w: Math.abs(point.x - dragStart.x),
+			h: Math.abs(point.y - dragStart.y),
+		};
+		setDragStart(null);
+		// A tiny drag is a click: clear the selection instead of keeping a useless box.
+		setSelection(next.w >= 0.02 && next.h >= 0.02 ? next : null);
+	};
+	const selectionLabel = selection
+		? `${Math.round(selection.w * 100)}% × ${Math.round(selection.h * 100)}% @ (${Math.round(selection.x * 100)}%, ${Math.round(selection.y * 100)}%)`
+		: "";
 
 	return (
 		<section className="ppt-card flex min-w-0 flex-col p-4 sm:p-5">
@@ -115,21 +175,50 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes, onE
 				</div>
 			) : (
 				<>
-					<div className="ppt-stage mt-3 overflow-hidden rounded-[6px]">
+					<div className="ppt-stage mt-3 rounded-[6px] p-4 sm:p-6">
 						<div
-							className="flex w-full items-center justify-center p-4 sm:p-6"
+							ref={selectRef}
+							className="relative mx-auto w-full overflow-hidden rounded-[2px]"
 							style={{ aspectRatio: String(stageRatio) }}
 						>
 							{image && !imageFailed ? (
-								<img
-									src={image}
-									alt={slide.title}
-									onError={() => setImageFailed(true)}
-									className="ppt-slide-shadow max-h-full max-w-full rounded-[2px] object-contain"
-									draggable={false}
-								/>
+								<>
+									<img
+										src={image}
+										alt={slide.title}
+										onError={() => setImageFailed(true)}
+										className="ppt-slide-shadow block size-full object-contain"
+										draggable={false}
+									/>
+									<div
+										role="presentation"
+										aria-label={t("slides.selectArea")}
+										data-slide-select="true"
+										className="absolute inset-0 cursor-crosshair touch-none select-none"
+										onPointerDown={startSelection}
+										onPointerMove={moveSelection}
+										onPointerUp={finishSelection}
+										onPointerCancel={() => setDragStart(null)}
+									>
+										{selection ? (
+											<div
+												className="pointer-events-none absolute border-2 border-[var(--ppt-accent)] bg-[var(--ppt-accent)]/12"
+												style={{
+													left: `${selection.x * 100}%`,
+													top: `${selection.y * 100}%`,
+													width: `${selection.w * 100}%`,
+													height: `${selection.h * 100}%`,
+												}}
+											>
+												<span className="absolute -top-5 left-0 rounded-sm bg-[var(--ppt-accent)] px-1 py-0.5 text-[10px] font-semibold leading-none whitespace-nowrap text-[var(--primary-foreground)]">
+													{selectionLabel}
+												</span>
+											</div>
+										) : null}
+									</div>
+								</>
 							) : (
-								<div className="flex flex-col items-center gap-2 px-4 text-center text-[var(--ppt-ink-faint)]">
+								<div className="flex size-full flex-col items-center justify-center gap-2 px-4 text-center text-[var(--ppt-ink-faint)]">
 									<span className="icon-[solar--gallery-bold] text-[24px]" aria-hidden="true" />
 									<span className="font-mono text-[11px]">{slide.name}</span>
 									{imageFailed ? (
@@ -144,6 +233,26 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes, onE
 							)}
 						</div>
 					</div>
+					{image && !imageFailed ? (
+						<div className="mt-2 flex flex-wrap items-center gap-2 px-1 text-[11px] text-[var(--ppt-ink-faint)]">
+							{selection ? (
+								<>
+									<span className="ppt-inset rounded px-2 py-1 font-mono text-[10.5px] text-[var(--ppt-accent)]">{selectionLabel}</span>
+									{onEditSlide ? (
+										<Button variant="primary" size="sm" onClick={() => onEditSlide(slide.name, slide.title, selection)}>
+											<span className="icon-[solar--pen-new-square-bold] text-[13px]" aria-hidden="true" />
+											{t("slides.editSelection")}
+										</Button>
+									) : null}
+									<Button variant="ghost" size="sm" onClick={() => setSelection(null)}>
+										{t("slides.clearSelection")}
+									</Button>
+								</>
+							) : (
+								<span>{t("slides.selectHint")}</span>
+							)}
+						</div>
+					) : null}
 
 					<div className="mt-3 flex items-center justify-between gap-3">
 						<p className="min-w-0 truncate text-[12.5px] font-medium text-[var(--ppt-ink)]" title={slide.title}>

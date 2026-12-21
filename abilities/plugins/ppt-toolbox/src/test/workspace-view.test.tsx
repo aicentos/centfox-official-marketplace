@@ -161,6 +161,30 @@ describe("PPT Toolkit workspace view", () => {
 		expect(notify).toHaveBeenCalledWith({ message: en["view.editSent"], variant: "success" });
 	});
 
+	it("supports selecting a local slide region and sends it as the edit target", async () => {
+		render(<PptToolboxView />);
+		expect(await screen.findByText("Cover")).toBeTruthy();
+		const overlay = await screen.findByLabelText(en["slides.selectArea"]);
+		const frame = overlay.parentElement!;
+		Object.defineProperty(frame, "getBoundingClientRect", {
+			configurable: true,
+			value: () => ({ left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100, x: 0, y: 0, toJSON: () => ({}) }),
+		});
+		fireEvent(overlay, new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 10, clientY: 20 }));
+		fireEvent(overlay, new MouseEvent("pointermove", { bubbles: true, cancelable: true, clientX: 60, clientY: 70 }));
+		fireEvent(overlay, new MouseEvent("pointerup", { bubbles: true, cancelable: true, clientX: 60, clientY: 70 }));
+		const editSelection = await screen.findByRole("button", { name: new RegExp(en["slides.editSelection"]) });
+		fireEvent.click(editSelection);
+		expect(await screen.findByRole("dialog", { name: en["view.editDialogTitle"] })).toBeTruthy();
+		fireEvent.change(screen.getByRole("textbox", { name: en["view.editPlaceholder"] }), { target: { value: "Replace this chart with a bar chart" } });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.editSend"]) }));
+		await waitFor(() => expect(sendPrompt).toHaveBeenCalledTimes(1));
+		const [prompt] = sendPrompt.mock.calls[0]!;
+		expect(prompt).toContain("Local selection: left 10%, top 20%, width 50%, height 50%");
+		expect(prompt).toContain("01-cover.svg");
+		expect(prompt).toContain("Replace this chart with a bar chart");
+	});
+
 	it("normalises slide SVG into standalone XML for data-URL preview", async () => {
 		const { normalizeStandaloneSvg } = await import("../domain/svg-slide");
 		const svg = normalizeStandaloneSvg('<svg viewBox="0 0 1280 720"><text>A & B &nbsp; C</text></svg>');
