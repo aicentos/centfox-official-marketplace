@@ -71,11 +71,31 @@ export function createProxyConfigSync(context: PluginContext): (providers: reado
   };
 }
 
+const RUNNING_SERVICE_ERROR = /Stop the service before installing its runtime/i;
+
+async function installRuntime(
+  context: PluginContext,
+  payload: { destination: string; data: string }
+): Promise<PluginServiceStatus> {
+  try {
+    return await context.services.install(SERVICE_ID, [payload]);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!RUNNING_SERVICE_ERROR.test(message)) throw error;
+    await context.services.stop(SERVICE_ID);
+    return context.services.install(SERVICE_ID, [payload]);
+  }
+}
+
 async function install(context: PluginContext): Promise<PluginServiceStatus> {
   const { tag } = await context.services.getPlatform();
   const artifact = platformArtifact(tag);
   const data = await readBundledArchive(artifact.sha256);
-  const status = await context.services.install(SERVICE_ID, [{ destination: artifact.destination, data }]);
+  // A service left running by an earlier plugin version has an older archive digest,
+  // so the host reports it as not installed while its process is still alive and
+  // refuses to install over it. Stopping first is a no-op when nothing is running.
+  await context.services.stop(SERVICE_ID);
+  const status = await installRuntime(context, { destination: artifact.destination, data });
   if (!status.installed) throw new Error(status.message ?? "Service installation failed");
   return status;
 }

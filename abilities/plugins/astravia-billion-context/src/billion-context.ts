@@ -136,7 +136,10 @@ export function createBillionContext(context: PluginContext): BillionContext {
       await context.services.stop(SERVICE_ID);
     }),
     restartService: () => serialized(async () => {
-      await context.services.restart(SERVICE_ID);
+      // Stop first, then reuse the start path: it reinstalls a runtime whose
+      // digest changed with a plugin update and refreshes the proxy config.
+      await context.services.stop(SERVICE_ID);
+      await start(await readProviders());
     }),
     async readActivity() {
       const response = await context.services.request<unknown>(SERVICE_ID, {
