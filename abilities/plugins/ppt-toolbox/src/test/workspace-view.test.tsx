@@ -71,6 +71,7 @@ const notify = vi.fn();
 const previewFile = vi.fn();
 const openWorkspaceView = vi.fn();
 const writeText = vi.fn(async (_text: string) => undefined);
+const sendPrompt = vi.fn(async (_text: string, _cwd?: string) => ({ ok: true }));
 Object.defineProperty(navigator, "clipboard", {
 	value: { writeText },
 	configurable: true,
@@ -81,11 +82,14 @@ beforeEach(() => {
 	previewFile.mockClear();
 	openWorkspaceView.mockClear();
 	writeText.mockClear();
+	sendPrompt.mockClear();
+	sendPrompt.mockResolvedValue({ ok: true });
 	const runtime: PptToolboxRuntime = {
 		fs: memoryFs(files),
 		notify,
 		openWorkspaceView,
 		previewFile,
+		sendPrompt,
 	};
 	setPptToolboxRuntime(runtime);
 });
@@ -132,8 +136,38 @@ describe("PPT Toolkit workspace view", () => {
 		expect(await screen.findByText("Updated notes.")).toBeTruthy();
 
 		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.edit"]) }));
+		expect(await screen.findByRole("dialog", { name: en["view.editDialogTitle"] })).toBeTruthy();
+		fireEvent.change(screen.getByRole("textbox", { name: en["view.editPlaceholder"] }), { target: { value: "Shorten the cover title" } });
+		fireEvent.click(screen.getByRole("button", { name: en["view.editCopy"] }));
 		await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
 		expect(writeText.mock.calls[0]?.[0]).toContain("Q4 Business Review");
+		expect(writeText.mock.calls[0]?.[0]).toContain("Shorten the cover title");
 		expect(notify).toHaveBeenCalledWith({ message: en["view.editPromptCopied"], variant: "success" });
+	});
+
+	it("sends a slide-specific revision prompt to the host AI from the edit dialog", async () => {
+		render(<PptToolboxView />);
+		expect(await screen.findByText("Cover")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["slides.editThis"]) }));
+		expect(await screen.findByRole("dialog", { name: en["view.editDialogTitle"] })).toBeTruthy();
+		fireEvent.change(screen.getByRole("textbox", { name: en["view.editPlaceholder"] }), { target: { value: "Make the title larger" } });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.editSend"]) }));
+		await waitFor(() => expect(sendPrompt).toHaveBeenCalledTimes(1));
+		const [prompt, cwd] = sendPrompt.mock.calls[0]!;
+		expect(prompt).toContain("Q4 Business Review");
+		expect(prompt).toContain("01-cover.svg");
+		expect(prompt).toContain("Make the title larger");
+		expect(cwd).toBe("/workspace");
+		expect(notify).toHaveBeenCalledWith({ message: en["view.editSent"], variant: "success" });
+	});
+
+	it("normalises slide SVG into standalone XML for data-URL preview", async () => {
+		const { normalizeStandaloneSvg } = await import("../domain/svg-slide");
+		const svg = normalizeStandaloneSvg('<svg viewBox="0 0 1280 720"><text>A & B &nbsp; C</text></svg>');
+		expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
+		expect(svg).toContain('width="1280"');
+		expect(svg).toContain('height="720"');
+		expect(svg).toContain("A &amp; B");
+		expect(svg).toContain(" C");
 	});
 });

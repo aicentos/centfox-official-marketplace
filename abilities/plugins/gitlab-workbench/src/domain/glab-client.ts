@@ -46,6 +46,40 @@ function isCommandDisabled(error: unknown): boolean {
     return /command disabled|disabled by user|permission denied: agent\.command\.run/i.test(error instanceof Error ? error.message : String(error));
 }
 
+function findTokenInUnknown(value: unknown, depth = 0): string | undefined {
+    if (depth > 4 || value === null || value === undefined) return undefined;
+    if (typeof value === "string") return value.trim() || undefined;
+    if (Array.isArray(value)) {
+        for (const item of value) {
+            const found = findTokenInUnknown(item, depth + 1);
+            if (found) return found;
+        }
+        return undefined;
+    }
+    if (typeof value === "object") {
+        for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+            if (/token/i.test(key)) {
+                const found = findTokenInUnknown(item, depth + 1);
+                if (found) return found;
+            }
+        }
+    }
+    return undefined;
+}
+
+/** 从 glab 的 302 拒绝错误里提取「原域名 → 重定向目标域名」。 */
+function parseRedirectError(error: unknown): { from: string; to: string } | null {
+    const text = error instanceof GlabError ? `${error.message}\n${error.stderr}` : error instanceof Error ? error.message : String(error);
+    if (!/refusing to follow the \d{3} redirect|would resend this (?:GET|POST|PUT|PATCH|DELETE)/i.test(text)) return null;
+    const fromRaw = /(?:Put|Post|Patch|Delete|Get)\s+"https?:\/\/([^/"]+)/i.exec(text)?.[1] ?? /from https?:\/\/([^/"]+)/i.exec(text)?.[1];
+    const toRaw = /redirect from https?:\/\/([^/"]+)/i.exec(text)?.[1] ?? /Location:\s*https?:\/\/([^/"]+)/i.exec(text)?.[1];
+    if (!fromRaw || !toRaw) return null;
+    const from = normalizeHost(fromRaw);
+    const to = normalizeHost(toRaw);
+    if (!from || !to || from === to) return null;
+    return { from, to };
+}
+
 function classify(stderr: string): GlabErrorCode | null {
     // 令牌过期 / 被撤销是「重新登录」，不是「没装 CLI」，也不是「没登录过」。
     if (/invalid_token|Token was revoked|token.*(expired|revoked)/i.test(stderr)) return "token-invalid";
@@ -454,8 +488,8 @@ export class GlabClient {
     }
 
     /** `cmd /c <path> <args…>` / `sh -c '<path> <args…>'`。 */
-    private async runShellPath(file: string, args: string[], timeoutMs = TIMEOUT_MS) {
-        return this.run(this.windowsShell ? "cmd" : "sh", shellArgs(file, args, this.windowsShell), { timeoutMs });
+    private async runShellPath(file: string, args: string[], timeoutMs = TIMEOUT_MS, env?: Record<string, string>) {
+        return this.run(this.windowsShell ? "cmd" : "sh", shellArgs(file, args, this.windowsShell), { timeoutMs, ...(env ? { env } : {}) });
     }
 
     /**
@@ -465,11 +499,11 @@ export class GlabClient {
      * `path-key` 取 `env.Path`；只传大写的 `PATH` 会让它读不到、退回进程旧 PATH，
      * 于是「明明传了目录还是找不到」。POSIX 上是 `PATH`。
      */
-    private async runWithDirPath(dir: string, args: string[], timeoutMs = TIMEOUT_MS) {
+    private async runWithDirPath(dir: string, args: string[], timeoutMs = TIMEOUT_MS, extraEnv?: Record<string, string>) {
         if (!dir) throw new Error("No directory to look in");
         // Windows 环境里 `Path` 与 `PATH` 可能同时存在，宿主会把继承的那个也带上；
         // 只覆盖一个时解析器可能读另一个（旧值）→ ENOENT。两个键一起给。
-        const env: Record<string, string> = { PATH: dir };
+        const env: Record<string, string> = { ...(extraEnv ?? {}), PATH: dir };
         if (this.windowsShell) env.Path = dir;
         return this.run("glab", args, { env, timeoutMs });
     }
@@ -840,9 +874,83 @@ export class GlabClient {
         return false;
     }
 
+    private redirectAliases = new Map<string, string>();
+    private tokens = new Map<string, string>();
+
+    /**
+     * 自建 GitLab 实例迁移域名后，旧域名对 API 返回 302 到新域名。
+     * `glab`（Go HTTP 客户端）会拒绝把带请求体的 PUT/POST 跟随 302 变成 GET，
+     * 导致合并、批准、评论等写操作全部失败。这里识别重定向错误，改用目标域名重试，
+     * 并把请求体原样带上；若目标域名尚未登录，则临时复用原域名的 token（仅放环境变量，不落盘、不写日志）。
+     */
     private async invoke(path: string, options: ApiOptions): Promise<string> {
         const method = options.method ?? "GET";
-        return this.exec(this.argsFor(path, options), `${method} ${path}`, options.timeoutMs);
+        const requestedHost = normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST;
+        const alias = this.redirectAliases.get(requestedHost);
+        if (alias && alias !== requestedHost) {
+            return this.invokeViaHost(path, options, requestedHost, alias);
+        }
+        try {
+            return await this.exec(this.argsFor(path, options), `${method} ${path}`, options.timeoutMs);
+        } catch (error) {
+            const redirect = parseRedirectError(error);
+            if (!redirect) throw error;
+            this.redirectAliases.set(redirect.from, redirect.to);
+            try {
+                return await this.invokeViaHost(path, options, redirect.from, redirect.to);
+            } catch (retryError) {
+                if (retryError instanceof GlabError && retryError.code !== "not-authenticated") throw retryError;
+                const detail = retryError instanceof GlabError ? retryError.message : String(retryError);
+                throw new GlabError(
+                    "not-authenticated",
+                    `This GitLab instance (${redirect.from}) redirects to ${redirect.to}. Log in to ${redirect.to} with glab, then retry. (${detail})`,
+                    retryError instanceof GlabError ? retryError.stderr : "",
+                );
+            }
+        }
+    }
+
+    private async invokeViaHost(path: string, options: ApiOptions, sourceHost: string, targetHost: string): Promise<string> {
+        const method = options.method ?? "GET";
+        const target = normalizeHost(targetHost) ?? targetHost;
+        // 旧域名与新域名通常是同一套 GitLab 实例：复用原域名已登录 token（glab 支持 GITLAB_TOKEN）。
+        // 原域名读不到 token 时不传环境变量，交给目标域名自己的 glab 登录态；仍失败则提示登录新域名。
+        const token = await this.readToken(sourceHost);
+        const env = token ? { GITLAB_TOKEN: token } : undefined;
+        return this.exec(this.argsFor(path, { ...options, host: target }), `${method} ${path}`, options.timeoutMs, env);
+    }
+
+    /** 读取某实例已登录 token，仅用于跨域名重定向时临时传给目标域名；不持久化、不打印。 */
+    private async readToken(host: string): Promise<string | null> {
+        const key = normalizeHost(host) ?? host;
+        const cached = this.tokens.get(key);
+        if (cached) return cached;
+        try {
+            const out = await this.exec(["auth", "status", "--hostname", key, "--show-token"], "auth status", 15_000);
+            const text = out.replace(/\x1b\[[0-9;]*m/g, "");
+            let token: string | undefined;
+            const jsonStart = text.indexOf("{");
+            const jsonEnd = text.lastIndexOf("}");
+            if (jsonStart >= 0 && jsonEnd > jsonStart) {
+                try {
+                    const parsed = JSON.parse(text.slice(jsonStart, jsonEnd + 1)) as unknown;
+                    token = findTokenInUnknown(parsed);
+                } catch {
+                    // fall through to text parsing
+                }
+            }
+            if (!token) {
+                const match = /Token(?:\s+found)?\s*[:=]\s*([^\s]+)/i.exec(text) ?? /(?:glpat|gldt|glcbt|gloas|glrt)-[A-Za-z0-9_\-]+/.exec(text);
+                token = match?.[1] ?? match?.[0];
+            }
+            if (token && token.length >= 8 && !/[*•]/.test(token)) {
+                this.tokens.set(key, token);
+                return token;
+            }
+        } catch {
+            // Not logged in / token hidden; caller falls back to a clear login hint.
+        }
+        return null;
     }
 
     /**
@@ -866,17 +974,17 @@ export class GlabClient {
         return args;
     }
 
-    private async exec(args: string[], what: string, timeoutMs = TIMEOUT_MS): Promise<string> {
+    private async exec(args: string[], what: string, timeoutMs = TIMEOUT_MS, env?: Record<string, string>): Promise<string> {
         await this.locate();
         const mode = this.mode ?? { kind: "direct", file: "glab" } as ExecMode;
         let result: Awaited<ReturnType<CommandRunner>>;
         try {
             result =
                 mode.kind === "shell"
-                    ? await this.runShellPath(mode.file, args, timeoutMs)
+                    ? await this.runShellPath(mode.file, args, timeoutMs, env)
                     : mode.kind === "env-path"
-                      ? await this.runWithDirPath(mode.dir, args, timeoutMs)
-                      : await this.run(mode.file, args, { timeoutMs });
+                      ? await this.runWithDirPath(mode.dir, args, timeoutMs, env)
+                      : await this.run(mode.file, args, { timeoutMs, ...(env ? { env } : {}) });
         } catch (error) {
             if (isCommandDisabled(error)) throw new GlabError("command-disabled", "Running glab is turned off for this plugin");
             if (isMissingBinary(error)) {

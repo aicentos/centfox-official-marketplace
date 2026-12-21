@@ -22,7 +22,7 @@ export function DiffFile({ file, onOpen }: { file: FileDiff; onOpen?: (path: str
 
     return (
         <div data-diff-file="" className="group overflow-hidden rounded-lg border border-border/40 bg-card/40">
-            <div className="flex w-full items-center gap-1.5 px-2 py-1 font-mono text-[10.5px] text-muted-foreground hover:bg-accent/40">
+            <div className="flex w-full items-center gap-1.5 px-2 py-1 font-mono text-[11px] text-muted-foreground hover:bg-accent/40">
                 <button
                     type="button"
                     onClick={() => setOpen((value) => !value)}
@@ -50,7 +50,7 @@ export function DiffFile({ file, onOpen }: { file: FileDiff; onOpen?: (path: str
                 ) : null}
             </div>
             {open ? (
-                <div className="max-h-[28rem] overflow-auto border-t border-border/40 font-mono text-[10.5px] leading-relaxed">
+                <div className="max-h-[34rem] overflow-auto border-t border-border/40 font-mono text-[11px] leading-relaxed">
                     {hunks.length ? (
                         hunks.map((hunk, hunkIndex) => (
                             <div key={hunkIndex}>

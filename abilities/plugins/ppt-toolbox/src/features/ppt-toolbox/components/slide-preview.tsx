@@ -8,9 +8,10 @@ interface SlidePreviewProps {
 	loading: boolean;
 	t: (key: string, values?: Record<string, string | number>) => string;
 	onSaveNotes: (slideName: string, content: string) => Promise<boolean>;
+	onEditSlide?: (slideName: string, slideTitle: string) => void;
 }
 
-export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes }: SlidePreviewProps) {
+export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes, onEditSlide }: SlidePreviewProps) {
 	const [index, setIndex] = useState(0);
 	const [editingNotes, setEditingNotes] = useState(false);
 	const [notesDraft, setNotesDraft] = useState("");
@@ -19,6 +20,7 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes }: S
 	const safeIndex = total > 0 ? Math.min(Math.max(index, 0), total - 1) : 0;
 	const slide = detail.slides[safeIndex];
 	const image = slide ? slideImages[slide.name] : undefined;
+	const [imageFailed, setImageFailed] = useState(false);
 	const notes = slide ? detail.notes[slide.name] : undefined;
 	const notesKey = `${detail.root}\n${slide?.name ?? ""}`;
 	const stageRatio = slide?.aspectRatio && Number.isFinite(slide.aspectRatio) && slide.aspectRatio > 0 ? slide.aspectRatio : 16 / 9;
@@ -31,6 +33,10 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes }: S
 		setEditingNotes(false);
 		setSavingNotes(false);
 	}, [notesKey]);
+
+	useEffect(() => {
+		setImageFailed(false);
+	}, [image]);
 
 	// Keep the selection valid when the slide list shrinks between refreshes.
 	useEffect(() => {
@@ -67,6 +73,12 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes }: S
 					{loading ? <span className="mr-1 text-[11px] text-[var(--ppt-ink-faint)]">{t("view.reading")}</span> : null}
 					{total > 0 ? (
 						<>
+							{onEditSlide ? (
+								<Button variant="secondary" size="sm" onClick={() => onEditSlide(slide.name, slide.title)}>
+									<span className="icon-[solar--pen-new-square-bold] text-[13px]" aria-hidden="true" />
+									{t("slides.editThis")}
+								</Button>
+							) : null}
 							<span className="mr-1 font-mono text-[11px] tabular-nums text-[var(--ppt-ink-faint)]">
 								{t("slides.position", { index: safeIndex + 1, total })}
 							</span>
@@ -108,17 +120,26 @@ export function SlidePreview({ detail, slideImages, loading, t, onSaveNotes }: S
 							className="flex w-full items-center justify-center p-4 sm:p-6"
 							style={{ aspectRatio: String(stageRatio) }}
 						>
-							{image ? (
+							{image && !imageFailed ? (
 								<img
 									src={image}
 									alt={slide.title}
+									onError={() => setImageFailed(true)}
 									className="ppt-slide-shadow max-h-full max-w-full rounded-[2px] object-contain"
 									draggable={false}
 								/>
 							) : (
-								<div className="flex flex-col items-center gap-2 text-[var(--ppt-ink-faint)]">
+								<div className="flex flex-col items-center gap-2 px-4 text-center text-[var(--ppt-ink-faint)]">
 									<span className="icon-[solar--gallery-bold] text-[24px]" aria-hidden="true" />
 									<span className="font-mono text-[11px]">{slide.name}</span>
+									{imageFailed ? (
+										<>
+											<span className="max-w-md text-[11.5px] leading-relaxed">{t("slides.renderFailed")}</span>
+											<Button variant="secondary" size="sm" onClick={() => setImageFailed(false)}>
+												{t("view.retry")}
+											</Button>
+										</>
+									) : null}
 								</div>
 							)}
 						</div>
