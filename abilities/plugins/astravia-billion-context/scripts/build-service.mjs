@@ -6,6 +6,9 @@
 //
 //   node scripts/build-service.mjs           build the archive and update plugin.json
 //   node scripts/build-service.mjs --check   rebuild in memory and fail if the committed archive differs
+//
+// The browser dashboard served by the vendor bundle gets a presentation-only
+// stylesheet (service/web-ui-theme.css) injected after its own <style> tag.
 import AdmZip from "adm-zip";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -17,6 +20,7 @@ const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const serviceRoot = join(pluginRoot, "service");
 const archivePath = join(serviceRoot, "billion-context-service.zip");
 const manifestPath = join(pluginRoot, "plugin.json");
+const webThemePath = join(serviceRoot, "web-ui-theme.css");
 const SKIPPED_NAMES = new Set([".bin", ".package-lock.json", ".cache"]);
 const FILE_MODE = 0o644; // adm-zip takes permission bits and adds the regular-file type itself
 
@@ -41,6 +45,27 @@ function* walk(directory, prefix) {
   }
 }
 
+const WEB_STYLE_MARKER = "<style>${WEB_STYLES}</style>";
+
+function injectWebTheme(entries) {
+  const css = readFileSync(webThemePath, "utf8");
+  if (css.includes("`") || css.includes("${")) {
+    throw new Error("service/web-ui-theme.css must not contain backticks or ${ because it is spliced into a template literal");
+  }
+  let patched = 0;
+  const next = entries.map((entry) => {
+    if (!entry.name.startsWith("node_modules/billion-context/dist/chunks/") || !entry.name.endsWith(".js")) return entry;
+    const source = entry.data.toString("utf8");
+    const occurrences = source.split(WEB_STYLE_MARKER).length - 1;
+    if (occurrences === 0) return entry;
+    if (occurrences !== 1) throw new Error(`Expected one web style marker in ${entry.name}, found ${occurrences}`);
+    patched += 1;
+    return { ...entry, data: Buffer.from(`${source.replace(WEB_STYLE_MARKER, `${WEB_STYLE_MARKER}<style data-bili-web-theme="true">${css}</style>`)}`, "utf8") };
+  });
+  if (patched !== 1) throw new Error(`Expected to inject the web theme into one bundle chunk, patched ${patched}`);
+  return next;
+}
+
 function collectEntries() {
   const license = join(serviceRoot, "node_modules/billion-context/LICENSE");
   const entries = [
@@ -49,7 +74,7 @@ function collectEntries() {
     { name: "package-lock.json", data: readFileSync(join(serviceRoot, "package-lock.json")) },
     ...[...walk(join(serviceRoot, "node_modules"), "node_modules")].map(({ name, path }) => ({ name, data: readFileSync(path) }))
   ];
-  return entries.sort((a, b) => (a.name < b.name ? -1 : 1));
+  return injectWebTheme(entries.sort((a, b) => (a.name < b.name ? -1 : 1)));
 }
 
 function buildArchive(entries) {

@@ -38,6 +38,18 @@ describe("the packaged service", () => {
     }
   });
 
+  it("injects the browser dashboard theme after the vendor stylesheet without touching its logic", () => {
+    const theme = readFileSync(resolve(root, "service/web-ui-theme.css"), "utf8");
+    expect(theme).toContain("Browser dashboard visual layer");
+    expect(theme).not.toMatch(/[`]|\$\{/u);
+    const chunks = new AdmZip(archive).getEntries().filter((entry) => entry.entryName.startsWith("node_modules/billion-context/dist/chunks/"));
+    const themed = chunks.filter((entry) => entry.getData().toString("utf8").includes("data-bili-web-theme"));
+    expect(themed).toHaveLength(1);
+    const bundle = themed[0]!.getData().toString("utf8");
+    expect(bundle).toContain("<style data-bili-web-theme=\"true\">" + theme + "</style>");
+    expect(bundle).toContain("<style>${WEB_STYLES}</style>");
+  });
+
   it("is built from the exact version the lockfile pins", () => {
     const lock = JSON.parse(readFileSync(resolve(root, "service/package-lock.json"), "utf8")) as { packages: Record<string, { version?: string }> };
     expect(lock.packages["node_modules/billion-context"]?.version).toBe("0.1.219");
@@ -101,9 +113,7 @@ describe("user-visible text", () => {
       "name", "description",
       ...["installing", "starting", "ready", "stopping", "stopped", "failed", "disabled"].map((phase) => `service.phase.${phase}`),
       ...["compressing", "direct", "off"].map((routing) => `provider.state.${routing}`),
-      ...["sessions", "requests", "compressions", "sent", "saved"].map((total) => `activity.total.${total}`),
-      ...["net", "folds", "average"].map((fact) => `dashboard.hero.${fact}`),
-      ...["sessions", "requests", "input", "cached", "output", "hit", "cost", "savedUsd"].map((stat) => `dashboard.stat.${stat}`)
+      ...["sessions", "requests", "compressions", "sent", "saved"].map((total) => `activity.total.${total}`)
     ];
     const counted = [...source.matchAll(/countKey\(\s*"([\w.]+)"|"(setup\.summary\.(?:compressing|direct))"/gu)].map((match) => (match[1] ?? match[2])!);
     const expected = new Set([

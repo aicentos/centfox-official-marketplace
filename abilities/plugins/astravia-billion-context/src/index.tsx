@@ -1,10 +1,9 @@
 import { definePlugin } from "@astravia-org/plugin-sdk";
 import { createElement } from "react";
 import { createBillionContext } from "./billion-context";
-import { DASHBOARD_VIEW_ID, PLUGIN_ID, WORKSPACE_VIEW_ID } from "./constants";
+import { PLUGIN_ID, WORKSPACE_VIEW_ID } from "./constants";
 import { BillionContextTurnCard } from "./features/conversation/components/billion-context-turn-card";
 import { BillionContextSetupSlot } from "./features/service/components/billion-context-setup-slot";
-import { BillionContextDashboardView } from "./features/dashboard/components/billion-context-dashboard-view";
 import { BillionContextWorkspaceView } from "./features/workspace/components/billion-context-workspace-view";
 import "./style.css";
 
@@ -22,14 +21,6 @@ export default definePlugin({
       iconTint: false,
       component: () => createElement(BillionContextWorkspaceView, { billionContext })
     });
-    const dashboard = ctx.ui.registerWorkspaceView({
-      id: DASHBOARD_VIEW_ID,
-      label: "%dashboard.label%",
-      description: "%dashboard.description%",
-      icon: "icon-[solar--presentation-graph-linear]",
-      sidebar: false,
-      component: () => createElement(BillionContextDashboardView, { billionContext })
-    });
     const slot = ctx.ui.registerAbilityDetailSlot({
       id: "setup",
       abilityId: PLUGIN_ID,
@@ -44,7 +35,6 @@ export default definePlugin({
       : undefined;
     return async () => {
       turnCard?.dispose();
-      dashboard.dispose();
       view.dispose();
       slot.dispose();
       await billionContext.dispose();
