@@ -8,13 +8,15 @@
 //   node scripts/build-service.mjs --check   rebuild in memory and fail if the committed archive differs
 //
 // The browser dashboard served by the vendor bundle gets a presentation-only
-// stylesheet (service/web-ui-theme.css) injected after its own <style> tag.
+// stylesheet (service/web-ui-theme.css) injected after its own <style> tag, and its
+// conversation markers rewritten into Markdown callouts (scripts/acp-marker-format.mjs).
 import AdmZip from "adm-zip";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { patchAcpMarkerFormat } from "./acp-marker-format.mjs";
 
 const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const serviceRoot = join(pluginRoot, "service");
@@ -66,6 +68,19 @@ function injectWebTheme(entries) {
   return next;
 }
 
+function injectAcpMarkerFormat(entries) {
+  let patched = 0;
+  const next = entries.map((entry) => {
+    if (!entry.name.startsWith("node_modules/billion-context/dist/chunks/") || !entry.name.endsWith(".js")) return entry;
+    const source = entry.data.toString("utf8");
+    if (!source.includes("function buildVisibilityMarker(toolName,result){")) return entry;
+    patched += 1;
+    return { ...entry, data: Buffer.from(patchAcpMarkerFormat(source), "utf8") };
+  });
+  if (patched !== 1) throw new Error(`Expected to patch ACP markers in one bundle chunk, patched ${patched}`);
+  return next;
+}
+
 function collectEntries() {
   const license = join(serviceRoot, "node_modules/billion-context/LICENSE");
   const entries = [
@@ -74,7 +89,7 @@ function collectEntries() {
     { name: "package-lock.json", data: readFileSync(join(serviceRoot, "package-lock.json")) },
     ...[...walk(join(serviceRoot, "node_modules"), "node_modules")].map(({ name, path }) => ({ name, data: readFileSync(path) }))
   ];
-  return injectWebTheme(entries.sort((a, b) => (a.name < b.name ? -1 : 1)));
+  return injectAcpMarkerFormat(injectWebTheme(entries.sort((a, b) => (a.name < b.name ? -1 : 1))));
 }
 
 function buildArchive(entries) {

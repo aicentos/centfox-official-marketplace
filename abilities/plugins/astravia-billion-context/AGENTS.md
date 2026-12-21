@@ -36,6 +36,7 @@ node scripts/build-service.mjs --check   # 只核对已提交的压缩包与锁�
 - **浏览器完整面板的样式通过构建期注入。** `service/web-ui-theme.css` 由 `scripts/build-service.mjs` 插到厂商
   `<style>${WEB_STYLES}</style>` 之后；不要手改 `service/node_modules` 里的厂商文件，也不要在主题 CSS 里写反引号或 `${`。
   改完主题后运行 `npm run build:service` 并让 `--check` 通过。
+- **对话可见性标记通过构建期重写。** `scripts/acp-marker-format.mjs` 把厂商 `buildVisibilityMarker` 的输出改成 Markdown 引用块提示行（`> **[ACP]** …`），保留 `[ACP]` / `acp_status result:` 契约与旧 emoji 标记解析兼容；由 `build-service.mjs` 注入，不要手改 `service/node_modules`。改格式后运行 `npm run build:service` 并让 `--check` 与标记测试通过，决策见 `docs/adr/0001-acp-marker-editorial-callout.md`。
 - **代理不得自更新或联网取资源。** 关闭项同时写在 `plugin.json` 的服务环境变量和 `src/domain/proxy-config.ts`
   生成的配置里；升级 billion-context 后重新核对（见 README「运行时关闭项」）。
 - **网关 API 只在 `src/gateway-contract.ts` 声明。** `listGatewayProviders` / `setProviderGateway`（权限

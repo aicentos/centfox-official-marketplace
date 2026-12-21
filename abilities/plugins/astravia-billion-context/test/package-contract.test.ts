@@ -50,6 +50,19 @@ describe("the packaged service", () => {
     expect(bundle).toContain("<style>${WEB_STYLES}</style>");
   });
 
+  it("rewrites ACP visibility markers into Markdown callouts while keeping legacy parsing", () => {
+    const chunks = new AdmZip(archive).getEntries().filter((entry) => entry.entryName.startsWith("node_modules/billion-context/dist/chunks/"));
+    const patched = chunks.filter((entry) => entry.getData().toString("utf8").includes('> **[ACP]**'));
+    expect(patched).toHaveLength(1);
+    const bundle = patched[0]!.getData().toString("utf8");
+    const marker = bundle.slice(bundle.indexOf("function buildVisibilityMarker"), bundle.indexOf("function recordProbeFailures"));
+    expect(marker).toContain("> **[ACP]**");
+    expect(marker).not.toContain("1F4E6");
+    expect(marker).not.toContain("\\u274C");
+    expect(bundle).toContain(">\\\\s*\\\\*\\\\*");
+    expect(bundle).not.toContain("lines shaped like '\\u{1F4E6}");
+  });
+
   it("is built from the exact version the lockfile pins", () => {
     const lock = JSON.parse(readFileSync(resolve(root, "service/package-lock.json"), "utf8")) as { packages: Record<string, { version?: string }> };
     expect(lock.packages["node_modules/billion-context"]?.version).toBe("0.1.219");

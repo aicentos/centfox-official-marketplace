@@ -30,23 +30,30 @@ describe("conversation turn card", () => {
 
     expect(await screen.findByText("turnCard.netLabel")).toBeTruthy();
     expect(screen.getByText("turnCard.status")).toBeTruthy();
-    expect(screen.getByText("turnCard.activeProviders.one 1")).toBeTruthy();
+    const sub = container.querySelector(".bc-turn-sub")?.textContent ?? "";
+    expect(sub).toContain("turnCard.activeProviders.one 1");
+    expect(sub).toContain("turnCard.autoHint");
     expect(screen.getByText("turnCard.foldsLabel")).toBeTruthy();
     expect(screen.getByText("turnCard.cacheLabel")).toBeTruthy();
     expect(screen.getByText("turnCard.requestsLabel")).toBeTruthy();
+    expect(screen.getByText("turnCard.sessionsLabel")).toBeTruthy();
 
-    const primary = container.querySelector(".bc-turn-tile-primary");
-    expect(primary?.textContent).toContain("7.6k");
-    expect(primary?.textContent).toContain("Token");
-    expect(primary?.textContent).toContain("turnCard.gross 8k");
+    const hero = container.querySelector(".bc-turn-hero");
+    expect(hero?.textContent).toContain("turnCard.netLabel");
+    expect(hero?.textContent).toContain("7.6k");
+    expect(hero?.textContent).toContain("Token");
+    expect(hero?.textContent).toContain("turnCard.heroMeta.other 8k 2");
 
-    const tiles = [...container.querySelectorAll(".bc-turn-tile")];
+    const tiles = [...container.querySelectorAll(".bc-turn-stat")];
     const tileText = (label: string) => tiles.find((tile) => tile.textContent?.includes(label))?.textContent ?? "";
     expect(tileText("turnCard.foldsLabel")).toContain("2");
+    expect(tileText("turnCard.foldsLabel")).toContain("turnCard.foldsHint");
     expect(tileText("turnCard.cacheLabel")).toContain("91%");
     expect(tileText("turnCard.cacheLabel")).toContain("turnCard.cacheHint");
     expect(tileText("turnCard.requestsLabel")).toContain("14");
-    expect(tileText("turnCard.requestsLabel")).toContain("turnCard.sessions.one 1");
+    expect(tileText("turnCard.requestsLabel")).toContain("turnCard.requestsHint");
+    expect(tileText("turnCard.sessionsLabel")).toContain("1");
+    expect(tileText("turnCard.sessionsLabel")).toContain("turnCard.sessionsHint");
 
     expect(container.firstElementChild?.className).toContain("w-full");
     expect(container.querySelector(".max-w-3xl, .px-4")).toBeNull();
@@ -59,7 +66,7 @@ describe("conversation turn card", () => {
 
     expect(await screen.findByText("turnCard.idle")).toBeTruthy();
     expect(screen.getByText("turnCard.idleHint")).toBeTruthy();
-    expect(container.querySelector(".bc-turn-metrics")).toBeNull();
+    expect(container.querySelector(".bc-turn-bento")).toBeNull();
     await userEvent.setup().click(await screen.findByRole("button", { name: "turnCard.open" }));
     expect(f.ui.openWorkspaceView).toHaveBeenCalledWith("overview");
   });
