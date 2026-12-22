@@ -2563,7 +2563,7 @@
       "slug": "ppt-toolbox",
       "name": "PPT Toolkit",
       "description": "Create, edit, animate and visually verify PowerPoint presentations (.pptx) with a Python toolchain (python-pptx + OOXML + LibreOffice rendering), plus the bundled PPT Master workflow (browser confirm page, SVG slides, live preview and browser SVG editor).",
-      "version": "0.4.10",
+      "version": "0.4.11",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

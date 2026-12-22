@@ -21,6 +21,7 @@
             btn_confirm: "Confirm",
             btn_confirm_contract: "Confirm contract & continue →",
             btn_confirm_solution: "Confirm solution & continue →",
+            prev_step: "Previous step",
             deriving: "Generating the downstream options from your choices…",
             connection_lost: "Connection to the confirm server was interrupted; retrying. If this keeps failing, return to the chat for confirmation.",
             already_confirmed: "Already confirmed once. Re-submitting overwrites the previous choices.",
@@ -168,6 +169,7 @@
             btn_confirm: "確定",
             btn_confirm_contract: "契約内容を確定して次へ →",
             btn_confirm_solution: "全体方針を確定して次へ →",
+            prev_step: "前のステップ",
             deriving: "選択内容をもとに後続の選択肢を生成しています…",
             connection_lost: "確認ページのサーバー接続が中断されました。再試行しています。失敗が続く場合はチャットで確認してください。",
             already_confirmed: "すでに一度確定済みです。再送信すると前回の選択を上書きします。",
@@ -315,6 +317,7 @@
             btn_confirm: "确认",
             btn_confirm_contract: "确认沟通契约并继续 →",
             btn_confirm_solution: "确认完整方案并继续 →",
+            prev_step: "上一步",
             deriving: "正在根据你的选择生成下游选项…",
             connection_lost: "确认页服务连接中断，正在重试；如果持续失败，请回到聊天窗口走聊天确认。",
             already_confirmed: "已确认过一次，重新提交会覆盖之前的选择。",
@@ -1360,6 +1363,7 @@
         if (candidate.color) {
             STATE.color = {
                 name: localized(candidate.color, "name") || candidate.color.name || "",
+                custom: candidate.color.custom || "",
                 palette: Object.assign({}, normPalette(candidate.color))
             };
         }
@@ -1368,6 +1372,7 @@
             var previousTypography = STATE.typography || {};
             STATE.typography = {
                 name: localized(typography, "name") || typography.name || "",
+                custom: typography.custom || "",
                 heading: typography.heading || {},
                 body: typography.body || {},
                 // A direction changes font character, not the already-visible
@@ -1694,6 +1699,7 @@
             selectedIdx = idx;
             STATE.color = {
                 name: localized(c, "name") || c.name || "",
+                custom: c.custom || "",
                 palette: Object.assign({}, normPalette(c))
             };
             grid.querySelectorAll(".color-card").forEach(function (card, i) { card.classList.toggle("selected", i === idx); });
@@ -1839,6 +1845,7 @@
             var prev = STATE.typography || {};
             STATE.typography = {
                 name: localized(c, "name") || c.name || "",
+                custom: c.custom || "",
                 heading: c.heading || {},
                 body: c.body || {},
                 // Font cards choose family and character. Reading mode and
@@ -2481,6 +2488,10 @@
     // 3 = resources + production execution,
     // "all" = legacy single-pass (the recommendation payload carried no stage).
     var STAGE = 1;
+    // Rendered stage when the user steps back to review an earlier stage.
+    // STAGE stays the logical stage the next confirm belongs to.
+    var VIEW_STAGE = null;
+    var BACK_VIEW = null;
 
     function stageNumber(data) {
         var raw = data && data.stage != null ? data.stage : (data && data.tier);
@@ -2744,6 +2755,7 @@
     }
 
     function renderForStage(stage) {
+        VIEW_STAGE = stage;
         var host = document.getElementById("sections");
         host.innerHTML = "";
         _secCounter = 0;
@@ -2821,16 +2833,44 @@
         renderChrome(stage);
     }
 
-    function renderAll() { renderForStage(STAGE); }
+    function renderAll() { renderForStage(VIEW_STAGE || STAGE); }
+
+    function updatePrevButton() {
+        var btn = document.getElementById("btn-prev-stage");
+        if (!btn) return;
+        btn.textContent = t("prev_step");
+        btn.style.display = (!BACK_VIEW && typeof STAGE === "number" && STAGE >= 2) ? "" : "none";
+    }
 
     function updateActionBar(stage) {
         var btn = document.getElementById("btn-confirm");
         btn.disabled = false;
+        // A review step confirms for the logical stage the user already reached.
+        var logical = BACK_VIEW ? STAGE : stage;
         // Stage 1/2 both confirm the current values before advancing. Stage 3
         // and legacy single-pass submit the final result.
-        if (stage === 1) btn.textContent = t("btn_confirm_contract");
-        else if (stage === 2) btn.textContent = t("btn_confirm_solution");
+        if (logical === 1) btn.textContent = t("btn_confirm_contract");
+        else if (logical === 2) btn.textContent = t("btn_confirm_solution");
         else btn.textContent = t("btn_confirm");
+        updatePrevButton();
+    }
+
+    function goBackStage() {
+        if (BACK_VIEW || typeof STAGE !== "number" || STAGE < 2) return;
+        document.getElementById("confirm-status").textContent = "";
+        if (STAGE === 3) {
+            fetchJson("/api/recommendations?stage=2", "recommendations").then(function (data) {
+                if (stageNumber(data) !== 2) throw new Error("stage 2 recommendations unavailable");
+                REC = data;
+                BACK_VIEW = { stage: 2 };
+                renderForStage(2);
+            }).catch(function () {
+                document.getElementById("confirm-status").textContent = t("error_retry");
+            });
+            return;
+        }
+        BACK_VIEW = { stage: STAGE - 1 };
+        renderForStage(STAGE - 1);
     }
 
     // ---- state init (once) ----------------------------------------------
@@ -2894,6 +2934,7 @@
         var c0 = cc[Math.min(csel, Math.max(cc.length - 1, 0))] || {};
         STATE.color = {
             name: localized(c0, "name") || c0.name || "",
+            custom: c0.custom || "",
             palette: Object.assign({}, normPalette(c0))
         };
 
@@ -2905,6 +2946,7 @@
         var t0 = normTypography(tc[Math.min(tsel, Math.max(tc.length - 1, 0))] || {});
         STATE.typography = {
             name: localized(t0, "name") || t0.name || "",
+            custom: t0.custom || "",
             heading: t0.heading || {},
             body: t0.body || {},
             body_size: t0.body_size || typographyBodySize(REC.typography),
@@ -3163,6 +3205,8 @@
         if (stage >= 2) initStage2State();
         if (stage >= 3) initStage3State();
         STAGE = stage;
+        BACK_VIEW = null;
+        VIEW_STAGE = stage;
         document.getElementById("loading").style.display = "none";
         document.getElementById("sections").style.display = "flex";
         document.getElementById("actionbar").style.display = "flex";
@@ -3320,6 +3364,8 @@
         document.addEventListener("click", function () {
             if (!langMenu.hidden) setMenuOpen(false);
         });
+        var prevStageBtn = document.getElementById("btn-prev-stage");
+        if (prevStageBtn) prevStageBtn.addEventListener("click", goBackStage);
         var backChatBtn = document.getElementById("btn-back-chat");
         if (backChatBtn) backChatBtn.addEventListener("click", function () { try { window.close(); } catch (e) { /* ignore */ } });
         var closeConfirmedBtn = document.getElementById("btn-close-confirmed");
@@ -3346,6 +3392,8 @@
             initState();
             // stage 1 / 2 / 3 from the recommendations; absent → legacy single-pass.
             STAGE = stageNumber(REC);
+            BACK_VIEW = null;
+            VIEW_STAGE = STAGE;
             document.getElementById("loading").style.display = "none";
             document.getElementById("sections").style.display = "flex";
             document.getElementById("actionbar").style.display = "flex";
