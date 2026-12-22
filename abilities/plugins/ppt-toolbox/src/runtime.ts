@@ -5,11 +5,14 @@
  * the things they need (filesystem, notify, workspace view controls) live here.
  */
 import type { PluginFsApi, PluginNotifyOptions } from "@astravia-org/plugin-sdk";
+import type { Translate } from "./features/ppt-toolbox/types";
 
 export const PPT_TOOLBOX_VIEW_ID = "deckboard";
 
 export interface PptToolboxRuntime {
 	readonly fs: PluginFsApi;
+	readonly locale: string;
+	t: Translate;
 	notify(options: PluginNotifyOptions): void;
 	openWorkspaceView(): void;
 	previewFile(path: string): void;

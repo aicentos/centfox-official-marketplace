@@ -30,6 +30,7 @@ PPT Master is a routed presentation workflow. This entry owns global execution d
 | Create Template | [`workflows/create-template.md`](workflows/create-template.md) |
 | Fill Native PPTX | [`workflows/template-fill-pptx.md`](workflows/template-fill-pptx.md) |
 | Enhance Native PPTX | [`workflows/native-enhance-pptx.md`](workflows/native-enhance-pptx.md) |
+| Edit request inside an existing project (new page draft / page rewrite / region rewrite) | [`workflows/stages/apply-page-draft.md`](workflows/stages/apply-page-draft.md) |
 
 All routes follow the Astravia host integration rules above for browser URLs and the workspace view.
 
@@ -70,6 +71,7 @@ This skill runs inside the PPT Toolkit plugin in Astravia, which exposes four ho
 - `ppt_wait_confirmation` — keeps the Astravia conversation waiting inside the plugin handler while the user submits the current confirmation stage, then returns the confirmed stage (or a timeout). No terminal command is involved.
 - `ppt_project_status` — reports a project's stage, confirmed design summary, browser services, slides and exports.
 - `ppt_show_workspace` — opens the PPT Toolkit workspace view focused on the project.
+- `ppt_page_drafts` — lists, claims, fails, or completes planned pages (`.ppt-toolbox/page-drafts.json`) for a new-page edit request.
 
 Required host behaviour:
 

@@ -2498,6 +2498,251 @@
         return t("page_title");
     }
 
+
+    // ---- darkroom chrome (top stage nav, sidebar summary, action copy) ----
+    var CHROME_TEXT = {
+        zh: {
+            steps: ["沟通契约", "方案与视觉", "资源与生产"],
+            s1_head: "先对齐：这份演示要说给谁听",
+            s1_sub: "这是后面两阶段的依据。推荐值已经填好，只改你要改的。",
+            s2_head: "三套方向，选一套作为起点",
+            s2_sub: "每套都统一了风格、配色、字体、图标和图像处理，选完后仍可逐项微调。",
+            s3_head: "最后一步：决定怎么生产",
+            s3_sub: "视觉方向已在上一阶段确认。这里只决定生成路径和几个开关。",
+            confirming: "你正在确认",
+            contract: "沟通契约",
+            quote: "核心信息",
+            audience: "听众",
+            mode: "讲法",
+            canvas: "画布",
+            original: "原文",
+            original_value: "保留结构与措辞",
+            cover_note: "封面版式预览",
+            preview_title: "实时预览",
+            preview_note: "仅预览整体气质：配色、字体与图标，不代表实际版式",
+            more: "还能继续改",
+            more_items: ["叙事与视觉方向", "阅读模式", "增删页面", "颜色 HEX", "字体与字号", "图像策略"],
+            upcoming: "即将开始制作",
+            notes_label: "演讲者备注",
+            anim_label: "自定义动画",
+            audio_label: "旁白音频",
+            formula_label: "公式",
+            refine_label: "规范先审",
+            on: "开", off: "关",
+            after: "确认之后",
+            after_s1: ["第 2 阶段给出 3 套完整方向，可逐项微调配色、字体与图标", "第 3 阶段只决定生产选项：备注、动画、旁白与规范先审", "三阶段都确认后，对话里的 AI 才继续写页面"],
+            after_s2: ["下一阶段只决定生产路径与几个开关", "已选的风格、配色与字体将锁定", "确认后回到对话，由 AI 继续生成页面"],
+            after_s3: ["对话里的 AI 读到你这一轮的三个确认", "先写设计规范，停下来等你确认", "随后逐页生成 SVG，实时预览会自动刷新"],
+            stage_label: ["阶段 1 / 3 · 沟通契约", "阶段 2 / 3 · 完整方案与视觉系统", "阶段 3 / 3 · 资源与生产"],
+            hint1: "3 个字段可改，其余沿用推荐值",
+            hint2_prefix: "已选：",
+            hint3: "确认后开始编写幻灯片，可随时在对话里暂停",
+            back: "回到对话",
+            close: "关闭页面",
+            pages_suffix: " 页",
+            meta_production: "生产选项"
+        },
+        en: {
+            steps: ["Brief", "Design & visuals", "Production"],
+            s1_head: "Align first: who is this deck for?",
+            s1_sub: "Stages 2 and 3 build on this. Recommended values are prefilled; change only what you need.",
+            s2_head: "Three directions — pick one as the starting point",
+            s2_sub: "Each one aligns style, colour, type, icons and imagery. You can fine-tune anything afterwards.",
+            s3_head: "Last step: how should it be produced?",
+            s3_sub: "The visual direction was confirmed earlier. Only the production path and a few switches remain.",
+            confirming: "You are confirming",
+            contract: "Communication brief",
+            quote: "Core message",
+            audience: "Audience",
+            mode: "Delivery",
+            canvas: "Canvas",
+            original: "Source text",
+            original_value: "Keep structure & wording",
+            cover_note: "Cover layout preview",
+            preview_title: "Live preview",
+            preview_note: "Tone only: colours, type and icons — not the actual slide layout.",
+            more: "Still editable",
+            more_items: ["Narrative & visual", "Reading mode", "Add / remove pages", "Colour HEX", "Type & sizes", "Image strategy"],
+            upcoming: "About to produce",
+            notes_label: "Speaker notes",
+            anim_label: "Custom animation",
+            audio_label: "Narration audio",
+            formula_label: "Formulas",
+            refine_label: "Review spec first",
+            on: "On", off: "Off",
+            after: "What happens next",
+            after_s1: ["Stage 2 offers three complete directions to fine-tune", "Stage 3 only decides production options", "After all three, the AI continues writing slides"],
+            after_s2: ["The next stage decides production and a few switches", "Style, colour and type are locked in", "Back in chat, the AI keeps building slides"],
+            after_s3: ["The AI in chat reads your three confirmations", "It writes the design spec and waits for you", "Then it builds SVGs page by page; live preview refreshes"],
+            stage_label: ["Stage 1 / 3 · Communication brief", "Stage 2 / 3 · Complete solution", "Stage 3 / 3 · Production"],
+            hint1: "Three fields editable; the rest uses recommendations",
+            hint2_prefix: "Selected: ",
+            hint3: "Starts building slides after confirming; pause from chat anytime",
+            back: "Back to chat",
+            close: "Close page",
+            pages_suffix: " pages",
+            meta_production: "Production options"
+        },
+        ja: {
+            steps: ["すり合わせ", "デザインと視覚", "制作"],
+            s1_head: "まず揃える：このプレゼンは誰に届けるか",
+            s1_sub: "後続の 2 段階はこの内容をもとに進みます。おすすめ値は入力済みです。",
+            s2_head: "3 つの方向から出発点を 1 つ選ぶ",
+            s2_sub: "スタイル・配色・書体・アイコン・画像処理を統一した提案です。後から個別に調整できます。",
+            s3_head: "最後に：制作方法を決める",
+            s3_sub: "視覚方針は前の段階で確定済みです。制作経路とスイッチだけを決めます。",
+            confirming: "確認している内容",
+            contract: "コミュニケーション",
+            quote: "コアメッセージ",
+            audience: "対象",
+            mode: "話し方",
+            canvas: "キャンバス",
+            original: "原文",
+            original_value: "構成と表現を保持",
+            cover_note: "表紙レイアウトのプレビュー",
+            preview_title: "リアルタイムプレビュー",
+            preview_note: "配色・書体・アイコンの雰囲気のみ。実際のレイアウトではありません。",
+            more: "あとから変更可能",
+            more_items: ["構成と視覚方向", "閲覧モード", "ページの増減", "カラー HEX", "書体とサイズ", "画像方針"],
+            upcoming: "まもなく制作開始",
+            notes_label: "スピーカーノート",
+            anim_label: "カスタムアニメーション",
+            audio_label: "ナレーション音声",
+            formula_label: "数式",
+            refine_label: "仕様を先に確認",
+            on: "オン", off: "オフ",
+            after: "確認のあと",
+            after_s1: ["第 2 段階で 3 つの方向を提示、細部を調整できます", "第 3 段階では制作の選択肢だけを決定", "3 段階すべて確認後にページの執筆を開始"],
+            after_s2: ["次の段階では制作経路とスイッチのみ決定", "確定したスタイル・配色・書体はロックされます", "チャットに戻り、AI がページ制作を続けます"],
+            after_s3: ["チャットの AI が 3 つの確認内容を読み取ります", "設計仕様を書き、確認を待って停止します", "その後 SVG を 1 ページずつ生成し、プレビューを更新します"],
+            stage_label: ["ステージ 1 / 3 · すり合わせ", "ステージ 2 / 3 · 完全な提案", "ステージ 3 / 3 · 制作"],
+            hint1: "3 項目を編集可能、残りはおすすめ値",
+            hint2_prefix: "選択中：",
+            hint3: "確認後にスライド制作を開始。チャットからいつでも一時停止できます",
+            back: "チャットに戻る",
+            close: "ページを閉じる",
+            pages_suffix: " ページ",
+            meta_production: "制作オプション"
+        }
+    };
+
+    function ct() { return CHROME_TEXT[LANG] || CHROME_TEXT.en; }
+
+    function chromeLabel(list, id, fallback) {
+        var opt = findCatalogOption(list, id);
+        return opt ? optionLabel(opt) : (id ? humanizeId(id) : fallback || "");
+    }
+
+    function renderChrome(stage) {
+        var c = ct();
+        var pageCount = String(STATE.page_count || "").replace(/[^0-9]/g, "") || "0";
+        var modeLabel = chromeLabel(CAT && CAT.modes, STATE.mode, STATE.mode || "");
+        var canvasLabel = chromeLabel(CAT && CAT.canvas, STATE.canvas, STATE.canvas || "");
+        var metaBits = [pageCount + c.pages_suffix, modeLabel, canvasLabel].filter(function (x) { return x && x !== "0"; });
+
+        // stage nav
+        var steps = document.querySelectorAll("#stage-nav .stage-step");
+        steps.forEach(function (node) {
+            var n = Number(node.getAttribute("data-stage"));
+            var label = node.querySelector("[data-step-label]");
+            if (label) label.textContent = c.steps[n - 1] || "";
+            node.classList.toggle("active", stage === n);
+            node.classList.toggle("done", typeof stage === "number" && n < stage);
+        });
+        var projectEl = document.getElementById("brand-project");
+        if (projectEl) projectEl.textContent = t("page_title");
+
+        // stage heading
+        var head = document.getElementById("stage-heading");
+        var sub = document.getElementById("stage-sub");
+        var meta = document.getElementById("stage-meta");
+        if (head) head.textContent = stage === 1 ? c.s1_head : (stage === 2 ? c.s2_head : (stage === 3 ? c.s3_head : stageTitle(stage)));
+        if (sub) sub.textContent = stage === 1 ? c.s1_sub : (stage === 2 ? c.s2_sub : (stage === 3 ? c.s3_sub : t("topbar_hint")));
+        if (meta) meta.textContent = stage === 3 ? c.meta_production : metaBits.join(" · ");
+
+        // footer copy + buttons
+        var actionStage = document.getElementById("action-stage");
+        var actionHint = document.getElementById("action-hint");
+        if (actionStage) actionStage.textContent = c.stage_label[Math.max(0, Math.min(2, (stage || 1) - 1))] || "";
+        if (actionHint) {
+            if (stage === 1) actionHint.textContent = c.hint1;
+            else if (stage === 2) actionHint.textContent = c.hint2_prefix + [modeLabel, metaBits[0], canvasLabel].filter(Boolean).join(" · ");
+            else actionHint.textContent = c.hint3;
+        }
+        var backBtn = document.getElementById("btn-back-chat");
+        if (backBtn) backBtn.textContent = c.back;
+        var closeBtn = document.getElementById("btn-close-confirmed");
+        if (closeBtn) closeBtn.textContent = c.close;
+
+        // preview card
+        var pvCard = document.getElementById("side-preview-card");
+        var pvTitle = document.getElementById("side-preview-title");
+        var pvNote = document.getElementById("side-preview-note");
+        if (pvCard) pvCard.style.display = stage >= 2 ? "" : "none";
+        if (pvTitle) pvTitle.textContent = c.preview_title;
+        if (pvNote) pvNote.textContent = c.preview_note;
+
+        // sidebar summary
+        var side = document.getElementById("side-summary");
+        if (!side) return;
+        var core = String(STATE.core_message || STATE.communication_intent || "").trim();
+        function row(label, value, dim) {
+            return '<div class="side-row' + (dim ? " dim" : "") + '"><span class="side-label">' + escapeHtml(label) + '</span><span class="side-value">' + escapeHtml(value || "—") + '</span></div>';
+        }
+        function stepsCard(title, items) {
+            return '<section class="side-card"><div class="side-title-row"><span class="ic">›</span>' + escapeHtml(title) + '</div><div class="side-steps">' +
+                items.map(function (it, i) { return '<div class="side-step"><span class="n">' + String(i + 1).padStart(2, "0") + '</span><span>' + escapeHtml(it) + '</span></div>'; }).join("") +
+                '</div></section>';
+        }
+        var html = "";
+        if (stage === 1) {
+            var coverTitle = core ? core.slice(0, 14) : c.contract;
+            html += '<section class="side-card">' +
+                '<div class="side-card-title">' + escapeHtml(c.confirming) + '</div>' +
+                '<h3>' + escapeHtml(c.contract) + '</h3>' +
+                '<div class="side-quote-row"><span class="q-mark">“</span><p>' + escapeHtml(core || "—") + '</p></div>' +
+                '<div class="side-rows">' +
+                    row(c.audience, STATE.audience || REC.audience && REC.audience.value || "") +
+                    row(c.mode, modeLabel) +
+                    row(c.canvas, canvasLabel) +
+                    row(c.original, c.original_value, true) +
+                '</div>' +
+                '<div class="side-cover-mini"><div class="cm-kicker">ppt master</div><div class="cm-title">' + escapeHtml(coverTitle) + '</div><div class="cm-sub">' + escapeHtml(modeLabel + " · " + canvasLabel) + '</div></div>' +
+                '<div class="side-cover-caption"><span>' + escapeHtml(c.cover_note) + '</span><span class="mono">01 / ' + escapeHtml(pageCount || "—") + '</span></div>' +
+            '</section>' + stepsCard(c.after, c.after_s1);
+        } else if (stage === 2) {
+            var visualLabel = chromeLabel(CAT && CAT.visual_styles, STATE.visual_style, STATE.visual_style || "");
+            html += '<section class="side-card">' +
+                '<div class="side-card-title">' + escapeHtml(c.confirming) + '</div>' +
+                '<h3>' + escapeHtml(modeLabel || c.contract) + '</h3>' +
+                '<div class="side-meta">' + escapeHtml([pageCount + c.pages_suffix, canvasLabel].filter(Boolean).join(" · ")) + '</div>' +
+                '<div class="side-rows">' +
+                    row(c.mode, modeLabel) +
+                    row(c.canvas, canvasLabel) +
+                    row("视觉风格", visualLabel) +
+                '</div>' +
+            '</section>' +
+            '<section class="side-card"><div class="side-title-row"><span class="ic">›</span>' + escapeHtml(c.more) + '</div><div class="side-steps" style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">' +
+                c.more_items.map(function (it) { return '<div class="side-step" style="font-size:12px"><span class="n">·</span><span>' + escapeHtml(it) + '</span></div>'; }).join("") +
+            '</div></section>' + stepsCard(c.after, c.after_s2);
+        } else if (stage === 3) {
+            var fp = chromeLabel(CAT && CAT.formula_policy, STATE.formula_policy, STATE.formula_policy || "");
+            html += '<section class="side-card">' +
+                '<div class="side-card-title">' + escapeHtml(c.upcoming) + '</div>' +
+                '<h3>' + escapeHtml(modeLabel || c.contract) + '</h3>' +
+                '<div class="side-meta">' + escapeHtml([pageCount + c.pages_suffix, canvasLabel].filter(Boolean).join(" · ")) + '</div>' +
+                '<div class="side-rows">' +
+                    row(c.notes_label, STATE.proactive_speaker_notes ? c.on : c.off, !STATE.proactive_speaker_notes) +
+                    row(c.anim_label, STATE.proactive_custom_animations ? c.on : c.off, !STATE.proactive_custom_animations) +
+                    row(c.audio_label, STATE.proactive_narration_audio ? c.on : c.off, !STATE.proactive_narration_audio) +
+                    row(c.formula_label, fp) +
+                    row(c.refine_label, STATE.refine_spec ? c.on : c.off, !STATE.refine_spec) +
+                '</div>' +
+            '</section>' + stepsCard(c.after, c.after_s3);
+        }
+        side.innerHTML = html;
+    }
+
     function renderForStage(stage) {
         var host = document.getElementById("sections");
         host.innerHTML = "";
@@ -2573,6 +2818,7 @@
             renderRefine(host);
         }
         updateActionBar(stage);
+        renderChrome(stage);
     }
 
     function renderAll() { renderForStage(STAGE); }
@@ -2918,7 +3164,7 @@
         if (stage >= 3) initStage3State();
         STAGE = stage;
         document.getElementById("loading").style.display = "none";
-        document.getElementById("sections").style.display = "block";
+        document.getElementById("sections").style.display = "flex";
         document.getElementById("actionbar").style.display = "flex";
         document.getElementById("confirm-status").textContent = "";
         renderForStage(stage);
@@ -3074,6 +3320,10 @@
         document.addEventListener("click", function () {
             if (!langMenu.hidden) setMenuOpen(false);
         });
+        var backChatBtn = document.getElementById("btn-back-chat");
+        if (backChatBtn) backChatBtn.addEventListener("click", function () { try { window.close(); } catch (e) { /* ignore */ } });
+        var closeConfirmedBtn = document.getElementById("btn-close-confirmed");
+        if (closeConfirmedBtn) closeConfirmedBtn.addEventListener("click", function () { try { window.close(); } catch (e) { /* ignore */ } });
         document.getElementById("btn-confirm").addEventListener("click", function () {
             if (STAGE === 1) submitStage1();
             else if (STAGE === 2) submitStage2();
@@ -3097,7 +3347,7 @@
             // stage 1 / 2 / 3 from the recommendations; absent → legacy single-pass.
             STAGE = stageNumber(REC);
             document.getElementById("loading").style.display = "none";
-            document.getElementById("sections").style.display = "block";
+            document.getElementById("sections").style.display = "flex";
             document.getElementById("actionbar").style.display = "flex";
             renderAll();
             if (REC._already_confirmed) {

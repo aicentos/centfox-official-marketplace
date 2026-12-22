@@ -1,4 +1,5 @@
 import iconUrl from "../../../../assets/icon.png";
+import { Button } from "../../../shared/components/button";
 import type { PptProjectInfo } from "../../../domain/project";
 import { formatBytes, formatClock } from "../format";
 import type { Translate } from "../types";
@@ -15,18 +16,19 @@ export function LibraryOverview({ projects, locale, t, onOpen, onRefresh }: Libr
 	return (
 		<div className="ppt-root flex h-full min-h-0 w-full flex-col bg-surface text-foreground">
 			<header className="flex h-12 shrink-0 items-center gap-3 px-4">
-				<img src={iconUrl} alt="" className="size-5 shrink-0 rounded-[5px]" aria-hidden="true" />
+				<img src={iconUrl} alt="" className="size-5 shrink-0 rounded" aria-hidden="true" />
 				<span className="text-[13px] font-semibold text-foreground">{t("plugin.name")}</span>
 				<span className="ml-auto flex items-center gap-1">
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="icon"
 						onClick={onRefresh}
 						aria-label={t("library.refresh")}
 						title={t("library.refresh")}
-						className="flex size-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-panel hover:text-foreground"
+						className="!text-muted hover:!text-foreground"
 					>
 						<span className="icon-[lucide--refresh-cw] text-[15px]" aria-hidden="true" />
-					</button>
+					</Button>
 				</span>
 			</header>
 
@@ -43,11 +45,12 @@ export function LibraryOverview({ projects, locale, t, onOpen, onRefresh }: Libr
 								const exported = project.stage === "exported";
 								const latest = [...project.exports].sort((a, b) => b.modifiedAt - a.modifiedAt)[0];
 								return (
-									<button
+									<Button
 										key={project.root}
-										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => onOpen(project.root)}
-										className="flex flex-col rounded-card bg-panel p-4 text-left transition-colors hover:bg-raised"
+										className="!h-auto !w-full !flex-col !items-stretch !justify-start !gap-0 !rounded-card !bg-panel !p-4 !text-left !text-foreground hover:!bg-raised"
 									>
 										<span className="flex items-center gap-2">
 											<span className={`icon-[lucide--${exported ? "check-circle" : "pencil-line"}] text-[13px] ${exported ? "text-success" : "text-warning"}`} aria-hidden="true" />
@@ -60,15 +63,24 @@ export function LibraryOverview({ projects, locale, t, onOpen, onRefresh }: Libr
 										{latest ? (
 											<span className="mt-3 flex items-center gap-2 rounded-lg bg-well px-2.5 py-2">
 												<span className="icon-[lucide--file-text] shrink-0 text-[15px] text-primary" aria-hidden="true" />
-												<span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-muted">{latest.name}</span>
-												<span className="shrink-0 font-mono text-[10.5px] text-faint">{formatBytes(latest.size)}</span>
+												<span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{latest.name}</span>
+												<span className="shrink-0 font-mono text-[11px] text-faint">{formatBytes(latest.size)}</span>
 											</span>
 										) : null}
 										<span className="mt-3 flex items-center gap-4 font-mono text-[11px] text-faint">
-											<span className="flex items-center gap-1.5">
+											<span
+												className="flex items-center gap-1.5"
+												title={t("library.pages", { count: project.slides.length })}
+											>
 												<span className="icon-[lucide--files] text-[12px]" aria-hidden="true" />
 												{project.slides.length}
 											</span>
+											{project.drafts.length > 0 ? (
+												<span className="flex items-center gap-1.5 text-warning">
+													<span className="icon-[lucide--file-plus] text-[12px]" aria-hidden="true" />
+													{t("library.drafts", { count: project.drafts.length })}
+												</span>
+											) : null}
 											<span className="flex items-center gap-1.5">
 												<span className="icon-[lucide--clock] text-[12px]" aria-hidden="true" />
 												{formatClock(project.updatedAt, locale)}
@@ -78,7 +90,7 @@ export function LibraryOverview({ projects, locale, t, onOpen, onRefresh }: Libr
 												<span className="icon-[lucide--arrow-right] text-[12px]" aria-hidden="true" />
 											</span>
 										</span>
-									</button>
+									</Button>
 								);
 							})}
 						</div>

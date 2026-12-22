@@ -1,26 +1,30 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk";
+import { placementLabel } from "../../../domain/edit-request";
+import { deckEntryKey, mergeDeckEntries } from "../../../domain/page-draft";
 import type { PptExportEntry } from "../../../domain/project";
 import { writeSlideNotes } from "../../../domain/project-scan";
+import { Button } from "../../../shared/components/button";
 import { getPptToolboxRuntime } from "../../../runtime";
 import {
 	peekPendingPptFocusRoot,
 	subscribePptToolboxFocus,
 	takePendingPptFocusRoot,
 } from "../../../shared/events/ppt-toolbox-refresh";
+import { usePptAiActions } from "../hooks/use-ppt-ai-actions";
 import { usePptProjectDetail } from "../hooks/use-ppt-project-detail";
 import { usePptProjects } from "../hooks/use-ppt-projects";
 import { formatClock } from "../format";
 import {
 	selectionPixels,
 	ZOOM_FIT,
-	type AiMode,
 	type SlideSelection,
 } from "../types";
-import { AiPanel, type AiHistoryEntry } from "./ai-panel";
+import { AiPanel } from "./ai-panel";
 import { Inspector, type InspectorTab } from "./inspector";
 import { LibraryOverview } from "./library-overview";
 import { NotesPanel } from "./notes-panel";
+import { PlannedStage } from "./planned-stage";
 import { PresentOverlay } from "./present-overlay";
 import { ProjectLibrary } from "./project-library";
 import { SlideRail } from "./slide-rail";
@@ -43,16 +47,17 @@ export function PptToolboxView() {
 	const [refreshVersion, setRefreshVersion] = useState(0);
 	const [view, setView] = useState<"workspace" | "library">("workspace");
 	const [slideIndex, setSlideIndex] = useState(0);
-	const [aiMode, setAiMode] = useState<AiMode>(null);
 	const [selection, setSelection] = useState<SlideSelection | null>(null);
-	const [prompt, setPrompt] = useState("");
-	const [sending, setSending] = useState(false);
-	const [history, setHistory] = useState<AiHistoryEntry[]>([]);
 	const [draft, setDraft] = useState<{ root: string; slide: string; value: string } | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [zoom, setZoom] = useState(ZOOM_FIT);
 	const [tab, setTab] = useState<InspectorTab>("notes");
 	const [presenting, setPresenting] = useState(false);
+	const prevSlidesRef = useRef<{ root: string; names: string[] }>({ root: "", names: [] });
+	const slideIndexRef = useRef(slideIndex);
+	slideIndexRef.current = slideIndex;
+	const lastMaterializeRef = useRef<number | null>(null);
+	const notifiedStoreErrorRef = useRef<string | null>(null);
 
 	const selected = projects.find((project) => project.root === selectedRoot) ?? null;
 	const { detail, slideImages, loading: detailLoading, error: detailError } = usePptProjectDetail(
@@ -63,6 +68,48 @@ export function PptToolboxView() {
 	const activeDetail = detail && selected && detail.root === selected.root ? detail : null;
 	const selectedProject = activeDetail ?? selected;
 	const slides = activeDetail?.slides ?? selected?.slides ?? [];
+	const drafts = selectedProject?.drafts ?? [];
+	const entries = mergeDeckEntries(slides, drafts);
+
+	const slide = slides[slideIndex];
+	const slideName = slide?.name;
+	const projectRoot = selectedProject?.root;
+	const bumpRefresh = (): void => setRefreshVersion((value) => value + 1);
+	const ai = usePptAiActions({
+		cwd,
+		locale,
+		t,
+		selectedProject: selectedProject ?? null,
+		slides,
+		drafts,
+		slide,
+		selection,
+		refresh,
+		bumpRefresh,
+	});
+	const {
+		aiMode,
+		openAi,
+		prompt,
+		setPrompt,
+		sending,
+		history,
+		setHistory,
+		selectedDraftId,
+		selectDraftId,
+		editingDraftId,
+		newKind,
+		setNewKind,
+		selectedDraft,
+		editingDraft,
+		placementText,
+		handleSelectDraft: selectDraft,
+		handleDeleteDraft,
+		handleCopy,
+		handleSend,
+		resetForProject,
+		closeAi,
+	} = ai;
 
 	useEffect(() => {
 		const pending = peekPendingPptFocusRoot();
@@ -87,16 +134,65 @@ export function PptToolboxView() {
 	}, []);
 
 	useEffect(() => {
-		if (slides.length > 0 && slideIndex >= slides.length) setSlideIndex(0);
-	}, [slides.length, slideIndex]);
+		setSelection(null);
+	}, [selectedRoot]);
+
+	// Follow the selected page across a materialize rename (ADR 0003): map old name to its
+	// new name, keep the selection on the same page, and fall back to the same position.
+	useEffect(() => {
+		const root = selectedProject?.root ?? "";
+		const names = slides.map((item) => item.name);
+		const prev = prevSlidesRef.current;
+		if (root && prev.root === root) {
+			const oldIndex = slideIndexRef.current;
+			const oldName = prev.names[oldIndex];
+			const materialize = selectedProject?.lastMaterialize;
+			const mappedName = oldName
+				? (materialize?.renames[oldName] ??
+					(selectedDraftId && materialize?.draftId === selectedDraftId ? materialize.newName : undefined) ??
+					oldName)
+				: undefined;
+			const targetName = mappedName;
+			const targetIndex = targetName ? names.indexOf(targetName) : -1;
+			if (targetIndex >= 0) {
+				if (targetIndex !== oldIndex) setSlideIndex(targetIndex);
+			} else if (slides.length > 0 && oldIndex >= slides.length) {
+				setSlideIndex(0);
+				setSelection(null);
+			} else if (oldName && targetName === oldName) {
+				// Page disappeared (deleted or replaced); clear the stale selection.
+				setSelection(null);
+			}
+			if (materialize && materialize.at !== lastMaterializeRef.current) {
+				lastMaterializeRef.current = materialize.at;
+				const rename = (name: string): string =>
+					materialize.renames[name] ?? (name === materialize.draftId ? materialize.newName : name);
+				setHistory((historyEntries) =>
+					historyEntries.map((entry) => {
+						const nextName = rename(entry.slideName);
+						return nextName === entry.slideName ? entry : { ...entry, slideName: nextName };
+					}),
+				);
+				if (selectedDraftId === materialize.draftId) selectDraftId(null);
+			}
+		}
+		prevSlidesRef.current = { root, names };
+	}, [slides, selectedProject?.root, selectedProject?.lastMaterialize, selectedDraftId, selectDraftId, setHistory]);
 
 	useEffect(() => {
-		setSelection(null);
-	}, [selectedRoot, slideIndex]);
+		const storeError = selectedProject?.draftStoreError;
+		const runtime = getPptToolboxRuntime();
+		if (!storeError || !runtime) return;
+		const key = `${selectedProject?.root ?? ""}:${storeError instanceof Error ? storeError.message : String(storeError)}`;
+		if (notifiedStoreErrorRef.current === key) return;
+		notifiedStoreErrorRef.current = key;
+		runtime.notify({
+			message: t("view.draftStoreFailed"),
+			variant: "error",
+			error: storeError instanceof Error ? storeError : new Error(String(storeError)),
+		});
+	}, [selectedProject?.root, selectedProject?.draftStoreError, t]);
 
-	const slide = slides[slideIndex];
-	const slideName = slide?.name;
-	const projectRoot = selectedProject?.root;
 	const slideNotes = slideName && activeDetail ? (activeDetail.notes[slideName] ?? "") : "";
 	const draftActive = Boolean(draft && slideName && projectRoot && draft.root === projectRoot && draft.slide === slideName);
 	const draftValue = draftActive ? draft!.value : slideNotes;
@@ -104,17 +200,17 @@ export function PptToolboxView() {
 
 	const handleRefresh = (): void => {
 		refresh();
-		setRefreshVersion((value) => value + 1);
+		bumpRefresh();
 	};
 
 	const handleSelectProject = (root: string): void => {
 		setSelectedRoot(root);
 		setSlideIndex(0);
-		setAiMode(null);
-		setPrompt("");
+		setSelection(null);
+		resetForProject();
 		setDraft(null);
 		setZoom(ZOOM_FIT);
-		setRefreshVersion((value) => value + 1);
+		bumpRefresh();
 	};
 
 	const handlePreviewExport = (path: string): void => {
@@ -130,6 +226,18 @@ export function PptToolboxView() {
 	const handleExport = (): void => {
 		const runtime = getPptToolboxRuntime();
 		if (!runtime || !selectedProject) return;
+		if (selectedProject.materializePending) {
+			runtime.notify({ message: t("top.exportReorder"), variant: "warning" });
+			return;
+		}
+		if (selectedProject.drafts.length > 0) {
+			runtime.notify({ message: t("top.exportPending"), variant: "warning" });
+			return;
+		}
+		if (selectedProject.exportStale) {
+			runtime.notify({ message: t("top.exportStale"), variant: "warning" });
+			return;
+		}
 		const file = latestExport(selectedProject.exports);
 		if (!file) {
 			runtime.notify({ message: t("top.exportMissing"), variant: "warning" });
@@ -144,7 +252,7 @@ export function PptToolboxView() {
 		setSaving(true);
 		try {
 			await writeSlideNotes(runtime.fs, activeDetail.root, slideName, draftValue);
-			setRefreshVersion((value) => value + 1);
+			bumpRefresh();
 			runtime.notify({ message: t("slides.notesSaved"), variant: "success" });
 		} catch (cause) {
 			runtime.notify({ message: t("slides.notesSaveFailed"), variant: "error", error: cause });
@@ -153,79 +261,9 @@ export function PptToolboxView() {
 		}
 	};
 
-	const composePrompt = (): string => {
-		if (!selectedProject || !slide) return "";
-		const head = t(
-			aiMode === "selection" ? "ai.promptPrefix.selection" : "ai.promptPrefix.page",
-			{ number: slide.number, name: slide.name },
-		);
-		if (aiMode === "selection" && !selection && !prompt.trim()) return "";
-		const region = aiMode === "selection" && selection
-			? `\n${t("view.editTargetSelection", {
-					x: Math.round(selection.x * 100),
-					y: Math.round(selection.y * 100),
-					w: Math.round(selection.w * 100),
-					h: Math.round(selection.h * 100),
-				})}`
-			: "";
-		const body = prompt.trim() || (aiMode === "selection" ? t("slides.editSelection") : t("slides.editThis"));
-		return `${head}${region}\n${body} · ${selectedProject.title || selectedProject.name}`;
-	};
-
-	const handleCopy = async (): Promise<void> => {
-		const runtime = getPptToolboxRuntime();
-		if (!runtime || !selectedProject) return;
-		const text = composePrompt();
-		if (!text) return;
-		try {
-			await navigator.clipboard.writeText(text);
-			runtime.notify({ message: t("view.editPromptCopied"), variant: "success" });
-		} catch (cause) {
-			runtime.notify({ message: t("view.editPromptCopyFailed"), variant: "warning", error: cause });
-		}
-	};
-
-	const handleSend = async (): Promise<void> => {
-		const runtime = getPptToolboxRuntime();
-		if (!runtime || !selectedProject || !slide || sending) return;
-		if (aiMode === "selection" && !selection) return;
-		const text = composePrompt();
-		if (!text) return;
-		if (!runtime.sendPrompt) {
-			await handleCopy();
-			return;
-		}
-		setSending(true);
-		try {
-			const result = await runtime.sendPrompt(text, cwd ?? undefined);
-			if (result.ok) {
-				runtime.notify({ message: t("view.editSent"), variant: "success" });
-				const scope: "page" | "selection" = aiMode === "selection" ? "selection" : "page";
-				const entry: AiHistoryEntry = {
-					slideName: slide.name,
-					time: formatClock(Date.now(), locale),
-					text: prompt.trim() || (aiMode === "selection" ? t("slides.editSelection") : t("slides.editThis")),
-					scope,
-				};
-				setHistory((entries) => [entry, ...entries].slice(0, 6));
-				setPrompt("");
-			} else {
-				runtime.notify({ message: `${t("view.editSendFailed")} ${result.error ?? ""}`.trim(), variant: "error" });
-			}
-		} catch (cause) {
-			runtime.notify({ message: t("view.editSendFailed"), variant: "error", error: cause });
-		} finally {
-			setSending(false);
-		}
-	};
-
-	const openAi = (mode: AiMode): void => {
-		if (!mode) {
-			setAiMode(null);
-			return;
-		}
-		setAiMode((current) => (current === mode ? null : mode));
-		setPrompt("");
+	const handleSelectDraft = (target: Parameters<typeof selectDraft>[0]): void => {
+		setSelection(null);
+		selectDraft(target);
 	};
 
 	const latest = selectedProject ? latestExport(selectedProject.exports) : undefined;
@@ -235,6 +273,11 @@ export function PptToolboxView() {
 		? `${pixelSelection.w} × ${pixelSelection.h}`
 		: undefined;
 	const service = selectedProject?.services.confirm ?? selectedProject?.services.preview;
+	const activeRailKey = selectedDraft
+		? `draft:${selectedDraft.id}`
+		: slide
+			? deckEntryKey({ type: "page", slide })
+			: "";
 
 	if (presenting && activeDetail && slides.length > 0) {
 		return (
@@ -294,13 +337,9 @@ export function PptToolboxView() {
 					<span className="icon-[lucide--triangle-alert] text-[26px] text-danger" aria-hidden="true" />
 					<p className="text-[13px] font-medium text-foreground">{t("view.error.scan")}</p>
 					<p className="max-w-[420px] text-[12px] leading-relaxed text-faint">{error}</p>
-					<button
-						type="button"
-						onClick={handleRefresh}
-						className="h-8 rounded-lg bg-panel px-3.5 text-[12px] text-foreground hover:bg-raised"
-					>
+					<Button variant="secondary" size="sm" onClick={handleRefresh}>
 						{t("view.retry")}
-					</button>
+					</Button>
 				</div>
 			) : !selectedProject && loading ? (
 				<div className="flex min-h-0 flex-1 items-center justify-center">
@@ -326,39 +365,60 @@ export function PptToolboxView() {
 					/>
 
 					<SlideRail
-						slides={slides}
+						entries={entries}
 						slideImages={slideImages}
-						activeIndex={slideIndex}
+						activeKey={activeRailKey}
+						activePageCount={slides.length}
 						t={t}
-						onSelect={setSlideIndex}
+						onSelectPage={(index) => {
+							selectDraftId(null);
+							setSelection(null);
+							setSlideIndex(index);
+						}}
+						onSelectDraft={handleSelectDraft}
+						onAddPage={() => openAi("new")}
 					/>
 
 					<div className="flex min-h-0 min-w-0 flex-1 flex-col">
 						<ToolStrip mode={aiMode} service={service} t={t} onMode={openAi} />
-						<SlideStage
-							project={selectedProject}
-							slide={slide}
-							index={slideIndex}
-							total={slides.length}
-							image={slide ? slideImages[slide.name] : undefined}
-							imageLoading={detailLoading}
-							mode={aiMode}
-							selection={selection}
-							zoom={zoom}
-							t={t}
-							onSelect={setSlideIndex}
-							onSelectionChange={setSelection}
-							onZoom={setZoom}
-						/>
+						{selectedDraft ? (
+							<PlannedStage
+								project={selectedProject}
+								draft={selectedDraft}
+								placementText={placementLabel(selectedDraft.placement, slides, drafts, t("placement.end"))}
+								t={t}
+								onEdit={() => handleSelectDraft(selectedDraft)}
+								onDelete={() => void handleDeleteDraft(selectedDraft.id)}
+							/>
+						) : (
+							<SlideStage
+								project={selectedProject}
+								slide={slide}
+								index={slideIndex}
+								total={slides.length}
+								image={slide ? slideImages[slide.name] : undefined}
+								imageLoading={detailLoading}
+								mode={aiMode}
+								selection={selection}
+								zoom={zoom}
+								t={t}
+								onSelect={(index) => {
+									if (index !== slideIndex) setSelection(null);
+									setSlideIndex(index);
+								}}
+								onSelectionChange={setSelection}
+								onZoom={setZoom}
+							/>
+						)}
 						{detailError ? (
 							<div className="flex shrink-0 items-center gap-2 bg-well px-4 py-2 text-[11.5px] text-danger">
 								<span className="icon-[lucide--triangle-alert] text-[13px]" aria-hidden="true" />
 								<span className="min-w-0 flex-1 truncate" title={detailError}>
 									{t("view.error.read")} · {detailError}
 								</span>
-								<button type="button" onClick={handleRefresh} className="shrink-0 text-foreground hover:text-primary">
+								<Button variant="ghost" size="sm" onClick={handleRefresh} className="!h-6 !px-2 !text-[11.5px] !text-foreground hover:!text-primary">
 									{t("view.retry")}
-								</button>
+								</Button>
 							</div>
 						) : null}
 					</div>
@@ -370,9 +430,9 @@ export function PptToolboxView() {
 							t={t}
 							onTab={(next) => {
 								setTab(next);
-								setAiMode(null);
+								closeAi();
 							}}
-							onCloseAi={() => setAiMode(null)}
+							onCloseAi={closeAi}
 						>
 							{aiMode ? (
 								<AiPanel
@@ -385,8 +445,12 @@ export function PptToolboxView() {
 									prompt={prompt}
 									sending={sending}
 									history={history}
+									kind={newKind}
+									placementText={placementText}
+									draft={aiMode === "new" ? editingDraft : undefined}
 									t={t}
 									onPrompt={setPrompt}
+									onKind={setNewKind}
 									onSend={() => void handleSend()}
 									onCopy={() => void handleCopy()}
 								/>
@@ -426,6 +490,9 @@ export function PptToolboxView() {
 					savedAt={savedAt}
 					dirty={dirty}
 					selectionText={selectionText}
+					pendingDrafts={selectedProject.drafts.length}
+					stale={selectedProject.exportStale}
+					reorderPending={selectedProject.materializePending}
 					t={t}
 				/>
 			) : null}

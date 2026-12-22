@@ -1,3 +1,5 @@
+import type { PageDraftKind, PageDraftStatus } from "../../domain/page-draft";
+
 export type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 export interface SlideSelection {
@@ -33,9 +35,29 @@ export function padSlideNumber(value: number, total: number): string {
 	return String(value).padStart(width, "0");
 }
 
-export type AiMode = "page" | "selection" | null;
+export type AiMode = "page" | "selection" | "new" | null;
 
 export const ZOOM_MIN = 60;
 export const ZOOM_MAX = 140;
 export const ZOOM_STEP = 10;
 export const ZOOM_FIT = 100;
+
+export const DRAFT_KIND_KEY: Record<PageDraftKind, string> = {
+	section: "ai.chipKind.section",
+	compare: "ai.chipKind.compare",
+	steps: "ai.chipKind.steps",
+	data: "ai.chipKind.data",
+	summary: "ai.chipKind.summary",
+};
+
+export const DRAFT_STATUS_ICON: Record<PageDraftStatus, string> = {
+	requested: "icon-[lucide--clock]",
+	working: "icon-[lucide--loader-circle] animate-spin",
+	failed: "icon-[lucide--triangle-alert]",
+};
+
+export const DRAFT_STATUS_TONE: Record<PageDraftStatus, string> = {
+	requested: "text-muted",
+	working: "text-primary",
+	failed: "text-danger",
+};

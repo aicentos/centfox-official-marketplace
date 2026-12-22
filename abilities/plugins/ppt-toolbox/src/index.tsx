@@ -18,6 +18,8 @@ export default definePlugin({
 	activate(ctx) {
 		const runtime: PptToolboxRuntime = {
 			fs: ctx.fs,
+			locale: ctx.i18n.locale,
+			t: (key, values) => ctx.i18n.t(key, values),
 			notify: (options) => ctx.ui.notify(options),
 			openWorkspaceView: () => ctx.ui.openWorkspaceView(PPT_TOOLBOX_VIEW_ID),
 			previewFile: (path) => ctx.ui.previewFile({ path }),

@@ -49,6 +49,7 @@ route selection. After selection, the route authority owns execution.
 | Split-mode project resumes in a fresh chat | Run [`resume-execute`](./stages/resume-execute.md) inside the active Generate route |
 | Existing generated project needs a deck-wide `colors.*` or universal `typography.font_family` substitution | Stay in Generate; load [`update_spec.py`](../scripts/docs/update_spec.md), honor its supported-key boundary, then rerun the final quality gate and Step 7 export |
 | User explicitly requests spec refinement | Run [`refine-spec`](./stages/refine-spec.md) after Design Spec Gate 1 and before lock Gate 2 |
+| Edit request from the PPT Toolkit workspace: new planned page (`pd_xxx` draft), page rewrite, or region rewrite in an existing project | Run [`apply-page-draft`](./stages/apply-page-draft.md): claim the draft, author the SVG, update §IX / notes, then run `scripts/apply_page_draft.py` |
 | Data charts exist | Run [`verify-charts`](./stages/verify-charts.md) before export |
 | User explicitly requests visual review | Run [`visual-review`](./stages/visual-review.md) before post-processing |
 | User requests preview, selection, or annotation application | Run [`live-preview`](./stages/live-preview.md) at the stage defined there |
@@ -116,6 +117,14 @@ or reusable scenario/content semantics.
 | Arbitrary finished PPTX that must preserve visible slides | Enhance Native PPTX; its narration module invokes the same shared audio-stage rules |
 
 Object animation for generated SVG projects uses the animation stage. Native PPTX routes preserve existing object-animation fingerprints and do not silently claim an animation-editing capability. When the user explicitly asks to change transitions or object animation on a finished `.pptx`, run the standalone `scripts/pptx_motion_patch.py` CLI; it applies the shared transition and animation cores directly and validates the output.
+
+**Shared native PPTX toolbox (`scripts/`)** — these are available to every route that creates or edits a `.pptx`; the hidden `ppt-authoring` skill may only point here, never duplicate them:
+
+| Tool | Use |
+|---|---|
+| `scripts/ppt_doctor.py` | Environment preflight before a generation or native-edit route: checks `python-pptx` / `lxml` / `Pillow`, LibreOffice (`soffice`), and `pdftoppm` / `mutool`. `--json` is machine-readable; `--install` installs missing Python packages. Missing rendering tools do not block editing, but rendering verification must be reported as skipped. |
+| `scripts/ppt_render.py` | Post-export acceptance of the actual `.pptx` (LibreOffice → PDF → PNG). This is separate from SVG-only `visual_review.py` and from structural `pptx_delivery_check.py`. |
+| `scripts/ppt_unpack.py` / `scripts/ppt_pack.py` | Safe OOXML unpack/pack primitives for fidelity edits to an existing `.pptx` that no dedicated route covers. Never use them to bypass a route's user gates; finish with `pptx_delivery_check.py` and `ppt_render.py`. |
 
 ---
 

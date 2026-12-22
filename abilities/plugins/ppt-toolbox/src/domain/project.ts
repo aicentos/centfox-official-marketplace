@@ -7,6 +7,8 @@
  * it reads these files to explain the current stage and to render the slides.
  */
 
+import type { LastMaterialize, PageDraft } from "./page-draft";
+
 export type PptProjectStage = "draft" | "confirming" | "designing" | "authoring" | "exported";
 
 export type PptServiceKind = "confirm" | "preview";
@@ -90,6 +92,16 @@ export interface PptProjectInfo {
 	hasSpecLock: boolean;
 	slideDir: "svg_output" | "svg_final" | "slides" | null;
 	slides: PptSlideEntry[];
+	/** Planned pages waiting to become slide files (ADR 0002). */
+	drafts: PageDraft[];
+	/** Latest export is older than the newest page, design or draft change. */
+	exportStale: boolean;
+	/** A materialize journal or lock was left behind; renumbering did not finish. */
+	materializePending: boolean;
+	/** The draft store exists but could not be read; the workspace surfaces this instead of hiding it. */
+	draftStoreError?: unknown;
+	/** Renames from the latest finished materialization, used to follow pages in the UI (ADR 0003). */
+	lastMaterialize?: LastMaterialize;
 	exports: PptExportEntry[];
 	updatedAt: number;
 }

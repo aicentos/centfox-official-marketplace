@@ -9,10 +9,25 @@ interface StatusBarProps {
 	savedAt: string;
 	dirty: boolean;
 	selectionText?: string;
+	pendingDrafts?: number;
+	stale?: boolean;
+	reorderPending?: boolean;
 	t: Translate;
 }
 
-export function StatusBar({ project, index, total, zoom, savedAt, dirty, selectionText, t }: StatusBarProps) {
+export function StatusBar({
+	project,
+	index,
+	total,
+	zoom,
+	savedAt,
+	dirty,
+	selectionText,
+	pendingDrafts = 0,
+	stale = false,
+	reorderPending = false,
+	t,
+}: StatusBarProps) {
 	const service = project?.services.confirm ?? project?.services.preview;
 	const colors = (project?.confirm.summary?.palette ?? []).slice(0, 4);
 
@@ -29,6 +44,22 @@ export function StatusBar({ project, index, total, zoom, savedAt, dirty, selecti
 					{savedAt ? t("notes.savedAt", { time: savedAt }) : t("status.saved")}
 				</span>
 			)}
+			{reorderPending ? (
+				<span className="flex shrink-0 items-center gap-1.5 text-warning">
+					<span className="icon-[lucide--triangle-alert] text-[12px]" aria-hidden="true" />
+					{t("status.reorderPending")}
+				</span>
+			) : pendingDrafts > 0 ? (
+				<span className="flex shrink-0 items-center gap-1.5 text-primary">
+					<span className="icon-[lucide--file-plus] text-[12px]" aria-hidden="true" />
+					{t("status.pendingDrafts", { count: pendingDrafts })}
+				</span>
+			) : stale ? (
+				<span className="flex shrink-0 items-center gap-1.5 text-warning">
+					<span className="icon-[lucide--circle-alert] text-[12px]" aria-hidden="true" />
+					{t("status.stale")}
+				</span>
+			) : null}
 			{service ? (
 				<span className="flex min-w-0 items-center gap-1.5">
 					<span className="ppt-live-dot size-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />

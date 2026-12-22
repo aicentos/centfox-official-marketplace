@@ -727,6 +727,9 @@ The first export refuses an existing output. After intentionally fixing the temp
 
 ```bash
 python3 skills/ppt-master/scripts/template_preview_pptx.py "<template_workspace>" --force
+python3 skills/ppt-master/scripts/pptx_delivery_check.py "<template_workspace>/exports/<template_id>_template_preview.pptx"
+RENDER_DIR="$(mktemp -d)"
+python3 skills/ppt-master/scripts/ppt_render.py "<template_workspace>/exports/<template_id>_template_preview.pptx" --out "$RENDER_DIR/render" --dpi 120
 ```
 
 **Validation**:
@@ -741,6 +744,7 @@ python3 skills/ppt-master/scripts/template_preview_pptx.py "<template_workspace>
 - [ ] For `mirror`, source Slide-local placeholder geometry remains unchanged even when it differs from the Layout default frame
 - [ ] The user can open one file and review every template page in deterministic filename order
 - [ ] When Microsoft PowerPoint is available for acceptance testing, the file opens without a repair prompt and every emitted Layout appears under its intended Master. When PowerPoint is unavailable, report package read-back as the verified evidence and do not claim a PowerPoint-open result
+- [ ] Review deck passed `scripts/pptx_delivery_check.py`; when `scripts/ppt_doctor.py` reports LibreOffice and a PDF renderer, `scripts/ppt_render.py` rendered the review deck and the PNGs were inspected (otherwise disclose skipped rendering)
 
 `template_preview_pptx.py` automatically enforces the deterministic package checks above during read-back. Every applicable validation item is a hard gate for the review artifact. Fix the owning SVG/spec/asset or exporter defect before reporting the preview as verified. For a multi-Master template, any Step 6 failure blocks registration and completion; for a one-Master template, failure of an unrequested preview does not block a workspace that already passed Step 5.
 

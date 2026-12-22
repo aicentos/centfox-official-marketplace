@@ -30,6 +30,15 @@ import {
 	type PptSlideEntry,
 } from "./project";
 import {
+	lastMaterializePath,
+	materializeJournalPath,
+	materializeLockPath,
+	parseLastMaterialize,
+	readPageDraftStore,
+	type LastMaterialize,
+	type PageDraft,
+} from "./page-draft";
+import {
 	inlineSvgAssets,
 	slideTitleFromSvg,
 	svgAspectRatio,
@@ -151,6 +160,10 @@ interface RootSnapshot {
 	slideDirPath: string;
 	slideFiles: PluginFsEntry[];
 	exportFiles: Array<PluginFsEntry & { dirPath: string }>;
+	pageDrafts: PageDraft[];
+	draftStoreError?: unknown;
+	lastMaterialize?: LastMaterialize;
+	materializePending: boolean;
 	updatedAt: number;
 }
 
@@ -272,9 +285,20 @@ async function snapshotRoot(
 		if (previewLock) break;
 	}
 
+	const draftStore = await readPageDraftStore(fs, root);
+	const pageDrafts = draftStore.drafts;
+	const draftStoreError = draftStore.error;
+	const lastMaterialize = parseLastMaterialize(await readTextIfExists(fs, lastMaterializePath(root)));
+	const materializePending =
+		(await readTextIfExists(fs, materializeJournalPath(root))) !== undefined ||
+		(await readTextIfExists(fs, materializeLockPath(root))) !== undefined;
+
 	let updatedAt = 0;
 	for (const entry of [...rootEntries, ...slideFiles, ...exportFiles]) {
 		if (entry.modifiedAt > updatedAt) updatedAt = entry.modifiedAt;
+	}
+	for (const draft of pageDrafts) {
+		if (draft.updatedAt > updatedAt) updatedAt = draft.updatedAt;
 	}
 	const confirmStatPaths = [
 		joinPath(confirmDir, "result.json"),
@@ -300,6 +324,10 @@ async function snapshotRoot(
 		slideDirPath,
 		slideFiles,
 		exportFiles,
+		pageDrafts,
+		...(draftStoreError ? { draftStoreError } : {}),
+		...(lastMaterialize ? { lastMaterialize } : {}),
+		materializePending,
 		updatedAt,
 	};
 }
@@ -327,6 +355,16 @@ function infoFromSnapshot(snapshot: RootSnapshot): PptProjectInfo {
 		slideCount: snapshot.slideFiles.length,
 		exportCount: snapshot.exportFiles.length,
 	});
+	const latestExportAt = snapshot.exportFiles.reduce((latest, entry) => Math.max(latest, entry.modifiedAt), 0);
+	let latestContentAt = 0;
+	for (const entry of snapshot.slideFiles) latestContentAt = Math.max(latestContentAt, entry.modifiedAt);
+	for (const entry of snapshot.rootEntries) {
+		if (entry.name === SPEC_LOCK_FILE || (DESIGN_SPEC_FILES as readonly string[]).includes(entry.name)) {
+			latestContentAt = Math.max(latestContentAt, entry.modifiedAt);
+		}
+	}
+	for (const draft of snapshot.pageDrafts) latestContentAt = Math.max(latestContentAt, draft.updatedAt);
+	const exportStale = snapshot.exportFiles.length > 0 && latestContentAt > latestExportAt;
 	const services: PptProjectInfo["services"] = {
 		...(snapshot.confirmLock ? { confirm: snapshot.confirmLock } : {}),
 		...(snapshot.previewLock ? { preview: snapshot.previewLock } : {}),
@@ -348,6 +386,11 @@ function infoFromSnapshot(snapshot: RootSnapshot): PptProjectInfo {
 		hasSpecLock: snapshot.specLock !== undefined,
 		slideDir: snapshot.slideDir,
 		slides: snapshot.slideFiles.map(placeholders),
+		drafts: snapshot.pageDrafts,
+		exportStale,
+		materializePending: snapshot.materializePending,
+		...(snapshot.draftStoreError ? { draftStoreError: snapshot.draftStoreError } : {}),
+		...(snapshot.lastMaterialize ? { lastMaterialize: snapshot.lastMaterialize } : {}),
 		exports,
 		updatedAt: snapshot.updatedAt,
 	};
@@ -375,6 +418,7 @@ export async function listPptProjects(fs: PluginFsApi, cwd: string): Promise<Ppt
 				!info.hasDesignSpec &&
 				!info.hasSpecLock &&
 				info.slides.length === 0 &&
+				info.drafts.length === 0 &&
 				info.exports.length === 0 &&
 				!hasConfirmation
 			) {

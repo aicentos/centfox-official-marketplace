@@ -18,11 +18,13 @@ export function Inspector({ activeTab, aiMode, t, onTab, onCloseAi, children }: 
 			{aiMode ? (
 				<div className="mx-3 mt-3 flex h-11 shrink-0 items-center gap-2 rounded-card bg-panel pl-3 pr-1.5">
 					<span
-						className={`icon-[lucide--${aiMode === "page" ? "layout-template" : "crop"}] text-[16px] text-primary`}
+						className={`icon-[lucide--${
+							aiMode === "page" ? "layout-template" : aiMode === "selection" ? "crop" : "file-plus"
+						}] text-[16px] text-primary`}
 						aria-hidden="true"
 					/>
 					<span className="text-[13px] font-semibold text-foreground">
-						{aiMode === "page" ? t("ai.pageTitle") : t("ai.selectionTitle")}
+						{aiMode === "page" ? t("ai.pageTitle") : aiMode === "selection" ? t("ai.selectionTitle") : t("ai.newTitle")}
 					</span>
 					<span className="text-[11px] text-faint">{t("ai.chatAi")}</span>
 					<button

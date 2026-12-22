@@ -9,7 +9,14 @@ interface ToolStripProps {
 }
 
 export function ToolStrip({ mode, service, t, onMode }: ToolStripProps) {
-	const hint = mode === "page" ? t("ai.hint.page") : mode === "selection" ? t("ai.hint.selection") : t("ai.hint.idle");
+	const hint =
+		mode === "page"
+			? t("ai.hint.page")
+			: mode === "selection"
+				? t("ai.hint.selection")
+				: mode === "new"
+					? t("ai.hint.new")
+					: t("ai.hint.idle");
 
 	return (
 		<div className="flex h-10 shrink-0 items-center gap-3 bg-surface px-4">

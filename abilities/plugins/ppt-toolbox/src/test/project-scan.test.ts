@@ -357,6 +357,8 @@ describe("browser service and workspace tools", () => {
 			notify,
 			openWorkspaceView,
 			previewFile,
+			locale: "en",
+			t: (key) => key,
 		};
 		setPptToolboxRuntime(runtime);
 		return runtime;
@@ -376,6 +378,8 @@ describe("browser service and workspace tools", () => {
 			notify,
 			openWorkspaceView,
 			previewFile,
+			locale: "en",
+			t: (key) => key,
 		});
 	});
 
@@ -497,6 +501,35 @@ describe("browser service and workspace tools", () => {
 				trigger: { input: { project: "q4-review" } },
 			}),
 		).rejects.toThrow(/No confirmation stage is awaiting submission/);
+	});
+
+	it("exposes planned drafts, stale exports and an interrupted materialize journal", async () => {
+		const files: Record<string, MemFile> = {
+			...sampleFiles(),
+			[`${projectRoot}/.ppt-toolbox/page-drafts.json`]: {
+				content: JSON.stringify({
+					schemaVersion: 1,
+					drafts: [
+						{
+							id: "pd_1",
+							placement: { type: "after-page", page: "01-cover.svg" },
+							kind: "compare",
+							brief: "Add a comparison page",
+							status: "requested",
+							createdAt: 1000,
+							updatedAt: 5000,
+						},
+					],
+				}),
+			},
+			[`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "{}" },
+		};
+		const [project] = await listPptProjects(memoryFs(files), cwd);
+		expect(project!.drafts).toHaveLength(1);
+		expect(project!.drafts[0]!.brief).toBe("Add a comparison page");
+		expect(project!.exportStale).toBe(true);
+		expect(project!.materializePending).toBe(true);
+		expect(project!.slides).toHaveLength(2);
 	});
 
 	it("recognizes the final confirmation result", () => {

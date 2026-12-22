@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -112,5 +112,55 @@ describe("插件清单与 Skill 展示", () => {
 		);
 		const entry = catalog.abilities.find((item) => item.slug === "ppt-toolbox");
 		expect(entry).toMatchObject({ name: "PPT Toolkit", version: pkg.version });
+	});
+});
+
+describe("ADR 0001：共享原生 PPTX 工具箱归属", () => {
+	const masterScripts = resolve(process.cwd(), "agent/skills/ppt-master/scripts");
+	const authoringScripts = resolve(process.cwd(), "agent/skills/ppt-authoring/scripts");
+	const shared = ["_ppt_common.py", "ppt_doctor.py", "ppt_render.py", "ppt_unpack.py", "ppt_pack.py"];
+
+	it("权威实现位于 ppt-master/scripts，authoring 只保留薄包装", () => {
+		for (const name of shared) {
+			expect(existsSync(resolve(masterScripts, name)), name).toBe(true);
+		}
+		expect(existsSync(resolve(authoringScripts, "_ppt_common.py"))).toBe(false);
+		for (const name of ["ppt_doctor.py", "ppt_render.py", "ppt_unpack.py", "ppt_pack.py"]) {
+			expect(existsSync(resolve(authoringScripts, name)), name).toBe(true);
+			const wrapper = readFileSync(resolve(authoringScripts, name), "utf8");
+			expect(wrapper, name).toContain("ppt-master");
+			expect(wrapper, name).toContain("runpy.run_path");
+			expect(wrapper.length, name).toBeLessThan(600);
+		}
+		expect(readFileSync(resolve(authoringScripts, "ppt_reader.py"), "utf8")).toContain("ppt-master");
+		expect(readFileSync(resolve(authoringScripts, "ppt_run.py"), "utf8")).toContain("ppt-master");
+	});
+
+	it("authoring 不再声明新建演示文稿的默认路由，且无旧脚本路径", () => {
+		const skill = readFileSync(resolve(process.cwd(), "agent/skills/ppt-authoring/SKILL.md"), "utf8");
+		expect(skill).toContain("ppt-master");
+		expect(skill).not.toContain("| **新建演示文稿**");
+		const references = readdirSync(resolve(process.cwd(), "agent/skills/ppt-authoring/references"));
+		for (const name of references) {
+			const text = readFileSync(
+				resolve(process.cwd(), "agent/skills/ppt-authoring/references", name),
+				"utf8",
+			);
+			expect(text, name).not.toMatch(/SKILL_DIR\/scripts\/ppt_(doctor|render|unpack|pack)\.py/);
+		}
+	});
+
+	it("ppt-master 主路由已接入 doctor 与导出后渲染验收", () => {
+		for (const file of [
+			"workflows/routing.md",
+			"workflows/generate-pptx.md",
+			"workflows/template-fill-pptx.md",
+			"workflows/native-enhance-pptx.md",
+			"workflows/create-template.md",
+		]) {
+			const text = readFileSync(resolve(process.cwd(), "agent/skills/ppt-master", file), "utf8");
+			expect(text, file).toContain("ppt_doctor.py");
+			expect(text, file).toContain("ppt_render.py");
+		}
 	});
 });

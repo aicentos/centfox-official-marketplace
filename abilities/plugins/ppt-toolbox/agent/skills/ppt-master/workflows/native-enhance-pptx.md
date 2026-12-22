@@ -354,13 +354,20 @@ introduced-error delta to `<project>/validation/report.json`.
 
 ## 10. Validate Output
 
-Run read-back:
+Before the first native write in this session, run `python3 skills/ppt-master/scripts/ppt_doctor.py`; missing Python packages block the route, while missing LibreOffice/`pdftoppm`/`mutool` only means the render acceptance below must be reported as skipped.
+
+Run read-back and render the actual output:
 
 ```bash
 python3 skills/ppt-master/scripts/source_to_md/ppt_to_md.py \
   "<project>/exports/<source>_enhanced.pptx" \
   -o "<project>/validation/readback.md"
+python3 skills/ppt-master/scripts/pptx_delivery_check.py "<project>/exports/<source>_enhanced.pptx"
+python3 skills/ppt-master/scripts/ppt_render.py "<project>/exports/<source>_enhanced.pptx" \
+  --out "<project>/validation/render" --dpi 120
 ```
+
+Inspect the rendered PNGs for visible regressions; if rendering tools are unavailable, disclose that visual rendering was skipped.
 
 Check:
 
@@ -384,4 +391,5 @@ Check:
 - [x] Enhanced PPTX exported to `<project>/exports/<file>.pptx`
 - [x] Delivery postflight written to `<project>/validation/report.json`
 - [x] Read-back validation written to `<project>/validation/readback.md`
+- [x] `pptx_delivery_check.py` passed and `ppt_render.py` PNGs inspected, or skipped rendering disclosed
 ```

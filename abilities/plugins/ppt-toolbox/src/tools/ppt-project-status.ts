@@ -13,7 +13,7 @@ export function createPptProjectStatusTool() {
 		name: "ppt_project_status",
 		label: "PPT project status",
 		description:
-			"Inspect PPT Master projects in the current workspace: stage (brief/confirming/designing/authoring/exported), confirmation summary, running browser service URLs, slide list and exported PPTX files. Call after creating or changing a PPT project, or before starting the confirm/preview browser service, so you know exactly what exists.",
+			"Inspect PPT Master projects in the current workspace: stage (brief/confirming/designing/authoring/exported), confirmation summary, running browser service URLs, slide list, pending page drafts, unexported-change and unfinished-renumber flags, and exported PPTX files. Call after creating or changing a PPT project, or before starting the confirm/preview browser service, so you know exactly what exists.",
 		scope_use: PPT_TOOL_SCOPE_USE,
 		parameters: {
 			type: "object",
@@ -45,6 +45,9 @@ export function createPptProjectStatusTool() {
 						confirm: project.confirm,
 						services: project.services,
 						slideCount: project.slides.length,
+						draftCount: project.drafts.length,
+						exportStale: project.exportStale,
+						materializePending: project.materializePending,
 						exportCount: project.exports.length,
 					})),
 				};
@@ -78,6 +81,9 @@ export function createPptProjectStatusTool() {
 					hasSpecLock: project.hasSpecLock,
 					slideDir: project.slideDir,
 					slides: project.slides,
+					drafts: project.drafts,
+					exportStale: project.exportStale,
+					materializePending: project.materializePending,
 					exports: project.exports,
 					updatedAt: project.updatedAt,
 				},

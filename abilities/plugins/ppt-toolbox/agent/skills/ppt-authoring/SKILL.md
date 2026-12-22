@@ -1,23 +1,22 @@
 ---
 name: ppt-authoring
-description: Low-level python-pptx / OOXML helper toolbox (ppt_doctor, ppt_reader, ppt_unpack, ppt_pack, ppt_render, ppt_lib, ppt_run). Do NOT use this to create a new presentation or deck — the ppt-master skill is the default pipeline (browser confirmation page → SVG slides → live preview → export). Use this only for scripted edits to an existing .pptx, after ppt-master explicitly delegates the export step, or when the user asks for raw python-pptx tooling. Animation, transition and delivery validation live in ppt-master (pptx_motion_patch.py, pptx_delivery_check.py).
+description: Low-level python-pptx / OOXML helper toolbox (ppt_reader, ppt_lib, ppt_run + ppt-master shared ppt_doctor, ppt_unpack, ppt_pack, ppt_render). Do NOT use this to create a new presentation or deck — the ppt-master skill is the only default pipeline (browser confirmation page → SVG slides → live preview → export). Use this only for scripted edits to an existing .pptx, after ppt-master explicitly delegates an export/raw-script step, or when the user explicitly asks for raw python-pptx/OOXML tooling. Shared native helpers (doctor, unpack/pack, render) live in ppt-master/scripts; animation, transition and delivery validation live in ppt-master (pptx_motion_patch.py, pptx_delivery_check.py).
 ---
 
 # PPT Toolkit
 
-> **Default route notice**: to create a new presentation ("做一份 PPT"), use the `ppt-master` skill — it runs the required browser confirmation page, SVG authoring, live preview and export. The scripts below are the low-level helper layer used after confirmation (and for scripted edits of existing .pptx). Animation/transition patching and structural delivery validation are owned by `ppt-master` (`scripts/pptx_motion_patch.py`, `scripts/pptx_delivery_check.py`) and are not duplicated here.
+> **Default route notice**: to create a new presentation ("做一份 PPT"), use the `ppt-master` skill — it runs the required browser confirmation page, SVG authoring, live preview and export. This skill is only the hidden low-level helper layer used after `ppt-master` explicitly delegates a step or when the user explicitly asks for raw python-pptx/OOXML tooling; it must not bypass `ppt-master`'s confirmation and preview gates.
 
-一个可运行的 PowerPoint 工具链：新建用 `python-pptx`，零损失编辑走 OOXML，
+一个可运行的 PowerPoint 底层工具链：脚本化构建/编辑用 `python-pptx`，零损失编辑走 OOXML，
 渲染 PNG 自查视觉效果。不要凭记忆写不熟悉的 API；先跑 doctor，再按任务路由读一份 reference。
 
-**脚本目录**：`SKILL_DIR` 由系统给出；下面所有命令中的 `$SKILL_DIR` 请替换为实际绝对路径。
-输出文件一律写到当前工作目录，不要把任何文件写进 `SKILL_DIR`。
+**脚本目录**：`SKILL_DIR` 指本技能目录。共享原生工具（`ppt_doctor.py`、`ppt_unpack.py`、`ppt_pack.py`、`ppt_render.py`）的权威实现位于 `ppt-master/scripts/`，本技能 `scripts/` 只保留 `ppt_reader.py`、`ppt_lib.py`、`ppt_run.py` 以及指向共享工具的兼容包装。输出文件一律写到当前工作目录，不要把任何文件写进 `SKILL_DIR`。
 
 ## First call (once per session)
 
 ```bash
-python3 "$SKILL_DIR/scripts/ppt_doctor.py"
-# 缺依赖时：python3 "$SKILL_DIR/scripts/ppt_doctor.py" --install
+python3 "$SKILL_DIR/../ppt-master/scripts/ppt_doctor.py"
+# 缺依赖时：python3 "$SKILL_DIR/../ppt-master/scripts/ppt_doctor.py" --install
 ```
 
 `READY` 表示 `python-pptx`、`lxml`、`Pillow` 可用；LibreOffice/pdftoppm 用于渲染自查，缺失时仍可创建/编辑。
@@ -26,29 +25,30 @@ python3 "$SKILL_DIR/scripts/ppt_doctor.py"
 
 ```bash
 python3 "$SKILL_DIR/scripts/ppt_reader.py" in.pptx --outline      # 大纲；--slide N 看单页；--json 机器可读
-python3 "$SKILL_DIR/scripts/ppt_unpack.py" in.pptx work --force   # 解包 OOXML
-python3 "$SKILL_DIR/scripts/ppt_pack.py" work out.pptx            # 重新打包
-python3 "$SKILL_DIR/scripts/ppt_render.py" out.pptx --out render  # 转 PDF→PNG 视觉验收
-python3 "$SKILL_DIR/../ppt-master/scripts/pptx_delivery_check.py" out.pptx  # 交付结构校验
+python3 "$SKILL_DIR/../ppt-master/scripts/ppt_unpack.py" in.pptx work --force   # 解包 OOXML
+python3 "$SKILL_DIR/../ppt-master/scripts/ppt_pack.py" work out.pptx            # 重新打包
+python3 "$SKILL_DIR/../ppt-master/scripts/ppt_render.py" out.pptx --out render  # 转 PDF→PNG 视觉验收
+python3 "$SKILL_DIR/../ppt-master/scripts/pptx_delivery_check.py" out.pptx      # 交付结构校验
 ```
 
 ## Task routing
 
 | 目标 | 做法 | 参考 |
 | --- | --- | --- |
-| **新建演示文稿**（图片、形状、文字、表格、图表、备注） | 在工作目录写一个 `build.py`，`from ppt_lib import *`，用 `python3 "$SKILL_DIR/scripts/ppt_run.py" build.py` 运行 | `references/create.md` |
+| **仅当 `ppt-master` 明确委托时脚本化构建**（图片、形状、文字、表格、图表、备注） | 在工作目录写一个 `build.py`，`from ppt_lib import *`，用 `python3 "$SKILL_DIR/scripts/ppt_run.py" build.py` 运行；用户要做一份演示文稿时仍必须先走 `ppt-master` | `references/create.md` |
 | **修改已有 .pptx**（保留原版式/动画/媒体） | `ppt_unpack` → 只改必要 XML/部件 → `ppt_pack`；或写脚本用 `Presentation()` 打开后改内容再另存 | `references/editing.md` |
 | **检查结果** | 用 `ppt-master/scripts/pptx_delivery_check.py` 做结构校验；能渲染就 `ppt_render.py` 后自己看 PNG | `references/validate-and-render.md` |
+| **检查依赖 / 渲染前置条件** | `ppt-master/scripts/ppt_doctor.py`（`--json` 机器可读，`--install` 安装缺失的 Python 包） | `references/troubleshooting.md` |
 | **切换动画 / 对象动画** | 属于 `ppt-master`：用 `../ppt-master/scripts/pptx_motion_patch.py`（见其 `scripts/docs/pptx-animations.md`、`pptx-transitions.md`） |  |
 | **故障排查** | 先 doctor；看 stderr 的 `ERROR:` | `references/troubleshooting.md` |
 
 ## Non-negotiable workflow
 
 1. **READ first**：改已有文件先 `ppt_reader.py --outline`（必要时 `--slide N`），不要盲改。
-2. **ACT**：新建用 `ppt_lib` 精简脚本；局部改动用解包/打包或 python-pptx；对象动画与切换交给 `ppt-master/scripts/pptx_motion_patch.py`，不要在本技能内重写 timing/transition XML。
+2. **ACT**：脚本化构建只在 `ppt-master` 明确委托或用户明确要求 raw python-pptx 时使用 `ppt_lib`；局部改动用解包/打包或 python-pptx；对象动画与切换交给 `ppt-master/scripts/pptx_motion_patch.py`，不要在本技能内重写 timing/transition XML。
 3. **VERIFY**：
    - 每个输出都通过 `ppt-master/scripts/pptx_delivery_check.py`；
-   - 有 LibreOffice 时用 `ppt_render.py` 渲染 PNG 并实际查看版式/字体/溢出/图片是否正常；
+   - 有 LibreOffice 时用 `ppt-master/scripts/ppt_render.py` 渲染 PNG 并实际查看版式/字体/溢出/图片是否正常；
    - 动画/切换修改后，报告改了哪些页，并提醒用户在 PowerPoint/WPS 中最终确认播放效果。
 
 ## Core rules
@@ -62,14 +62,14 @@ python3 "$SKILL_DIR/../ppt-master/scripts/pptx_delivery_check.py" out.pptx  # �
 
 ## Scripts
 
-| 脚本 | 用途 |
-| --- | --- |
-| `ppt_doctor.py` | 依赖与渲染工具自检，`--install` 安装 Python 包 |
-| `ppt_reader.py` | 读大纲/单页/备注/图片/动画标记（zip+XML，不破坏文件） |
-| `ppt_unpack.py` / `ppt_pack.py` | 解包 / 重新打包 `.pptx`（路径安全、原子写） |
-| `ppt_render.py` | LibreOffice → PDF → PNG 渲染验收 |
-| `ppt_lib.py` | 创建/编辑辅助库：图片适配/透明度/圆角/阴影、形状、线条、富文本、表格、图表、备注、删/移页 |
-| `ppt_run.py` | 运行使用 `ppt_lib` 的构建脚本（自动设置 sys.path） |
+| 脚本 | 归属 | 用途 |
+| --- | --- | --- |
+| `ppt_doctor.py` | `ppt-master/scripts/`（本技能保留兼容包装） | 依赖与渲染工具自检，`--install` 安装 Python 包 |
+| `ppt_reader.py` | 本技能 | 读大纲/单页/备注/图片/动画标记（zip+XML，不破坏文件） |
+| `ppt_unpack.py` / `ppt_pack.py` | `ppt-master/scripts/`（本技能保留兼容包装） | 解包 / 重新打包 `.pptx`（路径安全、原子写） |
+| `ppt_render.py` | `ppt-master/scripts/`（本技能保留兼容包装） | LibreOffice → PDF → PNG 渲染验收 |
+| `ppt_lib.py` | 本技能 | 创建/编辑辅助库：图片适配/透明度/圆角/阴影、形状、线条、富文本、表格、图表、备注、删/移页 |
+| `ppt_run.py` | 本技能 | 运行使用 `ppt_lib` 的构建脚本（自动设置 sys.path） |
 
 ## Boundaries
 

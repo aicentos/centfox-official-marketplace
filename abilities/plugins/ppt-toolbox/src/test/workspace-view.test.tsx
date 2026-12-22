@@ -18,6 +18,8 @@ vi.mock("@astravia-org/plugin-sdk", () => ({
 import { PptToolboxView } from "../features/ppt-toolbox/components/ppt-toolbox-view";
 import { clearPptToolboxRuntime, setPptToolboxRuntime, type PptToolboxRuntime } from "../runtime";
 
+const modifiedAt = new Map<string, number>();
+
 function memoryFs(files: Record<string, string>): PluginFsApi {
 	const map = new Map(Object.entries(files));
 	const children = (dir: string) => {
@@ -34,10 +36,11 @@ function memoryFs(files: Record<string, string>): PluginFsApi {
 			path: `${prefix}${name}`,
 			isDirectory,
 			size: isDirectory ? 0 : (map.get(`${prefix}${name}`)?.length ?? 0),
-			modifiedAt: 2000,
+			modifiedAt: modifiedAt.get(`${prefix}${name}`) ?? 2000,
 		}));
 	};
-	return {
+	const api = {
+		__map: map,
 		readDir: async (dir: string) => children(dir),
 		readFile: async (path: string) => {
 			const content = map.get(path);
@@ -45,7 +48,7 @@ function memoryFs(files: Record<string, string>): PluginFsApi {
 			return { content, encoding: "utf8" };
 		},
 		readBinaryFile: async () => ({ data: "", mimeType: "image/png", size: 0 }),
-		stat: async (path: string) => (map.has(path) ? { size: 0, modifiedAt: 2000, createdAt: 2000 } : null),
+		stat: async (path: string) => (map.has(path) ? { size: 0, modifiedAt: modifiedAt.get(path) ?? 2000, createdAt: 2000 } : null),
 		listFilesRecursive: async (root: string) =>
 			[...map.keys()]
 				.filter((path) => path.startsWith(`${root}/`))
@@ -55,6 +58,7 @@ function memoryFs(files: Record<string, string>): PluginFsApi {
 		},
 		createDirectory: async () => undefined,
 	} as unknown as PluginFsApi;
+	return api;
 }
 
 const root = "/workspace/projects/q4-review";
@@ -67,6 +71,7 @@ const files = {
 	[`${root}/.confirm_ui.lock`]: JSON.stringify({ pid: 42, port: 5050 }),
 };
 
+let fsMap: Map<string, string> = new Map();
 const notify = vi.fn();
 const previewFile = vi.fn();
 const openWorkspaceView = vi.fn();
@@ -84,13 +89,17 @@ beforeEach(() => {
 	writeText.mockClear();
 	sendPrompt.mockClear();
 	sendPrompt.mockResolvedValue({ ok: true });
+	modifiedAt.clear();
 	const runtime: PptToolboxRuntime = {
 		fs: memoryFs(files),
 		notify,
 		openWorkspaceView,
 		previewFile,
 		sendPrompt,
+		locale: "en",
+		t: (key) => key,
 	};
+	fsMap = (runtime.fs as unknown as { __map: Map<string, string> }).__map;
 	setPptToolboxRuntime(runtime);
 });
 
@@ -101,6 +110,8 @@ afterEach(() => {
 		notify,
 		openWorkspaceView,
 		previewFile,
+		locale: "en",
+		t: (key) => key,
 	});
 });
 
@@ -180,6 +191,86 @@ describe("PPT Toolkit workspace view", () => {
 		expect(await screen.findByRole("heading", { name: en["library.title"] })).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["library.open"]) }));
 		expect(await screen.findByRole("textbox", { name: en["slides.notes"] })).toBeTruthy();
+	});
+
+	it("persists a planned page draft before sending a new-page request and blocks export", async () => {
+		render(<PptToolboxView />);
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["rail.addPage"]) }));
+		expect(await screen.findByText(en["ai.newTitle"])).toBeTruthy();
+		fireEvent.change(screen.getByRole("textbox", { name: en["ai.promptPlaceholderNew"] }), {
+			target: { value: "Add a transition page summarising the roadmap" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["ai.sendNew"]) }));
+		await waitFor(() => expect(sendPrompt).toHaveBeenCalledTimes(1));
+		const [prompt] = sendPrompt.mock.calls[0]!;
+		expect(prompt).toContain("Add a transition page summarising the roadmap");
+		expect(prompt).toContain("planned page pd_");
+		expect(prompt).toContain("01 · Cover");
+		const storeText = fsMap.get(`${root}/.ppt-toolbox/page-drafts.json`);
+		expect(storeText).toBeTruthy();
+		const store = JSON.parse(storeText!) as { drafts: Array<{ id: string; placement: { type: string; page?: string }; brief: string; status: string }> };
+		expect(store.drafts).toHaveLength(1);
+		expect(store.drafts[0]!.placement).toEqual({ type: "after-page", page: "01-cover.svg" });
+		expect(store.drafts[0]!.brief).toBe("Add a transition page summarising the roadmap");
+		expect(store.drafts[0]!.status).toBe("requested");
+		await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: en["view.draftSent"], variant: "success" }));
+		expect(await screen.findByText(en["ai.newTitle"])).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["top.exportPptx"]) }));
+		await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: en["top.exportPending"], variant: "warning" }));
+	});
+
+	it("opens an existing planned page for editing and deletes it without touching slides", async () => {
+		fsMap.set(
+			`${root}/.ppt-toolbox/page-drafts.json`,
+			JSON.stringify({
+				schemaVersion: 1,
+				drafts: [
+					{
+						id: "pd_existing",
+						placement: { type: "end" },
+						kind: "summary",
+						brief: "Summarise the three gates",
+						status: "requested",
+						createdAt: "2026-12-22T00:00:00Z",
+						updatedAt: "2026-12-22T00:00:00Z",
+					},
+				],
+			}),
+		);
+		render(<PptToolboxView />);
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.click(await screen.findByRole("button", { name: /Summarise the three gates/ }));
+		await waitFor(() =>
+			expect((screen.getByRole("textbox", { name: en["ai.promptPlaceholderNew"] }) as HTMLTextAreaElement).value).toBe("Summarise the three gates"),
+		);
+		fireEvent.click(screen.getByRole("button", { name: en["ai.draftDelete"] }));
+		await waitFor(() => {
+			const store = JSON.parse(fsMap.get(`${root}/.ppt-toolbox/page-drafts.json`) ?? "{}") as { drafts?: unknown[] };
+			expect(store.drafts).toHaveLength(0);
+		});
+		expect(fsMap.get(`${root}/svg_output/01-cover.svg`)).toBe(files[`${root}/svg_output/01-cover.svg`]);
+	});
+
+	it("blocks export when the slides changed after the latest export", async () => {
+		modifiedAt.set(`${root}/svg_output/01-cover.svg`, 3000);
+		render(<PptToolboxView />);
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["top.exportPptx"]) }));
+		await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: en["top.exportStale"], variant: "warning" }));
+	});
+
+	it("reports a malformed draft store with its original error instead of dropping it", async () => {
+		fsMap.set(`${root}/.ppt-toolbox/page-drafts.json`, "{bad");
+		render(<PptToolboxView />);
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		await waitFor(() => {
+			expect(notify).toHaveBeenCalledWith(expect.objectContaining({
+				message: en["view.draftStoreFailed"],
+				variant: "error",
+				error: expect.any(Error),
+			}));
+		});
 	});
 
 	it("normalises slide SVG into standalone XML for data-URL preview", async () => {
