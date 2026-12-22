@@ -18,7 +18,7 @@ export interface PptServiceInfo {
 	port: number;
 	pid?: number;
 	/** Which local server wrote the lock file. */
-	source: "confirm_ui" | "preview_studio" | "svg_editor";
+	source: "confirm_ui" | "svg_editor";
 }
 
 export type PptConfirmPhase =
@@ -112,7 +112,6 @@ export const DESIGN_SPEC_FILES = [
 
 export const SPEC_LOCK_FILE = "spec_lock.md";
 export const CONFIRM_LOCK_FILE = ".confirm_ui.lock";
-export const PREVIEW_STUDIO_LOCK_FILE = ".preview_studio.lock.json";
 export const SVG_EDITOR_LOCK_FILES = ["live_preview/lock.json", ".live_preview.lock"] as const;
 export const CONFIRM_DIR = "confirm_ui";
 export const NOTES_DIR = "notes";
@@ -169,12 +168,7 @@ export function parseServiceLock(text: string | undefined, kind: PptServiceKind)
 	if (!record) return undefined;
 	const port = portFrom(record);
 	if (port === undefined) return undefined;
-	const source: PptServiceInfo["source"] =
-		kind === "confirm"
-			? "confirm_ui"
-			: stringValue(record.server) === "preview-studio" || text?.includes("preview_studio")
-				? "preview_studio"
-				: "svg_editor";
+	const source: PptServiceInfo["source"] = kind === "confirm" ? "confirm_ui" : "svg_editor";
 	let url = `http://127.0.0.1:${port}`;
 	const explicitUrl = stringValue(record.url);
 	if (explicitUrl) {

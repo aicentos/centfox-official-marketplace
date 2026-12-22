@@ -12,7 +12,6 @@ import {
 	DESIGN_SPEC_FILES,
 	EXPORTS_DIR,
 	NOTES_DIR,
-	PREVIEW_STUDIO_LOCK_FILE,
 	SLIDE_DIRS,
 	SPEC_LOCK_FILE,
 	SVG_EDITOR_LOCK_FILES,
@@ -97,7 +96,7 @@ function hasProjectMarkers(entries: PluginFsEntry[]): boolean {
 	if (names.has(SPEC_LOCK_FILE)) return true;
 	if (SLIDE_DIRS.some((dir) => names.has(dir))) return true;
 	if (names.has(EXPORTS_DIR) || names.has(CONFIRM_DIR)) return true;
-	if (names.has(CONFIRM_LOCK_FILE) || names.has(PREVIEW_STUDIO_LOCK_FILE)) return true;
+	if (names.has(CONFIRM_LOCK_FILE)) return true;
 	if (entries.some((entry) => !entry.isDirectory && entry.name.toLowerCase().endsWith(".pptx"))) return true;
 	return false;
 }
@@ -267,12 +266,10 @@ async function snapshotRoot(
 
 	const confirmLockText = await readTextIfExists(fs, joinPath(root, CONFIRM_LOCK_FILE));
 	const confirmLock = parseServiceLock(confirmLockText, "confirm");
-	let previewLock = parseServiceLock(await readTextIfExists(fs, joinPath(root, PREVIEW_STUDIO_LOCK_FILE)), "preview");
-	if (!previewLock) {
-		for (const candidate of SVG_EDITOR_LOCK_FILES) {
-			previewLock = parseServiceLock(await readTextIfExists(fs, joinPath(root, candidate)), "preview");
-			if (previewLock) break;
-		}
+	let previewLock: PptServiceInfo | undefined;
+	for (const candidate of SVG_EDITOR_LOCK_FILES) {
+		previewLock = parseServiceLock(await readTextIfExists(fs, joinPath(root, candidate)), "preview");
+		if (previewLock) break;
 	}
 
 	let updatedAt = 0;

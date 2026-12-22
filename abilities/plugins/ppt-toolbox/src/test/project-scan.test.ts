@@ -151,8 +151,8 @@ function sampleFiles(withResult = false, withPreview = true, withExport = true):
 		[`${projectRoot}/.confirm_ui.lock`]: { content: JSON.stringify({ pid: 42, port: 5050 }) },
 		...((withPreview
 			? {
-					[`${projectRoot}/.preview_studio.lock.json`]: {
-						content: JSON.stringify({ pid: 43, port: 5051, url: "http://127.0.0.1:5051", server: "preview-studio" }),
+					[`${projectRoot}/live_preview/lock.json`]: {
+						content: JSON.stringify({ pid: 43, port: 5051, url: "http://127.0.0.1:5051" }),
 					},
 				}
 			: {})),
@@ -168,9 +168,7 @@ describe("domain parsing", () => {
 			pid: 7,
 			source: "confirm_ui",
 		});
-		expect(parseServiceLock('{"port":5052,"url":"http://127.0.0.1:5052","server":"preview-studio"}', "preview")?.source).toBe(
-			"preview_studio",
-		);
+		expect(parseServiceLock('{"port":5052,"url":"http://127.0.0.1:5052"}', "preview")?.source).toBe("svg_editor");
 		expect(parseServiceLock("not json", "confirm")).toBeUndefined();
 		expect(
 			parseServiceLock('{"port":5050,"url":"http://127.0.0.1:5050.evil.com/"}', "confirm")?.url,
@@ -244,7 +242,7 @@ describe("project scanning", () => {
 		expect(project.stage).toBe("exported");
 		expect(project.confirm.phase).toBe("awaiting-stage1");
 		expect(project.services.confirm?.url).toBe("http://127.0.0.1:5050");
-		expect(project.services.preview).toMatchObject({ url: "http://127.0.0.1:5051", source: "preview_studio" });
+		expect(project.services.preview).toMatchObject({ url: "http://127.0.0.1:5051", source: "svg_editor" });
 		expect(project.slides.map((slide) => slide.name)).toEqual(["01-cover.svg", "02-chart.svg"]);
 		expect(project.exports[0]?.name).toBe("q4-review_20261221.pptx");
 		expect(project.canvas).toBe("16:9");

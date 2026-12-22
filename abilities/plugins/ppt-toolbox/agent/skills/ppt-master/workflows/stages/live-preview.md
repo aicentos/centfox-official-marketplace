@@ -29,11 +29,10 @@ description: Main-pipeline editor stage for starting live preview and applying s
 **Precondition**: no preview service running on this project.
 
 ```bash
-node ${SKILL_DIR}/../../../server/preview-studio/server.mjs <project_path> --daemon   # viewer / presenter (default; detaches, prints URL, opens browser)
 python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --daemon       # full SVG editor + annotations
 ```
 
-Preview Studio (default) is the richer viewer: thumbnails, overview grid, presenter mode with timer, notes, zoom/pan, search and live refresh without Python dependencies. Start the Flask editor instead only when the user wants direct in-browser SVG edits or annotation markers. (Plain mode — no `--live`; `--live` is reserved for Step 6's auto-startup.)
+The Flask SVG editor is the browser preview and editing surface: direct SVG edits plus annotation markers. (Plain mode — no `--live`; `--live` is reserved for Step 6's auto-startup.)
 
 The launcher binds `127.0.0.1:5050` (or the next free port), starts the server in the background, waits for `GET /api/health` to prove the server is accepting requests, writes runtime files under `<project_path>/live_preview/`, opens the browser on a local desktop when possible, and edits `<project_path>/svg_output/` in place. In Astravia, call `ppt_browser_service` (project: `<project_path>`, service: `preview`) and `ppt_show_workspace` right after the launcher prints the URL, and include the exact URL it returns in the reply. If the host tools are unavailable, use the URL from the launch log. Tell the user in their language, in one short message:
 

@@ -384,13 +384,13 @@ No branch is loaded by analogy. Evaluate these triggers from `spec_lock.md`, §V
 
 **Design Parameter Confirmation (Mandatory)**: before the first SVG, output key design parameters from the spec (canvas dimensions, color scheme, font plan, body font size). See executor-base.md §2.
 
-**Live Preview Auto-Startup (Mandatory)**: before the first SVG, automatically start the bundled Preview Studio in the background (`--daemon` spawns it detached, waits for `/api/health`, prints its URL and returns) and keep it running continuously through Executor + Step 7 export:
+**Live Preview Auto-Startup (Mandatory)**: before the first SVG, automatically start the bundled SVG editor live preview in the background (`--daemon` spawns it detached, waits for `/api/health`, prints its URL and returns) and keep it running continuously through Executor + Step 7 export:
 ```bash
-node ${SKILL_DIR}/../../../server/preview-studio/server.mjs <project_path> --daemon
+python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --live --daemon
 ```
 
 Immediately call `ppt_browser_service` (project: `<project_path>`, service: `preview`) and include the exact URL it returns in your reply so the user can watch the slides and request changes. Also call `ppt_show_workspace`.
-Preview Studio is a zero-dependency Node viewer/presenter (thumbnails, overview grid, presenter mode with progress + timer, speaker notes, zoom/pan, search, SSE live refresh, automatic `data-icon` embedding). It prints its URL (starts at 5050, auto-advances when busy). For in-browser editing and annotations, ppt-master's own editor is still available: `python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --live --daemon`.
+The SVG editor is a local browser viewer with direct SVG editing and annotation markers (trilingual UI, element selection, drag-to-move, arrow-key nudge, undo, staged **Apply changes**, and automatic `data-icon` embedding). It prints its URL (starts at 5050, auto-advances when busy).
 - Start it immediately when Executor begins; `svg_output/` may be empty. Editor opens at the launch-log URL such as `http://127.0.0.1:5050`; if another project already holds it, the launcher **auto-advances to the next free port** — read the actual URL from the launch log and report that.
 - Treat the launch URL as a checkpoint value: before writing the first SVG, either report the actual URL from the launcher or state the launch failure explicitly. Do not silently continue while claiming preview is available.
 - Run it as a long-running side process/session; do not wait for it to exit before generating SVG pages. Do not wait for user confirmation after startup.
