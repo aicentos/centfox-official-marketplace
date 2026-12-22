@@ -69,6 +69,13 @@ function isIgnoredProjectPath(normalizedPath: string): boolean {
 async function readTextIfExists(fs: PluginFsApi, path: string): Promise<string | undefined> {
 	try {
 		const result = await fs.readFile(path);
+		// The host serves SVG through its binary-extension path, so fs.readFile
+		// returns base64 for .svg even though the payload is plain XML text.
+		if (result.encoding === "base64") {
+			const binary = atob(result.content);
+			const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+			return new TextDecoder().decode(bytes);
+		}
 		return result.content;
 	} catch {
 		return undefined;

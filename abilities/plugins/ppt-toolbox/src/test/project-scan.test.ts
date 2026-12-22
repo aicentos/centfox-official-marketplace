@@ -256,6 +256,20 @@ describe("project scanning", () => {
 		expect(dataUrl).toMatch(/^data:image\/svg\+xml;base64,/);
 	});
 
+	it("decodes SVG text that the host returns base64-encoded", async () => {
+		const fs = memoryFs(sampleFiles(false, true, false));
+		const originalReadFile = fs.readFile.bind(fs);
+		fs.readFile = async (path: string) => {
+			const result = await originalReadFile(path);
+			if (!path.toLowerCase().endsWith(".svg")) return result;
+			return { content: Buffer.from(result.content, "utf8").toString("base64"), encoding: "base64" as const };
+		};
+		const detail = await readPptProjectDetail(fs, cwd, projectRoot);
+		expect(detail.slides.map((slide) => slide.title)).toEqual(["Q4 Review Cover", "Revenue chart"]);
+		expect(detail.slideSvgs["01-cover.svg"]).toContain("<svg");
+		expect(detail.slideSvgs["01-cover.svg"]).not.toMatch(/^[A-Za-z0-9+/=]+$/);
+	});
+
 	it("reports authoring while slides exist and no export has been produced yet", async () => {
 		const fs = memoryFs(sampleFiles(false, true, false));
 		const [project] = await listPptProjects(fs, cwd);

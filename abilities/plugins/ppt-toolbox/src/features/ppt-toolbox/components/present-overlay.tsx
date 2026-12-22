@@ -32,7 +32,7 @@ export function PresentOverlay({ title, slides, slideImages, notes, index, t, on
 	if (!slide) return null;
 
 	return (
-		<div className="ppt-root fixed inset-0 z-[900] flex flex-col overflow-hidden bg-surface" role="dialog" aria-modal="true" aria-label={t("top.present")}>
+		<div className="absolute inset-0 z-10 flex flex-col overflow-hidden bg-surface text-foreground" role="dialog" aria-modal="true" aria-label={t("top.present")}>
 			<div className="pointer-events-none absolute left-1/2 top-[43%] size-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[140px]" aria-hidden="true" />
 			<div className="pointer-events-none absolute left-1/2 top-[52%] size-[420px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[110px]" aria-hidden="true" />
 

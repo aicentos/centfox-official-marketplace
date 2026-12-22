@@ -273,6 +273,16 @@ describe("PPT Toolkit workspace view", () => {
 		});
 	});
 
+	it("keeps the presentation overlay inside the plugin workspace container", async () => {
+		render(<PptToolboxView />);
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.click(await screen.findByRole("button", { name: new RegExp(en["top.present"]) }));
+		const dialog = await screen.findByRole("dialog", { name: en["top.present"] });
+		expect(dialog.className).toContain("absolute");
+		expect(dialog.className).not.toContain("fixed");
+		expect(dialog.parentElement?.className).toContain("relative");
+	});
+
 	it("normalises slide SVG into standalone XML for data-URL preview", async () => {
 		const { normalizeStandaloneSvg } = await import("../domain/svg-slide");
 		const svg = normalizeStandaloneSvg('<svg viewBox="0 0 1280 720"><text>A & B &nbsp; C</text></svg>');

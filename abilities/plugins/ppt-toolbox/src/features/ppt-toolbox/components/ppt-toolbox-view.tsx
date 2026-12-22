@@ -281,16 +281,18 @@ export function PptToolboxView() {
 
 	if (presenting && activeDetail && slides.length > 0) {
 		return (
-			<PresentOverlay
-				title={selectedProject?.title || selectedProject?.name || ""}
-				slides={slides}
-				slideImages={slideImages}
-				notes={activeDetail.notes}
-				index={Math.min(slideIndex, slides.length - 1)}
-				t={t}
-				onIndex={setSlideIndex}
-				onExit={() => setPresenting(false)}
-			/>
+			<div className="ppt-root relative h-full min-h-0 w-full overflow-hidden bg-surface text-foreground">
+				<PresentOverlay
+					title={selectedProject?.title || selectedProject?.name || ""}
+					slides={slides}
+					slideImages={slideImages}
+					notes={activeDetail.notes}
+					index={Math.min(slideIndex, slides.length - 1)}
+					t={t}
+					onIndex={setSlideIndex}
+					onExit={() => setPresenting(false)}
+				/>
+			</div>
 		);
 	}
 
