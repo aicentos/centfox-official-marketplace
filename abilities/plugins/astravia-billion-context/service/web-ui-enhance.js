@@ -337,20 +337,35 @@
     var sub = $(".page-head .sub", page);
     return [h ? h.textContent.trim() : "", sub ? sub.textContent.trim() : ""];
   }
-  /* Sessions table: give the fixed columns readable defaults so the 13-column
-     table scrolls horizontally instead of squeezing every cell. A table the
-     user already resized carries .columns-resized and is left alone. */
-  var TABLE_WIDTHS = [null, 116, 88, 112, 58, 78, 78, 78, 168, 78, 60, 48, 64];
+  /* Sessions table: the 13 columns use fixed widths and wrap their content so
+     the whole row is readable inside the card. Column dragging is disabled:
+     any previously resized state is reset to these widths. */
+  var TABLE_WIDTHS = [null, 96, 64, 120, 44, 60, 56, 66, 104, 52, 52, 32, 54];
   function tuneTableColumns() {
     $$(".twide table.data").forEach(function (table) {
-      if (table.classList.contains("columns-resized")) return;
-      if (table.getAttribute("data-bc-cols") === "1") return;
-      var cols = $$("colgroup col", table);
-      if (cols.length < TABLE_WIDTHS.length) return;
-      TABLE_WIDTHS.forEach(function (width, index) {
-        if (width) cols[index].style.width = width + "px";
-      });
-      table.setAttribute("data-bc-cols", "1");
+      if (!table.classList.contains("columns-resized")) {
+        if (table.getAttribute("data-bc-cols") !== "1") {
+          var cols = $$("colgroup col", table);
+          if (cols.length >= TABLE_WIDTHS.length) {
+            TABLE_WIDTHS.forEach(function (width, index) {
+              if (width) cols[index].style.width = width + "px";
+            });
+            table.setAttribute("data-bc-cols", "1");
+          }
+        }
+      } else {
+        table.classList.remove("columns-resized");
+        table.style.width = "";
+        table.style.minWidth = "";
+        table.removeAttribute("data-bc-cols");
+        var cols = $$("colgroup col", table);
+        if (cols.length >= TABLE_WIDTHS.length) {
+          TABLE_WIDTHS.forEach(function (width, index) {
+            if (width) cols[index].style.width = width + "px";
+          });
+        }
+        table.setAttribute("data-bc-cols", "1");
+      }
     });
   }
 
@@ -376,6 +391,7 @@
       if (row.querySelector('input[type="checkbox"]')) row.classList.add("bc-set-toggle");
       else if (row.querySelector(".editor, textarea")) row.classList.add("bc-set-stack");
       else if (row.querySelector("#quick-tiers-t1")) row.classList.add("bc-set-stack");
+      else if (buttons >= 2 && row.querySelector("label")) row.classList.add("bc-set-num");
       else if (buttons >= 2 && !row.querySelector("label")) row.classList.add("bc-set-block");
       else if (styleAttr.indexOf("font-size: 12px") >= 0 || styleAttr.indexOf("font-size:12px") >= 0) row.classList.add("bc-set-hint");
       else if (row.querySelector("select, .field-input") || row.querySelector('input[type="number"]') || buttons > 0) row.classList.add("bc-set-row");
