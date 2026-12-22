@@ -9,6 +9,7 @@
 import { rawCanvasApi } from "../protocol/mcp-protocol-server.ts";
 import { publishCanvasCommand } from "../agent/agent-activity-hub.ts";
 import { defaultNodeSize } from "./canvas-node-contract.ts";
+import { resolveOverlaps } from "./canvas-auto-layout.ts";
 
 const LAYOUT_STEP_X = 520;
 const LAYOUT_STEP_Y = 360;
@@ -31,8 +32,6 @@ function repairOperations(project: any): any[] {
     const height = Number(node?.height);
     return !Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0;
   });
-  if (badPosition.length === 0 && badSize.length === 0) return [];
-
   const parents = new Map<string, string[]>();
   const children = new Map<string, string[]>();
   for (const conn of connections) {
@@ -100,6 +99,18 @@ function repairOperations(project: any): any[] {
     if (!Number.isFinite(height) || height <= 0) patch.height = size.height;
     if (Object.keys(patch).length > 0) addPatch(node.id, patch);
   }
+  // 坐标都合法但彼此重叠（固定 360 行距装不下 520/720 高的竖版节点）也要整理：
+  // 先出现的节点保持不动，后面的冲突节点挪到最近空位。
+  const effective = nodes.map((node) => {
+    const patch = patches.get(node.id);
+    return {
+      ...node,
+      ...(patch?.position ? { position: patch.position } : {}),
+      ...(patch?.width !== undefined ? { width: patch.width } : {}),
+      ...(patch?.height !== undefined ? { height: patch.height } : {}),
+    };
+  });
+  for (const moved of resolveOverlaps(effective)) addPatch(moved.id, { position: moved.position });
   return [...patches.entries()].map(([id, patch]) => ({ type: "patch_node", id, patch }));
 }
 

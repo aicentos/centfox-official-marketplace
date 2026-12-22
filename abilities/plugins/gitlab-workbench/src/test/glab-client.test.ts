@@ -126,6 +126,71 @@ describe("glab transport", () => {
     });
 });
 
+describe("302 redirect after domain migration", () => {
+    it("retries a PUT against the redirect target with the same body and the original host token", async () => {
+        const calls: Array<{ args: string[]; env?: Record<string, string> }> = [];
+        const runner = async (_file: string, args: string[], options?: { env?: Record<string, string> }) => {
+            calls.push({ args, env: options?.env });
+            if (args.includes("--version")) return { stdout: "glab 1.135.0", stderr: "", exitCode: 0 };
+            if (args[0] === "auth" && args[1] === "status" && args.includes("--show-token")) {
+                return { stdout: "git.woliuai.com\n  ✓ Logged in\n  ✓ Token: glpat-old-token-12345\n", stderr: "", exitCode: 0 };
+            }
+            if (args[0] === "api" && args.includes("git.woliuai.com")) {
+                return {
+                    stdout: "",
+                    stderr: 'Put "https://git.woliuai.com/api/v4/projects/822/merge_requests/129": refusing to follow the 302 redirect from https://git.rongshantech.com/api/v4/projects/822/merge_requests/129, which would resend this PUT request as a GET without its body.',
+                    exitCode: 1,
+                };
+            }
+            if (args[0] === "api" && args.includes("git.rongshantech.com")) {
+                return { stdout: '{"iid":129,"state":"merged"}', stderr: "", exitCode: 0 };
+            }
+            return { stdout: "", stderr: "unexpected", exitCode: 1 };
+        };
+        const client = new GlabClient(runner);
+        const result = await client.apiRaw("projects/822/merge_requests/129/merge", {
+            host: "git.woliuai.com",
+            method: "PUT",
+            fields: { squash: "true", should_remove_source_branch: "true" },
+        });
+        expect(result).toMatchObject({ iid: 129 });
+        const apiCalls = calls.filter((call) => call.args[0] === "api");
+        expect(apiCalls).toHaveLength(2);
+        const retry = apiCalls[1]!;
+        expect(retry.args[retry.args.indexOf("--hostname") + 1]).toBe("git.rongshantech.com");
+        expect(retry.args[retry.args.indexOf("--method") + 1]).toBe("PUT");
+        expect(retry.args.join(" ")).toContain("-f squash=true");
+        expect(retry.args.join(" ")).toContain("-f should_remove_source_branch=true");
+        expect(retry.env?.GITLAB_TOKEN).toBe("glpat-old-token-12345");
+        // 之后同一实例的写操作直接走目标域名，不再重复撞一次 302。
+        await client.apiRaw("projects/822/merge_requests/129", { host: "git.woliuai.com", method: "PUT", fields: { state_event: "close" } });
+        const last = calls.at(-1)!;
+        expect(last.args[last.args.indexOf("--hostname") + 1]).toBe("git.rongshantech.com");
+        expect(calls.filter((call) => call.args[0] === "api")).toHaveLength(3);
+    });
+
+    it("turns an unauthorised redirect into a clear login hint for the new host", async () => {
+        const runner = async (_file: string, args: string[]) => {
+            if (args.includes("--version")) return { stdout: "glab 1.135.0", stderr: "", exitCode: 0 };
+            if (args[0] === "auth") return { stdout: "", stderr: "not logged in", exitCode: 1 };
+            if (args[0] === "api" && args.includes("old.example.com")) {
+                return {
+                    stdout: "",
+                    stderr: 'Put "https://old.example.com/api/v4/projects/1/issues/2": refusing to follow the 302 redirect from https://new.example.com/api/v4/projects/1/issues/2, which would resend this PUT request as a GET without its body.',
+                    exitCode: 1,
+                };
+            }
+            return { stdout: "", stderr: "401 Unauthorized", exitCode: 1 };
+        };
+        const error = await new GlabClient(runner)
+            .apiRaw("projects/1/issues/2", { host: "old.example.com", method: "PUT", fields: { state_event: "close" } })
+            .catch((reason: unknown) => reason);
+        expect(error).toBeInstanceOf(GlabError);
+        expect((error as GlabError).code).toBe("not-authenticated");
+        expect((error as GlabError).message).toContain("new.example.com");
+    });
+});
+
 describe("glab failures", () => {
     const failing = (stderr: string) => {
         const fake = createFakeGlab();

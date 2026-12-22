@@ -38,6 +38,35 @@ describe("the packaged service", () => {
     }
   });
 
+  it("injects the browser dashboard theme after the vendor stylesheet without touching its logic", () => {
+    const theme = readFileSync(resolve(root, "service/web-ui-theme.css"), "utf8");
+    const enhance = readFileSync(resolve(root, "service/web-ui-enhance.js"), "utf8");
+    expect(theme).toContain("Browser dashboard visual layer");
+    expect(theme).not.toMatch(/[`]|\$\{/u);
+    expect(enhance).not.toMatch(/[`\\]|\$\{|<\/script/iu);
+    const chunks = new AdmZip(archive).getEntries().filter((entry) => entry.entryName.startsWith("node_modules/billion-context/dist/chunks/"));
+    const themed = chunks.filter((entry) => entry.getData().toString("utf8").includes("data-bili-web-theme"));
+    expect(themed).toHaveLength(1);
+    const bundle = themed[0]!.getData().toString("utf8");
+    expect(bundle).toContain("<style data-bili-web-theme=\"true\">" + theme + "</style>");
+    expect(bundle).toContain("<style>${WEB_STYLES}</style>");
+    expect(bundle).toContain('<script data-bili-web-enhance="true">' + enhance + "</script>");
+    expect(bundle).toContain("<script>${WEB_CLIENT}</script>");
+  });
+
+  it("rewrites ACP visibility markers into Markdown callouts while keeping legacy parsing", () => {
+    const chunks = new AdmZip(archive).getEntries().filter((entry) => entry.entryName.startsWith("node_modules/billion-context/dist/chunks/"));
+    const patched = chunks.filter((entry) => entry.getData().toString("utf8").includes('> **[ACP]**'));
+    expect(patched).toHaveLength(1);
+    const bundle = patched[0]!.getData().toString("utf8");
+    const marker = bundle.slice(bundle.indexOf("function buildVisibilityMarker"), bundle.indexOf("function recordProbeFailures"));
+    expect(marker).toContain("> **[ACP]**");
+    expect(marker).not.toContain("1F4E6");
+    expect(marker).not.toContain("\\u274C");
+    expect(bundle).toContain(">\\\\s*\\\\*\\\\*");
+    expect(bundle).not.toContain("lines shaped like '\\u{1F4E6}");
+  });
+
   it("is built from the exact version the lockfile pins", () => {
     const lock = JSON.parse(readFileSync(resolve(root, "service/package-lock.json"), "utf8")) as { packages: Record<string, { version?: string }> };
     expect(lock.packages["node_modules/billion-context"]?.version).toBe("0.1.219");
@@ -75,7 +104,7 @@ describe("how the host starts it", () => {
       BILI_CONFLICT_SCAN: "0",
       BILI_ANNOUNCEMENTS_URL: "http://127.0.0.1:${ASTRAVIA_SERVICE_PORT}/__bili/remote-notices-disabled"
     });
-    expect(buildProxyConfig([])).toMatchObject({ autoUpdate: false, advisoryCheck: false, releaseNotesCheck: false, storage: { sqliteAutoDownload: false }, compress: { visibilityMarkers: false } });
+    expect(buildProxyConfig([])).toMatchObject({ autoUpdate: false, advisoryCheck: false, releaseNotesCheck: false, storage: { sqliteAutoDownload: false }, compress: { visibilityMarkers: true } });
   });
 
   it("declares the permissions the plugin uses and the host contract it needs", () => {
@@ -101,9 +130,7 @@ describe("user-visible text", () => {
       "name", "description",
       ...["installing", "starting", "ready", "stopping", "stopped", "failed", "disabled"].map((phase) => `service.phase.${phase}`),
       ...["compressing", "direct", "off"].map((routing) => `provider.state.${routing}`),
-      ...["sessions", "requests", "compressions", "sent", "saved"].map((total) => `activity.total.${total}`),
-      ...["net", "folds", "average"].map((fact) => `dashboard.hero.${fact}`),
-      ...["sessions", "requests", "input", "cached", "output", "hit", "cost", "savedUsd"].map((stat) => `dashboard.stat.${stat}`)
+      ...["sessions", "requests", "compressions", "sent", "saved"].map((total) => `activity.total.${total}`)
     ];
     const counted = [...source.matchAll(/countKey\(\s*"([\w.]+)"|"(setup\.summary\.(?:compressing|direct))"/gu)].map((match) => (match[1] ?? match[2])!);
     const expected = new Set([

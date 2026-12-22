@@ -13,6 +13,8 @@ export interface PptToolboxRuntime {
 	notify(options: PluginNotifyOptions): void;
 	openWorkspaceView(): void;
 	previewFile(path: string): void;
+	/** Optional: send a revision prompt into the host conversation so the PPT can be edited again. */
+	sendPrompt?(text: string, cwd?: string): Promise<{ ok: boolean; error?: string }>;
 }
 
 let activeRuntime: PptToolboxRuntime | undefined;

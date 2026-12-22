@@ -1,7 +1,7 @@
 {
   "id": "astravia-billion-context",
   "name": "%name%",
-  "version": "0.2.2",
+  "version": "0.2.8",
   "icon": "assets/icon.png",
   "pluginApiVersion": "^2.19.0",
   "entry": "dist/mf-manifest.json",
@@ -34,7 +34,7 @@
               "executable": "service/node_modules/billion-context/dist/index.js",
               "artifacts": [
                 {
-                  "sha256": "92b09b1c383bdba00198c0a9ec91617884413c8f22c9c3188aa1d1dcf9e4b3f3",
+                  "sha256": "47f3a5aeb00683b0761526cbeb497dce19385464d9b881d21f0400ce43455bf8",
                   "archive": "zip",
                   "destination": "service"
                 }
@@ -44,7 +44,7 @@
               "executable": "service/node_modules/billion-context/dist/index.js",
               "artifacts": [
                 {
-                  "sha256": "92b09b1c383bdba00198c0a9ec91617884413c8f22c9c3188aa1d1dcf9e4b3f3",
+                  "sha256": "47f3a5aeb00683b0761526cbeb497dce19385464d9b881d21f0400ce43455bf8",
                   "archive": "zip",
                   "destination": "service"
                 }
@@ -54,7 +54,7 @@
               "executable": "service/node_modules/billion-context/dist/index.js",
               "artifacts": [
                 {
-                  "sha256": "92b09b1c383bdba00198c0a9ec91617884413c8f22c9c3188aa1d1dcf9e4b3f3",
+                  "sha256": "47f3a5aeb00683b0761526cbeb497dce19385464d9b881d21f0400ce43455bf8",
                   "archive": "zip",
                   "destination": "service"
                 }
@@ -64,7 +64,7 @@
               "executable": "service/node_modules/billion-context/dist/index.js",
               "artifacts": [
                 {
-                  "sha256": "92b09b1c383bdba00198c0a9ec91617884413c8f22c9c3188aa1d1dcf9e4b3f3",
+                  "sha256": "47f3a5aeb00683b0761526cbeb497dce19385464d9b881d21f0400ce43455bf8",
                   "archive": "zip",
                   "destination": "service"
                 }
@@ -74,7 +74,7 @@
               "executable": "service/node_modules/billion-context/dist/index.js",
               "artifacts": [
                 {
-                  "sha256": "92b09b1c383bdba00198c0a9ec91617884413c8f22c9c3188aa1d1dcf9e4b3f3",
+                  "sha256": "47f3a5aeb00683b0761526cbeb497dce19385464d9b881d21f0400ce43455bf8",
                   "archive": "zip",
                   "destination": "service"
                 }
@@ -84,7 +84,7 @@
               "executable": "service/node_modules/billion-context/dist/index.js",
               "artifacts": [
                 {
-                  "sha256": "92b09b1c383bdba00198c0a9ec91617884413c8f22c9c3188aa1d1dcf9e4b3f3",
+                  "sha256": "47f3a5aeb00683b0761526cbeb497dce19385464d9b881d21f0400ce43455bf8",
                   "archive": "zip",
                   "destination": "service"
                 }

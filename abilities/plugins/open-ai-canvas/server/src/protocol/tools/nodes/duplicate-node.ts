@@ -6,6 +6,8 @@
 import { applyCanvasOperations, errorResult, fetchCanvasDocument, jsonResult, canvasGraphOf, crypto } from "../shared/deps.ts";
 import type { ToolDeps } from "../shared/deps.ts";
 import type { ToolResult } from "../shared/deps.ts";
+import { defaultNodeSize } from "../../../canvas/canvas-node-contract.ts";
+import { findFreePosition, occupiedRects } from "../../../canvas/canvas-auto-layout.ts";
 
 export async function handle(_name: string, args: any, deps: ToolDeps): Promise<ToolResult> {
   const doc = await fetchCanvasDocument(args.canvas_id);
@@ -19,7 +21,14 @@ export async function handle(_name: string, args: any, deps: ToolDeps): Promise<
       ? args.offset
       : { x: 80, y: 80 };
   const base = source.position || { x: 0, y: 0 };
-  const position = { x: base.x + offset.x, y: base.y + offset.y };
+  const fallbackSize = defaultNodeSize(source.type, source.metadata);
+  const size = {
+    width: Number.isFinite(Number(source.width)) && Number(source.width) > 0 ? Number(source.width) : fallbackSize.width,
+    height: Number.isFinite(Number(source.height)) && Number(source.height) > 0 ? Number(source.height) : fallbackSize.height,
+  };
+  // 先落在源节点右下；若与既有节点冲突，按真实尺寸挪到最近空位。
+  const preferred = { x: base.x + Math.max(Number(offset.x) || 0, size.width + 24), y: base.y + Math.max(Number(offset.y) || 0, 24) };
+  const position = findFreePosition(preferred, size, occupiedRects(payload.nodes || []));
   const nodeId = crypto.randomUUID();
   deps.hooks.target?.({ nodeId, title: source.title || source.type });
 

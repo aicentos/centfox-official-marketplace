@@ -148,8 +148,8 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                     padding: 0,
                     overflow: "hidden",
                     width: "100%",
-                    maxWidth: "min(64rem, calc(100vw - 4rem))",
-                    height: "min(85vh, 800px)",
+                    maxWidth: "min(90rem, calc(100vw - 3rem))",
+                    height: "min(88vh, 900px)",
                 }}
             >
                 <div {...PLUGIN_SCOPE_PROPS} style={{ display: "flex", flexDirection: "column", flex: "1 1 auto", minHeight: 0, minWidth: 0 }}>
@@ -233,7 +233,7 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
                         {error ? <p className="m-0 rounded-xl bg-destructive/10 px-3 py-2 text-[12px] text-destructive">{error instanceof Error ? error.message : String(error)}</p> : null}
                         {loading && !detail && !issue ? <InboxSkeleton rows={5} /> : null}
 
-                        <div className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-[minmax(0,1fr)_15rem]">
+                        <div className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/30 p-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.35fr)]">
                             {/* 左：描述与讨论 */}
                             <div className="flex min-w-0 flex-col gap-4">
                                 <section aria-label={t("dialog.tab.overview")}>

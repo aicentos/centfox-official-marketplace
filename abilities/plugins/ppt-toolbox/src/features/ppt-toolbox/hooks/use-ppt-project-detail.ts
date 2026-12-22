@@ -84,7 +84,7 @@ export function usePptProjectDetail(
 
 		void load(true);
 		const unsubscribeRefresh = subscribePptToolboxRefresh(() => scheduleLoad(false));
-		for (const dir of [root, `${root}/svg_output`, `${root}/svg_final`]) {
+		for (const dir of [root, `${root}/svg_output`, `${root}/svg_final`, `${root}/slides`]) {
 			try {
 				const handle = runtime.fs.watchDirectory(dir, () => scheduleLoad(false)) as { dispose?: () => void };
 				watches.push(handle);

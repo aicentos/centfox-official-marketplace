@@ -1,6 +1,6 @@
 import type { Disposable, PluginContext, PluginServiceStatus, PluginWorkspaceViewHeader } from "@astravia-org/plugin-sdk";
 import { loadAutoStart, saveAutoStart } from "./auto-start-preference";
-import { DASHBOARD_VIEW_ID, SERVICE_ID, WORKSPACE_VIEW_ID } from "./constants";
+import { SERVICE_ID, WORKSPACE_VIEW_ID } from "./constants";
 import { parseProxyOverview, PROXY_OVERVIEW_PATH, type ProxyActivity } from "./domain/proxy-activity";
 import { countSwitchedOn } from "./domain/provider-routing";
 import { toDisplayErrorMessage } from "./error-message";
@@ -136,7 +136,10 @@ export function createBillionContext(context: PluginContext): BillionContext {
       await context.services.stop(SERVICE_ID);
     }),
     restartService: () => serialized(async () => {
-      await context.services.restart(SERVICE_ID);
+      // Stop first, then reuse the start path: it reinstalls a runtime whose
+      // digest changed with a plugin update and refreshes the proxy config.
+      await context.services.stop(SERVICE_ID);
+      await start(await readProviders());
     }),
     async readActivity() {
       const response = await context.services.request<unknown>(SERVICE_ID, {
@@ -148,7 +151,8 @@ export function createBillionContext(context: PluginContext): BillionContext {
       return parseProxyOverview(response.body);
     },
     async openDashboard() {
-      context.ui.openWorkspaceView(DASHBOARD_VIEW_ID);
+      const { baseUrl } = await context.services.connection(SERVICE_ID);
+      await context.ui.openExternal(`${baseUrl}/`);
     },
     openLink: (url) => context.ui.openExternal(url),
     openWorkspace: () => context.ui.openWorkspaceView(WORKSPACE_VIEW_ID),

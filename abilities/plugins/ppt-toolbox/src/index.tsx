@@ -21,6 +21,28 @@ export default definePlugin({
 			notify: (options) => ctx.ui.notify(options),
 			openWorkspaceView: () => ctx.ui.openWorkspaceView(PPT_TOOLBOX_VIEW_ID),
 			previewFile: (path) => ctx.ui.previewFile({ path }),
+			sendPrompt: async (text, cwd) => {
+				if (!ctx.permissions.has("agent.session.write")) {
+					return { ok: false, error: "The host did not grant agent.session.write; copy the revision prompt instead." };
+				}
+				try {
+					const first = await ctx.conversation.sendPrompt(text);
+					if (first.status === "sent" || first.status === "queued") return { ok: true };
+				} catch {
+					/* try creating a session below */
+				}
+				if (cwd) {
+					try {
+						await ctx.conversation.createSession(cwd);
+						const second = await ctx.conversation.sendPrompt(text);
+						if (second.status === "sent" || second.status === "queued") return { ok: true };
+						return { ok: false, error: second.error?.message ?? "Could not send the prompt." };
+					} catch (cause) {
+						return { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
+					}
+				}
+				return { ok: false, error: "No active conversation. Open a conversation in this workspace and retry." };
+			},
 		};
 		setPptToolboxRuntime(runtime);
 

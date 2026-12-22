@@ -16,7 +16,7 @@ import { EmptySurface } from "./empty-surface";
 import { ExportListCard } from "./export-list-card";
 import { ProjectList } from "./project-list";
 import { ServiceBanner } from "./service-banner";
-import { SlidePreview } from "./slide-preview";
+import { SlidePreview, type SlideSelection } from "./slide-preview";
 import { StageSteps } from "./stage-steps";
 
 function MetaChip({ children }: { children: ReactNode }) {
@@ -136,6 +136,10 @@ export function PptToolboxView() {
 	const { projects, loading, error, refresh } = usePptProjects(cwd);
 	const [selectedRoot, setSelectedRoot] = useState<string | null>(null);
 	const [refreshVersion, setRefreshVersion] = useState(0);
+	const [editOpen, setEditOpen] = useState(false);
+	const [editSlide, setEditSlide] = useState<{ number: number; name: string; title: string; selection?: SlideSelection | null } | null>(null);
+	const [editRequest, setEditRequest] = useState("");
+	const [editSending, setEditSending] = useState(false);
 
 	const selected = projects.find((project) => project.root === selectedRoot) ?? null;
 	const { detail, slideImages, loading: detailLoading, error: detailError } = usePptProjectDetail(
@@ -205,17 +209,65 @@ export function PptToolboxView() {
 		}
 	};
 
-	const handleEdit = async (): Promise<void> => {
+	const openEdit = (slide?: { number: number; name: string; title: string; selection?: SlideSelection | null }): void => {
+		setEditSlide(slide ?? null);
+		setEditRequest("");
+		setEditOpen(true);
+	};
+
+	const composeEditPrompt = (): string => {
+		if (!selectedProject) return "";
+		const head = t("view.editPrompt", { title: selectedProject.title || selectedProject.name });
+		const target = editSlide ? `\n${t("view.editTargetSlide", { number: editSlide.number, name: editSlide.name })}` : "";
+		const region = editSlide?.selection
+			? `\n${t("view.editTargetSelection", {
+					x: Math.round(editSlide.selection.x * 100),
+					y: Math.round(editSlide.selection.y * 100),
+					w: Math.round(editSlide.selection.w * 100),
+					h: Math.round(editSlide.selection.h * 100),
+				})}`
+			: "";
+		const body = editRequest.trim() || (editSlide ? `${editSlide.selection ? t("slides.editSelection") : t("slides.editThis")}（${editSlide.title}）` : "");
+		return `${head}${target}${region}${body ? `\n${body}` : ""}`;
+	};
+
+	const copyEditPrompt = async (): Promise<void> => {
 		const runtime = getPptToolboxRuntime();
 		if (!runtime || !selectedProject) return;
-		const prompt = t("view.editPrompt", { title: selectedProject.title || selectedProject.name });
 		try {
-			await navigator.clipboard.writeText(prompt);
+			await navigator.clipboard.writeText(composeEditPrompt());
 			runtime.notify({ message: t("view.editPromptCopied"), variant: "success" });
 		} catch (cause) {
 			runtime.notify({ message: t("view.editPromptCopyFailed"), variant: "warning", error: cause });
 		}
 	};
+
+	const sendEditPrompt = async (): Promise<void> => {
+		const runtime = getPptToolboxRuntime();
+		if (!runtime || !selectedProject || editSending) return;
+		const prompt = composeEditPrompt();
+		if (!runtime.sendPrompt) {
+			await copyEditPrompt();
+			setEditOpen(false);
+			return;
+		}
+		setEditSending(true);
+		try {
+			const result = await runtime.sendPrompt(prompt, cwd ?? undefined);
+			if (result.ok) {
+				runtime.notify({ message: t("view.editSent"), variant: "success" });
+				setEditOpen(false);
+			} else {
+				runtime.notify({ message: `${t("view.editSendFailed")} ${result.error ?? ""}`.trim(), variant: "error" });
+			}
+		} catch (cause) {
+			runtime.notify({ message: t("view.editSendFailed"), variant: "error", error: cause });
+		} finally {
+			setEditSending(false);
+		}
+	};
+
+	const handleEdit = (): void => openEdit();
 
 	let main: ReactNode;
 	if (!cwd) {
@@ -278,6 +330,7 @@ export function PptToolboxView() {
 								loading={detailLoading}
 								t={t}
 								onSaveNotes={handleSaveNotes}
+								onEditSlide={(name, title, selection) => openEdit({ number: activeDetail.slides.find((item) => item.name === name)?.number ?? 1, name, title, selection })}
 							/>
 						) : (
 							<LoadingCard lines={4} />
@@ -313,6 +366,58 @@ export function PptToolboxView() {
 			<main className="ppt-panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-[10px]">
 				<div className="min-h-0 flex-1 overflow-y-auto">{main}</div>
 			</main>
+			{editOpen && selectedProject ? (
+				<div
+					role="dialog"
+					aria-modal="true"
+					aria-label={t("view.editDialogTitle")}
+					className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/55 p-4"
+					onClick={() => { if (!editSending) setEditOpen(false); }}
+				>
+					<div
+						className="ppt-panel flex w-full max-w-[560px] flex-col gap-3 rounded-[10px] p-4 shadow-2xl"
+						onClick={(event) => event.stopPropagation()}
+					>
+						<div className="flex items-center gap-2">
+							<span className="icon-[solar--pen-new-square-bold] text-[16px] text-[var(--ppt-accent)]" aria-hidden="true" />
+							<h2 className="min-w-0 flex-1 text-[14px] font-bold text-[var(--ppt-ink)]">{t("view.editDialogTitle")}</h2>
+							<Button variant="ghost" size="icon" aria-label={t("view.editCancel")} title={t("view.editCancel")} onClick={() => setEditOpen(false)} disabled={editSending}>
+								<span className="icon-[solar--close-circle-linear] text-[15px]" aria-hidden="true" />
+							</Button>
+						</div>
+						<p className="text-[12px] leading-relaxed text-[var(--ppt-ink-soft)]">
+							{editSlide ? t("view.editTargetSlide", { number: editSlide.number, name: editSlide.name }) : t("view.editTargetAll")}
+							{editSlide?.selection
+								? ` · ${t("view.editTargetSelection", {
+										x: Math.round(editSlide.selection.x * 100),
+										y: Math.round(editSlide.selection.y * 100),
+										w: Math.round(editSlide.selection.w * 100),
+										h: Math.round(editSlide.selection.h * 100),
+									})}`
+								: ""} · {selectedProject.title || selectedProject.name}
+						</p>
+						<textarea
+							value={editRequest}
+							onChange={(event) => setEditRequest(event.target.value)}
+							rows={4}
+							placeholder={t("view.editPlaceholder")}
+							aria-label={t("view.editPlaceholder")}
+							className="w-full resize-y rounded-[6px] bg-[var(--ppt-inset)] px-3 py-2 text-[12.5px] leading-relaxed text-[var(--ppt-ink)] outline-none placeholder:text-[var(--ppt-ink-faint)] focus-visible:outline-2 focus-visible:outline-[var(--ppt-accent)]"
+						/>
+						<div className="flex flex-wrap items-center justify-end gap-1.5">
+							<Button variant="ghost" size="sm" onClick={() => setEditOpen(false)} disabled={editSending}>{t("view.editCancel")}</Button>
+							<Button variant="secondary" size="sm" onClick={() => void copyEditPrompt()}>
+								<span className="icon-[solar--copy-linear] text-[13px]" aria-hidden="true" />
+								{t("view.editCopy")}
+							</Button>
+							<Button variant="primary" size="sm" onClick={() => void sendEditPrompt()} disabled={editSending}>
+								<span className="icon-[solar--magic-stick-3-bold] text-[13px]" aria-hidden="true" />
+								{editSending ? t("view.editSending") : t("view.editSend")}
+							</Button>
+						</div>
+					</div>
+				</div>
+			) : null}
 		</div>
 	);
 }

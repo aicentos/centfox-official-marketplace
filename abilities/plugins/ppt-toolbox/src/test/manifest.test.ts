@@ -34,12 +34,13 @@ describe("插件清单与 Skill 展示", () => {
 	const en = readJson<Record<string, string>>("../../locales/en.json");
 	const zh = readJson<Record<string, string>>("../../locales/zh.json");
 
-	it("只申请与上游一致的六项权限，且不在清单中注入常驻系统提示", () => {
+	it("只申请所需权限，且不在清单中注入常驻系统提示", () => {
 		expect(manifest.permissions).toEqual([
 			"ui.slot.workspace-view",
 			"agent.tools.register",
 			"agent.toolHandler.execute",
 			"agent.skills.control",
+			"agent.session.write",
 			"fs.read",
 			"fs.write",
 		]);
@@ -51,7 +52,7 @@ describe("插件清单与 Skill 展示", () => {
 		expect(readFileSync(resolve(process.cwd(), "src/tools/register-tools.ts"), "utf8")).not.toContain(
 			"registerSystemPromptProvider",
 		);
-		for (const file of ["src/index.tsx", "src/runtime.ts", "src/tools/ppt-wait-confirmation.ts"]) {
+		for (const file of ["src/tools/ppt-wait-confirmation.ts"]) {
 			const source = readFileSync(resolve(process.cwd(), file), "utf8");
 			expect(source, file).not.toContain("ctx.conversation");
 			expect(source, file).not.toContain("sendPrompt");

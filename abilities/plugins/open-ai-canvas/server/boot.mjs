@@ -2333,6 +2333,63 @@ async function downloadFromCandidates(candidates, archive) {
   return lastError ?? new Error("没有可用的下载来源");
 }
 
+// server/src/canvas/canvas-auto-layout.ts
+var DEFAULT_GAP = 24;
+function nodeRect(node) {
+  const fallback = defaultNodeSize(node?.type, node?.metadata);
+  const width = Number(node?.width);
+  const height = Number(node?.height);
+  return {
+    x: Number.isFinite(Number(node?.position?.x)) ? Number(node.position.x) : 0,
+    y: Number.isFinite(Number(node?.position?.y)) ? Number(node.position.y) : 0,
+    width: Number.isFinite(width) && width > 0 ? width : fallback.width,
+    height: Number.isFinite(height) && height > 0 ? height : fallback.height
+  };
+}
+function rectsOverlap(a, b, gap = DEFAULT_GAP) {
+  return a.x < b.x + b.width + gap && a.x + a.width + gap > b.x && a.y < b.y + b.height + gap && a.y + a.height + gap > b.y;
+}
+function findFreePosition(preferred, size, occupied, gap = DEFAULT_GAP) {
+  const stepX = Math.max(120, Math.round(size.width + gap));
+  const stepY = Math.max(120, Math.round(size.height + gap));
+  const startX = Number.isFinite(preferred.x) ? preferred.x : 0;
+  const startY = Number.isFinite(preferred.y) ? preferred.y : 0;
+  for (let col = 0; col < 4; col += 1) {
+    for (let row = 0; row < 40; row += 1) {
+      const candidate = { x: startX + col * stepX, y: startY + row * stepY };
+      const rect = { ...candidate, ...size };
+      if (!occupied.some((other) => rectsOverlap(rect, other, gap))) return candidate;
+    }
+  }
+  return { x: startX, y: startY + 40 * stepY };
+}
+function occupiedRects(nodes) {
+  return nodes.map((node) => nodeRect(node));
+}
+function nextFreePosition(nodes, size, gap = DEFAULT_GAP) {
+  const occupied = occupiedRects(nodes);
+  if (occupied.length === 0) return { x: 0, y: 0 };
+  const maxRight = Math.max(...occupied.map((rect) => rect.x + rect.width));
+  const top = Math.min(...occupied.map((rect) => rect.y));
+  return findFreePosition({ x: maxRight + gap * 2, y: top }, size, occupied, gap);
+}
+function resolveOverlaps(nodes) {
+  const occupied = [];
+  const moved = [];
+  for (const node of nodes) {
+    const rect = nodeRect(node);
+    if (occupied.some((other) => rectsOverlap(rect, other))) {
+      const position = findFreePosition({ x: rect.x, y: rect.y }, { width: rect.width, height: rect.height }, occupied);
+      const next = { ...rect, ...position };
+      moved.push({ id: String(node.id), position });
+      occupied.push(next);
+    } else {
+      occupied.push(rect);
+    }
+  }
+  return moved;
+}
+
 // server/src/canvas/workflow-compiler.ts
 var LAST_WORKFLOW = null;
 function setLastWorkflow(value) {
@@ -2386,14 +2443,26 @@ function compileWorkflow(workflow, existing) {
   const rows = /* @__PURE__ */ new Map();
   const operations = [];
   const mapping = {};
+  const workflowKeys = new Set(nodes.map((node) => String(node.key)));
+  const occupied = occupiedRects(
+    existingNodes.filter((node) => !workflowKeys.has(String(node?.metadata?.__key ?? "")))
+  );
   for (const node of nodes) {
     const column = depthOf(node.key);
     const row = rows.get(column) ?? 0;
     rows.set(column, row + 1);
-    const explicit = node.position && typeof node.position === "object" ? node.position : null;
-    const position = explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y)) ? { x: Number(explicit.x), y: Number(explicit.y) } : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
     const metadata = { ...normalizeNodeMetadata(node.type, node.metadata), __key: node.key };
     const prior = priorByKey.get(node.key);
+    const fallbackSize = defaultNodeSize(node.type, metadata);
+    const size = {
+      width: Number.isFinite(Number(node.width)) ? Number(node.width) : Number.isFinite(Number(prior?.width)) && Number(prior.width) > 0 ? Number(prior.width) : fallbackSize.width,
+      height: Number.isFinite(Number(node.height)) ? Number(node.height) : Number.isFinite(Number(prior?.height)) && Number(prior.height) > 0 ? Number(prior.height) : fallbackSize.height
+    };
+    const explicit = node.position && typeof node.position === "object" ? node.position : null;
+    const hasExplicit = Boolean(explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y)));
+    const preferred = hasExplicit ? { x: Number(explicit.x), y: Number(explicit.y) } : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
+    const position = hasExplicit ? preferred : findFreePosition(preferred, size, occupied);
+    occupied.push({ ...position, ...size });
     if (prior) {
       mapping[node.key] = prior.id;
       operations.push({
@@ -2405,11 +2474,6 @@ function compileWorkflow(workflow, existing) {
     }
     const id = crypto3.randomUUID();
     mapping[node.key] = id;
-    const fallbackSize = defaultNodeSize(node.type, metadata);
-    const size = {
-      width: Number.isFinite(Number(node.width)) ? Number(node.width) : fallbackSize.width,
-      height: Number.isFinite(Number(node.height)) ? Number(node.height) : fallbackSize.height
-    };
     operations.push({
       type: "create_node",
       id,
@@ -3344,6 +3408,19 @@ async function handle13(_name, args, _deps) {
 // server/src/protocol/tools/nodes/add-node.ts
 async function handle14(_name, args, deps) {
   const nodeId = default2.randomUUID();
+  const metadata = normalizeNodeMetadata(args.type, args.metadata);
+  const fallbackSize = defaultNodeSize(args.type, metadata);
+  const width = Number.isFinite(Number(args.width)) && Number(args.width) > 0 ? Number(args.width) : fallbackSize.width;
+  const height = Number.isFinite(Number(args.height)) && Number(args.height) > 0 ? Number(args.height) : fallbackSize.height;
+  const explicit = args.position && Number.isFinite(Number(args.position.x)) && Number.isFinite(Number(args.position.y));
+  let position = explicit ? { x: Number(args.position.x), y: Number(args.position.y) } : { x: 0, y: 0 };
+  if (!explicit) {
+    const doc = await fetchCanvasDocument(args.canvas_id);
+    if (!doc.isError) {
+      const { graph } = canvasGraphOf(doc);
+      position = nextFreePosition(graph.nodes || [], { width, height });
+    }
+  }
   deps.hooks.target?.({ nodeId, title: args.title || args.type });
   const operation = {
     type: "create_node",
@@ -3352,10 +3429,10 @@ async function handle14(_name, args, deps) {
       id: nodeId,
       type: args.type,
       title: args.title || args.type,
-      position: args.position || { x: 0, y: 0 },
+      position,
       ...args.width !== void 0 && { width: args.width },
       ...args.height !== void 0 && { height: args.height },
-      metadata: normalizeNodeMetadata(args.type, args.metadata)
+      metadata
     }
   };
   return applyCanvasOperations(args.canvas_id, [operation], args.base_revision);
@@ -3377,7 +3454,13 @@ async function handle16(_name, args, deps) {
   if (!source) return errorResult(`Node not found: ${args.node_id}. Call get_canvas_snapshot to list node ids.`);
   const offset = args.offset && Number.isFinite(args.offset.x) && Number.isFinite(args.offset.y) ? args.offset : { x: 80, y: 80 };
   const base = source.position || { x: 0, y: 0 };
-  const position = { x: base.x + offset.x, y: base.y + offset.y };
+  const fallbackSize = defaultNodeSize(source.type, source.metadata);
+  const size = {
+    width: Number.isFinite(Number(source.width)) && Number(source.width) > 0 ? Number(source.width) : fallbackSize.width,
+    height: Number.isFinite(Number(source.height)) && Number(source.height) > 0 ? Number(source.height) : fallbackSize.height
+  };
+  const preferred = { x: base.x + Math.max(Number(offset.x) || 0, size.width + 24), y: base.y + Math.max(Number(offset.y) || 0, 24) };
+  const position = findFreePosition(preferred, size, occupiedRects(payload.nodes || []));
   const nodeId = default2.randomUUID();
   deps.hooks.target?.({ nodeId, title: source.title || source.type });
   const result = await applyCanvasOperations(
@@ -4824,7 +4907,10 @@ function optionValues(spec, name) {
 }
 function normalizeCanvasCatalog(raw) {
   const models = [];
-  for (const entry of asArray(raw)) {
+  const envelope = asRecord(raw);
+  const data = asRecord(envelope.data);
+  const listSource = Array.isArray(raw) ? raw : Object.keys(data).length > 0 ? data : envelope;
+  for (const entry of asArray(listSource)) {
     const record = asRecord(entry);
     const id = text(record.id);
     const kind = kindOf(record);
@@ -8284,7 +8370,6 @@ function repairOperations(project) {
     const height = Number(node?.height);
     return !Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0;
   });
-  if (badPosition.length === 0 && badSize.length === 0) return [];
   const parents = /* @__PURE__ */ new Map();
   const children = /* @__PURE__ */ new Map();
   for (const conn of connections) {
@@ -8347,6 +8432,16 @@ function repairOperations(project) {
     if (!Number.isFinite(height) || height <= 0) patch.height = size.height;
     if (Object.keys(patch).length > 0) addPatch(node.id, patch);
   }
+  const effective = nodes.map((node) => {
+    const patch = patches.get(node.id);
+    return {
+      ...node,
+      ...patch?.position ? { position: patch.position } : {},
+      ...patch?.width !== void 0 ? { width: patch.width } : {},
+      ...patch?.height !== void 0 ? { height: patch.height } : {}
+    };
+  });
+  for (const moved of resolveOverlaps(effective)) addPatch(moved.id, { position: moved.position });
   return [...patches.entries()].map(([id, patch]) => ({ type: "patch_node", id, patch }));
 }
 async function repairOnce() {

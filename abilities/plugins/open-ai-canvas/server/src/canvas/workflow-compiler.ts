@@ -25,6 +25,7 @@ export function setLastWorkflow(value: any): void {
  * @param existing    { nodes, connections }，来自当前画布（可为空）
  */
 import { defaultNodeSize, normalizeNodeMetadata } from "./canvas-node-contract.ts";
+import { findFreePosition, occupiedRects } from "./canvas-auto-layout.ts";
 
 export function compileWorkflow(workflow: any, existing: any) {
   const nodes = Array.isArray(workflow?.nodes) ? workflow.nodes : [];
@@ -83,20 +84,32 @@ export function compileWorkflow(workflow: any, existing: any) {
   const rows = new Map();
   const operations = [];
   const mapping = {};
+  const workflowKeys = new Set(nodes.map((node: any) => String(node.key)));
+  // 只把「不参与本次重编译」的既有节点算作障碍；本次要 patch 的节点会重新排位。
+  const occupied = occupiedRects(
+    existingNodes.filter((node: any) => !workflowKeys.has(String(node?.metadata?.__key ?? ""))),
+  );
 
   for (const node of nodes) {
     const column = depthOf(node.key);
     const row = rows.get(column) ?? 0;
     rows.set(column, row + 1);
-    // 只接受带数值 x/y 的 position；空对象 `{}` 或字符串在画布里会被当成 NaN/0 坐标，
-    // 节点就「存在但不在画布上」（实测过 21 个 image 节点 position 为 {}）。
-    const explicit = node.position && typeof node.position === "object" ? node.position : null;
-    const position =
-      explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y))
-        ? { x: Number(explicit.x), y: Number(explicit.y) }
-        : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
     const metadata = { ...normalizeNodeMetadata(node.type, node.metadata), __key: node.key };
     const prior = priorByKey.get(node.key);
+    const fallbackSize = defaultNodeSize(node.type, metadata);
+    const size = {
+      width: Number.isFinite(Number(node.width)) ? Number(node.width) : Number.isFinite(Number(prior?.width)) && Number(prior.width) > 0 ? Number(prior.width) : fallbackSize.width,
+      height: Number.isFinite(Number(node.height)) ? Number(node.height) : Number.isFinite(Number(prior?.height)) && Number(prior.height) > 0 ? Number(prior.height) : fallbackSize.height,
+    };
+    // 只接受带数值 x/y 的 position；空对象 `{}` 或字符串在画布里会被当成 NaN/0 坐标。
+    const explicit = node.position && typeof node.position === "object" ? node.position : null;
+    const hasExplicit = Boolean(explicit && Number.isFinite(Number(explicit.x)) && Number.isFinite(Number(explicit.y)));
+    const preferred = hasExplicit
+      ? { x: Number(explicit.x), y: Number(explicit.y) }
+      : { x: column * LAYOUT_STEP_X, y: row * LAYOUT_STEP_Y };
+    // 自动排位时按节点真实宽高避让：竖版图片/视频高于固定行距，直接按步长摆会上下重叠。
+    const position = hasExplicit ? preferred : findFreePosition(preferred, size, occupied);
+    occupied.push({ ...position, ...size });
 
     if (prior) {
       // 幂等：同一个 key 再来一次是改，不是再造一份。
@@ -111,11 +124,6 @@ export function compileWorkflow(workflow: any, existing: any) {
 
     const id = crypto.randomUUID();
     mapping[node.key] = id;
-    const fallbackSize = defaultNodeSize(node.type, metadata);
-    const size = {
-      width: Number.isFinite(Number(node.width)) ? Number(node.width) : fallbackSize.width,
-      height: Number.isFinite(Number(node.height)) ? Number(node.height) : fallbackSize.height,
-    };
     operations.push({
       type: "create_node",
       id,
