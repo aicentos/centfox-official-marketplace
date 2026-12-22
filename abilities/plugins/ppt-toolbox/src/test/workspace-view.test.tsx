@@ -105,53 +105,42 @@ afterEach(() => {
 });
 
 describe("PPT Toolkit workspace view", () => {
-	it("shows the project, browser service banner, confirmed-design card and exports", async () => {
+	it("shows the project, live browser service, slide and speaker notes", async () => {
 		render(<PptToolboxView />);
 		expect(await screen.findAllByText("Q4 Business Review")).not.toHaveLength(0);
-		expect(await screen.findByText("http://127.0.0.1:5050")).toBeTruthy();
-		expect(await screen.findByText("q4-review_20261221.pptx")).toBeTruthy();
-		expect(screen.getByText(en["service.confirmHint"])).toBeTruthy();
-
-		const link = screen.getByRole("link", { name: en["service.open"] });
+		const link = await screen.findByRole("link", { name: en["service.title.confirming"] });
 		expect(link.getAttribute("href")).toBe("http://127.0.0.1:5050");
 		expect(link.getAttribute("target")).toBe("_blank");
 		expect(link.getAttribute("rel")).toContain("noreferrer");
-		expect(await screen.findByText("Cover")).toBeTruthy();
-		const stage = document.querySelector(".ppt-stage > div") as HTMLElement | null;
-		expect(stage).toBeTruthy();
-		expect(stage?.getAttribute("style")).toContain("aspect-ratio");
+		const notes = (await screen.findByRole("textbox", { name: en["slides.notes"] })) as HTMLTextAreaElement;
+		await waitFor(() => expect(notes.value).toBe("Welcome everyone."));
+		expect(screen.getAllByText("Cover").length).toBeGreaterThan(0);
 		expect(screen.queryByText(root)).toBeNull();
 	});
 
-	it("saves edited speaker notes and prefills a revision prompt", async () => {
+	it("saves edited speaker notes and lists the export in the design summary", async () => {
 		render(<PptToolboxView />);
-		expect(await screen.findByText("Welcome everyone.")).toBeTruthy();
-
-		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["slides.notesEdit"]) }));
-		const textarea = screen.getByRole("textbox", { name: en["slides.notes"] });
-		fireEvent.change(textarea, { target: { value: "Updated notes." } });
+		const notes = (await screen.findByRole("textbox", { name: en["slides.notes"] })) as HTMLTextAreaElement;
+		await waitFor(() => expect(notes.value).toBe("Welcome everyone."));
+		fireEvent.change(notes, { target: { value: "Updated notes." } });
+		expect(screen.getByText(en["notes.unsaved"])).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["slides.notesSave"]) }));
-
 		await waitFor(() => expect(notify).toHaveBeenCalledWith({ message: en["slides.notesSaved"], variant: "success" }));
-		expect(await screen.findByText("Updated notes.")).toBeTruthy();
+		await waitFor(() => expect((screen.getByRole("textbox", { name: en["slides.notes"] }) as HTMLTextAreaElement).value).toBe("Updated notes."));
 
-		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.edit"]) }));
-		expect(await screen.findByRole("dialog", { name: en["view.editDialogTitle"] })).toBeTruthy();
-		fireEvent.change(screen.getByRole("textbox", { name: en["view.editPlaceholder"] }), { target: { value: "Shorten the cover title" } });
-		fireEvent.click(screen.getByRole("button", { name: en["view.editCopy"] }));
-		await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
-		expect(writeText.mock.calls[0]?.[0]).toContain("Q4 Business Review");
-		expect(writeText.mock.calls[0]?.[0]).toContain("Shorten the cover title");
-		expect(notify).toHaveBeenCalledWith({ message: en["view.editPromptCopied"], variant: "success" });
+		fireEvent.click(screen.getByRole("button", { name: en["summary.tab"] }));
+		expect(await screen.findByText("q4-review_20261221.pptx")).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: `${en["exports.open"]} q4-review_20261221.pptx` }));
+		expect(previewFile).toHaveBeenCalledWith(`${root}/exports/q4-review_20261221.pptx`);
 	});
 
-	it("sends a slide-specific revision prompt to the host AI from the edit dialog", async () => {
+	it("sends a whole-slide revision prompt to the host AI", async () => {
 		render(<PptToolboxView />);
-		expect(await screen.findByText("Cover")).toBeTruthy();
-		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["slides.editThis"]) }));
-		expect(await screen.findByRole("dialog", { name: en["view.editDialogTitle"] })).toBeTruthy();
-		fireEvent.change(screen.getByRole("textbox", { name: en["view.editPlaceholder"] }), { target: { value: "Make the title larger" } });
-		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.editSend"]) }));
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.edit"]) }));
+		expect(await screen.findByText(en["ai.pageTitle"])).toBeTruthy();
+		fireEvent.change(screen.getByRole("textbox", { name: en["ai.promptPlaceholder"] }), { target: { value: "Make the title larger" } });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["ai.generate"]) }));
 		await waitFor(() => expect(sendPrompt).toHaveBeenCalledTimes(1));
 		const [prompt, cwd] = sendPrompt.mock.calls[0]!;
 		expect(prompt).toContain("Q4 Business Review");
@@ -161,9 +150,10 @@ describe("PPT Toolkit workspace view", () => {
 		expect(notify).toHaveBeenCalledWith({ message: en["view.editSent"], variant: "success" });
 	});
 
-	it("supports selecting a local slide region and sends it as the edit target", async () => {
+	it("copies a selection-scoped prompt built from the dragged region", async () => {
 		render(<PptToolboxView />);
-		expect(await screen.findByText("Cover")).toBeTruthy();
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["ai.selection"]) }));
 		const overlay = await screen.findByLabelText(en["slides.selectArea"]);
 		const frame = overlay.parentElement!;
 		Object.defineProperty(frame, "getBoundingClientRect", {
@@ -173,16 +163,23 @@ describe("PPT Toolkit workspace view", () => {
 		fireEvent(overlay, new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 10, clientY: 20 }));
 		fireEvent(overlay, new MouseEvent("pointermove", { bubbles: true, cancelable: true, clientX: 60, clientY: 70 }));
 		fireEvent(overlay, new MouseEvent("pointerup", { bubbles: true, cancelable: true, clientX: 60, clientY: 70 }));
-		const editSelection = await screen.findByRole("button", { name: new RegExp(en["slides.editSelection"]) });
-		fireEvent.click(editSelection);
-		expect(await screen.findByRole("dialog", { name: en["view.editDialogTitle"] })).toBeTruthy();
-		fireEvent.change(screen.getByRole("textbox", { name: en["view.editPlaceholder"] }), { target: { value: "Replace this chart with a bar chart" } });
-		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["view.editSend"]) }));
+		expect(await screen.findByText(en["ai.selectionTitle"])).toBeTruthy();
+		fireEvent.change(screen.getByRole("textbox", { name: en["ai.promptPlaceholder"] }), { target: { value: "Replace this chart with a bar chart" } });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["ai.send"]) }));
 		await waitFor(() => expect(sendPrompt).toHaveBeenCalledTimes(1));
 		const [prompt] = sendPrompt.mock.calls[0]!;
 		expect(prompt).toContain("Local selection: left 10%, top 20%, width 50%, height 50%");
 		expect(prompt).toContain("01-cover.svg");
 		expect(prompt).toContain("Replace this chart with a bar chart");
+	});
+
+	it("opens the library overview and returns to the workspace", async () => {
+		render(<PptToolboxView />);
+		await screen.findByRole("textbox", { name: en["slides.notes"] });
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["top.library"]) }));
+		expect(await screen.findByRole("heading", { name: en["library.title"] })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: new RegExp(en["library.open"]) }));
+		expect(await screen.findByRole("textbox", { name: en["slides.notes"] })).toBeTruthy();
 	});
 
 	it("normalises slide SVG into standalone XML for data-URL preview", async () => {

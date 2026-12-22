@@ -27,3 +27,12 @@ export function serviceHost(url: string): string {
 		return url;
 	}
 }
+
+export function formatClock(timestamp: number, locale: string): string {
+	if (!Number.isFinite(timestamp) || timestamp <= 0) return "";
+	try {
+		return new Intl.DateTimeFormat(locale || undefined, { hour: "2-digit", minute: "2-digit" }).format(new Date(timestamp));
+	} catch {
+		return new Date(timestamp).toLocaleTimeString();
+	}
+}
