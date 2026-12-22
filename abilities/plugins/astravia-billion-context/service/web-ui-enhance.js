@@ -220,6 +220,16 @@
   });
   applyTheme(readTheme());
 
+  function syncTopbarHeight() {
+    var h = Math.max(0, Math.round(topbar.getBoundingClientRect().height));
+    if (h > 0) doc.documentElement.style.setProperty("--bc-topbar-h", h + "px");
+  }
+  syncTopbarHeight();
+  window.addEventListener("resize", syncTopbarHeight);
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(syncTopbarHeight).observe(topbar); } catch (e) {}
+  }
+
   var banners = el("div", "bc-banners");
   $$("body > .banner, body > #notices-banner-region").forEach(function (node) { banners.appendChild(node); });
 
@@ -381,6 +391,7 @@
     }
     Array.prototype.forEach.call(wrap.children, function (row) {
       if (row.nodeType !== 1 || row.hidden) return;
+      if (row.classList.contains("bc-cfg-group")) return;
       if (row.getAttribute("data-bc-row") === "1") return;
       var text = (row.textContent || "").trim();
       var controls = row.querySelectorAll("input,select,textarea,button");
@@ -431,9 +442,97 @@
     if (lines) lines.classList.add("bc-log-select");
   }
 
+  /* Config page: split the flat quick-fields list into labelled groups and add a
+     sticky jump bar. Rows are moved, never cloned, so vendor listeners survive. */
+  var CFG_BASIC_IDS = {
+    "quick-debug": 1, "quick-pt": 1, "quick-imgrescale": 1,
+    "quick-dsh-ctxtab": 1, "quick-dsh-ctxtab-label": 1
+  };
+  var CFG_NETWORK_IDS = { "quick-pck": 1, "quick-wm": 1, "quick-mitm": 1 };
+  var CFG_SECTIONS = [
+    ["cfg-sec-basic", "基础设置", "调试、透传与客户端显示"],
+    ["cfg-sec-compress", "压缩与上下文", "提示词包、阈值、保护规则"],
+    ["cfg-sec-network", "路由与网络", "prompt_cache_key、增量解析、MITM"]
+  ];
+  function rowControlId(row) {
+    if (row.id) return row.id;
+    var labelled = row.querySelector("label[for]");
+    if (labelled) return labelled.getAttribute("for") || "";
+    var first = row.querySelector("input[id],select[id],textarea[id]");
+    return first ? first.id : "";
+  }
+  function decorateConfig() {
+    var page = doc.getElementById("page-config");
+    var quick = doc.getElementById("card-quick");
+    if (!page || !quick) return;
+    var wrap = doc.getElementById("quick-fields");
+    if (!wrap) return;
+    if (!wrap.querySelector(".bc-cfg-group")) {
+      var buckets = { "cfg-sec-basic": [], "cfg-sec-compress": [], "cfg-sec-network": [] };
+      var current = "cfg-sec-compress";
+      Array.prototype.slice.call(wrap.children).forEach(function (row) {
+        if (row.classList.contains("bc-cfg-group") || row.classList.contains("bc-cfg-section")) return;
+        var rid = rowControlId(row);
+        if (CFG_BASIC_IDS[rid]) { buckets["cfg-sec-basic"].push(row); current = "cfg-sec-basic"; return; }
+        if (CFG_NETWORK_IDS[rid] || (row.tagName === "A" && row.getAttribute("href"))) {
+          buckets["cfg-sec-network"].push(row); current = "cfg-sec-network"; return;
+        }
+        if (row.classList.contains("bc-set-hint")) { buckets[current].push(row); return; }
+        buckets["cfg-sec-compress"].push(row); current = "cfg-sec-compress";
+      });
+      CFG_SECTIONS.forEach(function (spec) {
+        var rows = buckets[spec[0]];
+        if (!rows || rows.length === 0) return;
+        var group = el("div", "bc-cfg-group");
+        group.id = spec[0];
+        var head = el("div", "bc-cfg-section");
+        head.appendChild(doc.createTextNode(spec[1]));
+        var sub = el("span", "bc-cfg-section-sub");
+        sub.textContent = spec[2];
+        head.appendChild(sub);
+        group.appendChild(head);
+        rows.forEach(function (row) { group.appendChild(row); });
+        wrap.appendChild(group);
+      });
+    }
+    if (!$(".bc-cfg-nav", page)) {
+      var nav = el("nav", "bc-cfg-nav");
+      nav.setAttribute("aria-label", "配置分区");
+      var targets = [
+        ["cfg-sec-basic", "基础设置"],
+        ["cfg-sec-compress", "压缩与上下文"],
+        ["cfg-sec-network", "路由与网络"],
+        ["summary-settings", "摘要服务"],
+        ["card-pricing", "计费单价"],
+        ["card-file", "原始 JSON"]
+      ];
+      function markActive(id) {
+        $$("[data-cfg-jump]", nav).forEach(function (b) {
+          if (b.getAttribute("data-cfg-jump") === id) b.setAttribute("aria-current", "true");
+          else b.removeAttribute("aria-current");
+        });
+      }
+      targets.forEach(function (item) {
+        var b = el("button", "");
+        b.type = "button";
+        b.setAttribute("data-cfg-jump", item[0]);
+        b.textContent = item[1];
+        b.addEventListener("click", function () {
+          var target = doc.getElementById(item[0]);
+          if (target && target.scrollIntoView) target.scrollIntoView({ behavior: "smooth", block: "start" });
+          markActive(item[0]);
+        });
+        nav.appendChild(b);
+      });
+      quick.parentNode.insertBefore(nav, quick);
+      markActive("cfg-sec-basic");
+    }
+  }
+
   function enhancePages() {
     tuneTableColumns();
     decorateQuickFields();
+    decorateConfig();
     decorateLogs();
   }
 
@@ -441,6 +540,7 @@
   var subNode = doc.getElementById("bc-page-sub");
   var sessionsBadge = doc.getElementById("bc-nav-sessions-count");
   function syncShell() {
+    syncTopbarHeight();
     var name = currentPage();
     var heading = pageHeading(name);
     if (titleNode && titleNode.textContent !== heading[0]) titleNode.textContent = heading[0];
