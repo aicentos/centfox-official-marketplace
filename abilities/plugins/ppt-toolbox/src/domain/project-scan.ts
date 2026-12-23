@@ -12,7 +12,6 @@ import {
 	DESIGN_SPEC_FILES,
 	EXPORTS_DIR,
 	NOTES_DIR,
-	PREVIEW_STUDIO_LOCK_FILE,
 	SLIDE_DIRS,
 	SPEC_LOCK_FILE,
 	SVG_EDITOR_LOCK_FILES,
@@ -30,6 +29,15 @@ import {
 	type PptServiceInfo,
 	type PptSlideEntry,
 } from "./project";
+import {
+	lastMaterializePath,
+	materializeJournalPath,
+	materializeLockPath,
+	parseLastMaterialize,
+	readPageDraftStore,
+	type LastMaterialize,
+	type PageDraft,
+} from "./page-draft";
 import {
 	inlineSvgAssets,
 	slideTitleFromSvg,
@@ -61,6 +69,13 @@ function isIgnoredProjectPath(normalizedPath: string): boolean {
 async function readTextIfExists(fs: PluginFsApi, path: string): Promise<string | undefined> {
 	try {
 		const result = await fs.readFile(path);
+		// The host serves SVG through its binary-extension path, so fs.readFile
+		// returns base64 for .svg even though the payload is plain XML text.
+		if (result.encoding === "base64") {
+			const binary = atob(result.content);
+			const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+			return new TextDecoder().decode(bytes);
+		}
 		return result.content;
 	} catch {
 		return undefined;
@@ -97,7 +112,7 @@ function hasProjectMarkers(entries: PluginFsEntry[]): boolean {
 	if (names.has(SPEC_LOCK_FILE)) return true;
 	if (SLIDE_DIRS.some((dir) => names.has(dir))) return true;
 	if (names.has(EXPORTS_DIR) || names.has(CONFIRM_DIR)) return true;
-	if (names.has(CONFIRM_LOCK_FILE) || names.has(PREVIEW_STUDIO_LOCK_FILE)) return true;
+	if (names.has(CONFIRM_LOCK_FILE)) return true;
 	if (entries.some((entry) => !entry.isDirectory && entry.name.toLowerCase().endsWith(".pptx"))) return true;
 	return false;
 }
@@ -152,6 +167,10 @@ interface RootSnapshot {
 	slideDirPath: string;
 	slideFiles: PluginFsEntry[];
 	exportFiles: Array<PluginFsEntry & { dirPath: string }>;
+	pageDrafts: PageDraft[];
+	draftStoreError?: unknown;
+	lastMaterialize?: LastMaterialize;
+	materializePending: boolean;
 	updatedAt: number;
 }
 
@@ -267,17 +286,26 @@ async function snapshotRoot(
 
 	const confirmLockText = await readTextIfExists(fs, joinPath(root, CONFIRM_LOCK_FILE));
 	const confirmLock = parseServiceLock(confirmLockText, "confirm");
-	let previewLock = parseServiceLock(await readTextIfExists(fs, joinPath(root, PREVIEW_STUDIO_LOCK_FILE)), "preview");
-	if (!previewLock) {
-		for (const candidate of SVG_EDITOR_LOCK_FILES) {
-			previewLock = parseServiceLock(await readTextIfExists(fs, joinPath(root, candidate)), "preview");
-			if (previewLock) break;
-		}
+	let previewLock: PptServiceInfo | undefined;
+	for (const candidate of SVG_EDITOR_LOCK_FILES) {
+		previewLock = parseServiceLock(await readTextIfExists(fs, joinPath(root, candidate)), "preview");
+		if (previewLock) break;
 	}
+
+	const draftStore = await readPageDraftStore(fs, root);
+	const pageDrafts = draftStore.drafts;
+	const draftStoreError = draftStore.error;
+	const lastMaterialize = parseLastMaterialize(await readTextIfExists(fs, lastMaterializePath(root)));
+	const materializePending =
+		(await readTextIfExists(fs, materializeJournalPath(root))) !== undefined ||
+		(await readTextIfExists(fs, materializeLockPath(root))) !== undefined;
 
 	let updatedAt = 0;
 	for (const entry of [...rootEntries, ...slideFiles, ...exportFiles]) {
 		if (entry.modifiedAt > updatedAt) updatedAt = entry.modifiedAt;
+	}
+	for (const draft of pageDrafts) {
+		if (draft.updatedAt > updatedAt) updatedAt = draft.updatedAt;
 	}
 	const confirmStatPaths = [
 		joinPath(confirmDir, "result.json"),
@@ -303,6 +331,10 @@ async function snapshotRoot(
 		slideDirPath,
 		slideFiles,
 		exportFiles,
+		pageDrafts,
+		...(draftStoreError ? { draftStoreError } : {}),
+		...(lastMaterialize ? { lastMaterialize } : {}),
+		materializePending,
 		updatedAt,
 	};
 }
@@ -330,6 +362,16 @@ function infoFromSnapshot(snapshot: RootSnapshot): PptProjectInfo {
 		slideCount: snapshot.slideFiles.length,
 		exportCount: snapshot.exportFiles.length,
 	});
+	const latestExportAt = snapshot.exportFiles.reduce((latest, entry) => Math.max(latest, entry.modifiedAt), 0);
+	let latestContentAt = 0;
+	for (const entry of snapshot.slideFiles) latestContentAt = Math.max(latestContentAt, entry.modifiedAt);
+	for (const entry of snapshot.rootEntries) {
+		if (entry.name === SPEC_LOCK_FILE || (DESIGN_SPEC_FILES as readonly string[]).includes(entry.name)) {
+			latestContentAt = Math.max(latestContentAt, entry.modifiedAt);
+		}
+	}
+	for (const draft of snapshot.pageDrafts) latestContentAt = Math.max(latestContentAt, draft.updatedAt);
+	const exportStale = snapshot.exportFiles.length > 0 && latestContentAt > latestExportAt;
 	const services: PptProjectInfo["services"] = {
 		...(snapshot.confirmLock ? { confirm: snapshot.confirmLock } : {}),
 		...(snapshot.previewLock ? { preview: snapshot.previewLock } : {}),
@@ -351,6 +393,11 @@ function infoFromSnapshot(snapshot: RootSnapshot): PptProjectInfo {
 		hasSpecLock: snapshot.specLock !== undefined,
 		slideDir: snapshot.slideDir,
 		slides: snapshot.slideFiles.map(placeholders),
+		drafts: snapshot.pageDrafts,
+		exportStale,
+		materializePending: snapshot.materializePending,
+		...(snapshot.draftStoreError ? { draftStoreError: snapshot.draftStoreError } : {}),
+		...(snapshot.lastMaterialize ? { lastMaterialize: snapshot.lastMaterialize } : {}),
 		exports,
 		updatedAt: snapshot.updatedAt,
 	};
@@ -378,6 +425,7 @@ export async function listPptProjects(fs: PluginFsApi, cwd: string): Promise<Ppt
 				!info.hasDesignSpec &&
 				!info.hasSpecLock &&
 				info.slides.length === 0 &&
+				info.drafts.length === 0 &&
 				info.exports.length === 0 &&
 				!hasConfirmation
 			) {

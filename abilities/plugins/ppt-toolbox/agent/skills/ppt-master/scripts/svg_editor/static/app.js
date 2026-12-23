@@ -8,7 +8,7 @@
     // ---- i18n -------------------------------------------------------
     var MESSAGES = {
         en: {
-            page_title: "PPT Master - Live Preview",
+            page_title: "PPT Toolkit - Live Preview",
             panel_slides: "Slides",
             panel_annotations: "Annotations",
             panel_edit_annotate: "Edit / Annotate",
@@ -80,10 +80,64 @@
             nav_next: "Next slide (→)",
             nav_last: "Last slide (End)",
             nav_counter: "{current} / {total}",
-            nav_empty: "— / —"
+            nav_empty: "— / —",
+            brand_name: "PPT 工具箱",
+            brand_page: "实时预览",
+            rail_hint: "点击缩略图切换页面",
+            search_placeholder: "搜索页面",
+            label_speaker_notes: "演讲者备注",
+            notes_readonly: "只读",
+            notes_empty: "这一页还没有备注",
+            btn_fit: "适应",
+            overview_title: "全部幻灯片",
+            btn_close: "关闭",
+            btn_notes: "备注",
+            btn_exit_present: "退出放映",
+            present_hint: "← → 翻页 · N 备注 · Esc 退出",
+            status_running: "服务运行中",
+            status_page: "第 {current} / {total} 页",
+            status_selected: "已选 {count} 个元素",
+            status_zoom: "缩放 {value}%",
+            status_mode: "直接编辑 · 标注",
+            brand_name: "PPT ツールボックス",
+            brand_page: "ライブプレビュー",
+            rail_hint: "サムネイルをクリックして切り替え",
+            search_placeholder: "スライドを検索",
+            label_speaker_notes: "スピーカーノート",
+            notes_readonly: "閲覧のみ",
+            notes_empty: "このスライドにはメモがありません",
+            btn_fit: "フィット",
+            overview_title: "すべてのスライド",
+            btn_close: "閉じる",
+            btn_notes: "メモ",
+            btn_exit_present: "終了",
+            present_hint: "← → 移動 · N メモ · Esc 終了",
+            status_running: "サービス稼働中",
+            status_page: "{current} / {total} ページ",
+            status_selected: "{count} 個選択",
+            status_zoom: "ズーム {value}%",
+            status_mode: "直接編集 · 注釈",
+            brand_name: "PPT Toolkit",
+            brand_page: "Live preview",
+            rail_hint: "Click a thumbnail to switch slides",
+            search_placeholder: "Search slides",
+            label_speaker_notes: "Speaker notes",
+            notes_readonly: "Read-only",
+            notes_empty: "No notes for this slide",
+            btn_fit: "Fit",
+            overview_title: "All slides",
+            btn_close: "Close",
+            btn_notes: "Notes",
+            btn_exit_present: "Exit show",
+            present_hint: "← → navigate · N notes · Esc exit",
+            status_running: "Service running",
+            status_page: "Page {current} / {total}",
+            status_selected: "{count} selected",
+            status_zoom: "Zoom {value}%",
+            status_mode: "Direct edit · annotate"
         },
         ja: {
-            page_title: "PPT Master - ライブプレビュー",
+            page_title: "PPT ツールボックス - ライブプレビュー",
             panel_slides: "スライド",
             panel_annotations: "注釈",
             panel_edit_annotate: "編集 / 注釈",
@@ -158,7 +212,7 @@
             nav_empty: "— / —"
         },
         zh: {
-            page_title: "PPT Master - 实时预览",
+            page_title: "PPT 工具箱 - 实时预览",
             panel_slides: "幻灯片",
             panel_annotations: "标注",
             panel_edit_annotate: "编辑 / 标注",
@@ -329,6 +383,14 @@
     var navLastBtn        = document.getElementById("nav-last");
     var navCounterEl      = document.getElementById("nav-counter");
     var navNameEl         = document.getElementById("nav-name");
+    var slideMeta         = {};     // {name: {name,title,notes,annotation_count,mtime}}
+    var zoomLevel         = 100;    // 100 = fit to stage
+    var overviewOpen      = false;
+    var presenting        = false;
+    var presentIndex      = 0;
+    var presentTimerId    = null;
+    var presentSeconds    = 0;
+    var searchQuery       = "";
 
     // ---- State ------------------------------------------------------
     var currentSlide      = null;   // filename, e.g. "slide_01.svg"
@@ -499,8 +561,13 @@
             if (navNameEl) navNameEl.textContent = "";
         } else {
             var idx = currentSlideIndex();
-            navCounterEl.textContent = t("nav_counter", { current: idx + 1, total: total });
-            if (navNameEl) navNameEl.textContent = currentSlide;
+            navCounterEl.textContent = pad2(idx + 1) + " / " + pad2(total);
+            if (navNameEl) {
+                var meta = slideMeta[currentSlide];
+                navNameEl.textContent = (meta && meta.title) || currentSlide;
+            }
+            var statusPage = document.getElementById("status-page");
+            if (statusPage) statusPage.textContent = t("status_page", { current: idx + 1, total: total });
         }
         var idx2 = currentSlideIndex();
         var hasCurrent = idx2 >= 0;
@@ -520,6 +587,10 @@
                 slideListEl.innerHTML = "";
                 var slides = data.slides || [];
                 slideNames = slides.map(function (s) { return s.name; });
+                slideMeta = {};
+                slides.forEach(function (s) { slideMeta[s.name] = s; });
+                var slideCountEl = document.getElementById("slide-count");
+                if (slideCountEl) slideCountEl.textContent = slides.length ? String(slides.length).padStart(2, "0") : "";
 
                 if (slides.length === 0) {
                     var empty = document.createElement("div");
@@ -543,7 +614,7 @@
                 var currentExists = false;
                 var currentReady = false;
                 var currentMtimeChanged = false;
-                slides.forEach(function (s) {
+                slides.forEach(function (s, idx) {
                     if (s.name === currentSlide) {
                         currentExists = true;
                         currentReady = s.ok !== false;
@@ -566,18 +637,38 @@
                         item.title = t("slide_error_tooltip") + (s.error || "");
                     }
                     item.setAttribute("data-name", s.name);
+                    item.title = s.title ? (s.title + "  ·  " + s.name) : s.name;
 
+                    var noSpan = document.createElement("span");
+                    noSpan.className = "slide-no";
+                    noSpan.textContent = String(idx + 1).padStart(2, "0");
+
+                    var thumbWrap = document.createElement("span");
+                    thumbWrap.className = "slide-thumb-wrap";
+                    var thumbImg = document.createElement("img");
+                    thumbImg.className = "slide-thumb";
+                    thumbImg.loading = "lazy";
+                    thumbImg.alt = "";
+                    thumbImg.src = "/thumb/" + encodeURIComponent(s.name);
+                    thumbWrap.appendChild(thumbImg);
+
+                    var metaRow = document.createElement("span");
+                    metaRow.className = "slide-meta";
                     var nameSpan = document.createElement("span");
                     nameSpan.className = "slide-name";
-                    nameSpan.textContent = s.name;
-                    item.appendChild(nameSpan);
+                    nameSpan.textContent = s.title || s.name;
+                    metaRow.appendChild(nameSpan);
 
                     if (s.annotation_count > 0) {
                         var badge = document.createElement("span");
                         badge.className = "badge";
                         badge.textContent = s.annotation_count;
-                        item.appendChild(badge);
+                        metaRow.appendChild(badge);
                     }
+
+                    item.appendChild(noSpan);
+                    item.appendChild(thumbWrap);
+                    item.appendChild(metaRow);
 
                     item.addEventListener("click", function () {
                         selectSlide(s.name, item);
@@ -598,8 +689,10 @@
                 } else if (currentMtimeChanged) {
                     showReloadBanner(currentSlide);
                 }
+                applySlideSearch();
                 updateNavLabel();
                 updatePendingStatus();
+                updateStatusBar();
             })
             .catch(function (err) {
                 console.error("loadSlides:", err);
@@ -677,6 +770,13 @@
                     ) {
                         rootSvg.setAttribute("width", vb[2]);
                         rootSvg.setAttribute("height", vb[3]);
+                    } else {
+                        vbWidth = Number(rootSvg.getAttribute("width")) || 0;
+                        vbHeight = Number(rootSvg.getAttribute("height")) || 0;
+                    }
+                    var statusCanvas = document.getElementById("status-canvas");
+                    if (statusCanvas && vbWidth > 0 && vbHeight > 0) {
+                        statusCanvas.textContent = Math.round(vbWidth) + " × " + Math.round(vbHeight);
                     }
                 }
                 var hasContent = false;
@@ -715,6 +815,9 @@
                     slideMtimes[name] = data.mtime;
                 }
 
+                updateNotesPanel(name);
+                applyZoom();
+                presentIndex = Math.max(0, slideNames.indexOf(name));
                 // Build annotations map from response
                 (data.annotations || []).forEach(function (a) {
                     slideAnnotations[a.element_id] = a.annotation;
@@ -2949,6 +3052,228 @@
             .catch(function (err) { showError(t("err_edit") + err.message); });
     }
 
+    function pad2(n) { return String(n).padStart(2, "0"); }
+
+    function updateNotesPanel(name) {
+        var el = document.getElementById("notes-text");
+        if (!el) return;
+        var meta = slideMeta[name];
+        var notes = meta && meta.notes ? String(meta.notes).trim() : "";
+        if (notes) {
+            el.textContent = notes;
+            el.classList.remove("empty");
+        } else {
+            el.textContent = t("notes_empty");
+            el.classList.add("empty");
+        }
+    }
+
+    function updateStatusBar() {
+        var serviceEl = document.getElementById("status-service");
+        if (serviceEl) serviceEl.textContent = t("status_running") + " · " + (window.location.host || "127.0.0.1");
+        var modeEl = document.getElementById("status-mode");
+        if (modeEl) modeEl.textContent = liveMode ? "Live · " + t("status_mode") : t("status_mode");
+        var selEl = document.getElementById("status-selected");
+        if (selEl) selEl.textContent = selectedElementIds.size > 0 ? t("status_selected", { count: selectedElementIds.size }) : "";
+        var zoomEl = document.getElementById("status-zoom");
+        if (zoomEl) zoomEl.textContent = t("status_zoom", { value: zoomLevel });
+        var pageEl = document.getElementById("status-page");
+        if (pageEl && slideNames.length && currentSlide) {
+            pageEl.textContent = t("status_page", { current: currentSlideIndex() + 1, total: slideNames.length });
+        }
+    }
+
+    function applyZoom() {
+        var rootSvg = svgContent.querySelector("svg");
+        var container = document.getElementById("svg-container");
+        if (rootSvg && container) {
+            var fitW = Math.max(240, container.clientWidth - 72);
+            rootSvg.style.width = Math.round(fitW * zoomLevel / 100) + "px";
+            rootSvg.style.height = "auto";
+            rootSvg.style.maxWidth = "none";
+        }
+        document.querySelectorAll("#zoom-val").forEach(function (el) { el.textContent = zoomLevel + "%"; });
+        var statusZoom = document.getElementById("status-zoom");
+        if (statusZoom) statusZoom.textContent = t("status_zoom", { value: zoomLevel });
+    }
+
+    function setZoom(level) {
+        zoomLevel = Math.max(40, Math.min(240, Math.round(level)));
+        applyZoom();
+    }
+
+    function applySlideSearch() {
+        var q = (searchQuery || "").trim().toLowerCase();
+        slideListEl.querySelectorAll(".slide-item").forEach(function (item) {
+            if (!q) { item.hidden = false; return; }
+            var name = (item.getAttribute("data-name") || "").toLowerCase();
+            var meta = slideMeta[item.getAttribute("data-name")] || {};
+            var title = String(meta.title || "").toLowerCase();
+            item.hidden = name.indexOf(q) === -1 && title.indexOf(q) === -1;
+        });
+    }
+
+    function openOverview() {
+        var overlay = document.getElementById("overview-overlay");
+        var grid = document.getElementById("overview-grid");
+        if (!overlay || !grid) return;
+        grid.innerHTML = "";
+        slideNames.forEach(function (name, idx) {
+            var meta = slideMeta[name] || {};
+            var cell = document.createElement("button");
+            cell.type = "button";
+            cell.className = "overview-cell" + (name === currentSlide ? " active" : "");
+            var img = document.createElement("img");
+            img.src = "/thumb/" + encodeURIComponent(name);
+            img.alt = "";
+            var foot = document.createElement("span");
+            foot.className = "overview-foot";
+            var no = document.createElement("span");
+            no.className = "overview-no mono";
+            no.textContent = pad2(idx + 1);
+            var title = document.createElement("span");
+            title.className = "overview-name";
+            title.textContent = meta.title || name;
+            foot.appendChild(no);
+            foot.appendChild(title);
+            cell.appendChild(img);
+            cell.appendChild(foot);
+            cell.addEventListener("click", function () {
+                closeOverview();
+                selectSlide(name);
+            });
+            grid.appendChild(cell);
+        });
+        overlay.hidden = false;
+        overviewOpen = true;
+    }
+
+    function closeOverview() {
+        var overlay = document.getElementById("overview-overlay");
+        if (overlay) overlay.hidden = true;
+        overviewOpen = false;
+    }
+
+    function renderPresentSlide() {
+        if (!slideNames.length) return;
+        presentIndex = Math.max(0, Math.min(slideNames.length - 1, presentIndex));
+        var name = slideNames[presentIndex];
+        var meta = slideMeta[name] || {};
+        var img = document.getElementById("present-slide");
+        if (img) img.src = "/thumb/" + encodeURIComponent(name);
+        var counter = document.getElementById("present-counter");
+        if (counter) counter.textContent = pad2(presentIndex + 1) + " / " + pad2(slideNames.length);
+        var notesEl = document.getElementById("present-notes");
+        if (notesEl) {
+            var notes = meta.notes ? String(meta.notes).trim() : "";
+            notesEl.textContent = notes || t("notes_empty");
+            notesEl.classList.toggle("empty", !notes);
+        }
+        var titleEl = document.getElementById("nav-name");
+        if (titleEl && meta.title) titleEl.textContent = meta.title;
+    }
+
+    function startPresentTimer() {
+        presentSeconds = 0;
+        var timerEl = document.getElementById("present-timer");
+        if (timerEl) timerEl.textContent = "00:00";
+        if (presentTimerId) clearInterval(presentTimerId);
+        presentTimerId = setInterval(function () {
+            presentSeconds += 1;
+            var m = Math.floor(presentSeconds / 60), sec = presentSeconds % 60;
+            if (timerEl) timerEl.textContent = pad2(m) + ":" + pad2(sec);
+        }, 1000);
+    }
+
+    function openPresent(idx) {
+        if (!slideNames.length) return;
+        closeOverview();
+        presentIndex = typeof idx === "number" ? idx : Math.max(0, slideNames.indexOf(currentSlide));
+        if (presentIndex < 0) presentIndex = 0;
+        var overlay = document.getElementById("present-overlay");
+        if (!overlay) return;
+        overlay.hidden = false;
+        presenting = true;
+        renderPresentSlide();
+        startPresentTimer();
+    }
+
+    function closePresent() {
+        var overlay = document.getElementById("present-overlay");
+        if (overlay) overlay.hidden = true;
+        presenting = false;
+        if (presentTimerId) { clearInterval(presentTimerId); presentTimerId = null; }
+    }
+
+    function togglePresentNotes() {
+        var notesEl = document.getElementById("present-notes");
+        if (notesEl) notesEl.hidden = !notesEl.hidden;
+    }
+
+    function initPreviewChrome() {
+        var searchInput = document.getElementById("slide-search");
+        if (searchInput) searchInput.addEventListener("input", function () {
+            searchQuery = searchInput.value;
+            applySlideSearch();
+        });
+        var btnZoomOut = document.getElementById("btn-zoom-out");
+        var btnZoomIn = document.getElementById("btn-zoom-in");
+        var btnZoomFit = document.getElementById("btn-zoom-fit");
+        if (btnZoomOut) btnZoomOut.addEventListener("click", function () { setZoom(zoomLevel - 10); });
+        if (btnZoomIn) btnZoomIn.addEventListener("click", function () { setZoom(zoomLevel + 10); });
+        if (btnZoomFit) btnZoomFit.addEventListener("click", function () { setZoom(100); });
+        var btnOverview = document.getElementById("btn-overview");
+        var btnOverviewClose = document.getElementById("btn-overview-close");
+        var overviewOverlay = document.getElementById("overview-overlay");
+        if (btnOverview) btnOverview.addEventListener("click", function () { overviewOpen ? closeOverview() : openOverview(); });
+        if (btnOverviewClose) btnOverviewClose.addEventListener("click", closeOverview);
+        if (overviewOverlay) overviewOverlay.addEventListener("click", function (e) {
+            if (e.target === overviewOverlay) closeOverview();
+        });
+        var btnPresent = document.getElementById("btn-present");
+        var btnPresentExit = document.getElementById("btn-present-exit");
+        var presentPrev = document.getElementById("present-prev");
+        var presentNext = document.getElementById("present-next");
+        var btnPresentNotes = document.getElementById("btn-present-notes");
+        if (btnPresent) btnPresent.addEventListener("click", function () { openPresent(); });
+        if (btnPresentExit) btnPresentExit.addEventListener("click", closePresent);
+        if (presentPrev) presentPrev.addEventListener("click", function () { presentIndex -= 1; renderPresentSlide(); });
+        if (presentNext) presentNext.addEventListener("click", function () { presentIndex += 1; renderPresentSlide(); });
+        if (btnPresentNotes) btnPresentNotes.addEventListener("click", togglePresentNotes);
+        // Present-mode keyboard handling runs in capture phase so editor shortcuts do not interfere.
+        document.addEventListener("keydown", function (e) {
+            if (presenting) {
+                if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " " || e.key === "PageDown") {
+                    e.preventDefault(); e.stopPropagation(); presentIndex += 1; renderPresentSlide(); return;
+                }
+                if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
+                    e.preventDefault(); e.stopPropagation(); presentIndex -= 1; renderPresentSlide(); return;
+                }
+                if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePresent(); return; }
+                if (e.key === "n" || e.key === "N") { e.preventDefault(); e.stopPropagation(); togglePresentNotes(); return; }
+            } else if (overviewOpen) {
+                if (e.key === "Escape" || e.key === "g" || e.key === "G") {
+                    e.preventDefault(); e.stopPropagation(); closeOverview(); return;
+                }
+            }
+            var tag = document.activeElement && document.activeElement.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key === "g" || e.key === "G") { e.preventDefault(); openOverview(); }
+            else if (e.key === "f" || e.key === "F") { e.preventDefault(); openPresent(); }
+        }, true);
+        window.addEventListener("resize", applyZoom);
+        var projectEl = document.getElementById("brand-project");
+        fetch("/api/health").then(function (r) { return r.json(); }).then(function (h) {
+            if (!projectEl) return;
+            var p = (h && (h.project || h.project_dir)) || "";
+            if (!p) return;
+            var parts = String(p).replace(/\\/g, "/").split("/").filter(Boolean);
+            projectEl.textContent = parts[parts.length - 1] || "";
+        }).catch(function () { /* ignore */ });
+        setInterval(updateStatusBar, 400);
+    }
+
     // ================================================================
     //  Boot
     // ================================================================
@@ -3034,4 +3359,6 @@
     initKeyboardShortcuts();
     initSlideNav();
     if (btnUndo) btnUndo.addEventListener("click", runUndo);
+    initPreviewChrome();
+    updateStatusBar();
 })();

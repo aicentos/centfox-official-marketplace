@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+from pathlib import Path
+
 from lxml import etree
+
+_MASTER_SCRIPTS = Path(__file__).resolve().parents[2] / "ppt-master" / "scripts"
+if str(_MASTER_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_MASTER_SCRIPTS))
 
 from _ppt_common import (
     NS,

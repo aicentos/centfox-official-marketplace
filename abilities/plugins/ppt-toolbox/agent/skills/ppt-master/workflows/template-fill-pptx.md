@@ -314,13 +314,17 @@ after template filling, then run `pptx_delivery_check.py`.
 
 ## Step 7: Validate Output
 
+Before the first native write/export in this session, run `python3 skills/ppt-master/scripts/ppt_doctor.py`; missing Python packages block the route, while missing LibreOffice/`pdftoppm`/`mutool` only means the render acceptance below must be reported as skipped.
+
 Run a lightweight readability check:
 
 ```bash
 python3 skills/ppt-master/scripts/template_fill_pptx.py validate "<project_dir>"
+python3 skills/ppt-master/scripts/pptx_delivery_check.py "<latest_export_pptx>"
+python3 skills/ppt-master/scripts/ppt_render.py "<latest_export_pptx>" --out "<project_dir>/validation/render" --dpi 120
 ```
 
-The validator finds the latest PPTX in `<project_dir>/exports/`, runs `ppt_to_md.py` into `<project_dir>/validation/readback.md`, and writes `<project_dir>/validation/validate_report.json`. `exports/` must contain only final deliverables.
+The validator finds the latest PPTX in `<project_dir>/exports/`, runs `ppt_to_md.py` into `<project_dir>/validation/readback.md`, and writes `<project_dir>/validation/validate_report.json`. `exports/` must contain only final deliverables. `pptx_delivery_check.py` validates the package structure; `ppt_render.py` renders the actual exported `.pptx`, and its PNGs must be inspected (or the skip disclosed) before reporting completion.
 
 Verify:
 
@@ -347,6 +351,7 @@ If the extracted text is correct but visual overflow is likely, reduce the text 
 - [x] Output PPTX generated through direct OOXML text replacement
 - [x] Speaker notes embedded when `notes` fields are present
 - [x] `template_fill_pptx.py validate` read-back check passed
+- [x] `pptx_delivery_check.py` passed and `ppt_render.py` PNGs inspected, or skipped rendering disclosed
 ```
 
 ---

@@ -1467,6 +1467,26 @@ def create_app(
     @app.route('/api/recommendations')
     def get_recommendations():
         """Serve the Strategist-authored recommendations for this project."""
+        requested = request.args.get('stage')
+        if requested is not None:
+            if requested not in {'1', '2', '3'}:
+                return jsonify({'error': 'invalid recommendation stage'}), 400
+            stage_num = int(requested)
+            rec_file = _stage_recommendations_path(confirm_dir, stage_num)
+            if not rec_file.exists():
+                return jsonify({'error': f'{rec_file.name} not found'}), 404
+            try:
+                data = _read_json_object(rec_file)
+            except (OSError, json.JSONDecodeError, ValueError) as exc:
+                return jsonify({
+                    'error': f'invalid stage {stage_num} recommendation file: {exc}',
+                }), 400
+            if _recommendation_stage(data) != stage_num:
+                return jsonify({
+                    'error': f'{rec_file.name} must declare stage={_stage_name(stage_num)}',
+                }), 400
+            data['_already_confirmed'] = (confirm_dir / RESULT_NAME).exists()
+            return jsonify(data)
         rec_file = _active_recommendations_path(confirm_dir)
         if not rec_file.exists():
             return jsonify({'error': f'{rec_file.name} not found'}), 404

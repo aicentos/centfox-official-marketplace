@@ -5,16 +5,16 @@ Prefer surgical edits. There are two safe paths:
 ## A. Zero-loss OOXML edit (recommended when animations/media/layout must survive)
 
 ```bash
-python3 "$SKILL_DIR/scripts/ppt_unpack.py" in.pptx work --force
+python3 "$SKILL_DIR/../ppt-master/scripts/ppt_unpack.py" in.pptx work --force
 # edit only the parts you need under work/ (usually ppt/slides/slideN.xml, ppt/media/, rels)
-python3 "$SKILL_DIR/scripts/ppt_pack.py" work out.pptx
+python3 "$SKILL_DIR/../ppt-master/scripts/ppt_pack.py" work out.pptx
 python3 "$SKILL_DIR/../ppt-master/scripts/pptx_delivery_check.py" out.pptx
 ```
 
 Use `lxml.etree` with namespaces from `_ppt_common.py`:
 ```python
 import sys, os
-sys.path.insert(0, os.path.join(os.environ["SKILL_DIR"], "scripts"))
+sys.path.insert(0, os.path.join(os.environ["SKILL_DIR"], "..", "ppt-master", "scripts"))
 from _ppt_common import parse_xml, serialize_xml, qn, slide_parts, qn
 # read work/ppt/slides/slide1.xml, change <a:t> text or insert elements, write bytes back
 ```

@@ -2562,8 +2562,8 @@
       "type": "plugin",
       "slug": "ppt-toolbox",
       "name": "PPT Toolkit",
-      "description": "Create, edit, animate and visually verify PowerPoint presentations (.pptx) with a Python toolchain (python-pptx + OOXML + LibreOffice rendering), plus the bundled PPT Master workflow (browser confirm page, SVG slides, live preview) and the zero-dependency Preview Studio viewer.",
-      "version": "0.4.7",
+      "description": "Create, edit, animate and visually verify PowerPoint presentations (.pptx) with a Python toolchain (python-pptx + OOXML + LibreOffice rendering), plus the bundled PPT Master workflow (browser confirm page, SVG slides, live preview and browser SVG editor).",
+      "version": "0.4.12",
       "configVersion": 1,
       "license": "MIT",
       "author": "Aicentos Community",
@@ -2586,7 +2586,7 @@
         "i18n": {
           "zh": {
             "name": "PPT工具箱",
-            "description": "用 Python 工具链创建、编辑、加动画并渲染验收 PowerPoint 演示文稿（.pptx），并附 PPT Master 确认页/实时预览工作流与零依赖 Preview Studio 预览器。",
+            "description": "用 Python 工具链创建、编辑、加动画并渲染验收 PowerPoint 演示文稿（.pptx），并附 PPT Master 确认页、实时预览与浏览器 SVG 编辑器工作流。",
             "tags": [
               "演示文稿",
               "PowerPoint",
@@ -2665,7 +2665,7 @@
       "slug": "astravia-billion-context",
       "name": "Billion Context",
       "description": "Compress long conversations for the model providers you already use in Centfox, with a service that runs on your computer, so they stay within the model's context window.",
-      "version": "0.2.8",
+      "version": "0.2.10",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox / ranxianglei",

@@ -16,7 +16,7 @@ export function createPptBrowserServiceTool() {
 		name: "ppt_browser_service",
 		label: "Report PPT browser service",
 		description:
-			"Report the browser confirmation / live-preview service launched for a PPT Master project. Call this immediately after starting the confirm_ui or preview_studio service with --daemon (and again if the port changes). The result carries `url` and a `userMessage` you MUST include in your reply to the user, in the user's language, so they can open the page, confirm or modify the design before slides are generated. Do not run blocking terminal waits (--wait / --wait-only): after reporting the URL, call ppt_wait_confirmation so the conversation stays waiting for the user to submit each confirmation stage.",
+			"Report the browser confirmation / live-preview service launched for a PPT Master project. Call this immediately after starting the confirm_ui or svg_editor service with --daemon (and again if the port changes). The result carries `url` and a `userMessage` you MUST include in your reply to the user, in the user's language, so they can open the page, confirm or modify the design before slides are generated. Do not run blocking terminal waits (--wait / --wait-only): after reporting the URL, call ppt_wait_confirmation so the conversation stays waiting for the user to submit each confirmation stage.",
 		scope_use: PPT_TOOL_SCOPE_USE,
 		parameters: {
 			type: "object",
@@ -62,7 +62,7 @@ export function createPptBrowserServiceTool() {
 			if (!service) {
 				const wantedLabel = wanted === "auto" ? "confirmation or live-preview" : wanted === "confirm" ? "confirmation" : "live-preview";
 				failPptTool(
-					`No ${wantedLabel} browser service is running for "${project.name}". Start the confirm_ui or preview_studio service first, then call ppt_browser_service again.`,
+					`No ${wantedLabel} browser service is running for "${project.name}". Start the confirm_ui or svg_editor service first, then call ppt_browser_service again.`,
 				);
 			}
 

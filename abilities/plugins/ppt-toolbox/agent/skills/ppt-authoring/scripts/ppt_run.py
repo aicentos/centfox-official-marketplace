@@ -12,9 +12,11 @@ def main() -> int:
         print("用法：python3 ppt_run.py <script.py> [args...]", file=sys.stderr)
         return 2
     script = sys.argv[1]
-    scripts_dir = str(Path(__file__).resolve().parent)
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
+    scripts_dir = Path(__file__).resolve().parent
+    master_scripts_dir = scripts_dir.parents[1] / "ppt-master" / "scripts"
+    for directory in (str(master_scripts_dir), str(scripts_dir)):
+        if directory not in sys.path:
+            sys.path.insert(0, directory)
     sys.argv = [script, *sys.argv[2:]]
     try:
         runpy.run_path(script, run_name="__main__")

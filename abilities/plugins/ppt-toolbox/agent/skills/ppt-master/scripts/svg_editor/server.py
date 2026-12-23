@@ -456,6 +456,12 @@ def create_app(
     def _update_activity():
         app.config['LAST_REQUEST_TIME'] = time.time()
 
+    def _materialize_error():
+        project_path = app.config['PROJECT_PATH']
+        if (project_path / '.ppt-toolbox' / 'materialize.lock').exists():
+            return jsonify({'error': 'A page materialization is in progress; finish it or run --repair before editing.'}), 409
+        return None
+
     def _exit_with_lock_release(code: int = 0) -> None:
         lf = app.config.get('LOCK_FILE')
         if lf is not None:
@@ -573,11 +579,89 @@ def create_app(
                 return send_from_directory(str(base), filename)
         return jsonify({'error': 'not found'}), 404
 
+    def _slide_title(svg_file: Path) -> str:
+        try:
+            root = ET.parse(str(svg_file)).getroot()
+        except (ET.ParseError, OSError):
+            return svg_file.stem[:80]
+        title_el = root.find('.//{http://www.w3.org/2000/svg}title')
+        if title_el is None:
+            title_el = root.find('.//title')
+        text = (title_el.text or '').strip() if title_el is not None else ''
+        if not text:
+            for elem in root.iter():
+                tag = elem.tag.rsplit('}', 1)[-1]
+                if tag not in ('text',):
+                    continue
+                candidate = ' '.join(''.join(elem.itertext()).split())
+                if candidate:
+                    text = candidate
+                    break
+        return ' '.join(text.split())[:80] or svg_file.stem[:80]
+
+    def _slide_notes(project_path: Path, name: str) -> str:
+        stem = Path(name).stem
+        notes_dir = project_path / 'notes'
+        if notes_dir.is_dir():
+            for candidate in (notes_dir / f'{stem}.md', notes_dir / f'slide{stem}.md'):
+                if candidate.is_file():
+                    try:
+                        return candidate.read_text(encoding='utf-8').strip()
+                    except OSError as exc:
+                        logger.warning('notes read failed: %s: %s', candidate, exc)
+        notes_json = project_path / 'notes.json'
+        if notes_json.is_file():
+            try:
+                data = json.loads(notes_json.read_text(encoding='utf-8'))
+            except (OSError, ValueError) as exc:
+                logger.warning('notes.json read failed: %s', exc)
+                data = None
+            if isinstance(data, dict):
+                for key in (name, stem):
+                    value = data.get(key)
+                    if isinstance(value, str) and value.strip():
+                        return value.strip()
+                digits = ''.join(ch for ch in stem if ch.isdigit())
+                if digits:
+                    for key in (digits, digits.zfill(2)):
+                        value = data.get(key)
+                        if isinstance(value, str) and value.strip():
+                            return value.strip()
+        total = notes_dir / 'total.md'
+        if total.is_file():
+            try:
+                text = total.read_text(encoding='utf-8')
+            except OSError as exc:
+                logger.warning('notes read failed: %s: %s', total, exc)
+                text = ''
+            sections: dict[str, str] = {}
+            current = ''
+            lines: list[str] = []
+            for line in text.splitlines():
+                heading = re.match(r'^#\s+(.+?)\s*$', line)
+                if heading:
+                    if current:
+                        sections[current] = '\n'.join(lines).strip()
+                    current = heading.group(1).strip().lower()
+                    lines = []
+                elif current:
+                    if line.strip() == '---' or line.lstrip().startswith('<!-- ppt-toolbox-draft:'):
+                        continue
+                    lines.append(line)
+            if current:
+                sections[current] = '\n'.join(lines).strip()
+            for key in (stem.lower(), name.lower()):
+                value = sections.get(key)
+                if value:
+                    return value
+        return ''
+
     @app.route('/api/slides')
     def get_slides():
         svg_dir = app.config['SVG_DIR']
         if not svg_dir.exists():
             return jsonify({'slides': []})
+        project_path = app.config['PROJECT_PATH']
 
         annotations = app.config['ANNOTATIONS']
         slides = []
@@ -610,6 +694,8 @@ def create_app(
 
             slides.append({
                 'name': svg_file.name,
+                'title': _slide_title(svg_file),
+                'notes': _slide_notes(project_path, svg_file.name),
                 'annotated': annotation_count > 0,
                 'annotation_count': annotation_count,
                 'ok': ok,
@@ -659,20 +745,20 @@ def create_app(
         }
         return annotations[name], None
 
-    @app.route('/api/slide/<name>')
-    def get_slide(name: str):
+    def _slide_payload(name: str):
+        """Shared renderer for the JSON editor payload and the thumbnail route."""
         svg_file = _safe_svg_path(name)
         if svg_file is None:
-            return jsonify({'error': 'Invalid slide name'}), 400
+            return None, (jsonify({'error': 'Invalid slide name'}), 400)
         if not svg_file.exists():
-            return jsonify({'error': 'Slide not found'}), 404
+            return None, (jsonify({'error': 'Slide not found'}), 404)
 
         path_str = str(svg_file)
         try:
             mtime = svg_file.stat().st_mtime
         except OSError as exc:
             logger.warning('stat failed: %s: %s', path_str, exc)
-            return jsonify({'error': f'Failed to stat SVG: {exc}'}), 500
+            return None, (jsonify({'error': f'Failed to stat SVG: {exc}'}), 500)
 
         pending_edits = app.config['PENDING_EDITS'].get(name) or []
         cached = None if pending_edits else _cache_get(
@@ -686,19 +772,19 @@ def create_app(
                 root = tree.getroot()
             except ET.ParseError as exc:
                 logger.warning('slide parse failed: %s: %s', name, exc)
-                return jsonify({'error': f'Failed to parse SVG: {exc}'}), 500
+                return None, (jsonify({'error': f'Failed to parse SVG: {exc}'}), 500)
 
             try:
                 materialize_inline_geometry_properties(root)
             except GeometryStyleError as exc:
                 logger.warning('slide geometry materialization failed: %s: %s', name, exc)
-                return jsonify({'error': f'Invalid inline geometry: {exc}'}), 400
+                return None, (jsonify({'error': f'Invalid inline geometry: {exc}'}), 400)
 
             assign_temp_ids(root)
             if pending_edits:
                 ok, reason = _apply_edit_records(root, pending_edits)
                 if not ok:
-                    return jsonify({'error': f'Failed to apply pending edits: {reason}'}), 500
+                    return None, (jsonify({'error': f'Failed to apply pending edits: {reason}'}), 500)
             disk_annotations = parse_annotations(root)
             id_to_tag: dict[str, str] = {}
             for elem in root.iter():
@@ -720,6 +806,28 @@ def create_app(
                     _SLIDE_CACHE, _SLIDE_CACHE_LOCK, path_str, mtime,
                     (content, warnings, disk_annotations, id_to_tag),
                 )
+
+        return {
+            'name': name,
+            'content': content,
+            'warnings': warnings,
+            'mtime': mtime,
+            'pending_edits': pending_edits,
+            'disk_annotations': disk_annotations,
+            'id_to_tag': id_to_tag,
+        }, None
+
+    @app.route('/api/slide/<name>')
+    def get_slide(name: str):
+        payload, error = _slide_payload(name)
+        if error is not None:
+            return error
+        content = payload['content']
+        warnings = payload['warnings']
+        mtime = payload['mtime']
+        pending_edits = payload['pending_edits']
+        disk_annotations = payload['disk_annotations']
+        id_to_tag = payload['id_to_tag']
 
         if name in app.config['ANNOTATIONS']:
             merged = dict(app.config['ANNOTATIONS'][name])
@@ -747,8 +855,21 @@ def create_app(
             'undo_depth': len(pending_edits),
         })
 
+    @app.route('/thumb/<name>')
+    def get_slide_thumb(name: str):
+        """Rendered SVG used by the slide list, overview and present overlays."""
+        payload, error = _slide_payload(name)
+        if error is not None:
+            return error
+        resp = app.response_class(payload['content'], mimetype='image/svg+xml')
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp
+
     @app.route('/api/slide/<name>/annotate', methods=['POST'])
     def post_annotate(name: str):
+        blocked = _materialize_error()
+        if blocked:
+            return blocked
         data = request.get_json()
         if not data or 'element_id' not in data or 'annotation' not in data:
             return jsonify({'error': 'Missing element_id or annotation'}), 400
@@ -778,6 +899,9 @@ def create_app(
 
     @app.route('/api/slide/<name>/annotate/<element_id>', methods=['DELETE'])
     def delete_annotate(name: str, element_id: str):
+        blocked = _materialize_error()
+        if blocked:
+            return blocked
         annotations, error = _get_annotation_snapshot(name)
         if error is not None:
             return error
@@ -797,6 +921,9 @@ def create_app(
         The edit is visible in preview, but disk writes happen only in
         /api/save-all alongside annotation persistence.
         """
+        blocked = _materialize_error()
+        if blocked:
+            return blocked
         svg_file = _safe_svg_path(name)
         if svg_file is None:
             return jsonify({'error': 'Invalid slide name'}), 400
@@ -912,6 +1039,9 @@ def create_app(
     @app.route('/api/slide/<name>/undo', methods=['POST'])
     def post_undo(name: str):
         """Drop the most recent staged direct edit on this slide (LIFO)."""
+        blocked = _materialize_error()
+        if blocked:
+            return blocked
         svg_file = _safe_svg_path(name)
         if svg_file is None:
             return jsonify({'error': 'Invalid slide name'}), 400
@@ -926,6 +1056,9 @@ def create_app(
 
     @app.route('/api/save-all', methods=['POST'])
     def save_all():
+        blocked = _materialize_error()
+        if blocked:
+            return blocked
         annotations = app.config['ANNOTATIONS']
         pending_edits = app.config['PENDING_EDITS']
         modified = []

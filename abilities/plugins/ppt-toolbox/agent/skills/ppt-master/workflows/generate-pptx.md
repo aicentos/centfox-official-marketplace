@@ -384,13 +384,13 @@ No branch is loaded by analogy. Evaluate these triggers from `spec_lock.md`, §V
 
 **Design Parameter Confirmation (Mandatory)**: before the first SVG, output key design parameters from the spec (canvas dimensions, color scheme, font plan, body font size). See executor-base.md §2.
 
-**Live Preview Auto-Startup (Mandatory)**: before the first SVG, automatically start the bundled Preview Studio in the background (`--daemon` spawns it detached, waits for `/api/health`, prints its URL and returns) and keep it running continuously through Executor + Step 7 export:
+**Live Preview Auto-Startup (Mandatory)**: before the first SVG, automatically start the bundled SVG editor live preview in the background (`--daemon` spawns it detached, waits for `/api/health`, prints its URL and returns) and keep it running continuously through Executor + Step 7 export:
 ```bash
-node ${SKILL_DIR}/../../../server/preview-studio/server.mjs <project_path> --daemon
+python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --live --daemon
 ```
 
 Immediately call `ppt_browser_service` (project: `<project_path>`, service: `preview`) and include the exact URL it returns in your reply so the user can watch the slides and request changes. Also call `ppt_show_workspace`.
-Preview Studio is a zero-dependency Node viewer/presenter (thumbnails, overview grid, presenter mode with progress + timer, speaker notes, zoom/pan, search, SSE live refresh, automatic `data-icon` embedding). It prints its URL (starts at 5050, auto-advances when busy). For in-browser editing and annotations, ppt-master's own editor is still available: `python3 ${SKILL_DIR}/scripts/svg_editor/server.py <project_path> --live --daemon`.
+The SVG editor is a local browser viewer with direct SVG editing and annotation markers (trilingual UI, element selection, drag-to-move, arrow-key nudge, undo, staged **Apply changes**, and automatic `data-icon` embedding). It prints its URL (starts at 5050, auto-advances when busy).
 - Start it immediately when Executor begins; `svg_output/` may be empty. Editor opens at the launch-log URL such as `http://127.0.0.1:5050`; if another project already holds it, the launcher **auto-advances to the next free port** — read the actual URL from the launch log and report that.
 - Treat the launch URL as a checkpoint value: before writing the first SVG, either report the actual URL from the launcher or state the launch failure explicitly. Do not silently continue while claiming preview is available.
 - Run it as a long-running side process/session; do not wait for it to exit before generating SVG pages. Do not wait for user confirmation after startup.
@@ -518,6 +518,8 @@ artifacts are not gate requirements.
 
 After the separate readiness gate above has supplied every required manual file, the final SVG quality check closes each usable terminal §VIII row through `spec_lock.md images`, the exact locked file, and a real `<image href>`; it rejects unplanned/wrong-path references and also validates Sourced provenance/license records, image-specific visible credits, and effective per-placement pixel scale under `meet` / `slice` / `none`.
 
+**Toolbox preflight**: once per session before the first export, run `python3 ${SKILL_DIR}/scripts/ppt_doctor.py` and record missing packages or rendering tools. Missing `python-pptx` blocks export until installed (`--install`); missing LibreOffice/`pdftoppm`/`mutool` does not block export but means Step 7.4 visual acceptance must be reported as skipped.
+
 **Failure recovery**: On a command failure, repair the owning source artifact and resume from that failed sub-step per [`failure-recovery.md`](./governance/failure-recovery.md). Do not restart planning unless its owning source changed.
 
 **Hard rule — strict serial commands**: Run the following commands one at a time. Do not combine them in one code block or shell invocation. Enter the next sub-step only after the current command exits successfully and its success criterion is true.
@@ -569,10 +571,29 @@ existing sidecar, preserve the normal `fade` / `none` defaults.
 
 The command prints a compact `[POSTFLIGHT]` receipt containing `status`, `quality_gate`, Slide count, warning-category counts, and the PPTX/report paths. Use that receipt as completion evidence and disclose its material warnings to the user. Do not open or `cat` the complete report on routine success; use targeted field extraction only for failure investigation, an explicit audit request, or information absent from the receipt. A failed report or missing PPTX is not success.
 
+#### Step 7.4 — Verify the Exported PPTX
+
+Run the structural delivery check if the exporter did not already include it, then render the **actual exported `.pptx`** (not the SVG source) for visual acceptance when the Step 7 preflight found LibreOffice and a PDF renderer:
+
+```bash
+python3 ${SKILL_DIR}/scripts/pptx_delivery_check.py <exported_pptx>
+```
+
+Then, only when rendering tools are available:
+
+```bash
+python3 ${SKILL_DIR}/scripts/ppt_render.py <exported_pptx> --out <project_path>/validation/render --dpi 120
+```
+
+Inspect the rendered PNGs for text overflow, missing glyphs/fonts, clipped or stretched images, and layout regressions. If rendering tools are unavailable, skip this command and explicitly report that visual rendering was not run; never claim visual verification from the SVG preview alone.
+
+**Success criterion**: delivery check passes and either rendered PNGs were inspected or the skipped rendering is disclosed.
+
 ## ✅ Generate PPTX Complete
 
 - [x] Image readiness gate passed
 - [x] Notes split completed when enabled; disabled exports used `--no-notes`
 - [x] `svg_final/` preview completed
 - [x] Native PPTX published and postflight report written
+- [x] Step 7.4 delivery check passed and exported PPTX rendered, or skipped rendering disclosed
 - [ ] **Next**: Report the exported PPTX path and call `ppt_show_workspace` so the workspace view shows the new export; when the effective Narration Audio outcome in `design_spec.md §I` is enabled, run [`generate-audio`](stages/generate-audio.md), otherwise run a supporting post-export stage only when its explicit trigger is present

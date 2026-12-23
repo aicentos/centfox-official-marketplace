@@ -232,3 +232,16 @@ python3 scripts/error_helper.py
 python3 scripts/error_helper.py missing_readme
 python3 scripts/error_helper.py missing_readme project_path=my_project
 ```
+
+
+## Native PPTX toolbox
+
+Shared native helpers for every route that creates or edits a `.pptx` (the hidden `ppt-authoring` skill only delegates here):
+
+| Tool | Purpose |
+|---|---|
+| `ppt_doctor.py` | Preflight: `python-pptx` / `lxml` / `Pillow`, LibreOffice (`soffice`), `pdftoppm` / `mutool`. `--json` for machine-readable output, `--install` to install missing Python packages. Missing rendering tools do not block editing but rendering verification must be reported as skipped. |
+| `ppt_unpack.py` / `ppt_pack.py` | Path-safe OOXML unpack/pack for fidelity edits that no dedicated route covers. Finish with `pptx_delivery_check.py` and `ppt_render.py`. |
+| `ppt_render.py` | Render the actual exported `.pptx` (LibreOffice → PDF → PNG) for post-export visual acceptance, separate from SVG-only `visual_review.py`. |
+
+Export check order: `pptx_delivery_check.py <file.pptx>` for package structure, then `ppt_render.py <file.pptx> --out <dir> --dpi 120` and inspect the PNGs.

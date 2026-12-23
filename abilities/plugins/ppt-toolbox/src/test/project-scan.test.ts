@@ -151,8 +151,8 @@ function sampleFiles(withResult = false, withPreview = true, withExport = true):
 		[`${projectRoot}/.confirm_ui.lock`]: { content: JSON.stringify({ pid: 42, port: 5050 }) },
 		...((withPreview
 			? {
-					[`${projectRoot}/.preview_studio.lock.json`]: {
-						content: JSON.stringify({ pid: 43, port: 5051, url: "http://127.0.0.1:5051", server: "preview-studio" }),
+					[`${projectRoot}/live_preview/lock.json`]: {
+						content: JSON.stringify({ pid: 43, port: 5051, url: "http://127.0.0.1:5051" }),
 					},
 				}
 			: {})),
@@ -168,9 +168,7 @@ describe("domain parsing", () => {
 			pid: 7,
 			source: "confirm_ui",
 		});
-		expect(parseServiceLock('{"port":5052,"url":"http://127.0.0.1:5052","server":"preview-studio"}', "preview")?.source).toBe(
-			"preview_studio",
-		);
+		expect(parseServiceLock('{"port":5052,"url":"http://127.0.0.1:5052"}', "preview")?.source).toBe("svg_editor");
 		expect(parseServiceLock("not json", "confirm")).toBeUndefined();
 		expect(
 			parseServiceLock('{"port":5050,"url":"http://127.0.0.1:5050.evil.com/"}', "confirm")?.url,
@@ -244,7 +242,7 @@ describe("project scanning", () => {
 		expect(project.stage).toBe("exported");
 		expect(project.confirm.phase).toBe("awaiting-stage1");
 		expect(project.services.confirm?.url).toBe("http://127.0.0.1:5050");
-		expect(project.services.preview).toMatchObject({ url: "http://127.0.0.1:5051", source: "preview_studio" });
+		expect(project.services.preview).toMatchObject({ url: "http://127.0.0.1:5051", source: "svg_editor" });
 		expect(project.slides.map((slide) => slide.name)).toEqual(["01-cover.svg", "02-chart.svg"]);
 		expect(project.exports[0]?.name).toBe("q4-review_20261221.pptx");
 		expect(project.canvas).toBe("16:9");
@@ -256,6 +254,20 @@ describe("project scanning", () => {
 		expect(detail.slideSvgs["01-cover.svg"]).toContain("<svg");
 		const dataUrl = await renderSlideDataUrl(fs, project.root, project.slideDir, detail.slideSvgs["01-cover.svg"]!);
 		expect(dataUrl).toMatch(/^data:image\/svg\+xml;base64,/);
+	});
+
+	it("decodes SVG text that the host returns base64-encoded", async () => {
+		const fs = memoryFs(sampleFiles(false, true, false));
+		const originalReadFile = fs.readFile.bind(fs);
+		fs.readFile = async (path: string) => {
+			const result = await originalReadFile(path);
+			if (!path.toLowerCase().endsWith(".svg")) return result;
+			return { content: Buffer.from(result.content, "utf8").toString("base64"), encoding: "base64" as const };
+		};
+		const detail = await readPptProjectDetail(fs, cwd, projectRoot);
+		expect(detail.slides.map((slide) => slide.title)).toEqual(["Q4 Review Cover", "Revenue chart"]);
+		expect(detail.slideSvgs["01-cover.svg"]).toContain("<svg");
+		expect(detail.slideSvgs["01-cover.svg"]).not.toMatch(/^[A-Za-z0-9+/=]+$/);
 	});
 
 	it("reports authoring while slides exist and no export has been produced yet", async () => {
@@ -359,6 +371,8 @@ describe("browser service and workspace tools", () => {
 			notify,
 			openWorkspaceView,
 			previewFile,
+			locale: "en",
+			t: (key) => key,
 		};
 		setPptToolboxRuntime(runtime);
 		return runtime;
@@ -378,6 +392,8 @@ describe("browser service and workspace tools", () => {
 			notify,
 			openWorkspaceView,
 			previewFile,
+			locale: "en",
+			t: (key) => key,
 		});
 	});
 
@@ -499,6 +515,35 @@ describe("browser service and workspace tools", () => {
 				trigger: { input: { project: "q4-review" } },
 			}),
 		).rejects.toThrow(/No confirmation stage is awaiting submission/);
+	});
+
+	it("exposes planned drafts, stale exports and an interrupted materialize journal", async () => {
+		const files: Record<string, MemFile> = {
+			...sampleFiles(),
+			[`${projectRoot}/.ppt-toolbox/page-drafts.json`]: {
+				content: JSON.stringify({
+					schemaVersion: 1,
+					drafts: [
+						{
+							id: "pd_1",
+							placement: { type: "after-page", page: "01-cover.svg" },
+							kind: "compare",
+							brief: "Add a comparison page",
+							status: "requested",
+							createdAt: 1000,
+							updatedAt: 5000,
+						},
+					],
+				}),
+			},
+			[`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "{}" },
+		};
+		const [project] = await listPptProjects(memoryFs(files), cwd);
+		expect(project!.drafts).toHaveLength(1);
+		expect(project!.drafts[0]!.brief).toBe("Add a comparison page");
+		expect(project!.exportStale).toBe(true);
+		expect(project!.materializePending).toBe(true);
+		expect(project!.slides).toHaveLength(2);
 	});
 
 	it("recognizes the final confirmation result", () => {
