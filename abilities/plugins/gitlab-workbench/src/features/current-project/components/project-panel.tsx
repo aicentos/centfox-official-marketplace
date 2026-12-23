@@ -117,19 +117,25 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         setError(null);
         try {
             const projectRef = await deps.client.projectRef(target.host, target.path);
-            const [mrs, issues, mine, members, facts] = await Promise.all([
-                listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 10 }).catch(() => null),
-                listIssues(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "all" }).catch(() => null),
-                listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "assigned_to_me" }).catch(() => null),
-                deps.client.api<Array<{ username?: string }>>(`projects/${projectRef}/members/all`, { host: target.host, fields: { per_page: 20 } }).catch(() => []),
+            const [mrsRes, issuesRes, mineRes, membersRes, factsRes] = await Promise.allSettled([
+                listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 10 }),
+                listIssues(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "all" }),
+                listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "assigned_to_me" }),
+                deps.client.api<Array<{ username?: string }>>(`projects/${projectRef}/members/all`, { host: target.host, fields: { per_page: 20 } }),
                 // 分支卡要说「这个分支是往哪个分支提的」，默认分支只能从项目本身读。
-                deps.client
-            .api<{ default_branch?: string; star_count?: number; forks_count?: number; description?: string | null; language?: string | null; last_activity_at?: string | null }>(
-                `projects/${projectRef}`,
-                { host: target.host },
-            )
-            .catch(() => null),
+                deps.client.api<{ default_branch?: string; star_count?: number; forks_count?: number; description?: string | null; language?: string | null; last_activity_at?: string | null }>(
+                    `projects/${projectRef}`,
+                    { host: target.host },
+                ),
             ]);
+            const mrs = mrsRes.status === "fulfilled" ? mrsRes.value : null;
+            const issues = issuesRes.status === "fulfilled" ? issuesRes.value : null;
+            const mine = mineRes.status === "fulfilled" ? mineRes.value : null;
+            const members = membersRes.status === "fulfilled" ? membersRes.value : [];
+            const facts = factsRes.status === "fulfilled" ? factsRes.value : null;
+            const failures = [mrsRes, issuesRes, mineRes, membersRes, factsRes]
+                .filter((result): result is PromiseRejectedResult => result.status === "rejected")
+                .map((result) => (result.reason instanceof Error ? result.reason.message : String(result.reason)));
             const nextRows: WorkItem[] = [
                 ...((mrs?.items ?? []) as MergeRequestRow[]).map((row) => itemFromMr(target.host, target.path, row)),
                 ...((issues?.items ?? []) as IssueRow[]).map((row) => itemFromIssue(target.host, target.path, row)),
@@ -150,7 +156,11 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                 lastActivityAt: facts?.last_activity_at ?? null,
             };
             setOverview(nextOverview);
-            PANEL_CACHE.set(cacheKey, { rows: nextRows, overview: nextOverview, mrForBranch: nextMr });
+            if (failures.length > 0) {
+                setError(new Error([...new Set(failures)].join("\n")));
+            } else {
+                PANEL_CACHE.set(cacheKey, { rows: nextRows, overview: nextOverview, mrForBranch: nextMr });
+            }
         } catch (reason) {
             setError(reason);
         } finally {
@@ -220,9 +230,10 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
-                {error && !shownOverview ? (
-                    <p className="m-0 px-2 py-2 text-[11px] text-destructive">{error instanceof Error ? error.message : String(error)}</p>
-                ) : (
+                {error ? (
+                    <p className="mx-2 my-2 rounded-lg bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">{error instanceof Error ? error.message : String(error)}</p>
+                ) : null}
+                {!shownOverview && error ? null : (
                     <>
                         {shownOverview ? (
                             <div className="flex flex-col gap-2">
@@ -244,7 +255,17 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                         )}
                         <SectionHeading title={t("repo.items")} />
                         <div className="px-1">
-                            <RepoPanel deps={deps} target={target} selectedKey={openItem?.key ?? null} onSelect={setOpenItem} compact refreshKey={tick} filters={repoFilters} />
+                            <RepoPanel
+                                deps={deps}
+                                target={target}
+                                selectedKey={openItem?.key ?? null}
+                                onSelect={setOpenItem}
+                                onPreview={(item) => deps.store.openPreview({ host: item.host, project: item.repo, iid: item.number, kind: item.kind })}
+                                onOpen={(item) => item.url && deps.openExternal(item.url)}
+                                compact
+                                refreshKey={tick}
+                                filters={repoFilters}
+                            />
                         </div>
                     </>
                 )}

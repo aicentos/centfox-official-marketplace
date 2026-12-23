@@ -154,16 +154,13 @@ export async function fetchMergeRequestDiffs(client: GlabClient, host: string, p
     // `/diffs` 是较新的端点：实测有实例直接 404。退回 `/changes`（老端点，内容是同一份 diff）。
     try {
         const body = await client.api<Array<Record<string, unknown>>>(`${base}/diffs`, { host, fields: { per_page: 100 } });
-        if (Array.isArray(body) && body.length) return body.map(toFileDiff);
+        // 空数组是「这个 MR 没有改动」，不是端点缺失——不能再打 /changes。
+        if (Array.isArray(body)) return body.map(toFileDiff);
     } catch {
         // 继续用 /changes
     }
-    try {
-        const changes = await client.api<{ changes?: Array<Record<string, unknown>> }>(`${base}/changes`, { host });
-        return Array.isArray(changes?.changes) ? changes.changes.map(toFileDiff) : [];
-    } catch {
-        return [];
-    }
+    const changes = await client.api<{ changes?: Array<Record<string, unknown>> }>(`${base}/changes`, { host });
+    return Array.isArray(changes?.changes) ? changes.changes.map(toFileDiff) : [];
 }
 
 function toFileDiff(raw: Record<string, unknown>): FileDiff {

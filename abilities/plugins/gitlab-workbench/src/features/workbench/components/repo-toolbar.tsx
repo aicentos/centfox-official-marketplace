@@ -66,7 +66,7 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                 onChange={(event) => filters.setQuery(event.target.value)}
                 placeholder={t("items.searchHint")}
                 aria-label={t("items.search")}
-                className="h-7 min-w-0 flex-1 rounded-lg border border-border/50 bg-background/60 px-2 text-[12px] text-foreground outline-none backdrop-blur transition-colors placeholder:text-muted-foreground hover:bg-background/80 focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-7 min-w-0 flex-1 rounded-lg border border-border/50 bg-background/60 px-2 text-[12px] text-foreground outline-none transition-colors placeholder:text-muted-foreground hover:bg-background/80 focus-visible:ring-2 focus-visible:ring-ring"
             />
             <div ref={box} className="relative shrink-0">
                 <button
@@ -75,7 +75,7 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                     aria-expanded={open}
                     title={t("items.filters")}
                     onClick={() => setOpen((value) => !value)}
-                    className={`flex size-7 items-center justify-center rounded-lg border border-border/50 bg-background/60 backdrop-blur transition-colors hover:bg-background/80 ${
+                    className={`flex size-7 items-center justify-center rounded-lg border border-border/50 bg-background/60 transition-colors hover:bg-background/80 ${
                         open ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
                     }`}
                 >
@@ -135,7 +135,7 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                     role="tab"
                     aria-selected={filters.state === option.value}
                     onClick={() => filters.setState(option.value as RepoFilters["state"])}
-                    className={`h-7 rounded-lg border px-2.5 text-[11.5px] backdrop-blur transition-colors ${
+                    className={`h-7 rounded-lg border px-2.5 text-[11.5px] transition-colors ${
                         filters.state === option.value
                             ? "border-border/60 bg-accent text-foreground"
                             : "border-border/40 bg-background/50 text-muted-foreground hover:bg-background/80 hover:text-foreground"

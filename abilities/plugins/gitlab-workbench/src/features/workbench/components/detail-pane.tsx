@@ -72,8 +72,8 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
             const [raw, nextDetail, diffs, discussion] = await Promise.all([
                 deps.client.api<Record<string, unknown>>(`projects/${project}/merge_requests/${item.number}`, { host: target.host }),
                 fetchMergeRequestDetail(deps.client, target.host, target.path, item.number),
-                fetchMergeRequestDiffs(deps.client, target.host, target.path, item.number).catch(() => []),
-                fetchMergeRequestDiscussions(deps.client, target.host, target.path, item.number).catch(() => []),
+                fetchMergeRequestDiffs(deps.client, target.host, target.path, item.number),
+                fetchMergeRequestDiscussions(deps.client, target.host, target.path, item.number),
             ]);
             if (!live) return;
             setDetail(nextDetail);
@@ -222,7 +222,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                         {t("write.menu")}
                     </Button>
                     {writeOpen ? (
-                        <div role="menu" className="absolute left-0 z-30 mt-1 flex w-44 flex-col gap-0.5 rounded-xl border border-border/60 bg-popover/95 p-1 shadow-xl backdrop-blur-xl">
+                        <div role="menu" className="absolute left-0 z-50 mt-1 flex w-44 flex-col gap-0.5 rounded-xl border border-border/60 bg-popover p-1 shadow-xl">
                             <MenuItem label={t("mr.action.comment")} onClick={() => setDraft({ kind: "comment", value: "", picked: [], initial: [] })} />
                             <MenuItem label={t("dialog.addLabels")} onClick={() => setDraft({ kind: "add-labels", value: "", picked: item.labels.map((label) => label.name), initial: item.labels.map((label) => label.name) })} />
                             {item.kind === "mr" && item.state === "open" ? <MenuItem label={t("mr.action.approve")} onClick={() => void run({ kind: "approve" })} /> : null}

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { fetchIssue } from "../../../domain/issues";
 import { fetchMergeRequest } from "../../../domain/merge-requests";
 import { itemFromIssue, itemFromMr, type WorkItem } from "../../../domain/work-item";
+import type { MergeRequestRow } from "../../../domain/merge-requests";
 import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import { ItemKindIcon } from "../../../shared/components/item-kind-icon";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
@@ -28,15 +29,30 @@ export function ProjectPreviewHost({ deps }: { deps: WorkbenchDeps }) {
             return;
         }
         let live = true;
+        setItem(null);
         setError(null);
-        void fetchMergeRequest(deps.client, preview.host, preview.project, preview.iid)
-            .then((row) => {
-                if (live) setItem(itemFromMr(preview.host, preview.project, row));
+        const work =
+            preview.kind === "issue"
+                ? fetchIssue(deps.client, preview.host, preview.project, preview.iid).then((row) =>
+                      itemFromIssue(preview.host, preview.project, {
+                          iid: preview.iid,
+                          title: row.title ?? "",
+                          state: row.state === "closed" ? "closed" : "opened",
+                          labels: row.labels ?? [],
+                          web_url: row.webUrl,
+                          updated_at: row.updatedAt,
+                          author: row.author ? { username: row.author } : undefined,
+                          assignees: [],
+                      }),
+                  )
+                : fetchMergeRequest(deps.client, preview.host, preview.project, preview.iid).then((row: MergeRequestRow) => itemFromMr(preview.host, preview.project, row));
+        void work
+            .then((next) => {
+                if (live) setItem(next);
             })
             .catch((reason: unknown) => {
                 if (live) setError(reason);
             });
-        void fetchIssue;
         return () => {
             live = false;
         };
@@ -45,7 +61,7 @@ export function ProjectPreviewHost({ deps }: { deps: WorkbenchDeps }) {
     if (!preview) return null;
 
     return (
-        <PluginDialog title={t("preview.title.mr")} onClose={() => deps.store.openPreview(null)} footer={
+        <PluginDialog title={t(preview.kind === "issue" ? "preview.title.issue" : "preview.title.mr")} onClose={() => deps.store.openPreview(null)} footer={
             <>
                 <button
                     type="button"
@@ -71,7 +87,7 @@ export function ProjectPreviewHost({ deps }: { deps: WorkbenchDeps }) {
                     </span>
                     <div className="min-w-0 flex-1">
                         <p className="m-0 text-[13px] leading-snug font-medium">
-                            {item.title} <span className="font-normal tabular-nums text-muted-foreground">!{item.number}</span>
+                            {item.title} <span className="font-normal tabular-nums text-muted-foreground">{item.kind === "mr" ? "!" : "#"}{item.number}</span>
                         </p>
                         <p className="m-0 mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                             <span className="truncate">{item.repo}</span>

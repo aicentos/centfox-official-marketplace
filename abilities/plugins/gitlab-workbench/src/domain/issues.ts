@@ -102,6 +102,9 @@ export async function fetchIssue(
     path: string,
     iid: number,
 ): Promise<{
+    title?: string;
+    author?: string;
+    updatedAt?: string;
     description?: string | null;
     webUrl?: string;
     state?: string;
@@ -110,11 +113,17 @@ export async function fetchIssue(
     notes: Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>;
 }> {
     const project = await client.projectRef(host, path);
+    // 主请求失败必须上报给详情面板；只有讨论（notes）作为次要信息允许降级为空，
+    // 否则 token 失效 / 网络错误会被伪装成「这条 issue 没有描述」。
     const [issue, notes] = await Promise.all([
-        client.api<Record<string, unknown>>(`projects/${project}/issues/${iid}`, { host }).catch(() => null),
+        client.api<Record<string, unknown>>(`projects/${project}/issues/${iid}`, { host }),
         fetchIssueNotes(client, host, path, iid).catch(() => []),
     ]);
+    const author = issue && issue.author && typeof (issue.author as { username?: unknown }).username === "string" ? String((issue.author as { username: string }).username) : undefined;
     return {
+        title: issue && typeof issue.title === "string" ? issue.title : undefined,
+        author,
+        updatedAt: issue && typeof issue.updated_at === "string" ? issue.updated_at : undefined,
         description: issue && typeof issue.description === "string" ? issue.description : null,
         webUrl: issue && typeof issue.web_url === "string" ? issue.web_url : undefined,
         state: issue && typeof issue.state === "string" ? issue.state : undefined,
@@ -125,11 +134,9 @@ export async function fetchIssue(
 }
 
 export async function fetchIssueNotes(client: GlabClient, host: string, path: string, iid: number): Promise<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>> {
-    const notes = await client
-        .api<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>>(`projects/${await client.projectRef(host, path)}/issues/${iid}/notes`, {
-            host,
-            fields: { per_page: 100, sort: "asc", order_by: "created_at" },
-        })
-        .catch(() => []);
+    const notes = await client.api<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>>(
+        `projects/${await client.projectRef(host, path)}/issues/${iid}/notes`,
+        { host, fields: { per_page: 100, sort: "asc", order_by: "created_at" } },
+    );
     return Array.isArray(notes) ? notes : [];
 }

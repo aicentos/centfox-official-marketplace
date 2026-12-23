@@ -1,0 +1,31 @@
+# ADR 0001：GitLab API 通道与工作区面板容错修复
+
+- 状态：已接受
+- 日期：2026-12-23
+- 版本：0.28.3
+
+## 背景
+
+用户反馈工作区里合并请求 / Issue 点击后出现 API 错误、详情区空白，操作按钮与菜单也有多处点不开或没有反应。对照 GitLab REST 文档（`/projects/:id/issues`、`/issues/:iid/notes`、`/merge_requests/:iid` 及其 `diffs` / `changes` / `discussions` / `approvals`、`notes` / `approve` / `merge` / `state_event` / `add_labels` / `remove_labels`、`pipelines` / `jobs` 的 `retry` / `cancel`）核对端点本身，写操作路径与文档一致；问题出在传输通道、错误传播与几处界面状态接线。
+
+本机 `glab 1.135.0` 与本地 HTTP mock 实测确认：
+
+1. `glab api --hostname 127.0.0.1:8123` 直接报 `error parsing --hostname: invalid hostname.`，带端口的自建实例在 `--hostname` 通道上全部失败；`GITLAB_HOST=host:port glab api ...` 可用。
+2. `apiWithHeaders` 直接调用 `exec(argsFor(...))`，绕过了 `invoke()` 里的 302 跨域名重试与 token 复用；所有列表 / 校验请求因此在一个发生过域名迁移的实例上全部失败。
+3. 收件箱 / 看板 / 仓库三处列表吞掉错误并返回空数组，用户只看到空白，看不到真实原因；`itemFromGlobal` 丢了 kind，看板的 Issue 被当成 MR 请求，必然 404；看板加载把每个实例的结果都算到 `hosts[0]` 上。
+4. 活动栏 / 对话卡片写入 store 的 `loginHost`、`focusProject`、`focusItem`、`settingsRequested` 没有被工作台页消费，按钮看起来点了没反应。
+5. 下拉菜单绝对定位在可滚动容器内被裁剪；预览浮层固定按 MR 拉取，`openPreview` 没有调用入口。
+
+## 决策
+
+1. **统一 API 命令出口**：`apiWithHeaders` 与 `graphql` 改走 `execWithRedirect`（与 `api`/`apiRaw` 同一套 302 重试、`GITLAB_TOKEN` 复用）；带端口的 host 不传 `--hostname`，改由 `GITLAB_HOST` 环境变量指定。
+2. **错误不再伪装**：`fetchIssue` 主请求、`fetchIssueNotes`、`fetchMergeRequestDiffs` 的 `/diffs` 返回数组即视为有效（空数组合法），网络 / 权限错误向上抛出；详情栏、预览弹窗、项目面板（`Promise.allSettled` + 错误横幅）展示真实错误，项目面板的统计缓存只在全部成功时写入；`refresh()` 无可用实例时保留网络 / API 错误，不再一律报成「glab 未安装」。
+3. **条目身份与实例隔离**：`itemFromGlobal(host, row, kind)` 显式携带 kind 与 `:mr:` / `:issue:` key；看板用 `allSettled` 按索引用各自 host 组装并汇总失败。
+4. **接线完整**：工作台页消费 store 的登录、聚焦项目、聚焦条目、设置请求；条目行增加右键菜单（预览、在 GitLab 打开）与 `onPreview` 贯通收件箱 / 看板 / 仓库 / 项目面板；全局 `ProjectPreviewHost` 支持 Issue 与 MR 两种预览。
+5. **浮层不被裁剪**：`SelectMenu` 列表改为在自身所在流内展开，设置对话框、筛选浮层等带 `overflow-y-auto` 的容器不会再裁掉菜单；移除筛选工具栏的毛玻璃类。
+
+## 影响
+
+- `apiWithHeaders` 与 `graphql` 现在会触发一次额外 302 请求并在成功后缓存别名，与既有写操作行为一致。
+- 详情区在接口失败时显示错误而不是空描述；部分实例失败时看板仍显示其他实例的结果并提示失败原因。
+- 新增 `src/test/review-regressions.test.ts` 覆盖端口 host、header 请求 302、Issue 读取与缺失报错、全局条目 kind/key；`fake-glab.ts` 补齐单条 Issue 端点与 `GITLAB_HOST` 解析。

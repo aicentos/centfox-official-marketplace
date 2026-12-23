@@ -52,8 +52,8 @@ export interface WorkbenchState {
     settingsRequested: boolean;
     /** 某个界面请求登录某个实例（活动栏无法直接弹窗）。 */
     loginHost: string | null;
-    /** 要在浮层里预览的合并请求（活动栏 / 收件箱点开时用）。 */
-    preview: { host: string; project: string; iid: number } | null;
+    /** 要在浮层里预览的条目（活动栏 / 收件箱右键菜单打开时用）。 */
+    preview: { host: string; project: string; iid: number; kind: "mr" | "issue" } | null;
 }
 
 const SETTINGS_FILE = "settings.json";
@@ -186,8 +186,13 @@ export class WorkbenchStore {
                                 ? { kind: "token-invalid", hosts: [invalidToken], message: invalidMessage }
                                 : unauthenticated.length
                                     ? { kind: "not-authenticated", hosts: unauthenticated }
-                                    : { kind: "not-installed", message: this.gh.describeLastFailure() ?? undefined },
+                                    : checkFailures.length
+                                        ? { kind: "error", message: describeFailures(checkFailures), code: "failed" }
+                                        : { kind: "not-installed", message: this.gh.describeLastFailure() ?? undefined },
                 });
+                if (checkFailures.length && this.state.snapshot) {
+                    this.setState({ snapshot: { ...this.state.snapshot, failures: checkFailures } });
+                }
                 return;
             }
             const { sources, failures } = await fetchInboxSources(this.gh, reachable);
@@ -277,8 +282,8 @@ export class WorkbenchStore {
         await this.saveSettings({ ...this.state.settings, instances: [normalized, ...current] });
     }
 
-    /** 打开 / 关闭合并请求预览浮层；浮层由 global slot 承载，面板自己不用 portal。 */
-    openPreview(target: { host: string; project: string; iid: number } | null): void {
+    /** 打开 / 关闭条目预览浮层；浮层由 global slot 承载，面板自己不用 portal。 */
+    openPreview(target: { host: string; project: string; iid: number; kind: "mr" | "issue" } | null): void {
         this.setState({ preview: target });
     }
 
@@ -405,4 +410,8 @@ function parseSnapshot(text: string): InboxSnapshot | null {
         fetchedAt: typeof parsed.fetchedAt === "number" ? parsed.fetchedAt : 0,
         failures: Array.isArray(parsed.failures) ? parsed.failures : [],
     };
+}
+
+function describeFailures(failures: Array<{ host: string; message: string }>): string {
+    return failures.map((failure) => `${failure.host}: ${failure.message}`).join("\n");
 }
