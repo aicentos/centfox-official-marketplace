@@ -28,12 +28,12 @@ export function SlideRail({
 	let pageNumber = 0;
 
 	return (
-		<aside className="flex h-full w-[168px] shrink-0 flex-col bg-rail">
-			<div className="flex items-center justify-between gap-2 px-3 pb-2 pt-4">
-				<h2 className="text-[12px] font-semibold text-foreground">{t("slides.title")}</h2>
-				<span className="font-mono text-[11px] text-faint">{pageCount}</span>
+		<aside className="flex h-full w-[160px] shrink-0 flex-col bg-panel">
+			<div className="flex h-11 shrink-0 items-center justify-between gap-2 px-3">
+				<h2 className="text-[12px] font-semibold text-ink">{t("slides.title")}</h2>
+				<span className="font-mono text-[11px] tabular-nums text-faint">{pageCount}</span>
 			</div>
-			<div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-3">
+			<div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 pb-3 pt-1">
 				{entries.map((entry) => {
 					const key = deckEntryKey(entry);
 					const active = key === activeKey;
@@ -44,23 +44,27 @@ export function SlideRail({
 						return (
 							<Button
 								key={key}
-								variant="ghost"
-								size="sm"
+								variant="bare"
+								size="auto"
 								aria-current={active ? "true" : undefined}
 								onClick={() => onSelectPage(index)}
 								title={entry.slide.title}
-								className="group !h-auto !w-full !items-start !justify-start !gap-2 !rounded-none !px-0 !py-0 !text-left"
+								className={`group flex w-full items-start gap-2 rounded-control p-1.5 text-left transition-colors ${
+									active ? "bg-primary/12" : "hover:bg-panel-2"
+								}`}
 							>
 								<span
-									className={`w-[16px] shrink-0 pt-0.5 text-right font-mono text-[11px] tabular-nums ${
-										active ? "font-semibold text-primary" : "text-faint"
+									className={`flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] tabular-nums ${
+										active ? "bg-primary font-semibold text-primary-foreground" : "bg-panel-2 text-faint"
 									}`}
 								>
 									{padSlideNumber(entry.slide.number, activePageCount)}
 								</span>
 								<span
-									className={`relative aspect-video w-[118px] shrink-0 overflow-hidden rounded bg-desk transition-colors ${
-										active ? "ring-2 ring-primary" : "ring-1 ring-raised group-hover:ring-primary/40"
+								className={`relative aspect-video w-[106px] shrink-0 overflow-hidden rounded-control bg-stage transition-colors ${
+										active
+											? "ring-2 ring-primary ring-offset-2 ring-offset-panel"
+											: "ring-1 ring-line group-hover:ring-primary/40"
 									}`}
 								>
 									{thumb ? (
@@ -79,27 +83,31 @@ export function SlideRail({
 					return (
 						<Button
 							key={key}
-							variant="ghost"
-							size="sm"
+							variant="bare"
+							size="auto"
 							aria-current={active ? "true" : undefined}
 							aria-label={t("rail.planned", { brief: draft.brief })}
 							onClick={() => onSelectDraft(draft)}
 							title={draft.brief}
-							className="group !h-auto !w-full !items-start !justify-start !gap-2 !rounded-none !px-0 !py-0 !text-left"
+							className={`group flex w-full items-start gap-2 rounded-control p-1.5 text-left transition-colors ${
+								active ? "bg-primary/12" : "hover:bg-panel-2"
+							}`}
 						>
 							<span
-								className={`flex w-[16px] shrink-0 justify-end pt-1 ${
-									draft.status === "failed" ? "text-danger" : active ? "text-primary" : "text-faint"
+								className={`flex size-5 shrink-0 items-center justify-center pt-0.5 ${
+									draft.status === "failed" ? "text-danger" : active ? "text-ai" : "text-faint"
 								}`}
 							>
 								<span className={`${statusIcon} text-[12px]`} aria-hidden="true" />
 							</span>
 							<span
-								className={`relative aspect-video w-[118px] shrink-0 overflow-hidden rounded bg-well p-2 transition-colors ${
-									active ? "ring-2 ring-primary" : "ring-1 ring-primary/25 group-hover:ring-primary/50"
+							className={`relative aspect-video w-[106px] shrink-0 overflow-hidden rounded-control bg-panel-2 p-2 transition-colors ${
+									active
+										? "ring-2 ring-primary ring-offset-2 ring-offset-panel"
+										: "ring-1 ring-line group-hover:ring-ai/40"
 								}`}
 							>
-								<span className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-wide text-primary/80">
+								<span className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-wide text-ai">
 									<span className="icon-[lucide--file-plus] text-[11px]" aria-hidden="true" />
 									{t("ai.new")}
 								</span>
@@ -109,7 +117,7 @@ export function SlideRail({
 					);
 				})}
 				{entries.length === 0 ? (
-					<p className="px-1 pt-3 text-[11.5px] leading-relaxed text-faint">{t("slides.empty.title")}</p>
+					<p className="px-1 pt-2 text-[11.5px] leading-relaxed text-faint">{t("slides.empty.title")}</p>
 				) : null}
 			</div>
 			<div className="shrink-0 px-3 pb-3">
@@ -119,9 +127,9 @@ export function SlideRail({
 					onClick={onAddPage}
 					aria-label={t("rail.addPage")}
 					title={t("rail.addPage")}
-					className="w-full gap-1.5 text-[11.5px] font-medium text-muted"
+					className="w-full gap-1.5 text-[11.5px] font-medium"
 				>
-					<span className="icon-[lucide--file-plus] text-[14px] text-primary" aria-hidden="true" />
+					<span className="icon-[lucide--plus] text-[14px] text-primary-ink" aria-hidden="true" />
 					{t("rail.addPage")}
 				</Button>
 			</div>

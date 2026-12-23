@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { PptProjectInfo, PptSlideEntry } from "../../../domain/project";
+import { Button } from "../../../shared/components/button";
 import {
 	padSlideNumber,
 	selectionPixels,
@@ -119,18 +120,15 @@ export function SlideStage({
 	const hasSlide = Boolean(slide);
 
 	return (
-		<section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-desk">
-			<div className="pointer-events-none absolute left-1/2 top-[46%] size-[440px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[110px]" aria-hidden="true" />
-			<div className="pointer-events-none absolute left-1/2 top-[58%] size-[260px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/10 blur-[90px]" aria-hidden="true" />
-
-			<div className="relative flex shrink-0 items-start justify-between gap-4 px-5 pt-3.5">
+		<section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-stage">
+			<div className="relative flex shrink-0 items-center justify-between gap-4 px-6 pt-4">
 				<div className="flex min-w-0 items-baseline gap-2.5">
-					<span className="font-mono text-[13px] font-semibold tabular-nums text-primary">
+					<span className="font-mono text-[12px] font-semibold tabular-nums text-primary-ink">
 						{hasSlide ? padSlideNumber(slide!.number, total) : "--"}
 					</span>
-					<span className="truncate text-[12.5px] text-muted">{slide?.title ?? t("slides.empty.title")}</span>
+					<span className="truncate text-[13px] font-medium text-muted">{slide?.title ?? t("slides.empty.title")}</span>
 				</div>
-				<div className="flex shrink-0 items-center gap-4 font-mono text-[10.5px] text-faint">
+				<div className="flex shrink-0 items-center gap-3 text-[11px] text-faint">
 					{project.canvas ? (
 						<span className="flex items-center gap-1.5">
 							<span className="icon-[lucide--monitor] text-[12px]" aria-hidden="true" />
@@ -146,19 +144,17 @@ export function SlideStage({
 				</div>
 			</div>
 
-			<div className="relative flex min-h-0 flex-1 items-center justify-center px-6 py-4">
+			<div className="relative flex min-h-0 flex-1 items-center justify-center px-6 py-5">
 				{hasSlide ? (
-					<div className="relative" style={{ width: `${716 * (zoom / 100)}px`, maxWidth: "100%" }}>
-						<div
-							className="pointer-events-none absolute inset-x-2 -bottom-6 top-4 rounded-[50%] bg-primary/10 blur-[60px]"
-							aria-hidden="true"
-						/>
+					<div className="relative" style={{ width: `${860 * (zoom / 100)}px`, maxWidth: "100%" }}>
 						<div
 							ref={frameRef}
-							className="relative w-full"
+						className={`relative w-full rounded-control ${
+								mode === "page" ? "outline outline-2 outline-offset-4 outline-primary" : ""
+							}`}
 							style={{ aspectRatio: String(ratio) }}
 						>
-							<div className="absolute inset-0 overflow-hidden rounded-[6px] bg-black shadow-[0_34px_80px_-18px_rgba(0,0,0,0.9),0_0_90px_-10px_rgba(255,83,71,0.14)] ring-1 ring-white/10">
+							<div className="absolute inset-0 overflow-hidden rounded-control bg-slide-paper ring-1 ring-line">
 								{image && !imageFailed ? (
 									<img
 										src={image}
@@ -168,7 +164,7 @@ export function SlideStage({
 										draggable={false}
 									/>
 								) : imageLoading ? (
-									<div className="size-full animate-pulse bg-raised" />
+									<div className="size-full animate-pulse bg-panel-2" />
 								) : (
 									<div className="flex size-full flex-col items-center justify-center gap-2 px-4 text-center text-faint">
 										<span className="icon-[lucide--image-off] text-[22px]" aria-hidden="true" />
@@ -176,13 +172,9 @@ export function SlideStage({
 										{imageFailed ? (
 											<>
 												<span className="max-w-[360px] text-[11.5px] leading-relaxed">{t("slides.renderFailed")}</span>
-												<button
-													type="button"
-													onClick={() => setImageFailed(false)}
-													className="mt-1 h-7 rounded-lg bg-well px-3 text-[11.5px] text-foreground hover:bg-raised"
-												>
+												<Button variant="secondary" size="compact" onClick={() => setImageFailed(false)} className="mt-1">
 													{t("view.retry")}
-												</button>
+												</Button>
 											</>
 										) : null}
 									</div>
@@ -202,28 +194,27 @@ export function SlideStage({
 								>
 									{selection ? (
 										<div
-											className="pointer-events-none absolute rounded-[5px] bg-primary/[0.08]"
+										className="pointer-events-none absolute rounded-control bg-primary/10 ring-1 ring-primary"
 											style={{
 												left: `${selection.x * 100}%`,
 												top: `${selection.y * 100}%`,
 												width: `${selection.w * 100}%`,
 												height: `${selection.h * 100}%`,
-												boxShadow: "inset 0 0 0 1.5px rgba(255,83,71,0.9)",
 											}}
 										>
 											{HANDLE_POSITIONS.map((position) => (
 												<span
 													key={position}
-													className={`absolute size-[9px] rounded-[2px] border-[1.5px] border-primary bg-surface ${position}`}
+													className={`absolute size-[9px] rounded-full border-[1.5px] border-primary bg-surface ${position}`}
 													aria-hidden="true"
 												/>
 											))}
 											{pixelSelection ? (
 												<>
-													<span className="absolute left-0 top-0 -translate-y-[calc(100%+8px)] rounded-md bg-primary px-2 py-[5px] text-[11px] font-semibold leading-none text-primary-foreground shadow-sm">
+													<span className="absolute left-0 top-0 -translate-y-[calc(100%+8px)] rounded-control bg-primary px-2 py-1 text-[11px] font-semibold leading-none text-primary-foreground">
 														{t("ai.selectionBadge", { w: pixelSelection.w, h: pixelSelection.h })}
 													</span>
-													<span className="absolute bottom-0 right-0 translate-y-[calc(100%+8px)] rounded-md bg-panel px-2 py-1 font-mono text-[10.5px] leading-none text-muted shadow-sm">
+													<span className="absolute bottom-0 right-0 translate-y-[calc(100%+8px)] rounded-control bg-panel px-2 py-1 font-mono text-[11px] leading-none text-muted ring-1 ring-line">
 														{t("ai.selectionPixels", { x: pixelSelection.x, y: pixelSelection.y })}
 													</span>
 												</>
@@ -234,17 +225,8 @@ export function SlideStage({
 							) : null}
 
 							{mode === "page" ? (
-								<div className="pointer-events-none absolute inset-0 rounded-[6px]" aria-hidden="true">
-									<div className="absolute inset-0 rounded-[6px] ring-2 ring-inset ring-primary/85" />
-									{[
-										"-left-[2px] -top-[2px] border-l-2 border-t-2",
-										"-right-[2px] -top-[2px] border-r-2 border-t-2",
-										"-left-[2px] -bottom-[2px] border-b-2 border-l-2",
-										"-right-[2px] -bottom-[2px] border-b-2 border-r-2",
-									].map((position) => (
-										<span key={position} className={`absolute size-[14px] border-primary ${position}`} />
-									))}
-									<span className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md bg-primary px-2 py-[5px] text-[11px] font-semibold leading-none text-primary-foreground shadow-sm">
+								<div className="pointer-events-none absolute inset-0" aria-hidden="true">
+									<span className="absolute left-0 top-0 -translate-y-[calc(100%+14px)] whitespace-nowrap rounded-control bg-primary px-2 py-1 text-[11px] font-semibold leading-none text-primary-foreground">
 										{t("ai.pageLabel", { number: slide!.number, w: box.w, h: box.h })}
 									</span>
 								</div>
@@ -254,66 +236,55 @@ export function SlideStage({
 				) : (
 					<div className="flex max-w-[360px] flex-col items-center gap-2 text-center">
 						<span className="icon-[lucide--layout-template] text-[28px] text-faint" aria-hidden="true" />
-						<p className="text-[13px] font-semibold text-foreground">{t("slides.empty.title")}</p>
+						<p className="text-[13px] font-semibold text-ink">{t("slides.empty.title")}</p>
 						<p className="text-[12px] leading-relaxed text-faint">{t("slides.empty.hint")}</p>
 					</div>
 				)}
 			</div>
 
 			{hasSlide ? (
-				<div className="relative flex shrink-0 justify-center pb-4">
-					<div className="flex items-center gap-0.5 rounded-full bg-panel p-1 shadow-[0_12px_30px_rgba(0,0,0,0.55)]">
-						<button
-							type="button"
-							onClick={prev}
-							disabled={index <= 0}
-							aria-label={t("slides.prev")}
-							title={t("slides.prev")}
-							className="flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
-						>
+				<div className="relative flex shrink-0 justify-center pb-3">
+					<div className="flex items-center gap-0.5 rounded-full bg-panel p-1 ring-1 ring-line">
+						<Button variant="ghost" size="circle" onClick={prev} disabled={index <= 0} aria-label={t("slides.prev")} title={t("slides.prev")}>
 							<span className="icon-[lucide--chevron-left] text-[15px]" aria-hidden="true" />
-						</button>
-						<button
-							type="button"
+						</Button>
+						<Button
+							variant="ghost"
+							size="circle"
 							onClick={next}
 							disabled={index >= total - 1}
 							aria-label={t("slides.next")}
 							title={t("slides.next")}
-							className="flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent"
 						>
 							<span className="icon-[lucide--chevron-right] text-[15px]" aria-hidden="true" />
-						</button>
-						<span className="mx-1 font-mono text-[11.5px] tabular-nums text-muted">
+						</Button>
+						<span className="mx-1 font-mono text-[11px] tabular-nums text-muted">
 							{padSlideNumber(slide!.number, total)} / {padSlideNumber(total, total)}
 						</span>
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="circle"
 							onClick={() => stepZoom(-ZOOM_STEP)}
 							disabled={zoom <= ZOOM_MIN}
 							aria-label={t("stage.zoomOut")}
 							title={t("stage.zoomOut")}
-							className="flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-foreground disabled:opacity-30"
 						>
 							<span className="icon-[lucide--minus] text-[14px]" aria-hidden="true" />
-						</button>
+						</Button>
 						<span className="w-9 text-center font-mono text-[11px] tabular-nums text-muted">{zoom}%</span>
-						<button
-							type="button"
+						<Button
+							variant="ghost"
+							size="circle"
 							onClick={() => stepZoom(ZOOM_STEP)}
 							disabled={zoom >= ZOOM_MAX}
 							aria-label={t("stage.zoomIn")}
 							title={t("stage.zoomIn")}
-							className="flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-raised hover:text-foreground disabled:opacity-30"
 						>
 							<span className="icon-[lucide--plus] text-[14px]" aria-hidden="true" />
-						</button>
-						<button
-							type="button"
-							onClick={() => onZoom(ZOOM_FIT)}
-							className="h-7 rounded-full px-2.5 text-[11.5px] text-muted transition-colors hover:bg-raised hover:text-foreground"
-						>
+						</Button>
+						<Button variant="ghost" size="pill" onClick={() => onZoom(ZOOM_FIT)}>
 							{t("stage.dock.fit")}
-						</button>
+						</Button>
 					</div>
 				</div>
 			) : null}
