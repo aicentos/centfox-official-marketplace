@@ -77,6 +77,38 @@ describe("project activity tab", () => {
         expect(screen.getByText("Crash on resume")).toBeTruthy();
     });
 
+    it("keeps the list visible when only the overview calls fail", async () => {
+        const fake = createFakeGlab();
+        fake.remotes["/code/proj"] = "origin\tgit@gitlab.com:group/proj.git (fetch)\n";
+        fake.projects["gitlab.com:group/proj"] = {
+            todos: [],
+            mergeRequests: [
+                { iid: 7, title: "Speed up startup", state: "opened", source_branch: "perf", target_branch: "main", updated_at: "2026-11-30T00:00:00Z" },
+            ],
+            project: { id: 1, name: "proj", path_with_namespace: "group/proj", web_url: "https://gitlab.com/group/proj" },
+        };
+        fake.failWhen = (path) => (path.endsWith("/members/all") ? "500 Internal Server Error" : null);
+        const client = new GlabClient(fake.run);
+        const deps: WorkbenchDeps = {
+            store: new WorkbenchStore(client, { readFile: async () => null, writeFile: async () => ({}) }),
+            client,
+            probes: new ProjectProbeCache(client, () => ["gitlab.com"]),
+            notify: vi.fn(),
+            openExternal: vi.fn(),
+            setHeader: vi.fn(),
+            openWorkbench: vi.fn(),
+            openActivityTab: vi.fn(),
+            insertPrompt: vi.fn(),
+            openProject: vi.fn(),
+            login: vi.fn(),
+            version: "0.1.2",
+        };
+        render(<ProjectPanel deps={deps} />);
+        expect(await screen.findByText("Speed up startup", {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.getByRole("alert").textContent).toContain("500 Internal Server Error");
+        expect(screen.getByText(en["repo.items"])).toBeTruthy();
+    });
+
     it("opens the workbench on the project when asked", async () => {
         const { deps } = setup();
         const button = await screen.findByRole("button", { name: en["project.openInWorkbench"] });

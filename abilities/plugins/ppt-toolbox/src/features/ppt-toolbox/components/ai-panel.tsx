@@ -80,13 +80,13 @@ export function AiPanel({
 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
-			<div className="rounded-card bg-panel p-3.5">
+			<div className="rounded-card bg-well p-3.5">
 				<div className="flex items-center gap-2">
 					<span
-						className={`icon-[lucide--${mode === "new" ? "file-plus" : "square-dashed"}] text-[15px] text-primary`}
+						className={`icon-[lucide--${mode === "new" ? "file-plus" : "square-dashed"}] text-[15px] text-ai`}
 						aria-hidden="true"
 					/>
-					<span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">
+					<span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink">
 						{mode === "page"
 							? t("ai.pageCard", { number: padSlideNumber(slide?.number ?? index + 1, total), title: slide?.title ?? "—" })
 							: mode === "new"
@@ -120,18 +120,18 @@ export function AiPanel({
 				) : null}
 			</div>
 
-			<div className="rounded-card bg-panel p-3.5">
+			<div className="rounded-card bg-well p-3.5">
 				{mode === "new" ? (
 					<div className="mb-2.5 flex flex-wrap gap-1.5">
 						{DRAFT_KINDS.map((item) => (
 							<Button
 								key={item}
-								variant="ghost"
-								size="sm"
+								variant="bare"
+								size="auto"
 								aria-pressed={kind === item}
 								onClick={() => onKind?.(item)}
-								className={`!h-7 !rounded-full !px-2.5 !py-0 !text-[11px] ${
-									kind === item ? "!bg-raised !text-foreground" : "!bg-well !text-muted hover:!bg-raised hover:!text-foreground"
+								className={`h-7 rounded-full px-2.5 text-[11px] transition-colors ${
+									kind === item ? "bg-primary/20 text-primary-ink" : "bg-panel text-muted hover:bg-panel-3 hover:text-ink"
 								}`}
 							>
 								{t(DRAFT_KIND_KEY[item])}
@@ -140,7 +140,7 @@ export function AiPanel({
 					</div>
 				) : null}
 				<div className="flex items-center justify-between gap-2">
-					<label htmlFor="ppt-ai-prompt" className="text-[12px] font-medium text-foreground">
+					<label htmlFor="ppt-ai-prompt" className="text-[12px] font-medium text-ink">
 						{mode === "page"
 							? t("ai.promptLabel.page")
 							: mode === "new"
@@ -165,17 +165,17 @@ export function AiPanel({
 					aria-label={mode === "new" ? t("ai.promptPlaceholderNew") : t("ai.promptPlaceholder")}
 					placeholder={mode === "new" ? t("ai.promptPlaceholderNew") : t("ai.promptPlaceholder")}
 					rows={4}
-					className="mt-2 w-full resize-none rounded-lg bg-well p-3 text-[12.5px] leading-[1.7] text-foreground outline-none placeholder:text-faint focus:ring-1 focus:ring-primary/45"
+					className="mt-2 w-full resize-none rounded-control bg-panel p-3 text-[12.5px] leading-[1.7] text-ink outline-none placeholder:text-faint focus:ring-1 focus:ring-ai/50"
 				/>
 				{chips.length > 0 ? (
 					<div className="mt-2.5 flex flex-wrap gap-1.5">
 						{chips.map((key) => (
 							<Button
 								key={key}
-								variant="ghost"
-								size="sm"
+								variant="bare"
+								size="auto"
 								onClick={() => appendChip(t(key))}
-								className="!h-7 !rounded-full !px-2.5 !py-0 !text-[11px] !text-muted hover:!bg-raised hover:!text-foreground"
+								className="h-7 rounded-full bg-panel px-2.5 text-[11px] text-muted transition-colors hover:bg-panel-3 hover:text-ink"
 							>
 								{t(key)}
 							</Button>
@@ -211,9 +211,9 @@ export function AiPanel({
 				</p>
 			</div>
 
-			<div className="rounded-card bg-panel p-3.5">
+			<div className="rounded-card bg-well p-3.5">
 				<div className="flex items-center justify-between gap-2">
-					<span className="text-[12px] font-medium text-foreground">{t("ai.history")}</span>
+					<span className="text-[12px] font-medium text-ink">{t("ai.history")}</span>
 					<span className="font-mono text-[11px] text-faint">{slideHistory.length}</span>
 				</div>
 				{slideHistory.length > 0 ? (

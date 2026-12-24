@@ -539,7 +539,6 @@ export class GlabClient {
         }
 
         // 2) 按名字搜，再精确比对完整路径（大小写不敏感）
-        let projectMissing = false;
         try {
             const name = path.split("/").pop() ?? path;
             const list = await this.api<Array<{ id: number; path_with_namespace?: string }>>("projects", {
@@ -553,7 +552,6 @@ export class GlabClient {
                 PROJECT_REF_CACHE.set(key, String(hit.id));
                 return String(hit.id);
             }
-            projectMissing = Array.isArray(list);
         } catch (searchError) {
             // 路径查询若是登录/权限/网络错误，直接上报真实原因，不要用 404 掩盖它。
             if (lookupError instanceof GlabError && HARD_ERROR_CODES.has(lookupError.code)) throw lookupError;
@@ -561,7 +559,8 @@ export class GlabClient {
             // 老实例可能既不支持路径 id 也不支持搜索：退回编码路径，让调用方拿到真实的 404。
         }
         if (lookupError instanceof GlabError && HARD_ERROR_CODES.has(lookupError.code)) throw lookupError;
-        if (!projectMissing && lookupError instanceof GlabError) throw lookupError;
+        // 网络类错误不在这里抛出：退回编码路径让真正的列表请求去报错，否则一个实例抖动会让
+        // 所有列表整体消失，连「正在加载 / 失败原因」都看不到。
         // 失败不写缓存：第一次跑时可能还没登录 / VPN 没起，缓存下来就会让之后每一版都 404。
         return encodeURIComponent(path);
     }

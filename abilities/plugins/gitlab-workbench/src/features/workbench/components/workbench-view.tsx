@@ -156,6 +156,9 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
 
     const needsConnect =
         state.connection.kind === "not-installed" || state.connection.kind === "not-authenticated" || state.connection.kind === "token-invalid" || state.connection.kind === "command-disabled";
+    const connectionError = state.connection.kind === "error" ? state.connection.message : null;
+    const failures = snapshot?.failures ?? [];
+    const failureText = connectionError ?? failures.map((failure) => `${failure.host}: ${failure.message}`).join("\n");
 
     const tabs: TabItem<TabId>[] = [
         { id: "inbox", label: t("tab.inbox"), count: attention.length },
@@ -196,6 +199,28 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                         }}
                     >
                         {t("connect.retry")}
+                    </Button>
+                </div>
+            </div>
+        );
+    } else if (connectionError && (!snapshot || snapshot.items.length === 0)) {
+        // 连接失败且没有可展示的旧数据：必须把真实原因摆出来，不能停在骨架屏或空收件箱上。
+        body = (
+            <div role="alert" className="mx-auto flex w-full max-w-3xl flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+                <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                    <span className="icon-[solar--danger-triangle-linear] size-5" />
+                </span>
+                <div className="max-w-xl">
+                    <h2 className="m-0 text-[15px] font-semibold">{t("view.connectionError.title")}</h2>
+                    <p className="m-0 mt-1 text-[11.5px] text-muted-foreground">{t("view.connectionError.body")}</p>
+                    <p className="m-0 mt-2 rounded-lg bg-destructive/10 px-2.5 py-1.5 text-left text-[11px] break-words whitespace-pre-line text-destructive">{connectionError}</p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                    <Button variant="primary" size="sm" onClick={() => void store.refresh()} disabled={state.refreshing}>
+                        {t("connect.retry")}
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setSettingsOpen(true)}>
+                        {t("settings.title")}
                     </Button>
                 </div>
             </div>
@@ -247,6 +272,22 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                     }}
                                 />
                             </div>
+                        </div>
+                    ) : null}
+                    {failureText ? (
+                        <div role="alert" className="mx-4 mb-2 flex items-start gap-2 rounded-xl bg-destructive/10 px-2.5 py-2 text-[11px] text-destructive">
+                            <span aria-hidden="true" className="icon-[solar--danger-triangle-linear] mt-0.5 size-3.5 shrink-0" />
+                            <div className="min-w-0 flex-1">
+                                <p className="m-0 font-medium">
+                                    {connectionError
+                                        ? t("view.connectionError.inline")
+                                        : t("view.partialFailure", { count: failures.length })}
+                                </p>
+                                <p className="m-0 mt-0.5 break-words whitespace-pre-line text-destructive/85">{failureText}</p>
+                            </div>
+                            <Button variant="secondary" size="sm" onClick={() => void store.refresh()} disabled={state.refreshing}>
+                                {t("view.refresh")}
+                            </Button>
                         </div>
                     ) : null}
                     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">

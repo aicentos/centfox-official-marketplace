@@ -444,12 +444,16 @@ def finish(project: Path, journal: dict, slide_dir: Path) -> dict:
 
 def repair(project: Path) -> None:
     journal_path = project / TOOLBOX_DIR / JOURNAL_FILE
+    lock_path = project / TOOLBOX_DIR / LOCK_FILE
     if not journal_path.exists():
+        if lock_path.exists():
+            lock_path.unlink()
+            print(json.dumps({"status": "ok", "repaired": "stale materialize lock removed"}))
+            return
         fail("no materialize journal to repair")
     journal = read_json(journal_path, {})
     if not journal.get("renames"):
         journal_path.unlink()
-        lock_path = project / TOOLBOX_DIR / LOCK_FILE
         if lock_path.exists():
             lock_path.unlink()
         print(json.dumps({"status": "ok", "repaired": "empty journal removed"}))

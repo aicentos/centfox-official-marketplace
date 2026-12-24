@@ -315,6 +315,21 @@ describe("project scanning", () => {
 		expect(projects[0]?.stage).toBe("confirming");
 	});
 
+	it("discovers PPT projects created by other conversation sessions", async () => {
+		const sessionA = "/home/user/.centfox/conversation/11111111-1111-1111-1111-111111111111";
+		const sessionB = "/home/user/.centfox/conversation/22222222-2222-2222-2222-222222222222";
+		const files: Record<string, MemFile> = {
+			[`${sessionB}/projects/q4-review/design_spec.md`]: { content: designSpec },
+			[`${sessionB}/projects/q4-review/svg_output/01-cover.svg`]: {
+				content: `<svg viewBox="0 0 1280 720"><title>Other Session Cover</title></svg>`,
+			},
+		};
+		const projects = await listPptProjects(memoryFs(files), sessionA);
+		expect(projects).toHaveLength(1);
+		expect(projects[0]?.root).toBe(`${sessionB}/projects/q4-review`);
+		expect(projects[0]?.relPath).toBe("22222222-2222-2222-2222-222222222222/projects/q4-review");
+	});
+
 	it("ignores bundled skill templates and schemas when discovering projects", async () => {
 		const files: Record<string, MemFile> = {
 			...sampleFiles(false, false),
@@ -536,7 +551,9 @@ describe("browser service and workspace tools", () => {
 					],
 				}),
 			},
-			[`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "{}" },
+			[`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: {
+				content: JSON.stringify({ newName: "03-compare.svg", renames: { "02-chart.svg": "02-chart.svg" } }),
+			},
 		};
 		const [project] = await listPptProjects(memoryFs(files), cwd);
 		expect(project!.drafts).toHaveLength(1);
@@ -544,6 +561,27 @@ describe("browser service and workspace tools", () => {
 		expect(project!.exportStale).toBe(true);
 		expect(project!.materializePending).toBe(true);
 		expect(project!.slides).toHaveLength(2);
+	});
+
+	it("ignores an empty journal and a leftover lock when export is not blocked by a real reorder", async () => {
+		const base = sampleFiles();
+		const emptyJournal = await listPptProjects(
+			memoryFs({ ...base, [`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "{}" } }),
+			cwd,
+		);
+		expect(emptyJournal[0]!.materializePending).toBe(false);
+
+		const lockOnly = await listPptProjects(
+			memoryFs({ ...base, [`${projectRoot}/.ppt-toolbox/materialize.lock`]: { content: "123" } }),
+			cwd,
+		);
+		expect(lockOnly[0]!.materializePending).toBe(false);
+
+		const malformed = await listPptProjects(
+			memoryFs({ ...base, [`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "not json" } }),
+			cwd,
+		);
+		expect(malformed[0]!.materializePending).toBe(false);
 	});
 
 	it("recognizes the final confirmation result", () => {

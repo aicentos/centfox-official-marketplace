@@ -1,62 +1,120 @@
 /* Tailwind entry: theme + utilities only (no preflight) so the plugin does not
-   reset host styles. The workspace view is a fixed darkroom palette (lightbox
-   design), so tokens are scoped to .ppt-root instead of following the host theme. */
+   reset host styles. Workspace UI tokens follow the host's semantic theme
+   variables and switch between dark and light via data-mode. Slide paper
+   tokens stay fixed because they describe the exported deck, not the shell. */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/archivo/index.css";
 @plugin "@iconify/tailwind4";
 
 @theme inline {
   --color-surface: var(--ppt-surface);
+  --color-stage: var(--ppt-stage);
   --color-panel: var(--ppt-panel);
-  --color-rail: var(--ppt-rail);
-  --color-desk: var(--ppt-desk);
-  --color-well: var(--ppt-well);
-  --color-raised: var(--ppt-raised);
-  --color-foreground: var(--ppt-foreground);
+  --color-panel-2: var(--ppt-panel-2);
+  --color-panel-3: var(--ppt-panel-3);
+  --color-line: var(--ppt-line);
+  --color-ink: var(--ppt-ink);
+  --color-foreground: var(--ppt-ink);
   --color-muted: var(--ppt-muted);
   --color-faint: var(--ppt-faint);
   --color-primary: var(--ppt-primary);
   --color-primary-hover: var(--ppt-primary-hover);
   --color-primary-foreground: var(--ppt-primary-foreground);
+  --color-primary-ink: var(--ppt-primary-ink);
+  --color-ai: var(--ppt-ai);
+  --color-ai-foreground: var(--ppt-ai-foreground);
+  --color-ai-ink: var(--ppt-ai-ink);
+  --color-ai-wash: var(--ppt-ai-wash);
   --color-success: var(--ppt-success);
   --color-warning: var(--ppt-warning);
   --color-danger: var(--ppt-danger);
-  --radius-card: 12px;
-  --font-display: "Bricolage Grotesque", "Public Sans", "Inter", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Public Sans", "Inter", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --color-status-export: var(--ppt-status-export);
+  --color-status-draft: var(--ppt-status-draft);
+  --color-slide-paper: var(--ppt-slide-paper);
+  --color-slide-warm: var(--ppt-slide-warm);
+  --color-slide-ink: var(--ppt-slide-ink);
+  --color-slide-deep: var(--ppt-slide-deep);
+  --color-slide-accent: var(--ppt-slide-accent);
+  --color-slide-aux: var(--ppt-slide-aux);
+  --color-slide-muted: var(--ppt-slide-muted);
+  --color-slide-soft: var(--ppt-slide-soft);
+  --color-slide-faint: var(--ppt-slide-faint);
+  --color-slide-line: var(--ppt-slide-line);
+  --color-slide-axis: var(--ppt-slide-axis);
+  --color-slide-bar: var(--ppt-slide-bar);
+  --color-slide-value: var(--ppt-slide-value);
+  --color-slide-pos: var(--ppt-slide-pos);
+  --color-thumb-line: var(--ppt-thumb-line);
+  --color-thumb-bar: var(--ppt-thumb-bar);
+  --color-rail: var(--ppt-panel);
+  --color-desk: var(--ppt-stage);
+  --color-well: var(--ppt-panel-2);
+  --color-raised: var(--ppt-panel-3);
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-panel: 16px;
+  --font-display: "Archivo Variable", "Archivo", "Inter Variable", "Inter", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Menlo", "Consolas", "Liberation Mono", monospace;
 }
 
 .ppt-root {
   color-scheme: dark;
-  --ppt-surface: #0b090a;
-  --ppt-panel: #151213;
-  --ppt-rail: #100e0f;
-  --ppt-desk: #050405;
-  --ppt-well: #0e0c0d;
-  --ppt-raised: #272021;
-  --ppt-foreground: #f5f0f0;
-  --ppt-muted: #a39899;
-  --ppt-faint: #877c7e;
-  --ppt-primary: #ff5347;
-  --ppt-primary-hover: #ff6c61;
-  --ppt-primary-foreground: #1c0705;
+  --ppt-surface: var(--background, #14161e);
+  --ppt-stage: var(--muted, #1e1e20);
+  --ppt-panel: var(--card, #1a1c24);
+  --ppt-panel-2: var(--secondary, #262628);
+  --ppt-panel-3: var(--accent, #282c3e);
+  --ppt-line: var(--border, #2a2d38);
+  --ppt-ink: var(--foreground, #dce0ea);
+  --ppt-muted: var(--muted-foreground, #8a90a0);
+  --ppt-faint: color-mix(in oklab, var(--muted-foreground, #8a90a0) 68%, transparent);
+  --ppt-primary: var(--primary, #6366f1);
+  --ppt-primary-hover: color-mix(in oklab, var(--primary, #6366f1) 86%, var(--foreground, #dce0ea));
+  --ppt-primary-foreground: var(--primary-foreground, #ffffff);
+  --ppt-primary-ink: color-mix(in oklab, var(--primary, #6366f1) 72%, var(--foreground, #dce0ea));
+  --ppt-ai: var(--primary, #6366f1);
+  --ppt-ai-foreground: var(--primary-foreground, #ffffff);
+  --ppt-ai-ink: var(--ppt-primary-ink);
+  --ppt-ai-wash: color-mix(in oklab, var(--primary, #6366f1) 12%, var(--card, #1a1c24));
   --ppt-success: #56c28d;
-  --ppt-warning: #ecb45c;
-  --ppt-danger: #ff7a6e;
+  --ppt-warning: #d9a066;
+  --ppt-danger: var(--destructive, #ff5b5b);
+  --ppt-status-export: var(--ppt-primary-ink);
+  --ppt-status-draft: var(--ppt-warning);
+  --ppt-slide-paper: #fbfaf7;
+  --ppt-slide-warm: #f3efe6;
+  --ppt-slide-ink: #142131;
+  --ppt-slide-deep: #1b3a5c;
+  --ppt-slide-accent: #e88c5d;
+  --ppt-slide-aux: #8fa9b8;
+  --ppt-slide-muted: #5d6c78;
+  --ppt-slide-soft: #465665;
+  --ppt-slide-faint: #8a95a0;
+  --ppt-slide-line: #e7e1d6;
+  --ppt-slide-axis: #d3ccc0;
+  --ppt-slide-bar: #c6d3db;
+  --ppt-slide-value: #33495b;
+  --ppt-slide-pos: #2f7d5c;
+  --ppt-thumb-line: #cfd6da;
+  --ppt-thumb-bar: #c6d3db;
 }
 
-@keyframes ppt-live-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.35; transform: scale(0.85); }
+[data-mode="light"] .ppt-root {
+  color-scheme: light;
+  --ppt-success: #247b50;
+  --ppt-warning: #8a5a12;
+  --ppt-danger: var(--destructive, #e54b4f);
 }
 
 @layer utilities {
   .ppt-root {
     background: var(--ppt-surface) !important;
-    color: var(--ppt-foreground) !important;
-    font-family: var(--font-sans);
+    color: var(--ppt-ink) !important;
+    font-family: "Inter Variable", "Inter", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
     font-size: 12.5px;
     line-height: 1.55;
   }
@@ -68,90 +126,16 @@
 
   .ppt-root ::-webkit-scrollbar-thumb {
     border-radius: 999px;
-    background: color-mix(in oklab, var(--ppt-foreground) 12%, transparent);
-  }
-
-  .ppt-live-dot {
-    animation: ppt-live-pulse 1.6s ease-in-out infinite;
-  }
-
-  .ppt-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    flex-shrink: 0;
-    border: 0 !important;
-    border-radius: 8px !important;
-    background: transparent;
-    color: var(--ppt-foreground);
-    font-size: 12.5px !important;
-    font-weight: 600 !important;
-    line-height: 1 !important;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 0.12s ease, color 0.12s ease, opacity 0.12s ease;
-  }
-
-  .ppt-btn:focus-visible {
-    outline: 2px solid var(--ppt-primary);
-    outline-offset: 1px;
-  }
-
-  .ppt-btn:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .ppt-btn-sm {
-    height: 32px;
-    padding: 0 12px;
-  }
-
-  .ppt-btn-md {
-    height: 36px;
-    padding: 0 14px;
-  }
-
-  .ppt-btn-icon {
-    width: 28px;
-    height: 28px;
-    padding: 0;
-  }
-
-  .ppt-btn-primary {
-    background: var(--ppt-primary) !important;
-    color: var(--ppt-primary-foreground) !important;
-  }
-
-  .ppt-btn-primary:hover:not(:disabled) {
-    background: var(--ppt-primary-hover) !important;
-  }
-
-  .ppt-btn-secondary {
-    background: var(--ppt-well) !important;
-    color: var(--ppt-foreground) !important;
-  }
-
-  .ppt-btn-secondary:hover:not(:disabled) {
-    background: var(--ppt-raised) !important;
-  }
-
-  .ppt-btn-ghost {
-    background: transparent !important;
-    color: var(--ppt-faint) !important;
-  }
-
-  .ppt-btn-ghost:hover:not(:disabled) {
-    background: var(--ppt-raised) !important;
-    color: var(--ppt-foreground) !important;
+    background: color-mix(in oklab, var(--ppt-ink) 14%, transparent);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ppt-live-dot,
-  .ppt-btn {
-    animation: none !important;
-    transition: none !important;
+  .ppt-root *,
+  .ppt-root *::before,
+  .ppt-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

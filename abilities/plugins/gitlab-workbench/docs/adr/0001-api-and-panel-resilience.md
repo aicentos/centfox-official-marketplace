@@ -29,3 +29,19 @@
 - `apiWithHeaders` 与 `graphql` 现在会触发一次额外 302 请求并在成功后缓存别名，与既有写操作行为一致。
 - 详情区在接口失败时显示错误而不是空描述；部分实例失败时看板仍显示其他实例的结果并提示失败原因。
 - 新增 `src/test/review-regressions.test.ts` 覆盖端口 host、header 请求 302、Issue 读取与缺失报错、全局条目 kind/key；`fake-glab.ts` 补齐单条 Issue 端点与 `GITLAB_HOST` 解析。
+
+## 0.28.4 补充：列表失败时不再静默消失
+
+用户反馈活动栏与工作区视图的 PR / Issue 条目在下方没有出现。复查两条列表链路后确认：
+
+1. 工作区视图只处理 `not-installed / not-authenticated / token-invalid / command-disabled`，`connection.kind === "error"` 落到普通分支；没有快照时永远停在骨架屏，有旧空快照时显示为空收件箱，`snapshot.failures` 从未渲染。
+2. 工作台停止展示上次缓存时没有区分「刷新失败」，用户看不到 `glab` 的真实报错（例如网络 / VPN 下的 `EOF`）与重试入口。
+3. 活动栏 `ProjectPanel` 在 `projectRef` 抛出非硬错误（网络 / 403 等）时跳过 `Promise.allSettled`，`overview` 保持 `null`，渲染条件 `!shownOverview && error ? null` 把整个条目列表连同 `RepoPanel` 一起隐藏。
+4. `projectRef` 在路径查询遇到非硬错误且搜索失败时直接抛出，即使调用方可以退回编码路径继续请求。
+
+决策：
+
+- `WorkbenchView` 增加连接错误态（真实错误文本 + 重试 + 设置）与缓存提示横幅；`snapshot.failures` 始终以警示条呈现。
+- `ProjectPanel` 始终渲染 `repo.items` / `RepoPanel`；概览请求失败仅显示带重试的错误横幅，不再隐藏列表；`projectRef` 失败时退回 `encodeURIComponent(path)`。
+- `GlabClient.projectRef` 只在硬错误（登录 / 权限 / CLI / 限流）时抛出，网络类错误退回编码路径，让列表请求本身报告真实原因。
+- 回归测试覆盖：无快照报错态、缓存保留并标注刷新失败、概览局部失败仍显示列表；`fake-glab.ts` 增加 `failWhen(path, host)` 注入。

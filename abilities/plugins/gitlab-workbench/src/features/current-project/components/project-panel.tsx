@@ -116,7 +116,8 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
         setLoading(!cached);
         setError(null);
         try {
-            const projectRef = await deps.client.projectRef(target.host, target.path);
+            // 解析不到数字 id 时退回编码路径：成员/项目信息拿不到不该连带整个列表一起消失。
+            const projectRef = await deps.client.projectRef(target.host, target.path).catch(() => encodeURIComponent(target.path));
             const [mrsRes, issuesRes, mineRes, membersRes, factsRes] = await Promise.allSettled([
                 listMergeRequests(deps.client, target.host, target.path, { state: "opened", perPage: 10 }),
                 listIssues(deps.client, target.host, target.path, { state: "opened", perPage: 1, scope: "all" }),
@@ -231,10 +232,15 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
 
             <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
                 {error ? (
-                    <p className="mx-2 my-2 rounded-lg bg-destructive/10 px-2 py-1.5 text-[11px] text-destructive">{error instanceof Error ? error.message : String(error)}</p>
+                    <div role="alert" className="mx-2 my-2 flex items-start gap-2 rounded-xl bg-destructive/10 px-2.5 py-2 text-[11px] text-destructive">
+                        <span aria-hidden="true" className="icon-[solar--danger-triangle-linear] mt-0.5 size-3.5 shrink-0" />
+                        <p className="m-0 min-w-0 flex-1 break-words whitespace-pre-line">{error instanceof Error ? error.message : String(error)}</p>
+                        <Button variant="secondary" size="sm" onClick={() => setTick((value) => value + 1)} disabled={loading}>
+                            {t("view.refresh")}
+                        </Button>
+                    </div>
                 ) : null}
-                {!shownOverview && error ? null : (
-                    <>
+                <>
                         {shownOverview ? (
                             <div className="flex flex-col gap-2">
                                 <ProjectStatsCard
@@ -267,8 +273,7 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                 filters={repoFilters}
                             />
                         </div>
-                    </>
-                )}
+                </>
             </div>
 
             {openItem ? <ItemPreviewDialog deps={deps} item={openItem} onClose={() => setOpenItem(null)} /> : null}

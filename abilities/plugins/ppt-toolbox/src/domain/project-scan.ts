@@ -32,7 +32,6 @@ import {
 import {
 	lastMaterializePath,
 	materializeJournalPath,
-	materializeLockPath,
 	parseLastMaterialize,
 	readPageDraftStore,
 	type LastMaterialize,
@@ -57,6 +56,31 @@ const IGNORED_SCAN_DIRS = [
 	"templates",
 	"schemas",
 ];
+
+const CONVERSATION_SESSION_DIR_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeDirPath(path: string): string {
+	return path.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+/** Host conversations without a project live in `<conversation>/<uuid>` workspaces. */
+export function conversationRootForSessionCwd(cwd: string): string | null {
+	const normalized = normalizeDirPath(cwd);
+	const index = normalized.lastIndexOf("/");
+	if (index <= 0) return null;
+	const sessionName = normalized.slice(index + 1);
+	if (!CONVERSATION_SESSION_DIR_RE.test(sessionName)) return null;
+	const parent = normalized.slice(0, index);
+	const parentName = parent.slice(parent.lastIndexOf("/") + 1).toLowerCase();
+	return parentName === "conversation" ? parent : null;
+}
+
+function relativeBaseForRoot(cwd: string, root: string): string {
+	const normalizedCwd = normalizeDirPath(cwd);
+	const normalizedRoot = normalizeDirPath(root);
+	if (normalizedRoot === normalizedCwd || normalizedRoot.startsWith(`${normalizedCwd}/`)) return cwd;
+	return conversationRootForSessionCwd(cwd) ?? cwd;
+}
 
 function isIgnoredProjectPath(normalizedPath: string): boolean {
 	const segments = normalizedPath.toLowerCase().split("/");
@@ -117,8 +141,8 @@ function hasProjectMarkers(entries: PluginFsEntry[]): boolean {
 	return false;
 }
 
-/** Candidate project roots below the workspace: the root itself, `projects/*`, and marked directories. */
-async function discoverProjectRoots(fs: PluginFsApi, cwd: string): Promise<string[]> {
+/** Candidate project roots in one workspace: the root itself, `projects/*`, and marked directories. */
+async function discoverRootsInWorkspace(fs: PluginFsApi, cwd: string): Promise<string[]> {
 	const roots = new Set<string>([cwd]);
 
 	const projectsDir = joinPath(cwd, "projects");
@@ -149,6 +173,21 @@ async function discoverProjectRoots(fs: PluginFsApi, cwd: string): Promise<strin
 		// Discovery through projects/ still works on hosts without recursive listing.
 	}
 
+	return [...roots];
+}
+
+async function discoverProjectRoots(fs: PluginFsApi, cwd: string): Promise<string[]> {
+	const roots = new Set(await discoverRootsInWorkspace(fs, cwd));
+	const conversationRoot = conversationRootForSessionCwd(cwd);
+	if (conversationRoot) {
+		const current = normalizeDirPath(cwd);
+		for (const entry of await readDirSafe(fs, conversationRoot)) {
+			if (!entry.isDirectory || entry.name.startsWith(".")) continue;
+			const sibling = joinPath(conversationRoot, entry.name);
+			if (sibling === current) continue;
+			for (const root of await discoverRootsInWorkspace(fs, sibling)) roots.add(root);
+		}
+	}
 	return [...roots];
 }
 
@@ -296,9 +335,8 @@ async function snapshotRoot(
 	const pageDrafts = draftStore.drafts;
 	const draftStoreError = draftStore.error;
 	const lastMaterialize = parseLastMaterialize(await readTextIfExists(fs, lastMaterializePath(root)));
-	const materializePending =
-		(await readTextIfExists(fs, materializeJournalPath(root))) !== undefined ||
-		(await readTextIfExists(fs, materializeLockPath(root))) !== undefined;
+	const journalText = await readTextIfExists(fs, materializeJournalPath(root));
+	const materializePending = hasPendingMaterializeJournal(journalText);
 
 	let updatedAt = 0;
 	for (const entry of [...rootEntries, ...slideFiles, ...exportFiles]) {
@@ -415,7 +453,7 @@ export async function listPptProjects(fs: PluginFsApi, cwd: string): Promise<Ppt
 				const nested = await readDirSafe(fs, joinPath(root, "projects"));
 				if (!nested.some((entry) => entry.isDirectory)) continue;
 			}
-			const snapshot = await snapshotRoot(fs, cwd, root, entries);
+			const snapshot = await snapshotRoot(fs, relativeBaseForRoot(cwd, root), root, entries);
 			const info = infoFromSnapshot(snapshot);
 			// An empty root or a bare projects/ container is not a project, but a
 			// project waiting for browser confirmation is still addressable.
@@ -525,7 +563,7 @@ export async function writeSlideNotes(
 
 /** Full project detail, including slide SVG sources and speaker notes. */
 export async function readPptProjectDetail(fs: PluginFsApi, cwd: string, root: string): Promise<PptProjectDetail> {
-	const snapshot = await snapshotRoot(fs, cwd, root);
+	const snapshot = await snapshotRoot(fs, relativeBaseForRoot(cwd, root), root);
 	const base = infoFromSnapshot(snapshot);
 	const slideSvgs: Record<string, string> = {};
 	const slides = await Promise.all(
@@ -591,4 +629,26 @@ export async function renderSlideDataUrl(
 	};
 	const inlined = await inlineSvgAssets(svg, resolver);
 	return svgToDataUrl(inlined);
+}
+
+function hasPendingMaterializeJournal(text: string | undefined): boolean {
+	if (!text) return false;
+	try {
+		const raw = JSON.parse(text) as { newName?: unknown };
+		return Boolean(raw && typeof raw === "object" && typeof raw.newName === "string" && raw.newName.trim());
+	} catch {
+		return false;
+	}
+}
+
+/** Render only the first slide of a project for library covers. */
+export async function renderProjectCover(
+	fs: PluginFsApi,
+	project: Pick<PptProjectInfo, "root" | "slideDir" | "slides">,
+): Promise<string | null> {
+	const first = project.slides[0];
+	if (!first || !project.slideDir) return null;
+	const svg = await readTextIfExists(fs, joinPath(project.root, project.slideDir, first.name));
+	if (!svg) return null;
+	return renderSlideDataUrl(fs, project.root, project.slideDir, svg);
 }

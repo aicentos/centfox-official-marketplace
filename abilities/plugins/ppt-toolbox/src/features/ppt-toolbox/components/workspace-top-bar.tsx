@@ -1,5 +1,6 @@
-import iconUrl from "../../../../assets/icon.png";
+import iconUrl from "../../../../assets/icon.png?inline";
 import type { PptProjectInfo } from "../../../domain/project";
+import { Button } from "../../../shared/components/button";
 import type { Translate } from "../types";
 
 interface WorkspaceTopBarProps {
@@ -11,61 +12,60 @@ interface WorkspaceTopBarProps {
 	onContinue: () => void;
 }
 
-export function WorkspaceTopBar({ project, t, onLibrary, onPresent, onExport, onContinue }: WorkspaceTopBarProps) {
+export function WorkspaceTopBar({
+	project,
+	t,
+	onLibrary,
+	onPresent,
+	onExport,
+	onContinue,
+}: WorkspaceTopBarProps) {
 	const exported = project.stage === "exported";
+	const exportPrimary =
+		project.exports.length > 0 &&
+		project.drafts.length === 0 &&
+		!project.materializePending &&
+		!project.exportStale;
+	const title = project.title || project.name;
 
 	return (
-		<header className="flex h-12 shrink-0 items-center gap-2 bg-surface px-4">
-			<img src={iconUrl} alt="" className="size-[22px] shrink-0 rounded-[6px]" draggable={false} />
-			<span className="shrink-0 text-[14.5px] font-semibold text-foreground">{t("plugin.name")}</span>
-			<span className="mx-1 shrink-0 text-[12px] text-faint" aria-hidden="true">
-				/
-			</span>
-			<button
-				type="button"
-				onClick={onLibrary}
-				className="shrink-0 rounded-md px-1.5 py-1 text-[12.5px] text-faint transition-colors hover:bg-well hover:text-muted"
-			>
-				{t("top.library")}
-			</button>
-			<span className="shrink-0 text-[12px] text-faint" aria-hidden="true">
-				›
-			</span>
-			<span className="min-w-0 truncate text-[12.5px] font-medium text-foreground" title={project.title || project.name}>
-				{project.title || project.name}
-			</span>
-			<span className={`ml-1.5 flex shrink-0 items-center gap-1.5 text-[11px] ${exported ? "text-success" : "text-warning"}`}>
-				<span className={`size-1.5 rounded-full ${exported ? "bg-success" : "bg-warning"}`} aria-hidden="true" />
-				{t(`stage.${project.stage}`)}
-			</span>
+		<header className="flex h-[52px] shrink-0 items-center gap-3 bg-panel px-4">
+			<div className="flex min-w-0 items-center gap-2.5">
+				<span className="flex shrink-0 items-center gap-2 text-ink">
+					<img src={iconUrl} alt="" className="size-[18px] shrink-0 rounded-control" aria-hidden="true" />
+					<span className="text-[13px] font-semibold">{t("plugin.name")}</span>
+				</span>
+				<Button variant="ghost" size="compact" onClick={onLibrary}>
+					<span className="icon-[lucide--library] text-[14px]" aria-hidden="true" />
+					{t("top.library")}
+				</Button>
+				<span className="flex min-w-0 items-center px-1.5 text-[13px] font-medium text-ink" title={title}>
+					<span className="min-w-0 max-w-[260px] truncate">{title}</span>
+				</span>
+				<span className={`flex shrink-0 items-center gap-1.5 text-[11px] ${exported ? "text-status-export" : "text-status-draft"}`}>
+					<span className={`size-1.5 rounded-full ${exported ? "bg-status-export" : "bg-status-draft"}`} aria-hidden="true" />
+					{t(`stage.${project.stage}`)}
+				</span>
+			</div>
 
-			<div className="ml-auto flex shrink-0 items-center gap-1">
-				<button
-					type="button"
-					onClick={onPresent}
-					disabled={project.slides.length === 0}
-					className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] text-muted transition-colors hover:bg-well hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
-				>
+			<div className="ml-auto flex shrink-0 items-center gap-2">
+				<Button variant="ghost" size="sm" onClick={onPresent} disabled={project.slides.length === 0}>
 					<span className="icon-[lucide--play] text-[14px]" aria-hidden="true" />
 					{t("top.present")}
-				</button>
-				<button
-					type="button"
+				</Button>
+				<Button
+					variant={exportPrimary ? "primary" : "secondary"}
+					size="sm"
 					onClick={onExport}
 					disabled={project.exports.length === 0}
-					className="flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] text-muted transition-colors hover:bg-well hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
 				>
 					<span className="icon-[lucide--download] text-[14px]" aria-hidden="true" />
 					{t("top.exportPptx")}
-				</button>
-				<button
-					type="button"
-					onClick={onContinue}
-					className="ml-1.5 flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[12.5px] font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_6px_16px_rgba(255,83,71,0.2)] transition-colors hover:bg-primary-hover"
-				>
+				</Button>
+				<Button variant="secondary" size="sm" onClick={onContinue}>
 					<span className="icon-[lucide--square-pen] text-[14px]" aria-hidden="true" />
 					{t("view.edit")}
-				</button>
+				</Button>
 			</div>
 		</header>
 	);
