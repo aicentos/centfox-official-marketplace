@@ -2700,6 +2700,48 @@
         "path": "abilities/plugins/astravia-billion-context"
       },
       "minAppVersion": "0.1.7"
+    },
+    {
+      "type": "skill",
+      "slug": "pump-shape",
+      "name": "Centrifugal Pump Studio",
+      "description": "Local centrifugal-pump R&D studio: DWG trial builds, exact STEP measurement, linked redesign, OpenFOAM CFD, structural trials, costing and drawings.",
+      "version": "19.2.0",
+      "configVersion": 1,
+      "license": "Proprietary",
+      "author": "Aicentos",
+      "category": "Engineering",
+      "categoryI18n": {
+        "zh": "工程",
+        "en": "Engineering"
+      },
+      "tags": [
+        "cad",
+        "pump",
+        "dwg",
+        "step",
+        "cfd",
+        "engineering"
+      ],
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "离心泵设计工作台",
+            "description": "Pump Studio V19.2：本地网页项目与版本、DWG 试建、STEP 精确测量、联动改型、水力 CFD、结构试算、报价与出图。研发草案，不能用于生产放行。",
+            "tags": [
+              "CAD",
+              "离心泵",
+              "DWG",
+              "STEP",
+              "CFD",
+              "工程"
+            ]
+          }
+        }
+      },
+      "source": {
+        "path": "abilities/skills/pump-shape"
+      }
     }
   ],
   "version": "0.4.88"
