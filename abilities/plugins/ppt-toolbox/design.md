@@ -97,7 +97,7 @@
   - 变体 `primary | secondary | ghost | bare | selector | aiSelector`；尺寸 `compact | sm | md | icon | iconMd | iconLg | circle | pill | auto`；
   - 禁止用 `!h-` / `!px-` / `!text-` 一类 `!` 覆盖或再叠加尺寸类；卡片式按钮用 `bare + auto` 自行描述布局；
   - 整块卡片点击区域（如项目侧栏卡片）可用原生 `button`，但必须带 `focus-visible:outline-2` 基线；
-  - 同操作组最多一个 `primary`；纯图标按钮必须带 `aria-label` 与 `title`。
+  - `primary` / `secondary` 为无填充、无边框的 `rounded-card` 文字按钮，仅 hover 换底色；同操作组最多一个 `primary`，纯图标按钮必须带 `aria-label` 与 `title`。
 - 可点击项 hover 仅换底色，不改变尺寸；不增加布局跳动。
 - 生产 UI `.tsx` 位于 `features/*/components/` 或 `shared/components/`；一个文件一个主组件；根 `index.tsx` 只装配。
 - 禁止 `ui.tsx` / `utils.tsx` / `primitives.tsx` 容器文件。

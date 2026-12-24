@@ -55,7 +55,9 @@ export function SlideStage({
 }: SlideStageProps) {
 	const [imageFailed, setImageFailed] = useState(false);
 	const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+	const [viewportWidth, setViewportWidth] = useState(0);
 	const frameRef = useRef<HTMLDivElement | null>(null);
+	const viewportRef = useRef<HTMLDivElement | null>(null);
 	const ratio = slideAspectRatio(slide?.aspectRatio);
 	const box = slidePixelBox(slide?.aspectRatio);
 
@@ -63,6 +65,17 @@ export function SlideStage({
 		setImageFailed(false);
 		setDragStart(null);
 	}, [image, slide?.name]);
+
+	useEffect(() => {
+		const node = viewportRef.current;
+		if (!node) return;
+		const measure = (): void => setViewportWidth(node.clientWidth);
+		measure();
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(node);
+		return () => observer.disconnect();
+	}, [Boolean(slide)]);
 
 	const selectable = mode === "selection" && Boolean(image) && !imageFailed;
 
@@ -118,6 +131,8 @@ export function SlideStage({
 	const stepZoom = (delta: number): void => onZoom(Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom + delta)));
 	const pixelSelection = selection ? selectionPixels(selection, slide?.aspectRatio) : null;
 	const hasSlide = Boolean(slide);
+	const fitWidth = viewportWidth > 0 ? Math.max(200, viewportWidth - 48) : 860;
+	const stageWidth = Math.round(Math.min(860, fitWidth) * (zoom / 100));
 
 	return (
 		<section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-stage">
@@ -144,12 +159,12 @@ export function SlideStage({
 				</div>
 			</div>
 
-			<div className="relative flex min-h-0 flex-1 items-center justify-center px-6 py-5">
+			<div ref={viewportRef} className="relative flex min-h-0 flex-1 overflow-auto px-6 py-5">
 				{hasSlide ? (
-					<div className="relative" style={{ width: `${860 * (zoom / 100)}px`, maxWidth: "100%" }}>
+					<div className="relative m-auto shrink-0" style={{ width: `${stageWidth}px` }}>
 						<div
 							ref={frameRef}
-						className={`relative w-full rounded-control ${
+							className={`relative w-full rounded-control ${
 								mode === "page" ? "outline outline-2 outline-offset-4 outline-primary" : ""
 							}`}
 							style={{ aspectRatio: String(ratio) }}

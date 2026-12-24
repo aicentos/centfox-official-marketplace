@@ -8,6 +8,7 @@ interface ProjectLibraryProps {
 	projects: PptProjectInfo[];
 	selectedRoot: string | null;
 	activeThumb?: string;
+	covers: Record<string, string>;
 	locale: string;
 	loading: boolean;
 	t: Translate;
@@ -21,7 +22,7 @@ function stageTone(stage: PptProjectInfo["stage"]): string {
 
 const skeletonRows = [0, 1];
 
-export function ProjectLibrary({ projects, selectedRoot, activeThumb, locale, loading, t, onSelect, onRefresh }: ProjectLibraryProps) {
+export function ProjectLibrary({ projects, selectedRoot, activeThumb, covers, locale, loading, t, onSelect, onRefresh }: ProjectLibraryProps) {
 	const [searching, setSearching] = useState(false);
 	const [query, setQuery] = useState("");
 	const visible = useMemo(() => {
@@ -75,7 +76,7 @@ export function ProjectLibrary({ projects, selectedRoot, activeThumb, locale, lo
 			<div className="mt-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2.5 pb-2">
 				{visible.map((project) => {
 					const active = project.root === selectedRoot;
-					const thumb = active ? activeThumb : undefined;
+					const thumb = covers[project.root] ?? (active ? activeThumb : undefined);
 					return (
 						<button
 							key={project.root}

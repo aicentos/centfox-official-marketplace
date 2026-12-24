@@ -12,8 +12,8 @@ const BASE =
 	"inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap font-semibold leading-none outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-	primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
-	secondary: "bg-panel-2 text-ink hover:bg-panel-3",
+	primary: "bg-transparent text-primary-ink hover:bg-panel-2",
+	secondary: "bg-transparent text-ink hover:bg-panel-2",
 	ghost: "bg-transparent text-muted hover:bg-panel-2 hover:text-ink",
 	bare: "bg-transparent text-ink",
 	selector:
@@ -23,12 +23,12 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-	compact: "h-7 rounded-control px-2 text-[12px]",
-	sm: "h-8 rounded-control px-3 text-[12px]",
-	md: "h-9 rounded-control px-3.5 text-[12.5px]",
-	icon: "size-7 rounded-control p-0 text-[12px]",
-	iconMd: "size-8 rounded-control p-0 text-[12px]",
-	iconLg: "size-9 rounded-control p-0 text-[12px]",
+	compact: "h-7 rounded-card px-2 text-[12px]",
+	sm: "h-8 rounded-card px-3 text-[12px]",
+	md: "h-9 rounded-card px-3.5 text-[12.5px]",
+	icon: "size-7 rounded-card p-0 text-[12px]",
+	iconMd: "size-8 rounded-card p-0 text-[12px]",
+	iconLg: "size-9 rounded-card p-0 text-[12px]",
 	circle: "size-7 rounded-full p-0 text-[12px]",
 	pill: "h-7 rounded-full px-2.5 text-[11px]",
 	auto: "text-[12px]",

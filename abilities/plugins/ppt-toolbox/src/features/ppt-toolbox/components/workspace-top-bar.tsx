@@ -1,3 +1,4 @@
+import iconUrl from "../../../../assets/icon.png";
 import type { PptProjectInfo } from "../../../domain/project";
 import { Button } from "../../../shared/components/button";
 import type { Translate } from "../types";
@@ -31,7 +32,7 @@ export function WorkspaceTopBar({
 		<header className="flex h-[52px] shrink-0 items-center gap-3 bg-panel px-4">
 			<div className="flex min-w-0 items-center gap-2.5">
 				<span className="flex shrink-0 items-center gap-2 text-ink">
-					<span className="icon-[lucide--presentation] text-[18px] text-primary-ink" aria-hidden="true" />
+					<img src={iconUrl} alt="" className="size-[18px] shrink-0 rounded-control" aria-hidden="true" />
 					<span className="text-[13px] font-semibold">{t("plugin.name")}</span>
 				</span>
 				<Button variant="ghost" size="compact" onClick={onLibrary}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk";
+import iconUrl from "../../../../assets/icon.png";
 import { placementLabel } from "../../../domain/edit-request";
 import { deckEntryKey, mergeDeckEntries } from "../../../domain/page-draft";
 import type { PptExportEntry } from "../../../domain/project";
@@ -12,6 +13,7 @@ import {
 	takePendingPptFocusRoot,
 } from "../../../shared/events/ppt-toolbox-refresh";
 import { usePptAiActions } from "../hooks/use-ppt-ai-actions";
+import { usePptProjectCovers } from "../hooks/use-ppt-project-covers";
 import { usePptProjectDetail } from "../hooks/use-ppt-project-detail";
 import { usePptProjects } from "../hooks/use-ppt-projects";
 import { formatClock } from "../format";
@@ -65,6 +67,7 @@ export function PptToolboxView() {
 		selected,
 		refreshVersion,
 	);
+	const covers = usePptProjectCovers(cwd, projects, refreshVersion);
 	const activeDetail = detail && selected && detail.root === selected.root ? detail : null;
 	const selectedProject = activeDetail ?? selected;
 	const slides = activeDetail?.slides ?? selected?.slides ?? [];
@@ -324,7 +327,7 @@ export function PptToolboxView() {
 				/>
 			) : (
 				<header className="flex h-[52px] shrink-0 items-center gap-2.5 px-4">
-					<span className="icon-[lucide--presentation] text-[18px] text-primary-ink" aria-hidden="true" />
+					<img src={iconUrl} alt="" className="size-[18px] shrink-0 rounded-control" aria-hidden="true" />
 					<span className="text-[13px] font-semibold text-ink">{t("plugin.name")}</span>
 				</header>
 			)}
@@ -363,6 +366,7 @@ export function PptToolboxView() {
 						projects={projects}
 						selectedRoot={selectedProject.root}
 						activeThumb={slideImages[slides[0]?.name ?? ""]}
+						covers={covers}
 						locale={locale}
 						loading={loading}
 						t={t}

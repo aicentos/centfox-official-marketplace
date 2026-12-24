@@ -32,7 +32,6 @@ import {
 import {
 	lastMaterializePath,
 	materializeJournalPath,
-	materializeLockPath,
 	parseLastMaterialize,
 	readPageDraftStore,
 	type LastMaterialize,
@@ -296,9 +295,8 @@ async function snapshotRoot(
 	const pageDrafts = draftStore.drafts;
 	const draftStoreError = draftStore.error;
 	const lastMaterialize = parseLastMaterialize(await readTextIfExists(fs, lastMaterializePath(root)));
-	const materializePending =
-		(await readTextIfExists(fs, materializeJournalPath(root))) !== undefined ||
-		(await readTextIfExists(fs, materializeLockPath(root))) !== undefined;
+	const journalText = await readTextIfExists(fs, materializeJournalPath(root));
+	const materializePending = hasPendingMaterializeJournal(journalText);
 
 	let updatedAt = 0;
 	for (const entry of [...rootEntries, ...slideFiles, ...exportFiles]) {
@@ -591,4 +589,26 @@ export async function renderSlideDataUrl(
 	};
 	const inlined = await inlineSvgAssets(svg, resolver);
 	return svgToDataUrl(inlined);
+}
+
+function hasPendingMaterializeJournal(text: string | undefined): boolean {
+	if (!text) return false;
+	try {
+		const raw = JSON.parse(text) as { newName?: unknown };
+		return Boolean(raw && typeof raw === "object" && typeof raw.newName === "string" && raw.newName.trim());
+	} catch {
+		return false;
+	}
+}
+
+/** Render only the first slide of a project for library covers. */
+export async function renderProjectCover(
+	fs: PluginFsApi,
+	project: Pick<PptProjectInfo, "root" | "slideDir" | "slides">,
+): Promise<string | null> {
+	const first = project.slides[0];
+	if (!first || !project.slideDir) return null;
+	const svg = await readTextIfExists(fs, joinPath(project.root, project.slideDir, first.name));
+	if (!svg) return null;
+	return renderSlideDataUrl(fs, project.root, project.slideDir, svg);
 }
