@@ -14,13 +14,13 @@ interface PlannedStageProps {
 
 export function PlannedStage({ project, draft, placementText, t, onEdit, onDelete }: PlannedStageProps) {
 	return (
-		<section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-desk">
-			<div className="relative flex shrink-0 items-start justify-between gap-4 px-5 pt-3.5">
-				<div className="flex min-w-0 items-baseline gap-2.5">
-					<span className="font-mono text-[13px] font-semibold text-primary">+</span>
-					<span className="truncate text-[12.5px] text-muted">{t("ai.newTitle")}</span>
+		<section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-stage">
+			<div className="flex shrink-0 items-center justify-between gap-4 px-6 pt-4">
+				<div className="flex min-w-0 items-center gap-2">
+					<span className="icon-[lucide--file-plus] text-[15px] text-ai" aria-hidden="true" />
+					<span className="truncate text-[13px] font-medium text-muted">{t("ai.newTitle")}</span>
 				</div>
-				<div className="flex shrink-0 items-center gap-4 font-mono text-[11px] text-faint">
+				<div className="flex shrink-0 items-center gap-3 font-mono text-[11px] text-faint">
 					{project.canvas ? (
 						<span className="flex items-center gap-1.5">
 							<span className="icon-[lucide--monitor] text-[12px]" aria-hidden="true" />
@@ -34,11 +34,13 @@ export function PlannedStage({ project, draft, placementText, t, onEdit, onDelet
 				</div>
 			</div>
 
-			<div className="relative flex min-h-0 flex-1 items-center justify-center px-6 py-4">
-				<div className="flex w-[560px] max-w-full flex-col rounded-card bg-panel p-6">
+			<div className="relative flex min-h-0 flex-1 items-center justify-center px-6 py-5">
+				<div className="flex w-[560px] max-w-full flex-col rounded-panel bg-panel p-6">
 					<div className="flex items-center gap-2">
-						<span className="icon-[lucide--file-plus] text-[15px] text-primary" aria-hidden="true" />
-						<span className="text-[12px] font-semibold text-foreground">
+						<span className="flex size-7 items-center justify-center rounded-control bg-ai-wash text-ai">
+							<span className="icon-[lucide--file-plus] text-[15px]" aria-hidden="true" />
+						</span>
+						<span className="text-[12px] font-semibold text-ink">
 							{t("ai.draftCard", { kind: t(DRAFT_KIND_KEY[draft.kind]) })}
 						</span>
 						<span className={`ml-auto flex items-center gap-1.5 text-[11px] ${DRAFT_STATUS_TONE[draft.status]}`}>
@@ -46,9 +48,9 @@ export function PlannedStage({ project, draft, placementText, t, onEdit, onDelet
 							{t(`ai.draftStatus.${draft.status}`)}
 						</span>
 					</div>
-					<p className="mt-4 text-[16px] font-medium leading-[1.55] text-foreground">{draft.brief}</p>
+					<p className="mt-4 text-[16px] font-medium leading-[1.55] text-ink">{draft.brief}</p>
 					{draft.error ? (
-						<p className="mt-3 flex items-start gap-1.5 rounded-lg bg-danger/10 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
+						<p className="mt-3 flex items-start gap-1.5 rounded-control bg-danger/10 px-3 py-2 text-[11.5px] leading-relaxed text-danger">
 							<span className="icon-[lucide--triangle-alert] mt-0.5 text-[12px]" aria-hidden="true" />
 							<span className="min-w-0 flex-1">{draft.error}</span>
 						</p>
@@ -68,11 +70,11 @@ export function PlannedStage({ project, draft, placementText, t, onEdit, onDelet
 						</Button>
 						<Button
 							variant="secondary"
-							size="md"
+							size="iconLg"
 							onClick={onDelete}
 							aria-label={t("ai.draftDelete")}
 							title={t("ai.draftDelete")}
-							className="w-9 gap-0 px-0 hover:text-danger"
+							className="hover:text-danger"
 						>
 							<span className="icon-[lucide--trash-2] text-[15px]" aria-hidden="true" />
 						</Button>

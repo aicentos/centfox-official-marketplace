@@ -292,4 +292,18 @@ describe("PPT Toolkit workspace view", () => {
 		expect(svg).toContain("A &amp; B");
 		expect(svg).toContain(" C");
 	});
+
+	it("resizes the slide stage when zoom controls are used", async () => {
+		render(<PptToolboxView />);
+		await screen.findByRole("img", { name: "Cover" });
+		const findStage = () =>
+			Array.from(document.querySelectorAll<HTMLElement>("[style]")).find((node) => node.style.width === "860px");
+		expect(findStage()).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: en["stage.zoomIn"] }));
+		expect(await screen.findByText("110%")).toBeTruthy();
+		const widened = Array.from(document.querySelectorAll<HTMLElement>("[style]")).find(
+			(node) => node.style.width === "946px",
+		);
+		expect(widened).toBeTruthy();
+	});
 });

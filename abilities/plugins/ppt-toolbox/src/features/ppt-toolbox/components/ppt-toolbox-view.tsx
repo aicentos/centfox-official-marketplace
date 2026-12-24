@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk";
+import iconUrl from "../../../../assets/icon.png";
 import { placementLabel } from "../../../domain/edit-request";
 import { deckEntryKey, mergeDeckEntries } from "../../../domain/page-draft";
 import type { PptExportEntry } from "../../../domain/project";
@@ -12,6 +13,7 @@ import {
 	takePendingPptFocusRoot,
 } from "../../../shared/events/ppt-toolbox-refresh";
 import { usePptAiActions } from "../hooks/use-ppt-ai-actions";
+import { usePptProjectCovers } from "../hooks/use-ppt-project-covers";
 import { usePptProjectDetail } from "../hooks/use-ppt-project-detail";
 import { usePptProjects } from "../hooks/use-ppt-projects";
 import { formatClock } from "../format";
@@ -65,6 +67,7 @@ export function PptToolboxView() {
 		selected,
 		refreshVersion,
 	);
+	const covers = usePptProjectCovers(cwd, projects, refreshVersion);
 	const activeDetail = detail && selected && detail.root === selected.root ? detail : null;
 	const selectedProject = activeDetail ?? selected;
 	const slides = activeDetail?.slides ?? selected?.slides ?? [];
@@ -281,7 +284,7 @@ export function PptToolboxView() {
 
 	if (presenting && activeDetail && slides.length > 0) {
 		return (
-			<div className="ppt-root relative h-full min-h-0 w-full overflow-hidden bg-surface text-foreground">
+			<div className="ppt-root relative h-full min-h-0 w-full overflow-hidden bg-surface text-ink">
 				<PresentOverlay
 					title={selectedProject?.title || selectedProject?.name || ""}
 					slides={slides}
@@ -312,7 +315,7 @@ export function PptToolboxView() {
 	}
 
 	return (
-		<div className="ppt-root flex h-full min-h-0 w-full flex-col bg-surface text-foreground">
+		<div className="ppt-root flex h-full min-h-0 w-full flex-col bg-surface text-ink">
 			{selectedProject ? (
 				<WorkspaceTopBar
 					project={selectedProject}
@@ -323,15 +326,16 @@ export function PptToolboxView() {
 					onContinue={() => openAi("page")}
 				/>
 			) : (
-				<header className="flex h-12 shrink-0 items-center gap-3 px-4">
-					<span className="text-[13px] font-semibold text-foreground">{t("plugin.name")}</span>
+				<header className="flex h-[52px] shrink-0 items-center gap-2.5 px-4">
+					<img src={iconUrl} alt="" className="size-[18px] shrink-0 rounded-control" aria-hidden="true" />
+					<span className="text-[13px] font-semibold text-ink">{t("plugin.name")}</span>
 				</header>
 			)}
 
 			{!cwd ? (
 				<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
 					<span className="icon-[lucide--folder-open] text-[26px] text-faint" aria-hidden="true" />
-					<p className="text-[13px] font-medium text-foreground">{t("view.noProject.title")}</p>
+					<p className="text-[13px] font-medium text-ink">{t("view.noProject.title")}</p>
 					<p className="max-w-[380px] text-[12px] leading-relaxed text-faint">{t("view.noProject.hint")}</p>
 				</div>
 			) : error && projects.length === 0 ? (
@@ -339,18 +343,21 @@ export function PptToolboxView() {
 					<span className="icon-[lucide--triangle-alert] text-[26px] text-danger" aria-hidden="true" />
 					<p className="text-[13px] font-medium text-foreground">{t("view.error.scan")}</p>
 					<p className="max-w-[420px] text-[12px] leading-relaxed text-faint">{error}</p>
-					<Button variant="secondary" size="sm" onClick={handleRefresh}>
+					<Button variant="primary" size="md" onClick={handleRefresh}>
 						{t("view.retry")}
 					</Button>
 				</div>
 			) : !selectedProject && loading ? (
-				<div className="flex min-h-0 flex-1 items-center justify-center">
-					<span className="icon-[lucide--loader-circle] animate-spin text-[22px] text-faint" aria-hidden="true" />
+				<div className="flex min-h-0 flex-1 gap-2 p-2">
+					<div className="w-[196px] shrink-0 animate-pulse rounded-card bg-panel" />
+					<div className="w-[160px] shrink-0 animate-pulse rounded-card bg-panel" />
+					<div className="min-w-0 flex-1 animate-pulse rounded-card bg-stage" />
+					<div className="w-[320px] shrink-0 animate-pulse rounded-card bg-panel" />
 				</div>
 			) : !selectedProject ? (
 				<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
 					<span className="icon-[lucide--presentation] text-[26px] text-faint" aria-hidden="true" />
-					<p className="text-[13px] font-medium text-foreground">{t("view.empty.title")}</p>
+					<p className="text-[13px] font-medium text-ink">{t("view.empty.title")}</p>
 					<p className="max-w-[380px] text-[12px] leading-relaxed text-faint">{t("view.empty.hint")}</p>
 				</div>
 			) : (
@@ -359,6 +366,7 @@ export function PptToolboxView() {
 						projects={projects}
 						selectedRoot={selectedProject.root}
 						activeThumb={slideImages[slides[0]?.name ?? ""]}
+						covers={covers}
 						locale={locale}
 						loading={loading}
 						t={t}
@@ -413,73 +421,71 @@ export function PptToolboxView() {
 							/>
 						)}
 						{detailError ? (
-							<div className="flex shrink-0 items-center gap-2 bg-well px-4 py-2 text-[11.5px] text-danger">
+							<div className="flex shrink-0 items-center gap-2 bg-well px-6 py-2 text-[11.5px] text-danger">
 								<span className="icon-[lucide--triangle-alert] text-[13px]" aria-hidden="true" />
 								<span className="min-w-0 flex-1 truncate" title={detailError}>
 									{t("view.error.read")} · {detailError}
 								</span>
-								<Button variant="ghost" size="sm" onClick={handleRefresh} className="!h-6 !px-2 !text-[11.5px] !text-foreground hover:!text-primary">
+								<Button variant="ghost" size="compact" onClick={handleRefresh}>
 									{t("view.retry")}
 								</Button>
 							</div>
 						) : null}
 					</div>
 
-					<aside className="flex w-[300px] shrink-0 flex-col border-l-0 bg-surface">
-						<Inspector
-							activeTab={tab}
-							aiMode={aiMode}
-							t={t}
-							onTab={(next) => {
-								setTab(next);
-								closeAi();
-							}}
-							onCloseAi={closeAi}
-						>
-							{aiMode ? (
-								<AiPanel
-									mode={aiMode}
-									project={selectedProject}
-									slide={slide}
-									index={slideIndex}
-									total={slides.length}
-									selection={selection}
-									prompt={prompt}
-									sending={sending}
-									history={history}
-									kind={newKind}
-									placementText={placementText}
-									draft={aiMode === "new" ? editingDraft : undefined}
-									t={t}
-									onPrompt={setPrompt}
-									onKind={setNewKind}
-									onSend={() => void handleSend()}
-									onCopy={() => void handleCopy()}
-								/>
-							) : tab === "notes" ? (
-								<NotesPanel
-									slide={slide}
-									index={slideIndex}
-									total={slides.length}
-									draft={draftValue}
-									dirty={dirty}
-									saving={saving}
-									t={t}
-									onDraft={(value) => setDraft(slideName && projectRoot ? { root: projectRoot, slide: slideName, value } : null)}
-									onSave={() => void handleSaveNotes()}
-									onDiscard={() => setDraft(null)}
-									onAiPage={() => openAi("page")}
-								/>
-							) : (
-								<SummaryPanel
-									project={selectedProject}
-									locale={locale}
-									t={t}
-									onOpenExport={handlePreviewExport}
-								/>
-							)}
-						</Inspector>
-					</aside>
+					<Inspector
+						activeTab={tab}
+						aiMode={aiMode}
+						t={t}
+						onTab={(next) => {
+							setTab(next);
+							closeAi();
+						}}
+						onCloseAi={closeAi}
+					>
+						{aiMode ? (
+							<AiPanel
+								mode={aiMode}
+								project={selectedProject}
+								slide={slide}
+								index={slideIndex}
+								total={slides.length}
+								selection={selection}
+								prompt={prompt}
+								sending={sending}
+								history={history}
+								kind={newKind}
+								placementText={placementText}
+								draft={aiMode === "new" ? editingDraft : undefined}
+								t={t}
+								onPrompt={setPrompt}
+								onKind={setNewKind}
+								onSend={() => void handleSend()}
+								onCopy={() => void handleCopy()}
+							/>
+						) : tab === "notes" ? (
+							<NotesPanel
+								slide={slide}
+								index={slideIndex}
+								total={slides.length}
+								draft={draftValue}
+								dirty={dirty}
+								saving={saving}
+								t={t}
+								onDraft={(value) => setDraft(slideName && projectRoot ? { root: projectRoot, slide: slideName, value } : null)}
+								onSave={() => void handleSaveNotes()}
+								onDiscard={() => setDraft(null)}
+								onAiPage={() => openAi("page")}
+							/>
+						) : (
+							<SummaryPanel
+								project={selectedProject}
+								locale={locale}
+								t={t}
+								onOpenExport={handlePreviewExport}
+							/>
+						)}
+					</Inspector>
 				</div>
 			)}
 

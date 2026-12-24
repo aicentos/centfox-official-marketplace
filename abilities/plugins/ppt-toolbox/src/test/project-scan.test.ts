@@ -536,7 +536,9 @@ describe("browser service and workspace tools", () => {
 					],
 				}),
 			},
-			[`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "{}" },
+			[`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: {
+				content: JSON.stringify({ newName: "03-compare.svg", renames: { "02-chart.svg": "02-chart.svg" } }),
+			},
 		};
 		const [project] = await listPptProjects(memoryFs(files), cwd);
 		expect(project!.drafts).toHaveLength(1);
@@ -544,6 +546,27 @@ describe("browser service and workspace tools", () => {
 		expect(project!.exportStale).toBe(true);
 		expect(project!.materializePending).toBe(true);
 		expect(project!.slides).toHaveLength(2);
+	});
+
+	it("ignores an empty journal and a leftover lock when export is not blocked by a real reorder", async () => {
+		const base = sampleFiles();
+		const emptyJournal = await listPptProjects(
+			memoryFs({ ...base, [`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "{}" } }),
+			cwd,
+		);
+		expect(emptyJournal[0]!.materializePending).toBe(false);
+
+		const lockOnly = await listPptProjects(
+			memoryFs({ ...base, [`${projectRoot}/.ppt-toolbox/materialize.lock`]: { content: "123" } }),
+			cwd,
+		);
+		expect(lockOnly[0]!.materializePending).toBe(false);
+
+		const malformed = await listPptProjects(
+			memoryFs({ ...base, [`${projectRoot}/.ppt-toolbox/materialize-journal.json`]: { content: "not json" } }),
+			cwd,
+		);
+		expect(malformed[0]!.materializePending).toBe(false);
 	});
 
 	it("recognizes the final confirmation result", () => {
