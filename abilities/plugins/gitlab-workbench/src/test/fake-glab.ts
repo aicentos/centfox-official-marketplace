@@ -13,6 +13,8 @@ export interface FakeGlab {
     fail?: { stderr: string };
     /** 只让某一个实例失败：stderr 可以直接写 `401 Unauthorized` 这类状态行。 */
     failByHost?: Record<string, string>;
+    /** 只让匹配的 API 路径失败（例如项目成员接口），其余请求照常返回。 */
+    failWhen?: (path: string, host: string) => string | null;
     /** `git remote -v` 的输出，按目录。 */
     remotes: Record<string, string>;
     /** 提交详情与它的 diff，供 `/repository/commits/:sha[/diff]` 使用。 */
@@ -181,6 +183,8 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             const hostFailure = fake.failByHost?.[host];
             if (hostFailure) return { stdout: "", stderr: hostFailure, exitCode: 1 };
             if (fake.fail) return { stdout: "", stderr: fake.fail.stderr, exitCode: 1 };
+            const matchedFailure = fake.failWhen?.((args[1] ?? "").split("?")[0] ?? "", host);
+            if (matchedFailure) return { stdout: "", stderr: matchedFailure, exitCode: 1 };
 
             const rawPath = (args[1] ?? "").split("?")[0] ?? "";
             const segments = rawPath.split("/").filter(Boolean).map((segment) => decodeURIComponent(segment));

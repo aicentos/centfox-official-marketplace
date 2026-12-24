@@ -106,6 +106,46 @@ describe("GitLab workspace view", () => {
         expect((deps.setHeader as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(calls);
     });
 
+    it("shows the real failure with a retry instead of an endless skeleton when no snapshot exists", async () => {
+        const fake = createFakeGlab();
+        fake.projects["gitlab.com:group/proj"] = { todos: [], mergeRequests: [] };
+        const client = new GlabClient(fake.run);
+        const store = new WorkbenchStore(client, memory({}));
+        await store.load();
+        fake.fail = { stderr: 'Get "https://gitlab.com/api/v4/projects": EOF' };
+        await store.refresh();
+        const deps: WorkbenchDeps = {
+            store,
+            client,
+            probes: new ProjectProbeCache(client, () => ["gitlab.com"]),
+            notify: vi.fn(),
+            openExternal: vi.fn(),
+            setHeader: vi.fn(),
+            openWorkbench: vi.fn(),
+            openActivityTab: vi.fn(),
+            insertPrompt: vi.fn(),
+            openProject: vi.fn(),
+            login: vi.fn(),
+            version: "0.28.0",
+        };
+        render(<WorkbenchView deps={deps} />);
+        expect(await screen.findByRole("alert")).toBeTruthy();
+        expect(screen.getByText(en["view.connectionError.title"]!)).toBeTruthy();
+        expect(screen.getByText(/EOF/)).toBeTruthy();
+        expect(screen.getByRole("button", { name: en["connect.retry"]! })).toBeTruthy();
+    });
+
+    it("keeps the cached inbox visible and labels it as stale when refresh fails", async () => {
+        const { deps, fake } = await setup();
+        fake.fail = { stderr: 'Get "https://gitlab.com/api/v4/projects": EOF' };
+        await deps.store.refresh();
+        render(<WorkbenchView deps={deps} />);
+        expect(await screen.findByText("Retry flaky spec")).toBeTruthy();
+        const alert = screen.getByRole("alert");
+        expect(alert.textContent).toContain(en["view.connectionError.inline"]!);
+        expect(alert.textContent).toContain("EOF");
+    });
+
     it("opens the detail pane when a row is clicked", async () => {
         const { deps } = await setup();
         render(<WorkbenchView deps={deps} />);
