@@ -4,7 +4,7 @@ type Json = unknown;
 
 export interface FakeGlab {
     run: CommandRunner;
-    calls: Array<{ file: string; args: string[]; cwd?: string }>;
+    calls: Array<{ file: string; args: string[]; cwd?: string; env?: Record<string, string> }>;
     /** `host:path`（小写）→ 该项目的假数据；没有的项目按 404 处理。 */
     projects: Record<string, FakeProject>;
     /** 每个实例的登录状态。 */
@@ -137,7 +137,7 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
         remotes: {},
         projectIds: {},
         run: async (file, args, options) => {
-            fake.calls.push({ file, args, cwd: options?.cwd });
+            fake.calls.push({ file, args, cwd: options?.cwd, env: options?.env });
 
             if (file === "git") {
                 if (args[0] === "--version") {
@@ -176,7 +176,7 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
 
             if (args[0] !== "api") return { stdout: "", stderr: "", exitCode: 1 };
 
-            const host = flag(args, "--hostname") ?? "gitlab.com";
+            const host = flag(args, "--hostname") ?? options?.env?.GITLAB_HOST ?? "gitlab.com";
             // 单个实例挂在（未登录 / 403 / 429），其余实例照常——这是多实例下最常见的一种失败。
             const hostFailure = fake.failByHost?.[host];
             if (hostFailure) return { stdout: "", stderr: hostFailure, exitCode: 1 };
@@ -258,6 +258,11 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             }
             if (segments[2] === "issues" && segments[3] !== undefined && segments[4] === "notes") {
                 return ok([]);
+            }
+            if (segments[2] === "issues" && segments[3] !== undefined && segments[4] === undefined) {
+                const iid = Number(segments[3]);
+                const found = (project.issues ?? []).find((item) => Number((item as { iid?: number }).iid) === iid);
+                return found ? ok(found) : { stdout: "", stderr: "404 Not Found", exitCode: 1 };
             }
 
             if (segments[2] === "labels" && segments[3] === undefined) {

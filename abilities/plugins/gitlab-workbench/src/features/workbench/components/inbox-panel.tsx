@@ -14,10 +14,14 @@ export function InboxPanel({
     items,
     selectedKey,
     onSelect,
+    onPreview,
+    onOpen,
 }: {
     items: WorkItem[];
     selectedKey: string | null;
     onSelect: (item: WorkItem) => void;
+    onPreview?: (item: WorkItem) => void;
+    onOpen?: (item: WorkItem) => void;
 }): ReactElement {
     const { t } = useTranslation();
     if (!items.length) {
@@ -42,7 +46,7 @@ export function InboxPanel({
                     </h3>
                     <div className="flex flex-col gap-0.5">
                         {rows.map((item) => (
-                            <ItemRow key={item.key} item={item} selected={selectedKey === item.key} onSelect={onSelect} />
+                            <ItemRow key={item.key} item={item} selected={selectedKey === item.key} onSelect={onSelect} onPreview={onPreview} onOpen={onOpen} />
                         ))}
                     </div>
                 </section>

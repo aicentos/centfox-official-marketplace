@@ -44,7 +44,6 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
         setTab(next);
         setSelected(null);
     };
-    const [loginHost, setLoginHost] = useState<string | null>(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
     /** 用户在仓库页手动选的仓库：优先于探测与最近项目。 */
     const [repoPick, setRepoPick] = useState<RemoteTarget | null>(null);
@@ -106,6 +105,35 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
             live = false;
         };
     }, [deps.client, target?.host, target?.path]);
+
+    // 活动栏 / 对话卡片无法直接弹窗，只能往 store 写请求；工作台页负责接住并消费一次。
+    useEffect(() => {
+        if (state.settingsRequested) {
+            setSettingsOpen(true);
+            store.clearSettingsRequest();
+        }
+    }, [state.settingsRequested, store]);
+
+    useEffect(() => {
+        if (!state.focusProject) return;
+        const focus = parseProjectKey(state.focusProject);
+        if (focus) {
+            setRepoPick(focus);
+            setTab("repo");
+            setSelected(null);
+        }
+        store.openProject(null);
+    }, [state.focusProject, store]);
+
+    useEffect(() => {
+        if (!state.focusItem) return;
+        const item = itemFromInbox(state.focusItem);
+        if (item) {
+            setTab("inbox");
+            setSelected(item);
+        }
+        store.focus(null);
+    }, [state.focusItem, store]);
 
     useEffect(() => {
         deps.setHeader({
@@ -213,8 +241,8 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                     value={`${target.host}:${target.path}`}
                                     options={repoOptions}
                                     onChange={(next) => {
-                                        const at = next.indexOf(":");
-                                        setRepoPick({ host: next.slice(0, at), path: next.slice(at + 1) });
+                                        const parsed = parseProjectKey(next);
+                                        if (parsed) setRepoPick(parsed);
                                         setSelected(null);
                                     }}
                                 />
@@ -223,11 +251,33 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                     ) : null}
                     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8">
                         {tab === "inbox" ? (
-                            <InboxPanel items={attention} selectedKey={selected?.key ?? null} onSelect={setSelected} />
+                            <InboxPanel
+                                items={attention}
+                                selectedKey={selected?.key ?? null}
+                                onSelect={setSelected}
+                                onPreview={(item) => store.openPreview({ host: item.host, project: item.repo, iid: item.number, kind: item.kind })}
+                                onOpen={(item) => item.url && deps.openExternal(item.url)}
+                            />
                         ) : tab === "board" ? (
-                            <BoardPanel client={deps.client} hosts={hosts} selectedKey={selected?.key ?? null} onSelect={setSelected} />
+                            <BoardPanel
+                                client={deps.client}
+                                hosts={hosts}
+                                selectedKey={selected?.key ?? null}
+                                onSelect={setSelected}
+                                onPreview={(item) => store.openPreview({ host: item.host, project: item.repo, iid: item.number, kind: item.kind })}
+                                onOpen={(item) => item.url && deps.openExternal(item.url)}
+                            />
                         ) : target ? (
-                            <RepoPanel deps={deps} target={target} selectedKey={selected?.key ?? null} onSelect={setSelected} filters={repoFilters} hideToolbar />
+                            <RepoPanel
+                                deps={deps}
+                                target={target}
+                                selectedKey={selected?.key ?? null}
+                                onSelect={setSelected}
+                                filters={repoFilters}
+                                hideToolbar
+                                onPreview={(item) => store.openPreview({ host: item.host, project: item.repo, iid: item.number, kind: item.kind })}
+                                onOpen={(item) => item.url && deps.openExternal(item.url)}
+                            />
                         ) : (
                             <EmptyState title={t("project.pick.title")}>{t("project.pick.body")}</EmptyState>
                         )}
@@ -246,13 +296,13 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
         <div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
             {body}
             {settingsOpen ? <SettingsDialog deps={deps} onClose={() => setSettingsOpen(false)} /> : null}
-            {loginHost !== null ? (
+            {state.loginHost !== null ? (
                 <LoginDialog
                     deps={deps}
-                    host={loginHost}
-                    onClose={() => setLoginHost(null)}
+                    host={state.loginHost}
+                    onClose={() => store.clearLoginRequest()}
                     onSuccess={() => {
-                        setLoginHost(null);
+                        store.clearLoginRequest();
                         void deps.store.refresh();
                     }}
                 />

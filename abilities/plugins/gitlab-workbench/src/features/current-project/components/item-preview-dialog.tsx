@@ -50,10 +50,10 @@ export function ItemPreviewDialog({ deps, item, onClose }: { deps: WorkbenchDeps
             }
             const project = await deps.client.projectRef(target.host, target.path);
             const [raw, nextDetail, diffs, discussion] = await Promise.all([
-                deps.client.api<Record<string, unknown>>(`projects/${project}/merge_requests/${item.number}`, { host: target.host }).catch(() => null),
-                fetchMergeRequestDetail(deps.client, target.host, target.path, item.number).catch(() => null),
-                fetchMergeRequestDiffs(deps.client, target.host, target.path, item.number).catch(() => []),
-                fetchMergeRequestDiscussions(deps.client, target.host, target.path, item.number).catch(() => []),
+                deps.client.api<Record<string, unknown>>(`projects/${project}/merge_requests/${item.number}`, { host: target.host }),
+                fetchMergeRequestDetail(deps.client, target.host, target.path, item.number),
+                fetchMergeRequestDiffs(deps.client, target.host, target.path, item.number),
+                fetchMergeRequestDiscussions(deps.client, target.host, target.path, item.number),
             ]);
             if (!live) return;
             setDetail(nextDetail);

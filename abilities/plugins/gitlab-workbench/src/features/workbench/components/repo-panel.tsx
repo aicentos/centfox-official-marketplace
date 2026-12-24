@@ -30,11 +30,15 @@ export function RepoPanel({
     refreshKey = 0,
     filters,
     hideToolbar = false,
+    onPreview,
+    onOpen,
 }: {
     deps: { client: GlabClient };
     target: RemoteTarget;
     selectedKey: string | null;
     onSelect: (item: WorkItem) => void;
+    onPreview?: (item: WorkItem) => void;
+    onOpen?: (item: WorkItem) => void;
     compact?: boolean;
     /** 外层定时器递增：本组件跟着重取，不必再在筛选行里放一个刷新按钮。 */
     refreshKey?: number;
@@ -145,7 +149,7 @@ export function RepoPanel({
             ) : visible.length ? (
                 <div className="flex flex-col gap-0.5">
                     {visible.map((item) => (
-                        <ItemRow key={item.key} item={item} selected={selectedKey === item.key} hideRepo onSelect={onSelect} />
+                        <ItemRow key={item.key} item={item} selected={selectedKey === item.key} hideRepo onSelect={onSelect} onPreview={onPreview} onOpen={onOpen} />
                     ))}
                     {hasMore ? (
                         <button

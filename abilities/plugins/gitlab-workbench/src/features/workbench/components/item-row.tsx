@@ -1,6 +1,6 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
 import { cn } from "@astravia-org/ui";
-import { memo, type ReactElement } from "react";
+import { memo, useEffect, useRef, useState, type ReactElement } from "react";
 import type { WorkItem } from "../../../domain/work-item";
 import { relativeTime } from "../../../shared/formatters/relative-time";
 import { CiBadge, ItemKindIcon, LabelChip } from "../../../shared/components/item-kind-icon";
@@ -16,17 +16,50 @@ export const ItemRow = memo(function ItemRow({
     selected,
     hideRepo,
     onSelect,
+    onPreview,
+    onOpen,
 }: {
     item: WorkItem;
     selected: boolean;
     /** 单仓库列表里项目名是噪音，只留 `!12`。 */
     hideRepo?: boolean;
     onSelect: (item: WorkItem) => void;
+    /** 右键菜单的「预览」：交给 global slot 里的 ProjectPreviewHost。 */
+    onPreview?: (item: WorkItem) => void;
+    /** 右键菜单的「在 GitLab 打开」。 */
+    onOpen?: (item: WorkItem) => void;
 }): ReactElement {
     const { t, locale } = useTranslation();
     const finished = item.state !== "open";
     const marker = item.kind === "mr" ? `!${item.number}` : `#${item.number}`;
+    const rowRef = useRef<HTMLDivElement | null>(null);
+    const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+    useEffect(() => {
+        if (!menu) return;
+        const close = (event: MouseEvent) => {
+            if (rowRef.current && !rowRef.current.contains(event.target as Node)) setMenu(null);
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") setMenu(null);
+        };
+        document.addEventListener("mousedown", close);
+        document.addEventListener("keydown", onKey);
+        return () => {
+            document.removeEventListener("mousedown", close);
+            document.removeEventListener("keydown", onKey);
+        };
+    }, [menu]);
     return (
+        <div
+            ref={rowRef}
+            className="relative"
+            onContextMenu={(event) => {
+                event.preventDefault();
+                const rect = rowRef.current?.getBoundingClientRect();
+                if (!rect) return;
+                setMenu({ x: Math.max(0, Math.min(event.clientX - rect.left, rect.width - 168)), y: event.clientY - rect.top });
+            }}
+        >
         <button
             type="button"
             aria-pressed={selected}
@@ -66,5 +99,39 @@ export const ItemRow = memo(function ItemRow({
                 </span>
             </span>
         </button>
+        {menu ? (
+            <div
+                role="menu"
+                style={{ left: menu.x, top: menu.y }}
+                className="absolute z-50 flex w-40 flex-col gap-0.5 rounded-xl border border-border/60 bg-popover p-1 shadow-xl"
+            >
+                <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                        setMenu(null);
+                        if (onPreview) onPreview(item);
+                        else onSelect(item);
+                    }}
+                    className="rounded-md px-2 py-1 text-left text-[11.5px] text-foreground hover:bg-accent"
+                >
+                    {t("preview.open")}
+                </button>
+                {item.url && onOpen ? (
+                    <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            setMenu(null);
+                            onOpen(item);
+                        }}
+                        className="rounded-md px-2 py-1 text-left text-[11.5px] text-foreground hover:bg-accent"
+                    >
+                        {t("common.openInGitlab")}
+                    </button>
+                ) : null}
+            </div>
+        ) : null}
+        </div>
     );
 });

@@ -90,10 +90,10 @@ export function itemFromIssue(host: string, project: string, row: IssueRow): Wor
     };
 }
 
-export function itemFromGlobal(host: string, row: GlobalRow): WorkItem {
+export function itemFromGlobal(host: string, row: GlobalRow, kind: ItemKind): WorkItem {
     return {
-        key: `${host}:${row.project}:${row.project.includes("/") ? "" : ""}${row.iid}`,
-        kind: row.project === "" ? "issue" : "mr",
+        key: `${host}:${row.project}:${kind}:${row.iid}`,
+        kind,
         number: row.iid,
         title: row.title,
         state: toState(row.state),

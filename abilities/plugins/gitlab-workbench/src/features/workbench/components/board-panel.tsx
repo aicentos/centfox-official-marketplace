@@ -19,11 +19,15 @@ export function BoardPanel({
     hosts,
     selectedKey,
     onSelect,
+    onPreview,
+    onOpen,
 }: {
     client: GlabClient;
     hosts: string[];
     selectedKey: string | null;
     onSelect: (item: WorkItem) => void;
+    onPreview?: (item: WorkItem) => void;
+    onOpen?: (item: WorkItem) => void;
 }): ReactElement {
     const { t } = useTranslation();
     const [kind, setKind] = useState<GlobalKind>("mr");
@@ -43,19 +47,30 @@ export function BoardPanel({
         setLoading(true);
         setError(null);
         try {
-            const pages = await Promise.all(hosts.map((host) => listGlobal(client, host, kind, { scope: "assigned_to_me", state, search: query, perPage: 30 }).catch(() => null)));
+            const settled = await Promise.allSettled(
+                hosts.map((host) => listGlobal(client, host, kind, { scope: "assigned_to_me", state, search: query, perPage: 30 })),
+            );
             const items: WorkItem[] = [];
+            const failures: string[] = [];
             let sum = 0;
             let exact = true;
-            for (const page of pages) {
-                if (!page) continue;
-                const host = hosts[0]!;
-                items.push(...page.items.map((row) => itemFromGlobal(host, row)));
+            settled.forEach((result, index) => {
+                const host = hosts[index]!;
+                if (result.status === "rejected") {
+                    const reason = result.reason;
+                    failures.push(`${host}: ${reason instanceof Error ? reason.message : String(reason)}`);
+                    exact = false;
+                    return;
+                }
+                const page = result.value;
+                items.push(...page.items.map((row) => itemFromGlobal(host, row, kind)));
                 if (page.total === null) exact = false;
                 else sum += page.total;
-            }
+            });
+            if (failures.length && !items.length) throw new Error(failures.join("\n"));
             setRows(items);
             setTotal(exact ? sum : null);
+            setError(failures.length ? new Error(failures.join("\n")) : null);
         } catch (reason) {
             setError(reason);
             setRows([]);
@@ -137,7 +152,7 @@ export function BoardPanel({
                         </h3>
                         <div className="flex flex-col gap-0.5">
                             {items.map((item) => (
-                                <ItemRow key={item.key} item={item} selected={selectedKey === item.key} hideRepo onSelect={onSelect} />
+                                <ItemRow key={item.key} item={item} selected={selectedKey === item.key} hideRepo onSelect={onSelect} onPreview={onPreview} onOpen={onOpen} />
                             ))}
                         </div>
                     </section>

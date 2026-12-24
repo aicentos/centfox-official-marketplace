@@ -526,17 +526,20 @@ export class GlabClient {
         if (cached) return cached;
 
         // 1) 路径式 id（GitLab 15+，多半直接命中）
+        let lookupError: unknown = null;
         try {
             const got = await this.api<{ id?: number }>(`projects/${encodeURIComponent(path)}`, { host });
             if (typeof got?.id === "number") {
                 PROJECT_REF_CACHE.set(key, String(got.id));
                 return String(got.id);
             }
-        } catch {
-            // 老版本 404：继续按名字搜。
+        } catch (error) {
+            lookupError = error;
+            // 老版本不认路径式 id（404），继续按名字搜；登录/网络类错误先记下，稍后优先上报。
         }
 
         // 2) 按名字搜，再精确比对完整路径（大小写不敏感）
+        let projectMissing = false;
         try {
             const name = path.split("/").pop() ?? path;
             const list = await this.api<Array<{ id: number; path_with_namespace?: string }>>("projects", {
@@ -550,9 +553,15 @@ export class GlabClient {
                 PROJECT_REF_CACHE.set(key, String(hit.id));
                 return String(hit.id);
             }
-        } catch {
-            // 搜不到就退回编码路径，让调用方拿到真实的 404。
+            projectMissing = Array.isArray(list);
+        } catch (searchError) {
+            // 路径查询若是登录/权限/网络错误，直接上报真实原因，不要用 404 掩盖它。
+            if (lookupError instanceof GlabError && HARD_ERROR_CODES.has(lookupError.code)) throw lookupError;
+            if (searchError instanceof GlabError && HARD_ERROR_CODES.has(searchError.code)) throw searchError;
+            // 老实例可能既不支持路径 id 也不支持搜索：退回编码路径，让调用方拿到真实的 404。
         }
+        if (lookupError instanceof GlabError && HARD_ERROR_CODES.has(lookupError.code)) throw lookupError;
+        if (!projectMissing && lookupError instanceof GlabError) throw lookupError;
         // 失败不写缓存：第一次跑时可能还没登录 / VPN 没起，缓存下来就会让之后每一版都 404。
         return encodeURIComponent(path);
     }
@@ -593,9 +602,7 @@ export class GlabClient {
      * 只能从这些头里拿，JSON 正文不含它们。按正文长度猜会让最后一页满页的列表多翻一次。
      */
     async apiWithHeaders<T>(path: string, options: ApiOptions = {}): Promise<{ body: T; headers: Record<string, string> }> {
-        const args = this.argsFor(path, options);
-        args.splice(2, 0, "-i");
-        const text = await this.exec(args, "API", options.timeoutMs);
+        const text = await this.invoke(path, options, true);
         const { headers, body } = splitHeaders(text);
         let parsed: T;
         try {
@@ -635,12 +642,18 @@ export class GlabClient {
 
     /** `glab api graphql`：计数与跨资源查询走这里，REST 的列表接口不适合做汇总。 */
     async graphql<T>(query: string, variables: Record<string, string | number> = {}, options: { host?: string } = {}): Promise<T> {
-        const args = ["api", "graphql", "-f", `query=${query}`];
-        for (const [name, value] of Object.entries(variables)) {
-            args.push(typeof value === "number" ? "-F" : "-f", `${name}=${value}`);
-        }
-        args.push("--hostname", normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST);
-        const parsed = parseJson<{ data?: T; errors?: Array<{ message: string }> }>(await this.exec(args, "API"));
+        const requestedHost = normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST;
+        const text = await this.execWithRedirect(requestedHost, "API", undefined, (host) => {
+            const args = ["api", "graphql", "-f", `query=${query}`];
+            for (const [name, value] of Object.entries(variables)) {
+                args.push(typeof value === "number" ? "-F" : "-f", `${name}=${value}`);
+            }
+            const env: Record<string, string> = {};
+            if (hostHasPort(host)) env.GITLAB_HOST = host;
+            else args.push("--hostname", host);
+            return { args, env };
+        });
+        const parsed = parseJson<{ data?: T; errors?: Array<{ message: string }> }>(text);
         if (parsed.errors?.length) throw new GlabError("failed", parsed.errors.map((error) => error.message).join("; "));
         if (!parsed.data) throw new GlabError("failed", "GitLab returned no data");
         return parsed.data;
@@ -786,9 +799,8 @@ export class GlabClient {
     /** 读出为某个实例配置的 OAuth client_id（没配置返回 null）。 */
     async readClientId(host: string): Promise<string | null> {
         try {
-            const result = await this.run("glab", ["config", "get", "client_id", "--host", normalizeHost(host) ?? DEFAULT_HOST], { timeoutMs: 8_000 });
-            const value = result.stdout.trim();
-            return result.exitCode === 0 && value && !/not found|no such key/i.test(value) ? value : null;
+            const value = (await this.exec(["config", "get", "client_id", "--host", normalizeHost(host) ?? DEFAULT_HOST], "config get", 8_000)).trim();
+            return value && !/not found|no such key/i.test(value) ? value : null;
         } catch {
             return null;
         }
@@ -883,21 +895,39 @@ export class GlabClient {
      * 导致合并、批准、评论等写操作全部失败。这里识别重定向错误，改用目标域名重试，
      * 并把请求体原样带上；若目标域名尚未登录，则临时复用原域名的 token（仅放环境变量，不落盘、不写日志）。
      */
-    private async invoke(path: string, options: ApiOptions): Promise<string> {
+    private async invoke(path: string, options: ApiOptions, withHeaders = false): Promise<string> {
         const method = options.method ?? "GET";
         const requestedHost = normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST;
+        return this.execWithRedirect(requestedHost, `${method} ${path}`, options.timeoutMs, (host) => this.apiCommand(path, { ...options, host }, withHeaders));
+    }
+
+    /**
+     * 所有 API 命令的统一出口：`apiWithHeaders`（列表、校验）与 `api`/`apiRaw`（详情、写入）
+     * 都必须走这里，否则 302 重定向与带端口的自建实例只会对其中一半生效。
+     */
+    private async execWithRedirect(
+        requestedHost: string,
+        what: string,
+        timeoutMs: number | undefined,
+        build: (host: string) => { args: string[]; env?: Record<string, string> },
+    ): Promise<string> {
+        const run = async (targetHost: string, extraEnv?: Record<string, string>) => {
+            const command = build(targetHost);
+            const env = { ...(command.env ?? {}), ...(extraEnv ?? {}) };
+            return this.exec(command.args, what, timeoutMs, Object.keys(env).length ? env : undefined);
+        };
         const alias = this.redirectAliases.get(requestedHost);
         if (alias && alias !== requestedHost) {
-            return this.invokeViaHost(path, options, requestedHost, alias);
+            return this.retryViaHost(requestedHost, alias, run);
         }
         try {
-            return await this.exec(this.argsFor(path, options), `${method} ${path}`, options.timeoutMs);
+            return await run(requestedHost);
         } catch (error) {
             const redirect = parseRedirectError(error);
             if (!redirect) throw error;
             this.redirectAliases.set(redirect.from, redirect.to);
             try {
-                return await this.invokeViaHost(path, options, redirect.from, redirect.to);
+                return await this.retryViaHost(redirect.from, redirect.to, run);
             } catch (retryError) {
                 if (retryError instanceof GlabError && retryError.code !== "not-authenticated") throw retryError;
                 const detail = retryError instanceof GlabError ? retryError.message : String(retryError);
@@ -910,14 +940,16 @@ export class GlabClient {
         }
     }
 
-    private async invokeViaHost(path: string, options: ApiOptions, sourceHost: string, targetHost: string): Promise<string> {
-        const method = options.method ?? "GET";
+    private async retryViaHost(
+        sourceHost: string,
+        targetHost: string,
+        run: (host: string, extraEnv?: Record<string, string>) => Promise<string>,
+    ): Promise<string> {
         const target = normalizeHost(targetHost) ?? targetHost;
         // 旧域名与新域名通常是同一套 GitLab 实例：复用原域名已登录 token（glab 支持 GITLAB_TOKEN）。
         // 原域名读不到 token 时不传环境变量，交给目标域名自己的 glab 登录态；仍失败则提示登录新域名。
         const token = await this.readToken(sourceHost);
-        const env = token ? { GITLAB_TOKEN: token } : undefined;
-        return this.exec(this.argsFor(path, { ...options, host: target }), `${method} ${path}`, options.timeoutMs, env);
+        return run(target, token ? { GITLAB_TOKEN: token } : undefined);
     }
 
     /** 读取某实例已登录 token，仅用于跨域名重定向时临时传给目标域名；不持久化、不打印。 */
@@ -960,8 +992,15 @@ export class GlabClient {
      * 于是 `projects -f membership=true` 变成「创建项目」→ 400，`todos -f state=pending`
      * 变成 `POST /todos` → 404。实测确认，这是列表类请求全都取不到数据的根因。
      */
-    private argsFor(path: string, options: ApiOptions): string[] {
-        const args = ["api", path, "--hostname", normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST];
+    private apiCommand(path: string, options: ApiOptions, withHeaders = false): { args: string[]; env?: Record<string, string> } {
+        const host = normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST;
+        const args = ["api", path];
+        if (withHeaders) args.push("-i");
+        // 实测 glab 1.135：`glab api --hostname host:port` 直接报 `error parsing --hostname: invalid hostname.`。
+        // 带端口的自建实例只能改由 GITLAB_HOST 环境变量指定目标，否则这整类实例的所有请求都会失败。
+        const env: Record<string, string> = {};
+        if (hostHasPort(host)) env.GITLAB_HOST = host;
+        else args.push("--hostname", host);
         const method = options.method ?? "GET";
         args.push("--method", method);
         for (const [key, value] of Object.entries(options.fields ?? {})) {
@@ -971,7 +1010,7 @@ export class GlabClient {
             // 形如 `true` / `1` 的字面量转成 JSON 类型，而 GitLab 的多数参数要的是字符串。
             args.push("-f", `${key}=${String(value)}`);
         }
-        return args;
+        return { args, env };
     }
 
     private async exec(args: string[], what: string, timeoutMs = TIMEOUT_MS, env?: Record<string, string>): Promise<string> {
@@ -1011,6 +1050,12 @@ export class GlabClient {
         }
         throw new GlabError("failed", stderr || `glab exited with code ${String(result.exitCode)} for ${what}`, stderr);
     }
+}
+
+const HARD_ERROR_CODES = new Set(["token-invalid", "not-authenticated", "command-disabled", "not-installed", "rate-limited"]);
+
+function hostHasPort(host: string): boolean {
+    return /:\d+$/.test(host);
 }
 
 function parseJson<T>(stdout: string): T {
