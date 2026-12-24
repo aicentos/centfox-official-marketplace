@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { listPptProjects } from "../../../domain/project-scan";
+import { conversationRootForSessionCwd, listPptProjects } from "../../../domain/project-scan";
 import type { PptProjectInfo } from "../../../domain/project";
 import { getPptToolboxRuntime } from "../../../runtime";
 import { subscribePptToolboxRefresh } from "../../../shared/events/ppt-toolbox-refresh";
@@ -12,6 +12,7 @@ export interface PptProjectsState {
 }
 
 const POLL_INTERVAL_MS = 10000;
+const CONVERSATION_POLL_INTERVAL_MS = 5000;
 
 /** Scan the active conversation's workspace for PPT Master projects. */
 export function usePptProjects(cwd: string | null): PptProjectsState {
@@ -78,9 +79,11 @@ export function usePptProjects(cwd: string | null): PptProjectsState {
 		} catch {
 			watch = undefined;
 		}
+		const pollInterval =
+			conversationRootForSessionCwd(cwd) !== null ? CONVERSATION_POLL_INTERVAL_MS : POLL_INTERVAL_MS;
 		const poll = setInterval(() => {
 			if (typeof document === "undefined" || !document.hidden) void load(false);
-		}, POLL_INTERVAL_MS);
+		}, pollInterval);
 		const onVisibilityChange = (): void => {
 			if (typeof document !== "undefined" && !document.hidden) scheduleLoad(false);
 		};

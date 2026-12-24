@@ -57,6 +57,31 @@ const IGNORED_SCAN_DIRS = [
 	"schemas",
 ];
 
+const CONVERSATION_SESSION_DIR_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeDirPath(path: string): string {
+	return path.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+/** Host conversations without a project live in `<conversation>/<uuid>` workspaces. */
+export function conversationRootForSessionCwd(cwd: string): string | null {
+	const normalized = normalizeDirPath(cwd);
+	const index = normalized.lastIndexOf("/");
+	if (index <= 0) return null;
+	const sessionName = normalized.slice(index + 1);
+	if (!CONVERSATION_SESSION_DIR_RE.test(sessionName)) return null;
+	const parent = normalized.slice(0, index);
+	const parentName = parent.slice(parent.lastIndexOf("/") + 1).toLowerCase();
+	return parentName === "conversation" ? parent : null;
+}
+
+function relativeBaseForRoot(cwd: string, root: string): string {
+	const normalizedCwd = normalizeDirPath(cwd);
+	const normalizedRoot = normalizeDirPath(root);
+	if (normalizedRoot === normalizedCwd || normalizedRoot.startsWith(`${normalizedCwd}/`)) return cwd;
+	return conversationRootForSessionCwd(cwd) ?? cwd;
+}
+
 function isIgnoredProjectPath(normalizedPath: string): boolean {
 	const segments = normalizedPath.toLowerCase().split("/");
 	if (segments.includes("templates") || segments.includes("schemas")) return true;
@@ -116,8 +141,8 @@ function hasProjectMarkers(entries: PluginFsEntry[]): boolean {
 	return false;
 }
 
-/** Candidate project roots below the workspace: the root itself, `projects/*`, and marked directories. */
-async function discoverProjectRoots(fs: PluginFsApi, cwd: string): Promise<string[]> {
+/** Candidate project roots in one workspace: the root itself, `projects/*`, and marked directories. */
+async function discoverRootsInWorkspace(fs: PluginFsApi, cwd: string): Promise<string[]> {
 	const roots = new Set<string>([cwd]);
 
 	const projectsDir = joinPath(cwd, "projects");
@@ -148,6 +173,21 @@ async function discoverProjectRoots(fs: PluginFsApi, cwd: string): Promise<strin
 		// Discovery through projects/ still works on hosts without recursive listing.
 	}
 
+	return [...roots];
+}
+
+async function discoverProjectRoots(fs: PluginFsApi, cwd: string): Promise<string[]> {
+	const roots = new Set(await discoverRootsInWorkspace(fs, cwd));
+	const conversationRoot = conversationRootForSessionCwd(cwd);
+	if (conversationRoot) {
+		const current = normalizeDirPath(cwd);
+		for (const entry of await readDirSafe(fs, conversationRoot)) {
+			if (!entry.isDirectory || entry.name.startsWith(".")) continue;
+			const sibling = joinPath(conversationRoot, entry.name);
+			if (sibling === current) continue;
+			for (const root of await discoverRootsInWorkspace(fs, sibling)) roots.add(root);
+		}
+	}
 	return [...roots];
 }
 
@@ -413,7 +453,7 @@ export async function listPptProjects(fs: PluginFsApi, cwd: string): Promise<Ppt
 				const nested = await readDirSafe(fs, joinPath(root, "projects"));
 				if (!nested.some((entry) => entry.isDirectory)) continue;
 			}
-			const snapshot = await snapshotRoot(fs, cwd, root, entries);
+			const snapshot = await snapshotRoot(fs, relativeBaseForRoot(cwd, root), root, entries);
 			const info = infoFromSnapshot(snapshot);
 			// An empty root or a bare projects/ container is not a project, but a
 			// project waiting for browser confirmation is still addressable.
@@ -523,7 +563,7 @@ export async function writeSlideNotes(
 
 /** Full project detail, including slide SVG sources and speaker notes. */
 export async function readPptProjectDetail(fs: PluginFsApi, cwd: string, root: string): Promise<PptProjectDetail> {
-	const snapshot = await snapshotRoot(fs, cwd, root);
+	const snapshot = await snapshotRoot(fs, relativeBaseForRoot(cwd, root), root);
 	const base = infoFromSnapshot(snapshot);
 	const slideSvgs: Record<string, string> = {};
 	const slides = await Promise.all(

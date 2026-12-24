@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import iconUrl from "../../../../assets/icon.png";
+import iconUrl from "../../../../assets/icon.png?inline";
 import type { PptProjectInfo } from "../../../domain/project";
 import { Button } from "../../../shared/components/button";
 import { formatBytes, formatClock } from "../format";

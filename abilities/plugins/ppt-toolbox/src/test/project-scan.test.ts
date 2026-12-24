@@ -315,6 +315,21 @@ describe("project scanning", () => {
 		expect(projects[0]?.stage).toBe("confirming");
 	});
 
+	it("discovers PPT projects created by other conversation sessions", async () => {
+		const sessionA = "/home/user/.astravia/conversation/11111111-1111-1111-1111-111111111111";
+		const sessionB = "/home/user/.astravia/conversation/22222222-2222-2222-2222-222222222222";
+		const files: Record<string, MemFile> = {
+			[`${sessionB}/projects/q4-review/design_spec.md`]: { content: designSpec },
+			[`${sessionB}/projects/q4-review/svg_output/01-cover.svg`]: {
+				content: `<svg viewBox="0 0 1280 720"><title>Other Session Cover</title></svg>`,
+			},
+		};
+		const projects = await listPptProjects(memoryFs(files), sessionA);
+		expect(projects).toHaveLength(1);
+		expect(projects[0]?.root).toBe(`${sessionB}/projects/q4-review`);
+		expect(projects[0]?.relPath).toBe("22222222-2222-2222-2222-222222222222/projects/q4-review");
+	});
+
 	it("ignores bundled skill templates and schemas when discovering projects", async () => {
 		const files: Record<string, MemFile> = {
 			...sampleFiles(false, false),

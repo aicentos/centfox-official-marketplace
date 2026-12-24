@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useActiveConversation, useTranslation } from "@astravia-org/plugin-sdk";
-import iconUrl from "../../../../assets/icon.png";
+import iconUrl from "../../../../assets/icon.png?inline";
 import { placementLabel } from "../../../domain/edit-request";
 import { deckEntryKey, mergeDeckEntries } from "../../../domain/page-draft";
 import type { PptExportEntry } from "../../../domain/project";
