@@ -134,9 +134,9 @@ export async function fetchIssue(
 }
 
 export async function fetchIssueNotes(client: GlabClient, host: string, path: string, iid: number): Promise<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>> {
-    const notes = await client.api<Array<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>>(
+    // 按时间正序、分页取全：只取第一页会把超过 100 条之后的最近讨论全部漏掉。
+    return client.apiAll<{ id: number; body?: string; author?: { username?: string }; created_at?: string; system?: boolean }>(
         `projects/${await client.projectRef(host, path)}/issues/${iid}/notes`,
-        { host, fields: { per_page: 100, sort: "asc", order_by: "created_at" } },
+        { host, fields: { sort: "asc", order_by: "created_at" } },
     );
-    return Array.isArray(notes) ? notes : [];
 }

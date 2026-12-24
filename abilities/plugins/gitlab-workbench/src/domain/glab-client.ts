@@ -292,9 +292,10 @@ export class GlabClient {
         this.forgetExecutable();
     }
 
-        /** 忘掉项目 id 缓存（换了实例或项目被迁移时用）。 */
+    /** 忘掉项目 id 缓存（换了实例或项目被迁移时用）。 */
     forgetProjects(): void {
         PROJECT_REF_CACHE.clear();
+        this.resolving.clear();
     }
 
     /** 强制重新解析（用户刚装好 glab 时调用）。 */
@@ -520,11 +521,25 @@ export class GlabClient {
      * 编码的路径式 id，`projects/group%2Fproj` 一律 404。所以先试路径式 id（新版本支持），
      * 失败再按名字搜索并比对 `path_with_namespace`，成功后缓存数字 id。
      */
+    /** 同一项目的解析请求合并成一次：详情页会并行取详情/改动/评论/流水线，不能各查一次 id。 */
+    private readonly resolving = new Map<string, Promise<string>>();
+
     async projectRef(host: string, path: string): Promise<string> {
         const key = `${normalizeHost(host) ?? host}:${path.toLowerCase()}`;
         const cached = PROJECT_REF_CACHE.get(key);
         if (cached) return cached;
+        const inflight = this.resolving.get(key);
+        if (inflight) return inflight;
+        const task = this.resolveProjectRef(host, path, key);
+        this.resolving.set(key, task);
+        try {
+            return await task;
+        } finally {
+            this.resolving.delete(key);
+        }
+    }
 
+    private async resolveProjectRef(host: string, path: string, key: string): Promise<string> {
         // 1) 路径式 id（GitLab 15+，多半直接命中）
         let lookupError: unknown = null;
         try {
@@ -538,19 +553,23 @@ export class GlabClient {
             // 老版本不认路径式 id（404），继续按名字搜；登录/网络类错误先记下，稍后优先上报。
         }
 
-        // 2) 按名字搜，再精确比对完整路径（大小写不敏感）
+        // 2) 按名字搜，再精确比对完整路径（大小写不敏感）；按页翻，别在第一页没命中就放弃。
         try {
             const name = path.split("/").pop() ?? path;
-            const list = await this.api<Array<{ id: number; path_with_namespace?: string }>>("projects", {
-                host,
-                fields: { search: name, per_page: 100, order_by: "id", sort: "asc" },
-            });
-            const hit = Array.isArray(list)
-                ? list.find((entry) => (entry.path_with_namespace ?? "").toLowerCase() === path.toLowerCase() && typeof entry.id === "number")
-                : undefined;
-            if (hit && typeof hit.id === "number") {
-                PROJECT_REF_CACHE.set(key, String(hit.id));
-                return String(hit.id);
+            for (let page = 1; page <= 10; page += 1) {
+                const { body: list, headers } = await this.apiWithHeaders<Array<{ id: number; path_with_namespace?: string }>>("projects", {
+                    host,
+                    fields: { search: name, per_page: 100, page, order_by: "id", sort: "asc" },
+                });
+                const hit = Array.isArray(list)
+                    ? list.find((entry) => (entry.path_with_namespace ?? "").toLowerCase() === path.toLowerCase() && typeof entry.id === "number")
+                    : undefined;
+                if (hit && typeof hit.id === "number") {
+                    PROJECT_REF_CACHE.set(key, String(hit.id));
+                    return String(hit.id);
+                }
+                const next = headerNumber(headers, "x-next-page");
+                if (next === null ? !Array.isArray(list) || list.length < 100 : next <= page) break;
             }
         } catch (searchError) {
             // 路径查询若是登录/权限/网络错误，直接上报真实原因，不要用 404 掩盖它。
@@ -574,22 +593,28 @@ export class GlabClient {
     /**
      * 翻页取全量。
      *
-     * 不用 `--paginate`：它把多页 JSON 数组首尾相接输出，得到的不是一份合法 JSON；而 REST 的
-     * `X-Total` 头要靠 `-i` 才有，`glab` 的参数在各版本间不稳。这里按 `page` 递增、直到某一页
-     * 不满 `per_page` 为止——只依赖响应体，任何版本都成立。
+     * 不用 `--paginate`：它把多页 JSON 数组首尾相接输出，得到的不是一份合法 JSON。
+     * 优先看 `X-Next-Page`（服务端可能把 `per_page` 压到 100 以下）；没有这个头时再按
+     * 「这一页不满 per_page」判断结尾。不会因为服务端单页上限较小就只拿第一页。
      */
     async apiAll<T>(path: string, options: ApiOptions & { maxPages?: number } = {}): Promise<T[]> {
         const perPage = PER_PAGE;
-        const limit = options.maxPages ?? MAX_PAGES;
+        const limit = Math.max(1, options.maxPages ?? MAX_PAGES);
         const all: T[] = [];
-        for (let page = 1; page <= limit; page += 1) {
-            const chunk = await this.api<T[]>(path, {
+        let page = 1;
+        for (let fetched = 0; fetched < limit && page > 0; fetched += 1) {
+            const { body: chunk, headers } = await this.apiWithHeaders<T[]>(path, {
                 ...options,
                 fields: { ...options.fields, per_page: perPage, page },
             });
-            if (!Array.isArray(chunk)) return all;
+            if (!Array.isArray(chunk)) {
+                if (fetched === 0) throw new GlabError("failed", `GitLab returned a non-list response for ${path}`);
+                break;
+            }
             all.push(...chunk);
-            if (chunk.length < perPage) break;
+            const next = headerNumber(headers, "x-next-page");
+            if (next !== null) page = next > page ? next : 0;
+            else page = chunk.length < perPage ? 0 : page + 1;
         }
         return all;
     }
@@ -633,17 +658,21 @@ export class GlabClient {
     }
 
 
-    /** 只取数量：拉一页就停。用于「有多少个打开的 MR」这类计数。 */
+    /** 只取数量：优先读 `X-Total`，缺失时才退回这一页的条数（`per_page=1` 下即 0/1）。 */
     async count(path: string, options: ApiOptions = {}): Promise<number> {
-        const page = await this.api<unknown[]>(path, { ...options, fields: { ...options.fields, per_page: PER_PAGE, page: 1 } });
-        return Array.isArray(page) ? page.length : 0;
+        const { body, headers } = await this.apiWithHeaders<unknown[]>(path, {
+            ...options,
+            fields: { ...options.fields, per_page: 1, page: 1 },
+        });
+        const total = headerNumber(headers, "x-total");
+        return total ?? (Array.isArray(body) ? body.length : 0);
     }
 
     /** `glab api graphql`：计数与跨资源查询走这里，REST 的列表接口不适合做汇总。 */
     async graphql<T>(query: string, variables: Record<string, string | number> = {}, options: { host?: string } = {}): Promise<T> {
         const requestedHost = normalizeHost(options.host ?? this.defaultHost) ?? DEFAULT_HOST;
         const text = await this.execWithRedirect(requestedHost, "API", undefined, (host) => {
-            const args = ["api", "graphql", "-f", `query=${query}`];
+            const args = ["api", "graphql", "--method", "POST", "-f", `query=${query}`];
             for (const [name, value] of Object.entries(variables)) {
                 args.push(typeof value === "number" ? "-F" : "-f", `${name}=${value}`);
             }
@@ -1033,7 +1062,10 @@ export class GlabClient {
         }
         if (result.exitCode === 0) return result.stdout;
         const stderr = result.stderr.trim();
-        const code = classify(stderr);
+        const stdout = result.stdout.trim();
+        // glab / Go 的某些错误会写到 stdout；只看 stderr 会把 401/404 误判成普通失败。
+        const detail = stderr || stdout;
+        const code = classify(`${stderr}\n${stdout}`);
         if (code) {
             const message =
                 code === "token-invalid"
@@ -1045,9 +1077,9 @@ export class GlabClient {
                         : code === "not-found"
                             ? `${what}: not found`
                             : "GitLab is rate limiting this plugin";
-            throw new GlabError(code, message, stderr);
+            throw new GlabError(code, message, detail);
         }
-        throw new GlabError("failed", stderr || `glab exited with code ${String(result.exitCode)} for ${what}`, stderr);
+        throw new GlabError("failed", detail || `glab exited with code ${String(result.exitCode)} for ${what}`, detail);
     }
 }
 

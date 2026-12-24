@@ -1,5 +1,5 @@
 import type { GlabClient } from "./glab-client";
-import { headerNumber } from "./glab-client";
+import { GlabError, headerNumber } from "./glab-client";
 
 /** A merge request list page, with the facts the list needs to explain itself. */
 export interface MergeRequestList {
@@ -151,13 +151,13 @@ export interface FileDiff {
 
 export async function fetchMergeRequestDiffs(client: GlabClient, host: string, path: string, iid: number): Promise<FileDiff[]> {
     const base = `projects/${await client.projectRef(host, path)}/merge_requests/${iid}`;
-    // `/diffs` 是较新的端点：实测有实例直接 404。退回 `/changes`（老端点，内容是同一份 diff）。
+    // `/diffs` 是较新的端点且是分页的：一次只取 100 个文件会悄悄丢掉大 MR 后面的文件。
+    // 只有端点确实不存在（404）才退回 `/changes`；鉴权/限流/网络错误直接上报，不能被兜底掩盖。
     try {
-        const body = await client.api<Array<Record<string, unknown>>>(`${base}/diffs`, { host, fields: { per_page: 100 } });
-        // 空数组是「这个 MR 没有改动」，不是端点缺失——不能再打 /changes。
-        if (Array.isArray(body)) return body.map(toFileDiff);
-    } catch {
-        // 继续用 /changes
+        const body = await client.apiAll<Record<string, unknown>>(`${base}/diffs`, { host });
+        return body.map(toFileDiff);
+    } catch (error) {
+        if (!(error instanceof GlabError) || error.code !== "not-found") throw error;
     }
     const changes = await client.api<{ changes?: Array<Record<string, unknown>> }>(`${base}/changes`, { host });
     return Array.isArray(changes?.changes) ? changes.changes.map(toFileDiff) : [];
@@ -184,7 +184,7 @@ export interface DiscussionNote {
 
 export async function fetchMergeRequestDiscussions(client: GlabClient, host: string, path: string, iid: number): Promise<DiscussionNote[]> {
     const discussions = await optional(
-        client.api<Array<{ notes?: DiscussionNote[] }>>(`projects/${await client.projectRef(host, path)}/merge_requests/${iid}/discussions`, { host, fields: { per_page: 50 } }),
+        client.apiAll<{ notes?: DiscussionNote[] }>(`projects/${await client.projectRef(host, path)}/merge_requests/${iid}/discussions`, { host }),
     );
     return Array.isArray(discussions) ? discussions.flatMap((discussion) => discussion.notes ?? []) : [];
 }
@@ -227,7 +227,7 @@ export async function fetchPipeline(client: GlabClient, host: string, path: stri
     const base = `projects/${await client.projectRef(host, path)}/pipelines/${pipelineId}`;
     const [pipeline, jobs] = await Promise.all([
         client.api<Record<string, unknown>>(base, { host }),
-        client.api<Array<Record<string, unknown>>>(`${base}/jobs`, { host, fields: { per_page: 100 } }),
+        client.apiAll<Record<string, unknown>>(`${base}/jobs`, { host }),
     ]);
     const status = String(pipeline.status ?? "unknown");
     return {

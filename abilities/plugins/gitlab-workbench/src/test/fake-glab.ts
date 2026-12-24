@@ -23,6 +23,8 @@ export interface FakeGlab {
     projectIds: Record<string, number>;
     /** 模拟老版本：不认 `%2F` 编码的路径式 id，只认数字 id。 */
     rejectPathStyleIds?: boolean;
+    /** 模拟服务端把单页条数压到 per_page 以下（例如上限 20）。 */
+    pageCap?: number;
 }
 
 /** 每个 `host:path` 一个稳定的数字 id，模拟真实实例里「路径→id」的对应关系。 */
@@ -40,6 +42,14 @@ export interface FakeProject {
     details?: Record<number, Json>;
     /** `/issues` 的条目，按 `state` / `scope` 过滤。 */
     issues?: Json[];
+    /** `/issues/:iid/notes` 的评论。 */
+    issueNotes?: Record<number, Json[]>;
+    /** `/merge_requests/:iid/discussions` 的讨论。 */
+    discussions?: Record<number, Json[]>;
+    /** `/repository/tree` 的条目。 */
+    tree?: Json[];
+    /** `/repository/branches` 的分支。 */
+    branches?: Json[];
     /** `/labels` 的返回体：筛选下拉与详情栏标签选择器的数据源。 */
     labels?: Json[];
     /** `/pipelines` 列表（项目级）。 */
@@ -68,9 +78,14 @@ export interface FakeProject {
 
 const ok = (stdout: unknown) => ({ stdout: JSON.stringify(stdout), stderr: "", exitCode: 0 });
 
+function effectivePerPage(args: string[], cap?: number): number {
+    const requested = Number(value(args, "per_page") ?? 20);
+    return Math.max(1, Math.min(requested, cap ?? Number.MAX_SAFE_INTEGER));
+}
+
 /** `glab api -i` 的输出形状：状态行 + 响应头 + 空行 + JSON 正文。 */
-function withHeaders(page: unknown[], total: number, args: string[]) {
-    const perPage = Number(value(args, "per_page") ?? 20);
+function withHeaders(page: unknown[], total: number, args: string[], cap?: number) {
+    const perPage = effectivePerPage(args, cap);
     const pageNumber = Number(value(args, "page") ?? 1);
     const next = page.length >= perPage ? pageNumber + 1 : "";
     const head = ["HTTP/1.1 200 OK", `x-total: ${total}`, `x-next-page: ${next}`, "", ""].join("\r\n");
@@ -117,11 +132,16 @@ function filterMergeRequests(items: Json[], args: string[], viewer: string): Jso
     });
 }
 
-function paginate(items: Json[], args: string[]): Json[] {
-    const perPage = Number(value(args, "per_page") ?? 20);
+function paginate(items: Json[], args: string[], cap?: number): Json[] {
+    const perPage = effectivePerPage(args, cap);
     const page = Number(value(args, "page") ?? 1);
     const start = (page - 1) * perPage;
     return items.slice(start, start + perPage);
+}
+
+function pageResult(items: Json[], args: string[], cap?: number) {
+    const page = paginate(items, args, cap);
+    return args.includes("-i") ? withHeaders(page, items.length, args, cap) : ok(page);
 }
 
 /**
@@ -207,13 +227,13 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 const visible = Object.entries(fake.projects)
                     .filter(([key]) => key.startsWith(`${host}:`))
                     .map(([key]) => ({ id: idFor(fake, key), path_with_namespace: key.slice(host.length + 1) }));
-                const page = paginate(visible, args);
+                const page = paginate(visible, args, fake.pageCap);
                 const body = JSON.stringify(page);
                 if (!args.includes("-i")) return ok(page);
                 const headers = [
                     "HTTP/1.1 200 OK",
                     `x-total: ${visible.length}`,
-                    `x-next-page: ${page.length >= Number(value(args, "per_page") ?? 20) ? Number(value(args, "page") ?? 1) + 1 : ""}`,
+                    `x-next-page: ${page.length >= effectivePerPage(args, fake.pageCap) ? Number(value(args, "page") ?? 1) + 1 : ""}`,
                     "",
                     "",
                 ].join("\r\n");
@@ -225,8 +245,8 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 const all = Object.entries(fake.projects)
                     .filter(([key]) => key.startsWith(`${host}:`))
                     .flatMap(([, project]) => project.todos);
-                const page = paginate(all, args);
-                return args.includes("-i") ? withHeaders(page, all.length, args) : ok(page);
+                const page = paginate(all, args, fake.pageCap);
+                return args.includes("-i") ? withHeaders(page, all.length, args, fake.pageCap) : ok(page);
             }
 
             // `/projects/<id>/...`
@@ -257,11 +277,12 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                     }
                     return true;
                 });
-                const issuePage = paginate(filtered, args);
-                return args.includes("-i") ? withHeaders(issuePage, filtered.length, args) : ok(issuePage);
+                const issuePage = paginate(filtered, args, fake.pageCap);
+                return args.includes("-i") ? withHeaders(issuePage, filtered.length, args, fake.pageCap) : ok(issuePage);
             }
             if (segments[2] === "issues" && segments[3] !== undefined && segments[4] === "notes") {
-                return ok([]);
+                const iid = Number(segments[3]);
+                return pageResult(project.issueNotes?.[iid] ?? [], args, fake.pageCap);
             }
             if (segments[2] === "issues" && segments[3] !== undefined && segments[4] === undefined) {
                 const iid = Number(segments[3]);
@@ -270,21 +291,22 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
             }
 
             if (segments[2] === "labels" && segments[3] === undefined) {
-                return ok(paginate(project.labels ?? [], args));
+                return pageResult(project.labels ?? [], args, fake.pageCap);
             }
 
             if (segments[2] === "merge_requests" && segments[3] === undefined) {
                 const filtered = filterMergeRequests(project.mergeRequests, args, viewer);
-                const mrPage = paginate(filtered, args);
-                return args.includes("-i") ? withHeaders(mrPage, filtered.length, args) : ok(mrPage);
+                const mrPage = paginate(filtered, args, fake.pageCap);
+                return args.includes("-i") ? withHeaders(mrPage, filtered.length, args, fake.pageCap) : ok(mrPage);
             }
             if (segments[2] === "merge_requests" && segments[3] !== undefined) {
                 const iid = Number(segments[3]);
                 const base = project.mergeRequests.find((item) => (item as { iid?: number }).iid === iid);
                 if (segments[4] === "pipelines") return ok(project.pipelines?.[iid] ?? []);
+                if (segments[4] === "discussions") return pageResult(project.discussions?.[iid] ?? [], args, fake.pageCap);
                 // 实测有实例没有 `/diffs`：不配置 diffs 就返回 404，让调用方走 `/changes`。
                 if (segments[4] === "diffs") {
-                    return project.diffs ? ok(project.diffs) : { stdout: "", stderr: "404 Not Found", exitCode: 1 };
+                    return project.diffs ? pageResult(project.diffs, args, fake.pageCap) : { stdout: "", stderr: "404 Not Found", exitCode: 1 };
                 }
                 if (segments[4] === "changes") {
                     const detail = (project.details?.[iid] ?? project.mergeRequests.find((row) => Number((row as Record<string, unknown>).iid) === iid) ?? {}) as Record<string, unknown>;
@@ -294,11 +316,11 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 return detail ? ok(detail) : { stdout: "", stderr: "404 Not Found", exitCode: 1 };
             }
             if (segments[2] === "pipelines" && segments[3] === undefined) {
-                return ok(paginate(project.pipelineList ?? [], args));
+                return pageResult(project.pipelineList ?? [], args, fake.pageCap);
             }
             if (segments[2] === "pipelines" && segments[3] !== undefined) {
                 const id = Number(segments[3]);
-                if (segments[4] === "jobs") return ok(project.jobs?.[id] ?? []);
+                if (segments[4] === "jobs") return pageResult(project.jobs?.[id] ?? [], args, fake.pageCap);
                 return ok(project.pipelineDetail?.[id] ?? { id, status: "success" });
             }
 
@@ -310,9 +332,16 @@ export function createFakeGlab(viewer = "octo"): FakeGlab {
                 return project.fileRaw === undefined ? { stdout: "", stderr: "404 Not Found", exitCode: 1 } : { stdout: project.fileRaw, stderr: "", exitCode: 0 };
             }
 
+            if (segments[2] === "repository" && segments[3] === "tree") {
+                return pageResult(project.tree ?? [], args, fake.pageCap);
+            }
+            if (segments[2] === "repository" && segments[3] === "branches") {
+                return pageResult(project.branches ?? [], args, fake.pageCap);
+            }
+
             // 提交详情与它的 diff 是两个端点（`/commits/:sha` 与 `/commits/:sha/diff`）。
             if (segments[2] === "repository" && segments[3] === "commits" && segments[4] !== undefined) {
-                if (segments[5] === "diff") return ok(project.commitDiff ?? []);
+                if (segments[5] === "diff") return pageResult(Array.isArray(project.commitDiff) ? project.commitDiff : [], args, fake.pageCap);
                 if (segments[5] === undefined) {
                     return ok(project.commitDetail ?? { id: segments[4], title: "commit", message: "commit", parent_ids: [] });
                 }
