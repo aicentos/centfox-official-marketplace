@@ -1,0 +1,13 @@
+{
+  "kind": "cover",
+  "params": {
+    "outer": 180,
+    "bore": 42,
+    "boss": 96,
+    "base": 18,
+    "rise": 8,
+    "pitch": 144,
+    "hole": 12,
+    "count": 6
+  }
+}

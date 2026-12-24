@@ -1,0 +1,9 @@
+{
+"shaft":{"lengths":[45,80,50],"diameters":[30,46,36],"keyStart":10,"keyLength":26,"keyWidth":8,"keyDepth":3},
+"cover":{"outer":180,"bore":42,"boss":96,"base":18,"rise":8,"pitch":144,"hole":12,"count":6},
+"housing":{"outer":160,"bore":62,"boss":100,"base":14,"rise":45,"pitch":130,"hole":12,"count":4},
+"impeller":{"outer":160,"inner":64,"bore":30,"plate":6,"height":24,"thickness":4,"count":6,"wrap":42,"twist":12},
+"guide":{"outer":210,"inner":132,"bore":100,"plate":5,"height":22,"thickness":3,"count":9,"wrap":-22,"twist":-8},
+"volute":{"radius":85,"growth":35,"inlet":12,"outlet":34,"wall":5,"sweep":315},
+"assembly":{"shaft":40,"bore":40.06,"outer":65,"length":100,"sleeveLength":60,"shaftTol":0.01,"boreTol":0.02}
+}

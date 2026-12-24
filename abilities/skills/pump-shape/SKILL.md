@@ -1,20 +1,19 @@
 ---
 name: pump-shape
 alias: 离心泵设计工作台
-version: 19.2.0
+version: 19.2.1
 description: 离心泵三维设计工作台（Pump Studio V19.2）：本地网页项目与版本管理、DWG 轮廓/通孔试建、STEP 精确测量、叶轮与泵盖联动改型、水力估算与 OpenFOAM CFD、结构试算、选型报价与工程出图。适用于研发草案，不能用于生产放行。
 ---
 
 # Pump Shape（离心泵设计工作台）
 
-本技能是完整离线包 Pump-V19.2 的入口说明。完整包（约 238MB，含随包 Node 运行时、CAD 内核 wasm、示例项目与仿真数据）不随市场索引分发，需按 README 的安装包方式下载解压到可写目录后使用；市场在线安装只装本说明与操作规程。
+精简包直接随市场分发：核心技能脚本 + studio 工作台 + CAD wasm 内核（解压约 59MB，归档约 18MB）。已去掉随包 Node 运行时、versions/simulations 示例数据与 design6 大文件，改用本机系统环境。
 
 ## 环境
 
-- macOS Apple 芯片已测试；Windows 未验证（包内含 node.exe 与 libredwg DLL）。
-- 随包运行时：`runtime/node`（Windows `runtime\node.exe`），无需 npm 安装。
-- 可选依赖：FreeCAD（原生 FCStd）、Python + 建模依赖（参数重建）、OpenFOAM（CFD 仿真）。自检失败的模块不可宣称可用。
-- 本地网页工作台：解压后双击 Check 自检、Start 启动，浏览器打开 127.0.0.1 链接（端口以本次启动为准）。
+- 必需：本机 Node.js >= 18。先运行 `node check-env.cjs` 检测系统环境，缺失项会给出安装提示。
+- 可选：Python3 + gmsh/numpy/shapely/matplotlib（参数重建）、OpenFOAM（CFD）、FreeCAD（FCStd/TechDraw）、libredwg dxf2dwg（DWG 写出）。缺失只影响对应模块，自检失败的模块不可宣称可用。
+- 本地网页工作台：`node start.cjs` 启动，浏览器打开输出的 127.0.0.1 链接（端口以本次启动为准）。
 
 ## 功能
 

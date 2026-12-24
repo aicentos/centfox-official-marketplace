@@ -4,12 +4,12 @@
 
 ## 安装
 
-- **在线安装**：在 Centfox 能力市场安装本技能，得到技能说明与操作规程（SKILL.md）。
-- **安装包**：完整离线包 `Pump-V19.2.zip`（约 238MB）单独下载分发，不进 git 仓库。解压到可写目录后双击 `Check` 自检、`Start` 启动本地工作台，浏览器打开启动输出的 127.0.0.1 链接。
+- **在线安装**：Centfox 能力市场直接安装精简包（核心脚本 + studio + CAD wasm，归档约 18MB），无需再下 238MB 完整包。
+- **启动**：`node check-env.cjs` 检测本机环境，`node start.cjs` 启动本地工作台，浏览器打开输出的 127.0.0.1 链接。
 
 ## 环境
 
-macOS Apple 芯片已测试，Windows 未验证。随包 Node 运行时免安装；FreeCAD（原生 FCStd）、Python 建模依赖（参数重建）、OpenFOAM（CFD）为可选环境，自检失败的模块不可宣称可用。
+必需本机 Node.js >= 18（不再随包运行时）。可选：Python3 建模依赖、OpenFOAM、FreeCAD、libredwg；`check-env.cjs` 逐项检测并给安装提示，缺失只影响对应模块。
 
 ## 输入 / 输出
 

@@ -1,0 +1,7 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),write=require('./write.cjs'),{sectionDXF}=require('./section.cjs')
+const [source,folder]=process.argv.slice(2)
+const data=fs.readFileSync(source),src=JSON.parse(data),a=JSON.parse(fs.readFileSync(path.join(folder,'native.json')))
+if(crypto.createHash('sha256').update(data).digest('hex')!==a.hash)throw Error('Source mismatch')
+const chain=src.chain||src.outline,doc=sectionDXF(chain,a.modified[2],a.bounds)
+const dwg=write(doc)
+fs.writeFileSync(path.join(folder,'trial.dwg'),dwg,{flag:'wx'})

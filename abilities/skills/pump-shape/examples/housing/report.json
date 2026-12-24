@@ -1,0 +1,48 @@
+{
+  "kind": "housing",
+  "source": {
+    "outer": 160,
+    "bore": 62,
+    "boss": 100,
+    "base": 14,
+    "rise": 45,
+    "pitch": 130,
+    "hole": 12,
+    "count": 4
+  },
+  "params": {
+    "outer": 160,
+    "bore": 62,
+    "boss": 100,
+    "base": 14,
+    "rise": 45,
+    "pitch": 130,
+    "hole": 12,
+    "count": 4
+  },
+  "report": {
+    "volume": 450457.2626349878,
+    "expected": 450457.26263497246,
+    "size": [
+      160,
+      160,
+      59
+    ],
+    "dwg": {
+      "outer": 160,
+      "boss": 100,
+      "bore": 62,
+      "base": 14,
+      "rise": 45,
+      "count": 4,
+      "hole": 12,
+      "pitch": 130
+    }
+  },
+  "quality": {
+    "checks": [],
+    "quotes": [],
+    "release": false,
+    "notice": "仅比较已声明可互换件的输入费用；条款需人工确认，不代表国标合格或生产放行"
+  }
+}
