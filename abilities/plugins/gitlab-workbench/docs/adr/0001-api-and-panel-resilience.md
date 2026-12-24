@@ -45,3 +45,14 @@
 - `ProjectPanel` 始终渲染 `repo.items` / `RepoPanel`；概览请求失败仅显示带重试的错误横幅，不再隐藏列表；`projectRef` 失败时退回 `encodeURIComponent(path)`。
 - `GlabClient.projectRef` 只在硬错误（登录 / 权限 / CLI / 限流）时抛出，网络类错误退回编码路径，让列表请求本身报告真实原因。
 - 回归测试覆盖：无快照报错态、缓存保留并标注刷新失败、概览局部失败仍显示列表；`fake-glab.ts` 增加 `failWhen(path, host)` 注入。
+
+## 0.28.5 补充：活动栏的 PR / Issue 入口不再跳外部浏览器
+
+对照 GitLab 官方 REST 文档与实际 `glab 1.135.0` 请求后确认列表接口参数（`state=opened`、`scope=all`、`order_by=updated_at`、`sort=desc`、`per_page`、`page`，以及 URL 编码的 `projects/:id`）全部合法，请求路径与查询串正确，问题不在接口参数。真正的断层在活动栏统计卡：「打开的 MR / 打开的 Issue / 待你处理」三格点击后调用 `openExternal` 打开 GitLab 网页（宿主未授予 `shell.openExternal` 时直接静默失败），下方列表不会切换类型。另外类型切换只藏在筛选浮层里，切换期间旧列表也没有清空。
+
+决策：
+
+- 统计卡的 MR / Issue / 待你处理三格改为切换下方列表（`kind` / `state=opened` / `assignee=me`），并滚动到事项列表；星标 / 派生 / 成员仍打开 GitLab。当前生效的格子带 `aria-pressed` 与选中环。
+- `RepoToolbar` 把「合并请求 / Issue」类型页签与状态页签并排常驻展示，筛选浮层只保留负责人 / 标签 / 排序，不再重复类型与状态。
+- `RepoPanel` 切换筛选时先清空旧行再显示骨架，避免「点了 Issue 还看到 MR」。
+- 回归测试：`panel-style.test.tsx` 覆盖统计卡切换回调与激活态；`ui.test.tsx` 覆盖点击「打开的 Issue」列出 Issue、再点类型页签切回 MR，且整个过程不调用 `openExternal`。

@@ -47,6 +47,9 @@ describe("project activity tab", () => {
                 { iid: 7, title: "Speed up startup", state: "opened", source_branch: "perf", target_branch: "main", updated_at: "2026-11-30T00:00:00Z", head_pipeline: { id: 1, status: "success" } },
                 { iid: 8, title: "Crash on resume", state: "opened", source_branch: "fix", target_branch: "main", updated_at: "2026-11-29T00:00:00Z", head_pipeline: { id: 2, status: "failed" } },
             ],
+            issues: [
+                { iid: 3, title: "Dark mode flicker", state: "opened", updated_at: "2026-11-28T00:00:00Z", labels: [], assignees: [{ username: "zhaoyue" }] },
+            ],
             project: { id: 1, name: "proj", path_with_namespace: "group/proj", web_url: "https://gitlab.com/group/proj", star_count: 12, forks_count: 3, open_issues_count: 5 },
         };
         const client = new GlabClient(fake.run);
@@ -75,6 +78,21 @@ describe("project activity tab", () => {
         // 全量并行跑时首次渲染会慢于默认 1s：放宽等待，避免抖动。
         expect(await screen.findByText("Speed up startup", {}, { timeout: 5000 })).toBeTruthy();
         expect(screen.getByText("Crash on resume")).toBeTruthy();
+    });
+
+    it("lists the project's issues when the issue metric is clicked", async () => {
+        const { deps } = setup();
+        expect(await screen.findByText("Speed up startup", {}, { timeout: 5000 })).toBeTruthy();
+        await userEvent.click(screen.getByTitle(/Open issues/));
+        expect(await screen.findByText("Dark mode flicker", {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText("Speed up startup")).toBeNull();
+        expect(deps.openExternal).not.toHaveBeenCalled();
+
+        // 列表顶部的类型页签同样能切回合并请求。
+        const kindTabs = screen.getByRole("tablist", { name: en["items.filter.kind"] });
+        await userEvent.click(within(kindTabs).getByRole("tab", { name: en["items.kind.mr"] }));
+        expect(await screen.findByText("Speed up startup", {}, { timeout: 5000 })).toBeTruthy();
+        expect(screen.queryByText("Dark mode flicker")).toBeNull();
     });
 
     it("keeps the list visible when only the overview calls fail", async () => {

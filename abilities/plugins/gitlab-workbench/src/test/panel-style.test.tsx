@@ -67,4 +67,32 @@ describe("project stats card", () => {
         // 在经典路由下已移除（点开 404）。
         expect(onOpen.mock.calls.every(([url]) => String(url).includes("/-/"))).toBe(true);
     });
+
+    it("switches the in-panel list for MR / issue metrics instead of leaving the panel", async () => {
+        const onOpen = vi.fn();
+        const onSelect = vi.fn();
+        render(
+            <ProjectStatsCard
+                baseUrl="https://gitlab.example.com/group/proj"
+                openIssues={7}
+                openMergeRequests={12}
+                assignedToMe={3}
+                members={[]}
+                stars={1}
+                forks={1}
+                locale="en"
+                onOpen={onOpen}
+                onSelect={onSelect}
+                activeMetric="mrs"
+            />,
+        );
+        expect(screen.getByTitle(/Open MRs/).getAttribute("aria-pressed")).toBe("true");
+        await userEvent.click(screen.getByTitle(/Open issues/));
+        expect(onSelect).toHaveBeenCalledWith("issues");
+        await userEvent.click(screen.getByTitle(/For you/));
+        expect(onSelect).toHaveBeenCalledWith("mine");
+        expect(onOpen).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByTitle(/Stars/));
+        expect(onOpen).toHaveBeenCalledWith("https://gitlab.example.com/group/proj/-/stargazers");
+    });
 });

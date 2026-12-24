@@ -47,6 +47,11 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
               ] as const)
     ).map(([value, label]) => ({ value, label }));
 
+    const kindOptions = [
+        { value: "mr", label: t("items.kind.mr") },
+        { value: "issue", label: t("items.kind.issue") },
+    ] as const;
+
     const sortOptions = (
         [
             ["updated_desc", t("items.sort.updatedDesc")],
@@ -87,23 +92,6 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
                         aria-label={t("items.filters")}
                         className="absolute top-full right-0 z-50 mt-1 flex w-64 flex-col gap-1 rounded-xl border border-border/70 bg-popover p-2 shadow-2xl"
                     >
-                        <FilterRow label={t("items.filter.kind")}>
-                            <SelectMenu
-                                label={t("items.filter.kind")}
-                                value={filters.kind}
-                                options={[
-                                    { value: "mr", label: t("items.kind.mr") },
-                                    { value: "issue", label: t("items.kind.issue") },
-                                ]}
-                                onChange={(next) => {
-                                    filters.setKind(next as RepoFilters["kind"]);
-                                    if (next === "issue" && filters.state === "merged") filters.setState("opened");
-                                }}
-                            />
-                        </FilterRow>
-                        <FilterRow label={t("items.filter.state")}>
-                            <SelectMenu label={t("items.filter.state")} value={filters.state} options={stateOptions} onChange={(next) => filters.setState(next as RepoFilters["state"])} />
-                        </FilterRow>
                         <FilterRow label={t("items.filter.assignee")}>
                             <SelectMenu
                                 label={t("items.filter.assignee")}
@@ -127,23 +115,47 @@ export function RepoToolbar({ filters, labels, extra }: { filters: RepoFilters; 
             </div>
             {extra}
         </div>
-        <div role="tablist" aria-label={t("items.filter.state")} className="flex items-center gap-1.5">
-            {stateOptions.map((option) => (
-                <button
-                    key={option.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={filters.state === option.value}
-                    onClick={() => filters.setState(option.value as RepoFilters["state"])}
-                    className={`h-7 rounded-lg border px-2.5 text-[11.5px] transition-colors ${
-                        filters.state === option.value
-                            ? "border-border/60 bg-accent text-foreground"
-                            : "border-border/40 bg-background/50 text-muted-foreground hover:bg-background/80 hover:text-foreground"
-                    }`}
-                >
-                    {option.label}
-                </button>
-            ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+            <div role="tablist" aria-label={t("items.filter.kind")} className="flex items-center gap-1.5">
+                {kindOptions.map((option) => (
+                    <button
+                        key={option.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={filters.kind === option.value}
+                        onClick={() => {
+                            filters.setKind(option.value as RepoFilters["kind"]);
+                            if (option.value === "issue" && filters.state === "merged") filters.setState("opened");
+                        }}
+                        className={`h-7 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors ${
+                            filters.kind === option.value
+                                ? "border-border/60 bg-accent text-foreground"
+                                : "border-border/40 bg-background/50 text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                        }`}
+                    >
+                        {option.label}
+                    </button>
+                ))}
+            </div>
+            <span aria-hidden="true" className="h-4 w-px bg-border/50" />
+            <div role="tablist" aria-label={t("items.filter.state")} className="flex flex-wrap items-center gap-1.5">
+                {stateOptions.map((option) => (
+                    <button
+                        key={option.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={filters.state === option.value}
+                        onClick={() => filters.setState(option.value as RepoFilters["state"])}
+                        className={`h-7 rounded-lg border px-2.5 text-[11.5px] transition-colors ${
+                            filters.state === option.value
+                                ? "border-border/60 bg-accent text-foreground"
+                                : "border-border/40 bg-background/50 text-muted-foreground hover:bg-background/80 hover:text-foreground"
+                        }`}
+                    >
+                        {option.label}
+                    </button>
+                ))}
+            </div>
         </div>
         </div>
     );
