@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "blocks": [
+    {
+      "type": "hero",
+      "eyebrow": "离心泵设计工作台",
+      "title": "图纸、改型、仿真、报价，一个本地工作台跑完",
+      "description": "Pump Studio V19.2 把离心泵研发草案的整条链放在本机：DWG 轮廓与通孔试建、STEP 精确测量、叶轮与泵盖联动改型、水力估算与 OpenFOAM CFD、结构试算、分件报价与工程出图。项目与版本都在本地网页工作台管理，任务箱与 Agent 协作。所有结果仅作研发参考，不能用于生产放行。",
+      "badges": ["本地运行", "DWG / STEP", "OpenFOAM CFD", "研发草案"]
+    },
+    {
+      "type": "feature-grid",
+      "title": "能做什么",
+      "items": [
+        { "title": "图纸试建", "description": "上传毫米 DWG，选闭合轮廓、加通孔、拉伸导出 STEP/DWG 并回读核对。", "icon": "solar:document-bold" },
+        { "title": "实体测量", "description": "STEP 面级精确测量：孔径、孔距、最短距离；爆炸、剖切、单件查看。", "icon": "solar:ruler-bold" },
+        { "title": "联动改型", "description": "改叶轮外径，泵盖、轴高、孔圈联动重建新版本，前后对比。", "icon": "solar:settings-bold" },
+        { "title": "水力与结构", "description": "水力估算、Q-H 工况、OpenFOAM 三维 CFD 与结构试算，残差与达标分开判定。", "icon": "solar:chart-bold" },
+        { "title": "选型报价", "description": "分件材料与分摊报价记录、版本差额比较、CSV 导出，缺价不计零。", "icon": "solar:calculator-bold" },
+        { "title": "工程出图", "description": "整机与单件投影 DWG/DXF、三视图预览。", "icon": "solar:layers-bold" }
+      ]
+    },
+    {
+      "type": "text",
+      "title": "安装方式",
+      "body": "市场在线安装装入技能说明与操作规程。完整离线包 Pump-V19.2.zip（约 238MB，含随包 Node 运行时、CAD 内核与示例项目）通过安装包下载：解压到可写目录，双击 Check 自检、Start 启动本地工作台。macOS Apple 芯片已测试，Windows 未验证；FreeCAD、Python 建模依赖与 OpenFOAM 为可选环境，缺失模块自检会明确标出。"
+    },
+    {
+      "type": "text",
+      "title": "边界",
+      "body": "适用于研发草案。尚无生产放行、企业标准审批、通用 DWG 编辑器与任意实体重建能力；演示数据、演示报价与仿真结果不能据此批准生产。"
+    }
+  ]
+}
