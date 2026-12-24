@@ -1,11 +1,11 @@
 ---
 name: pump-shape
-alias: 离心泵设计工作台
-version: 19.2.1
-description: 离心泵三维设计工作台（Pump Studio V19.2）：本地网页项目与版本管理、DWG 轮廓/通孔试建、STEP 精确测量、叶轮与泵盖联动改型、水力估算与 OpenFOAM CFD、结构试算、选型报价与工程出图。适用于研发草案，不能用于生产放行。
+alias: 泵业设计工作台
+version: 19.2.2
+description: 泵业设计工作台（离心泵及通用工业泵，V19.2）：本地网页项目与版本管理、DWG 轮廓/通孔试建、STEP 精确测量、叶轮与泵盖联动改型、水力估算与 OpenFOAM CFD、结构试算、选型报价与工程出图。适用于研发草案，不能用于生产放行。
 ---
 
-# Pump Shape（离心泵设计工作台）
+# 泵业设计工作台（Pump Industry Studio）
 
 精简包直接随市场分发：核心技能脚本 + studio 工作台 + CAD wasm 内核（解压约 59MB，归档约 18MB）。已去掉随包 Node 运行时、versions/simulations 示例数据与 design6 大文件，改用本机系统环境。
 

@@ -3,9 +3,9 @@
   "blocks": [
     {
       "type": "hero",
-      "eyebrow": "Centrifugal Pump Studio",
+      "eyebrow": "Pump Industry Studio",
       "title": "Drawings, redesign, simulation and costing in one local studio",
-      "description": "Pump Studio V19.2 runs the centrifugal-pump R&D draft chain locally: DWG profile and hole trial builds, exact STEP measurement, impeller-cover linked redesign, hydraulic estimates with OpenFOAM CFD, structural trials, part costing and engineering drawings. R&D reference only, not for production release.",
+      "description": "泵业设计工作台 V19.2 runs the pump-industry R&D draft chain locally: DWG profile and hole trial builds, exact STEP measurement, impeller-cover linked redesign, hydraulic estimates with OpenFOAM CFD, structural trials, part costing and engineering drawings. R&D reference only, not for production release.",
       "badges": [
         "Local",
         "DWG / STEP",

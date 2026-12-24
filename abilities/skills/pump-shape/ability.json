@@ -2,15 +2,25 @@
   "schemaVersion": 1,
   "type": "skill",
   "slug": "pump-shape",
-  "version": "19.2.1",
+  "version": "19.2.2",
   "name": "pump-shape",
-  "description": "Centrifugal pump design studio: local web projects and versions, DWG profile/hole trial builds, exact STEP measurement, impeller-cover linked redesign, hydraulic estimates with OpenFOAM CFD, structural trials, costing and drawings. R&D drafts only, not for production release.",
+  "description": "Pump industry design studio for centrifugal and general industrial pumps: local web projects and versions, DWG profile/hole trial builds, exact STEP measurement, impeller-cover linked redesign, hydraulic estimates with OpenFOAM CFD, structural trials, costing and drawings. R&D drafts only, not for production release.",
   "configVersion": 1,
   "license": "Proprietary",
   "author": "Aicentos",
   "category": "Engineering",
-  "categoryI18n": { "zh": "工程", "en": "Engineering" },
-  "tags": ["cad", "pump", "dwg", "step", "cfd", "engineering"],
+  "categoryI18n": {
+    "zh": "工程",
+    "en": "Engineering"
+  },
+  "tags": [
+    "cad",
+    "pump",
+    "dwg",
+    "step",
+    "cfd",
+    "engineering"
+  ],
   "icon": "assets/icon.png",
   "detail": {
     "format": "blocks",
@@ -18,9 +28,17 @@
     "i18n": {
       "zh": {
         "path": "detail.zh.json",
-        "name": "离心泵设计工作台",
-        "description": "Pump Studio V19.2：本地网页项目与版本、DWG 试建、STEP 精确测量、叶轮泵盖联动改型、水力 CFD、结构试算、报价与出图。研发草案，不能用于生产放行。",
-        "tags": ["CAD", "离心泵", "DWG", "STEP", "CFD", "工程"]
+        "name": "泵业设计工作台",
+        "description": "泵业设计工作台 V19.2（离心泵及通用工业泵）：本地网页项目与版本、DWG 试建、STEP 精确测量、叶轮泵盖联动改型、水力 CFD、结构试算、报价与出图。研发草案，不能用于生产放行。",
+        "tags": [
+          "CAD",
+          "泵业",
+          "离心泵",
+          "DWG",
+          "STEP",
+          "CFD",
+          "工程"
+        ]
       }
     }
   }
