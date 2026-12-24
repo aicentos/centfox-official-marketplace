@@ -1,0 +1,66 @@
+{
+  "kind": "shaft",
+  "source": {
+    "lengths": [
+      45,
+      80,
+      50
+    ],
+    "diameters": [
+      30,
+      46,
+      36
+    ],
+    "keyStart": 10,
+    "keyLength": 26,
+    "keyWidth": 8,
+    "keyDepth": 3
+  },
+  "params": {
+    "lengths": [
+      45,
+      80,
+      50
+    ],
+    "diameters": [
+      30,
+      46,
+      36
+    ],
+    "keyStart": 10,
+    "keyLength": 26,
+    "keyWidth": 8,
+    "keyDepth": 3
+  },
+  "report": {
+    "volume": 215068.0102913889,
+    "expected": 215068.01029138666,
+    "size": [
+      175,
+      46,
+      46
+    ],
+    "dwg": {
+      "lengths": [
+        45,
+        80,
+        50
+      ],
+      "diameters": [
+        30,
+        46,
+        36
+      ],
+      "keyStart": 10,
+      "keyLength": 26,
+      "keyWidth": 8,
+      "keyDepth": 3
+    }
+  },
+  "quality": {
+    "checks": [],
+    "quotes": [],
+    "release": false,
+    "notice": "仅比较已声明可互换件的输入费用；条款需人工确认，不代表国标合格或生产放行"
+  }
+}

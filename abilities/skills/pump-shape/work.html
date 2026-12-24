@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>泵研设计台 V16</title>
+<style>
+*{box-sizing:border-box}body{max-width:1450px;margin:auto;padding:2.5%;background:#eef3f5;font:15px/1.65 system-ui;color:#183445}header,.row,label{display:flex;justify-content:space-between;gap:12px;align-items:center}h1{font-size:24px;margin:4px 0 16px}small{color:#47657a}main{display:grid;grid-template-columns:325px 1fr;gap:20px}section,aside{background:white;border-radius:14px;padding:20px;min-width:0}button,input,select,a,textarea{border:1px solid #cddce0;border-radius:7px;background:white;color:inherit;padding:8px;font:inherit;max-width:100%}a{text-decoration:none}button,a,summary{cursor:pointer}select,button,textarea{width:100%}input[type=text]{width:52%}label{margin:7px 0}button{background:#006761;color:white;border:0;margin:8px 0}button:disabled{opacity:.5}canvas{background:radial-gradient(#24465b,#0d2436);border-radius:10px;width:100%;touch-action:none}details{padding:9px 0}#status{font-weight:600;color:#006761;padding:10px 0}#files{display:flex;flex-wrap:wrap;gap:6px}#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:12px 0}#stats div{background:#eef6f6;border-radius:8px;padding:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:310px;overflow:auto}textarea{font:13px/1.5 monospace;height:240px}#warn{color:#92540b}#hist{width:55%}@media(max-width:820px){main{display:block}header{flex-wrap:wrap}#stats{display:block}}
+</style>
+<header><div><small>PUMP DESIGN　/　16　 ·　研发试建</small><h1>零件设计与校核</h1></div><a href="/sim/" target="_blank">三维仿真 · 优化 · 校准 ↗</a><a style="background:#006761;color:white" href="/v12/v153/H37.html" target="_blank">V15 联动整机 ↗</a><a href="/assembly" target="_blank">H37 尺寸 · 校核 · 改型 · CAD ↗</a><a href="/classic" target="_blank">打开通用 DWG 查看、法兰与断面工具 ↗</a></header>
+<main><aside><select id="kind"></select><small>长度 mm · 角度 ° · 多段数据用逗号分隔</small>
+<details id="importer"><summary>从简化 DWG 提取参数</summary><small>只接受本包三类投影约定。先选择零件，核准结构后再生成。含图框或标注的图请用上方查看工具。</small><input id="file" type=file accept=".dwg"></details>
+<div id="fields"></div><small id="warn"></small>
+<details><summary>条款与选件成本 · JSON</summary><small>仅输入已审定的范围及同币种可比报价。载入示例会替换本栏。</small><button id="demo">载入虚构算例</button><textarea id="policy">{}</textarea></details>
+<button id="build">确认参数并生成新版本</button><small>样件仅供几何讨论，未经签审不得生产。</small></aside>
+<section><div class="row"><small>历史版本 · 本机保存</small><select id="hist"></select><button style="width:auto" id="restore">复用</button></div>
+<div id="status">选择设计参数后生成模型</div><canvas width="1200" height="580" id="cv"></canvas><small>拖动旋转 · 预览采用网格近似，尺寸以实体校验报告为准</small>
+<div id="stats"></div><div id="files"></div><pre id="report"></pre></section></main>
+<script>
+const $=id=>document.getElementById(id);let mesh,ax=-.45,ay=.55,parts,parentID=null,source=null,baseline=null,urls=[]
+</script><script src="/canvas.js"></script><script>
+const labels={shaft:'多段阶梯轴 · 矩形键槽',cover:'泵盖 · 环形止口',housing:'轴承座 · 法兰式简化',impeller:'半开式叶轮 · 几何试件',guide:'导叶环 · 几何试件',volute:'蜗壳 · 变径弯管段',assembly:'轴与套 · 间隙装配'}
+const fields={diameters:'各段直径',lengths:'各段长度',keyStart:'槽起点',keyLength:'槽长',keyWidth:'槽宽',keyDepth:'槽深',outer:'外径',inner:'叶片起始直径',bore:'中心孔径',boss:'凸台直径',base:'底厚',rise:'凸台高度',pitch:'节圆直径',hole:'螺栓孔径',count:'数量',plate:'背板厚',height:'叶高',thickness:'叶片弧向厚度',wrap:'包角',twist:'扭转角',radius:'起点中心半径',growth:'半径增量',inlet:'入口内径',outlet:'出口内径',wall:'截面径向壁厚',sweep:'扫角',shaft:'轴径',length:'轴长',sleeveLength:'套长',shaftTol:'轴对称偏差 ±',boreTol:'孔对称偏差 ±'}
+async function get(path,body,blob=false){
+let res=await fetch(path,{method:body?'POST':'GET',headers:{'X-Design':'10'},body:body?JSON.stringify(body):undefined})
+if(!res.ok)throw Error((await res.json()).error||'服务异常');return blob?res.blob():res.json()}
+function clean(){
+urls.forEach(u=>URL.revokeObjectURL(u));urls=[];mesh=null;$('cv').getContext('2d').clearRect(0,0,1200,580)
+for(let id of ['files','stats','report'])$(id).replaceChildren()
+$('status').textContent='参数已更新 · 请生成新版本'}
+function form(p){
+clean();let k=$('kind').value
+$('fields').replaceChildren()
+for(let [key,value] of Object.entries(p)){
+let l=document.createElement('label'),i=document.createElement('input');i.type='text';i.value=value;i.id='v_'+key;l.textContent=fields[key];l.append(i);$('fields').append(l)}
+$('importer').hidden=!['shaft','cover','housing'].includes(k)
+$('warn').textContent=({shaft:'第一段上方的平底直角槽。四项槽参数均为 0 时不切槽。',assembly:'仅适用于同轴间隙装配，按极限尺寸组合检查。',housing:'不含润滑孔、密封槽及实际配合要求。',cover:'仅环形凸台与均布通孔。',volute:'只有变径管段，未定义隔舌、接口和完整泵腔。'})[k]||'简化弯扭叶片阵列，未依据真实水力设计或性能试验。'}
+function values(){let p={};for(let k in parts[$('kind').value]){
+let v=$('v_'+k).value.split(/[,，]/).map(x=>x.trim()?Number(x):NaN);if(v.some(n=>!Number.isFinite(n)))throw Error('请输入数值 '+fields[k])
+p[k]=Array.isArray(parts[$('kind').value][k])?v:v.length===1?v[0]:null}return p}
+function task(fn){return async()=>{document.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=true);try{await fn()}catch(e){$('status').textContent='未完成 · '+e.message}finally{document.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=false)}}}
+async function historyList(){let ids=await get('/history');$('hist').replaceChildren();ids.forEach(id=>$('hist').add(new Option(new Date(+id.slice(1,14)).toLocaleString()+' · '+id.slice(-5),id)))}
+async function load(id){
+if(!id)return
+let path='/file/'+id+'/',data=await get(path+'report.json'),item=await get(path+'params.json')
+$('kind').value=item.kind;form(item.params);$('policy').value=JSON.stringify(item.policy||{},null,2);source=null;parentID=id
+let r=data.report;mesh=await get(path+'mesh.json');draw()
+$('status').textContent=labels[item.kind]+' · '+id
+for(let v of ['包络 mm\n'+r.size.map(n=>+n.toFixed(3)).join(' × '),'体积 mm³\n'+r.volume.toFixed(2),'生产状态\n未签审']){
+let d=document.createElement('div');d.style.whiteSpace='pre-line';d.textContent=v;$('stats').append(d)}
+for(let f of ['part.step',...(r.dwg?['part.dwg']:[]),'params.json','report.json']){
+let a=document.createElement('a');a.href=URL.createObjectURL(await get(path+f,null,true));urls.push(a.href);a.textContent=f;a.download=id+'-'+f;$('files').append(a)}
+$('report').textContent=(r.fit?'直径间隙范围 mm  '+r.fit.min.toFixed(4)+' ～ '+r.fit.max.toFixed(4)+'   干涉体积 '+r.fit.overlapMM3+' mm³\n':'')+(data.parent?'源版本 '+data.parent+'\n':'')+JSON.stringify(data.quality,null,2)}
+$('fields').oninput=$('policy').oninput=clean
+$('kind').onchange=()=>{source=null;parentID=null;$('policy').value='{}';form(parts[$('kind').value])}
+$('demo').onclick=()=>{let kind=$('kind').value,key=Object.keys(parts[kind]).find(k=>typeof parts[kind][k]==='number');$('policy').value=JSON.stringify({quantity:100,rules:[{field:key,min:0,max:500,kind,source:'虚构规则 · 非国家标准',edition:'示例版本',clause:'DEMO',approvedBy:'示例'}],options:[{part:'A',kind,source:'演示',unit:120,extra:0,setup:0,compatible:true},{part:'B',kind,source:'演示',unit:90,extra:0,setup:6000,compatible:true}]},null,2);clean()}
+$('file').onchange=task(async()=>{let f=$('file').files[0];if(!f)return
+$('file').value='';source=null;parentID=null;clean();$('fields').replaceChildren();$('policy').value='{}'
+let text=await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)})
+let result=await get('/job',{job:{kind:$('kind').value},drawing:text})
+baseline=result.params;source=text;form(baseline);$('status').textContent='请核准识别参数及结构，再生成模型'})
+$('restore').onclick=task(()=>load($('hist').value))
+$('build').onclick=task(async()=>{
+if(!$('fields').children.length)throw Error('请重新选择零件或图纸')
+let params=values(),job={kind:$('kind').value,params,policy:JSON.parse($('policy').value),parent:parentID,confirm:true}
+if(source)job.changes=params
+clean();$('status').textContent='正在建模并回读 STEP…'
+let {version}=await get('/job',{job,drawing:source});await historyList();await load(version)})
+;(async()=>{parts=await get('/parts');for(let k in parts)$('kind').add(new Option(labels[k],k));$('kind').onchange();await historyList()})()
+</script></html>

@@ -1,0 +1,21 @@
+from pathlib import Path
+from PySide import QtGui
+try:
+    from PySide import QtWidgets as W
+except ImportError:
+    W=QtGui
+import json,runpy
+def launch():
+    source=W.QFileDialog.getOpenFileName(None,'选择 section.json 或 section-review.json','','JSON (*.json)')[0]
+    if not source:return
+    d=json.loads(Path(source).read_text())
+    h,ok=W.QInputDialog.getDouble(None,'断面试建','拉伸深度 mm（设计输入，非整泵）',float(d.get('depthInput',d.get('depth'))),0.001,5000,3)
+    if not ok:return
+    out=W.QFileDialog.getExistingDirectory(None,'选择输出父目录')
+    if not out:return
+    import datetime
+    folder=Path(out)/datetime.datetime.now().strftime('section-%Y%m%d-%H%M%S')
+    runpy.run_path(str(Path(__file__).with_name('native.py')))['build'](source,folder,h)
+    W.QMessageBox.information(None,'断面验证通过','可修改 Depth → Length Fwd。更改后需重新导出。\n'+str(folder))
+try:launch()
+except Exception as e:W.QMessageBox.critical(None,'试建未通过',str(e))

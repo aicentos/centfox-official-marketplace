@@ -2706,7 +2706,7 @@
       "slug": "pump-shape",
       "name": "Centrifugal Pump Studio",
       "description": "Local centrifugal-pump R&D studio: DWG trial builds, exact STEP measurement, linked redesign, OpenFOAM CFD, structural trials, costing and drawings.",
-      "version": "19.2.0",
+      "version": "19.2.1",
       "configVersion": 1,
       "license": "Proprietary",
       "author": "Aicentos",

@@ -1,0 +1,13 @@
+{
+  "kind": "housing",
+  "params": {
+    "outer": 160,
+    "bore": 62,
+    "boss": 100,
+    "base": 14,
+    "rise": 45,
+    "pitch": 130,
+    "hole": 12,
+    "count": 4
+  }
+}

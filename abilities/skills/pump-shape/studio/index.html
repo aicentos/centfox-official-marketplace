@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pump Studio · 水泵研发</title><link rel="stylesheet" href="/studio/style.css">
+<header><svg width="34" height="34" viewBox="-20 -20 40 40" fill="none" stroke="#57e3cc" stroke-width="3"><circle r="16"/><path d="M0 5Q-11 6-11-10M5 0Q6 11-10 11M0-5Q11-6 11 10M-5 0Q-6-11 10-11"/><circle r="4"/></svg><strong>PUMP <span>STUDIO</span></strong><small>19.2</small><button id="home">项目库</button><select id="versions" aria-label="项目及版本"></select><button id="create">＋ 新项目</button><i></i><a href="/work" target="_blank">旧版工具</a><button id="refresh">同步项目</button></header>
+<nav id="tabs"></nav>
+<main>
+<aside><div class="row"><b>产品结构</b><span id="count"></span></div><input id="search" placeholder="搜索名称或编号"><select id="groups"><option value="">全部组件</option></select><div id="list"></div><div class="row"><span id="visible"></span><button id="show">显示全部</button></div></aside>
+<article><div id="stage"><span id="load">正在读取模型…</span></div>
+<div class="bar"><button id="assembled">整机</button><button id="explode">爆炸</button><button id="grid">平铺</button><button id="cut">剖切</button><button id="angle">轴测</button><button id="front">侧视</button><button id="end">端视</button><button id="reset">复位</button></div>
+<div class="stamp"><small id="rev"></small><h2 id="title"></h2><span id="extent"></span></div>
+<div id="detail"><b id="label" hidden></b><button id="solo">单独看</button><button id="hide">隐藏</button><button id="back">返回全部</button></div>
+<div id="tools"><button id="ruler">两点测距</button><span id="reading"></span><a id="sizes" style="font-size:11px">核对实体尺寸表</a><label>透明度<input type="range" id="fade" min="0" max="85" value="0"></label><div id="slice" hidden><select id="axis"><option>Y</option><option>X</option><option>Z</option></select><input type="range" id="offset" value="50" aria-label="剖切位置"></div></div><div class="slide"><button id="play">自动拆开</button><input id="slider" type="range" min="0" max="100" aria-label="拆装"><b id="pct"></b></div>
+</article>
+<aside id="right"><div id="part"></div><div id="panel"></div></aside>
+</main>
+<footer><span id="health"></span><i></i><span id="notice">拖动旋转 · 滚轮缩放 · 双击单看</span><b>mm</b></footer>
+<div hidden><select id="issues"></select><span id="measure"></span><button id="heat"></button></div>
+<script src="/studio/three.js"></script><script src="/studio/view.js"></script><dialog id="library"></dialog><script src="/studio/plus.js"></script><script src="/studio/ux.js"></script><script src="/studio/app.js"></script></html>

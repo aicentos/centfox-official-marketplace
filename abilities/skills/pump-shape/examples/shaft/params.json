@@ -1,0 +1,19 @@
+{
+  "kind": "shaft",
+  "params": {
+    "lengths": [
+      45,
+      80,
+      50
+    ],
+    "diameters": [
+      30,
+      46,
+      36
+    ],
+    "keyStart": 10,
+    "keyLength": 26,
+    "keyWidth": 8,
+    "keyDepth": 3
+  }
+}

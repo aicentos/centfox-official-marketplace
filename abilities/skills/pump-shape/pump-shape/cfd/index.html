@@ -1,0 +1,144 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>泵研 V18 · 水力设计</title>
+<style>
+body{margin:0;background:#edf3f4;color:#19364b;font:15px/1.65 system-ui}header{background:#103043;color:white;padding:24px 5%}small{color:#86dbc7;letter-spacing:2px}h1,h2,p{margin:.35em 0}main{display:grid;grid-template-columns:minmax(330px,34%) 1fr;gap:22px;margin:24px auto;width:92%;max-width:1440px}section{background:white;border:1px solid #dce7ea;border-radius:14px;padding:22px;min-width:0}label{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}input{font:inherit;width:32%;border:1px solid #b3c8cd;border-radius:6px;padding:3px 9px}button{background:#006e65;color:white;border:0;border-radius:7px;font:inherit;padding:8px 14px;cursor:pointer;margin:6px 6px 0 0}button:nth-of-type(2){background:#173f5b}a{color:#006e65;margin-right:13px}img{display:block;width:100%}#est,#out{padding:16px;background:#eff7f7;border-radius:10px;margin:15px 0;white-space:pre-line}#msg{white-space:pre-wrap;overflow-wrap:anywhere;color:#95500b}#out:empty{display:none}@media(max-width:800px){main{display:block}}
+table{width:100%;text-align:center;font-size:14px;border-collapse:collapse}td,th{padding:5px;border-bottom:1px solid #dde6ea}#records{white-space:pre-wrap;overflow-wrap:anywhere}#versions,#csvfile{width:94%}#rank{overflow:auto}#links{line-height:2}</style>
+<header><small>PUMP 18　 /　HYDRAULICS</small><h1>水力部件设计与仿真</h1>轴向入口三维流道 / 二维快速筛查 · 旋转参考系 · 稳态清水工况</header>
+<main><section><h2>设计输入</h2><label>计算模型<select id="type" style="width:68%;font:inherit;padding:6px"><option value="axial">三维 · 扭曲叶片</option><option value="plane">二维 · 快速筛查</option></select></label><form id="params"></form>
+<button id="mesh">生成流道与网格</button><button id="solve">求解当前工况</button><button id="optimize">自动改型并复算</button>
+<p>将目标扬程作为下限。基准不足时最多追加三组计算，保持转速和流量。三维优先方案再加密复算一次，两组均满足目标并通过差异检查才推荐。运行期间请保持窗口开启。</p>
+<p>叶片后掠角为从入口到出口的周向包角。厚度按圆周弧长定义。选定方案后可生成 V15 整机，保留原 H37 独立模板。</p><hr><h2>试验曲线校准</h2>
+<p>使用同一型号、版次、转速和几何的试验数据。至少 2 个 fit 点和 1 个区间内的 check 点。<a href="factory-template.csv">下载模板</a></p>
+<input id="versions" placeholder="仿真版本号，逗号分隔，如 v… 或 v…/case1"><input type="file" id="csvfile" accept=".csv">
+<button id="calibrate">校准并写入正式库</button><button id="history">查看最近记录</button><p id="records"></p></section>
+<section><h2>目标反算</h2><div id="est"></div><p>假设功率为可用轴功率。目标扬程只用于对照，不作为求解边界。</p>
+<h2>计算结果</h2><p><a href="/v12/v160/review18/review.html" target="_blank">Ø92 结构试算与前盖剖面 · 演示载荷</a></p><button id="axial">三维算例 Ø92</button><button id="refined">双网格复核 Ø92</button><button id="example">查看 V13 算例</button><button id="demo">二维方案对比</button><div id="rank"></div><p id="msg"></p><div id="out"></div><div id="links"></div><div id="charts"></div>
+<p>三维计算含轴向入口及叶尖间隙，忽略外盘摩擦、密封泄漏和多相汽蚀。数值检查通过也不代表达到实物精度。未完成试验校准，请勿用于性能承诺。</p></section></main>
+<script>
+const el=k=>document.getElementById(k),get=async url=>{const r=await fetch(url);if(!r.ok)throw Error('未找到 '+url);return r.json()}
+const keys={flow_m3h:'流量 m³/h',target_m:'目标扬程 m',shaft_W:'轴功率 W',rpm:'转速 rpm',rho:'密度 kg/m³',nu:'运动黏度 m²/s',D_mm:'叶轮直径 mm',width_mm:'等宽流道 mm',blades:'叶片数',sweep_deg:'后掠包角 °',thickness_mm:'周向厚度 mm',mesh_mm:'网格上限 mm',iterations:'迭代次数'}
+function params(){
+ const d=Object.fromEntries(Object.keys(keys).map(k=>[k,Number(el(k).value)]))
+ if(el('type').value==='axial'){
+ d.layers=+el('layers').value;d.twist_deg=+el('twist_deg').value
+ if(el('inlet_abs_Pa').value||el('vapor_Pa').value){d.inlet_abs_Pa=+el('inlet_abs_Pa').value;d.vapor_Pa=+el('vapor_Pa').value}
+ }
+ return d
+}
+function update(){
+ let c=params(),P=c.flow_m3h*c.rho*9.80665*c.target_m/3600,v=c.D_mm*Math.PI*c.rpm/60000
+ el('est').textContent=Object.values(c).every(Number.isFinite)&&c.flow_m3h>0&&c.shaft_W>0?'所需水力功率 '+P.toFixed(1)+' W　·　所需效率 '+(100*P/c.shaft_W).toFixed(1)+'%\n叶尖速度 '+v.toFixed(2)+' m/s　·　速度尺度对应扬程 U²/g '+(v*v/9.80665).toFixed(2)+' m'+(P>c.shaft_W?'\n功率不足，目标不可达':''):'请输入正值'
+}
+function clear(){for(let k of ['rank','out','msg','charts','links'])el(k).replaceChildren()}
+async function show(id){
+ const root=id+'/',m=await get(root+'mesh.json'),d=await get(root+'design.json')
+ const link=(n,label)=>{let a=document.createElement('a');a.href=n.startsWith("/")?n:root+n;a.textContent=label;el('links').append(a)}
+ el('out').textContent=(id==='example'?'随包示例':'独立版本 '+id)+'　'+d.flow_m3h+' m³/h · '+d.rpm+' rpm · Ø'+d.D_mm+' mm\n'+m.cells+' 单元　'+(m.layers?'三维 · '+m.layers+' 层 + 叶尖间隙 · 扭转 '+d.twist_deg+'°':'二维 · 最小 SICN '+m.minSICN.toFixed(3))
+ if(id!=='example'){
+ const g=await get(root+'geometry.json')
+ el('out').textContent+='\n版本 '+id+'　·　几何标识前 12 位 '+g.profile_id.slice(0,12)
+ const build=document.createElement('button');build.textContent='生成联动整机与 CAD';build.id='link15'
+ build.onclick=async()=>{
+ build.disabled=true;build.textContent='整机装配与复核中…'
+ try{
+ const response=await fetch('/v12/link',{method:'POST',headers:{'x-design':'12'},body:id})
+ const value=await response.text()
+ if(!response.ok)throw Error(value)
+ const done=document.createElement('a');done.href=value;done.target='_blank';done.textContent='打开新整机 · 报告与 CAD';build.replaceWith(done)
+ }catch(e){build.textContent=String(e);build.disabled=false}}
+ if(id==='axial'||id==='refined')link('/v12/v160/H37.html','查看三维算例整机');else el('links').append(build)
+ if(id==='demo/case0'||id==='demo/case3')link('/v12/v15'+id.slice(-1)+'/H37.html','查看已生成整机')
+ link('preview.html','查看三维与拆分');link('hydraulic.step','水力组件 STEP');link('impeller.step','叶轮');link('volute.step','蜗壳');link('geometry.json','完整几何标识')
+ }
+ link('design.json','参数');link('fluid.step','流体 STEP');if(!id.startsWith('demo/'))link('fluid.msh','网格')
+ if(id.startsWith('v')&&!id.includes('/'))link('run.log','执行日志')
+ let response=await fetch(root+'result.json')
+ if(!response.ok){el('out').textContent+='\n仅有前处理结果';return}
+ let r=await response.json()
+ el('out').textContent+='\n'+(r.accepted_numerically?'通过初步数值检查，未校准':'未通过数值检查，仅供诊断')+'\n计算总压扬程 '+r.head_m.toFixed(2)+' m　·　目标 '+r.target_m+' m\n流量不平衡 '+(100*r.imbalance).toPrecision(3)+'%　·　出口反流 '+(100*r.reverse_fraction).toFixed(2)+'%'
+ link('result.json','数值检查');link('log.simpleFoam','求解日志')
+ if(m.layers){
+ link('sections.html','逐层查看流场')
+ el('out').textContent+='\n驱动扭矩 '+r.fluid_torque_Nm.toFixed(3)+' N·m　·　转子传功 '+r.rotor_to_fluid_W.toFixed(1)+' W\n水力功率 '+r.hydraulic_W.toFixed(1)+' W　·　水力效率 '+(r.hydraulic_efficiency===null?'无效':(100*r.hydraulic_efficiency).toFixed(1)+'%')+(r.exceeds_budget?'　超出功率预算':'')
+ if(r.vapor_margin_Pa!=null)el('out').textContent+='\n最低静压与汽化压力之差 '+(r.vapor_margin_Pa/1000).toFixed(2)+' kPa（仅单相筛查）'
+ if(!r.accepted_numerically)el('out').textContent+='\n仅作诊断，未通过 '+Object.keys(r.checks).filter(k=>!r.checks[k]).join(', ')
+ }
+ for(let f of (m.layers?['fields.png','torque.png','residuals.png']:['fields.png','residuals.png'])){let img=new Image;img.src=root+f;el('charts').append(img)}
+}
+async function ranking(id){
+ const r=await get(id+'/ranking.json'),panel=el('rank')
+ panel.replaceChildren()
+ let h=document.createElement('h3');h.textContent=(id==='demo'?'随包试算':'优化 '+id)+' · 最低扬程 '+r.target_m+' m · '+(r.reached?'初筛达到':'未达到');panel.append(h)
+ if(r.reason){
+  const info=document.createElement('p'),g=r.grid
+  info.textContent=r.reason+(g?' · '+r.screen+' → fine · 扬程变化 '+(100*g.head_change).toFixed(2)+'% · 扭矩变化 '+(100*g.torque_change).toFixed(2)+'%':'')
+  panel.append(info)
+ }
+ const table=document.createElement('table')
+ table.innerHTML='<tr><th>方案</th><th>直径 mm</th><th>宽 mm</th><th>包角 °</th><th>扬程 m</th><th>水力效率</th><th>初筛</th></tr>'
+ for(let x of r.rows){
+  const tr=table.insertRow()
+  const first=tr.insertCell(),b=document.createElement('button')
+  b.textContent=x.case;b.disabled=x.head_m==null
+  b.onclick=async()=>{for(let k of ['out','charts','links'])el(k).replaceChildren();await show(id+'/'+x.case)}
+  first.append(b)
+  for(let v of [x.D_mm,x.width_mm,x.sweep_deg,x.head_m?.toFixed(3)??'—',x.hydraulic_efficiency!=null?(100*x.hydraulic_efficiency).toFixed(1)+'%':'—',x.case===r.best?(r.reached?'优先复核':'最接近'):x.status])tr.insertCell().textContent=v
+  if(x.case===r.best)tr.style.background='#d6f2eb'
+ }
+ panel.append(table)
+ const csv=document.createElement('a');csv.href=id+'/ranking.csv';csv.textContent='下载比较表';panel.append(csv)
+ if(r.best||r.screen)await show(id+'/'+(r.best||r.screen))
+}
+async function historyList(){
+ let res=await fetch('history',{headers:{'x-design':'14'}})
+ if(!res.ok)throw Error('无法读取试验库，请检查 Python 环境')
+ const rows=await res.json()
+ el('records').textContent=rows.map(r=>r.product+' / '+r.revision+' / '+r.test_id+'　留出 MAE '+r.before.mae_m.toFixed(3)+' → '+r.after.mae_m.toFixed(3)+' m　'+r.created).join('\n')||'暂无正式试验记录'
+}
+el('history').onclick=()=>historyList().catch(e=>el('records').textContent=e.message)
+el('calibrate').onclick=async()=>{
+ const box=el('records')
+ try{
+ let f=el('csvfile').files[0]
+ if(!f||f.size>120000)throw Error('请选择小于 120 KB 的 UTF-8 CSV')
+ let versions=el('versions').value.trim().split(/[\s,，]+/)
+ let r=await fetch('calibrate',{method:'POST',headers:{'x-design':'14'},body:JSON.stringify({versions,data:await f.text()})})
+ if(!r.ok)throw Error(await r.text())
+ let x=await r.json();if(x.code!==0)throw Error(x.tail)
+ let s=await get(x.id+'/calibration.json')
+ box.textContent='已入库 · 仅用于该版本与拟合区间，尚未批准。系数 '+s.scale.toFixed(5)+'，留出 MAE '+s.before.mae_m.toFixed(3)+' → '+s.after.mae_m.toFixed(3)+' m　'
+ for(let name of ['calibration.json','errors.csv']){let a=document.createElement('a');a.href=x.id+'/'+name;a.textContent=name;box.append(a)}
+ }catch(e){box.textContent=String(e)}
+}
+
+async function run(k){
+ clear();el('msg').textContent='运行中，请保持启动窗口开启…'
+ document.querySelectorAll('button,input,select').forEach(x=>x.disabled=true)
+ try{if(k==='refined'){
+ const g=await get('refined/grid.json')
+ await show(k)
+ el('rank').textContent='Ø92 · 目标 '+g.target_m+' m · '+(g.reached?'双网格初筛达到':'未达目标')+' · 扬程 '+g.head_m.map(x=>x.toFixed(3)).join(' → ')+' m · 变化 '+(100*g.head_change).toFixed(2)+'% · 扭矩变化 '+(100*g.torque_change).toFixed(2)+'%'
+ el('msg').textContent='随包加密算例，独立于左侧输入。两套网格仅供敏感性初筛。'
+ return
+ }if(k==='demo'){await ranking('demo');el('msg').textContent='预生成方案，独立于左侧输入';return}if(k==='example'||k==='axial'){await show(k);el('msg').textContent='示例独立于左侧输入';return}
+ let r=await fetch(k,{method:'POST',headers:{'x-design':'14'},body:JSON.stringify(params())})
+ if(!r.ok)throw Error(await r.text())
+ let x=await r.json();el('msg').textContent=x.code===0?'完成':x.code===2?'未通过初筛，详见检查项':x.tail
+ if(k==='optimize'){if((await fetch(x.id+'/ranking.json')).ok){await ranking(x.id);el('msg').textContent=x.code===0?'复算完成，点击方案编号查看三维与流场':'未推荐方案，查看比较表和复核原因'}return}
+ if((await fetch(x.id+'/mesh.json')).ok)await show(x.id)
+ }catch(e){el('msg').textContent=String(e)}finally{document.querySelectorAll('button,input,select').forEach(x=>x.disabled=false)}
+}
+const extra={layers:'叶道轴向层数',twist_deg:'展向扭转 °',inlet_abs_Pa:'入口绝对静压 Pa',vapor_Pa:'汽化压力 Pa'}
+function inputs(d){
+ el('params').replaceChildren()
+ for(let [k,t] of Object.entries(el('type').value==='axial'?{...keys,...extra}:keys)){
+ let l=document.createElement('label');l.textContent=t;let i=document.createElement('input');i.id=k;i.type='number';i.step='any';i.value=d[k]??'';i.placeholder='可选';l.append(i);el('params').append(l)
+ }
+ update()
+}
+Promise.all([get('design.json'),get('axial.json')]).then(([plane,axial])=>{
+ const states={plane,axial};let current='axial';inputs(axial)
+ el('type').onchange=()=>{clear();states[current]=Object.fromEntries(Array.from(el('params').querySelectorAll('input'),i=>[i.id,i.value]));current=el('type').value;inputs(states[current])}
+ el('params').oninput=()=>{clear();update()}
+ for(let k of ['mesh','solve','example','demo','optimize','axial','refined'])el(k).onclick=()=>run(k)
+})
+</script></html>

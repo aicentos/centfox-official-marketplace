@@ -1,0 +1,48 @@
+{
+  "kind": "cover",
+  "source": {
+    "outer": 180,
+    "bore": 42,
+    "boss": 96,
+    "base": 18,
+    "rise": 8,
+    "pitch": 144,
+    "hole": 12,
+    "count": 6
+  },
+  "params": {
+    "outer": 180,
+    "bore": 42,
+    "boss": 96,
+    "base": 18,
+    "rise": 8,
+    "pitch": 144,
+    "hole": 12,
+    "count": 6
+  },
+  "report": {
+    "volume": 467714.03108115925,
+    "expected": 467714.0310811412,
+    "size": [
+      180,
+      180,
+      26
+    ],
+    "dwg": {
+      "outer": 180,
+      "boss": 96,
+      "bore": 42,
+      "base": 18,
+      "rise": 8,
+      "count": 6,
+      "hole": 12,
+      "pitch": 144
+    }
+  },
+  "quality": {
+    "checks": [],
+    "quotes": [],
+    "release": false,
+    "notice": "仅比较已声明可互换件的输入费用；条款需人工确认，不代表国标合格或生产放行"
+  }
+}
