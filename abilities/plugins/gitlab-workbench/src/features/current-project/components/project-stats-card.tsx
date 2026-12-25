@@ -31,6 +31,8 @@ export function ProjectStatsCard({
     forks,
     locale,
     onOpen,
+    onSelect,
+    activeMetric = null,
 }: {
     /** `https://<对外域名>/<group>/<project>` */
     baseUrl: string;
@@ -42,6 +44,9 @@ export function ProjectStatsCard({
     forks: number | null;
     locale: string;
     onOpen: (url: string) => void;
+    /** 面板内可显示的指标：点击切换下方列表的类型/负责人，而不是打开外部浏览器。 */
+    onSelect?: (metric: "issues" | "mrs" | "mine") => void;
+    activeMetric?: "issues" | "mrs" | "mine" | null;
 }): ReactElement {
     const { t } = useTranslation();
 
@@ -57,13 +62,22 @@ export function ProjectStatsCard({
     return (
         <section aria-label={t("stats.label")} className="rounded-2xl bg-muted/40 p-2">
             <div className="grid grid-cols-3 gap-1.5">
-                {metrics.map((metric) => (
+                {metrics.map((metric) => {
+                    const selectable = metric.key === "issues" || metric.key === "mrs" || metric.key === "mine";
+                    const active = selectable && activeMetric === metric.key;
+                    return (
                     <button
                         key={metric.key}
                         type="button"
                         title={`${metric.label}: ${metric.value.toLocaleString(locale)}`}
-                        onClick={() => onOpen(`${baseUrl}${metric.path}`)}
-                        className="flex flex-col items-start gap-1 rounded-xl bg-background/70 px-2.5 py-2.5 text-left transition-colors hover:bg-background"
+                        aria-pressed={selectable && onSelect ? active : undefined}
+                        onClick={() => {
+                            if (selectable && onSelect) onSelect(metric.key as "issues" | "mrs" | "mine");
+                            else onOpen(`${baseUrl}${metric.path}`);
+                        }}
+                        className={`flex flex-col items-start gap-1 rounded-xl px-2.5 py-2.5 text-left transition-colors ${
+                            active ? "bg-background ring-1 ring-primary/45" : "bg-background/70 hover:bg-background"
+                        }`}
                     >
                         <span className="flex w-full items-center gap-1 text-[10px] text-muted-foreground">
                             <span aria-hidden="true" className={`${metric.icon} size-3 shrink-0`} />
@@ -71,7 +85,8 @@ export function ProjectStatsCard({
                         </span>
                         <span className="text-[15px] leading-tight font-semibold tabular-nums">{compactNumber(metric.value, locale)}</span>
                     </button>
-                ))}
+                    );
+                })}
             </div>
         </section>
     );

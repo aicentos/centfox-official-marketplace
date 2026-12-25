@@ -1,5 +1,6 @@
 import type { GlabClient } from "./glab-client";
-import { headerNumber } from "./glab-client";
+import { GlabError, headerNumber } from "./glab-client";
+import { normalizeHost } from "./instance";
 
 export type GlobalKind = "mr" | "issue";
 export type GlobalState = "opened" | "merged" | "closed" | "all";
@@ -38,10 +39,15 @@ export async function listGlobal(
     const page = options.page ?? 1;
     const endpoint = kind === "mr" ? "merge_requests" : "issues";
     const state = kind === "issue" && options.state === "merged" ? "closed" : (options.state ?? "opened");
+    const scope = options.scope ?? "assigned_to_me";
+    // GitLab.com 的实例级 /issues 不接受 scope=all（400）；自建实例才支持。提前给出明确原因。
+    if (kind === "issue" && scope === "all" && (normalizeHost(host) ?? host) === "gitlab.com") {
+        throw new GlabError("failed", "GitLab.com does not support listing all issues across the instance; use assigned_to_me or created_by_me");
+    }
     const { body, headers } = await client.apiWithHeaders<Array<Record<string, unknown>>>(endpoint, {
         host,
         fields: {
-            scope: options.scope ?? "assigned_to_me",
+            scope,
             state,
             search: options.search?.trim() || undefined,
             order_by: "updated_at",

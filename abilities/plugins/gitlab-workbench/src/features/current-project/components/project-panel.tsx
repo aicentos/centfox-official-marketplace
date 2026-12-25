@@ -1,6 +1,6 @@
 import { useActivityTab, useTranslation } from "@astravia-org/plugin-sdk";
 import { Button } from "@astravia-org/ui";
-import { useCallback, useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import type { MergeRequestRow } from "../../../domain/merge-requests";
 import { type BranchStatus, fetchBranchStatus } from "../../../domain/local-branch";
 import { type IssueRow, listIssues } from "../../../domain/issues";
@@ -79,6 +79,20 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
     const [openItem, setOpenItem] = useState<WorkItem | null>(null);
     const repoFilters = useRepoFilters();
     const [tick, setTick] = useState(0);
+    const listRef = useRef<HTMLDivElement | null>(null);
+    const activeMetric = repoFilters.kind === "issue" ? "issues" : repoFilters.assignee === "me" ? "mine" : "mrs";
+
+    // 统计卡上的 MR / Issue 不是外链入口：点它应当在下方直接列出对应条目。
+    const selectMetric = useCallback(
+        (metric: "issues" | "mrs" | "mine") => {
+            repoFilters.setKind(metric === "issues" ? "issue" : "mr");
+            repoFilters.setState("opened");
+            repoFilters.setAssignee(metric === "mine" ? "me" : "");
+            const node = listRef.current;
+            if (node && typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "start", behavior: "smooth" });
+        },
+        [repoFilters],
+    );
 
     useEffect(() => {
         if (active && cwd) deps.probes.recheck(cwd);
@@ -253,13 +267,17 @@ export function ProjectPanel({ deps }: { deps: WorkbenchDeps }): ReactElement {
                                 forks={shownOverview.forks}
                                 locale={locale}
                                 onOpen={deps.openExternal}
+                                onSelect={selectMetric}
+                                activeMetric={activeMetric}
                             />
                                 <BranchCard deps={deps} target={target} mr={shownMrForBranch} cwd={cwd} defaultBranch={shownOverview.defaultBranch} refreshKey={tick} />
                             </div>
                         ) : (
                             <DetailSkeleton />
                         )}
-                        <SectionHeading title={t("repo.items")} />
+                        <div ref={listRef}>
+                            <SectionHeading title={t("repo.items")} />
+                        </div>
                         <div className="px-1">
                             <RepoPanel
                                 deps={deps}

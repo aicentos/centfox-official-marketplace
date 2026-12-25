@@ -68,9 +68,7 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
                 setFiles([]);
                 return;
             }
-            const project = await deps.client.projectRef(target.host, target.path);
-            const [raw, nextDetail, diffs, discussion] = await Promise.all([
-                deps.client.api<Record<string, unknown>>(`projects/${project}/merge_requests/${item.number}`, { host: target.host }),
+            const [nextDetail, diffs, discussion] = await Promise.all([
                 fetchMergeRequestDetail(deps.client, target.host, target.path, item.number),
                 fetchMergeRequestDiffs(deps.client, target.host, target.path, item.number),
                 fetchMergeRequestDiscussions(deps.client, target.host, target.path, item.number),
@@ -79,7 +77,8 @@ export function DetailPane({ deps, item, onClose }: { deps: WorkbenchDeps; item:
             setDetail(nextDetail);
             setFiles(diffs);
             setNotes(discussion.filter((note) => !note.system));
-            const pipelineId = (raw as { head_pipeline?: { id?: number } }).head_pipeline?.id;
+            // 详情请求本身已经带回 head_pipeline，不再重复打一次同一个 MR 端点。
+            const pipelineId = nextDetail.head_pipeline?.id;
             if (pipelineId) {
                 const snapshot = await fetchPipeline(deps.client, target.host, target.path, pipelineId).catch(() => null);
                 if (live) setJobs((snapshot?.jobs ?? []).map((job) => ({ id: job.id, name: job.name, status: job.status })));

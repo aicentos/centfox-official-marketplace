@@ -1,5 +1,5 @@
 import type { GlabClient } from "./glab-client";
-import { headerNumber } from "./glab-client";
+import { GlabError, headerNumber } from "./glab-client";
 import { rewriteWebUrl } from "./web-links";
 
 /** Commits of a ref. */
@@ -58,9 +58,14 @@ export async function fetchCommit(client: GlabClient, host: string, path: string
     // （实测这个实例上 `files` 恒为空，界面上就成了「点开什么都没变」）。
     const [raw, diff] = await Promise.all([
         client.api<Record<string, unknown>>(`projects/${ref}/repository/commits/${sha}`, { host }),
-        client.api<Array<Record<string, unknown>>>(`projects/${ref}/repository/commits/${sha}/diff`, { host, fields: { per_page: 100 } }).catch(() => []),
+        client.apiAll<Record<string, unknown>>(`projects/${ref}/repository/commits/${sha}/diff`, { host }).catch((error: unknown) => {
+            // 老实例可能没有 `/diff`（404）或 token 无仓库读权限（403）：退回响应里的 files。
+            // 鉴权、限流、网络错误必须上报，不能让「没改动」掩盖失败。
+            if (error instanceof GlabError && (error.code === "not-found" || error.code === "forbidden")) return null;
+            throw error;
+        }),
     ]);
-    const files = Array.isArray(diff) ? diff : Array.isArray(raw.files) ? (raw.files as Array<Record<string, unknown>>) : [];
+    const files = diff ?? (Array.isArray(raw.files) ? (raw.files as Array<Record<string, unknown>>) : []);
     const parents = Array.isArray(raw.parent_ids) ? (raw.parent_ids as string[]) : [];
     return {
         id: String(raw.id ?? sha),

@@ -75,7 +75,11 @@ export function RepoPanel({
     const fetchPage = useCallback(
         async (nextPage: number, append: boolean) => {
             if (append) setLoadingMore(true);
-            else setLoading(true);
+            else {
+                setLoading(true);
+                // 切换类型/状态后不能继续显示上一组条目，否则会看起来像列表没变。
+                setRows([]);
+            }
             setError(null);
             try {
                 const orderBy = sort.startsWith("created") ? ("created_at" as const) : ("updated_at" as const);
