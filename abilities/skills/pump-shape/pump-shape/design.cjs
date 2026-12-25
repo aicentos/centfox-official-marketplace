@@ -1,4 +1,4 @@
-const r=require('replicad'),init=require('replicad-opencascadejs'),parts=require('./parts.json')
+const r=require('./vendor/replicad'),init=require('./vendor/replicad-opencascadejs'),parts=require('./parts.json')
 function ok(x,msg='参数超出范围'){if(!x)throw Error(msg)}
 const z=[0,0,1],origin=[0,0,0],rad=t=>t*Math.PI/180
 function validate(k,p){

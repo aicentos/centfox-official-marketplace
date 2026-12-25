@@ -21,7 +21,7 @@ const fc = has('FreeCAD') || has('freecad') || fs.existsSync('/Applications/Free
 rows.push(['FreeCAD（FCStd/TechDraw，可选）', !!fc, fc ? 'ok' : '未找到', 'freecad.org 下载安装']);
 const dxf = has('dxf2dwg', ['--help']) !== null;
 rows.push(['libredwg dxf2dwg（DWG 写出，可选）', dxf, dxf ? 'ok' : '未找到', 'brew install libredwg / apt install libredwg-tools']);
-const wasm = fs.existsSync(path.join(__dirname, 'pump-shape/node_modules/replicad-opencascadejs'));
+const wasm = fs.existsSync(path.join(__dirname, 'pump-shape/vendor/replicad-opencascadejs'));
 rows.push(['随包 CAD wasm 内核', wasm, wasm ? 'ok' : '缺失', '重新安装本技能包']);
 for (const [name, ok, ver, hint] of rows) console.log(`${ok ? '✓' : '✗'} ${name}: ${ver}${ok ? '' : ' → ' + hint}`);
 process.exitCode = nodeMajor >= 18 && wasm ? 0 : 1;

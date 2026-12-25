@@ -1,7 +1,7 @@
-const r=require('replicad'),fs=require('fs')
+const r=require('./vendor/replicad'),fs=require('fs')
 async function main(){
 const [src,input]=process.argv.slice(2),{a,b}=JSON.parse(input)
-r.setOC(await require('replicad-opencascadejs')())
+r.setOC(await require('./vendor/replicad-opencascadejs')())
 const q=await r.importSTEP(new Blob([fs.readFileSync(src)]))
 const solids=[...r.iterTopo(q.wrapped,'solid')].map(x=>r.cast(x))
 const s=solids[a-1]

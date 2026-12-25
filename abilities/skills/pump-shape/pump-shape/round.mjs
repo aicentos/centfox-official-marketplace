@@ -1,12 +1,12 @@
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
-import {Dwg_File_Type,LibreDwg} from '@mlightcad/libredwg-web'
-import * as r from 'replicad'
-import init from 'replicad-opencascadejs'
+import {Dwg_File_Type,LibreDwg} from './vendor/@mlightcad/libredwg-web/dist/libredwg-web.js'
+import * as r from './vendor/replicad/dist/replicad.js'
+import init from './vendor/replicad-opencascadejs/dist/replicad_single.js'
 import tools from './round.cjs'
 import write from './write.cjs'
 const [src,out,change]=process.argv.slice(2)
-const l=await LibreDwg.create(fileURLToPath(new URL('../wasm/',import.meta.resolve('@mlightcad/libredwg-web'))))
+const l=await LibreDwg.create(fileURLToPath(new URL('./vendor/@mlightcad/libredwg-web/wasm/',import.meta.url)))
 function parse(bytes){
  const warnings=[],old=console.warn;console.warn=(...m)=>warnings.push(m.join(' '))
  try{let d=l.convert(l.dwg_read_data(bytes,Dwg_File_Type.DWG));return tools.inferRound({entities:d.entities,units:d.header.INSUNITS,warnings})}finally{console.warn=old}

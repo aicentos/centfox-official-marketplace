@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
-import {LibreDwg,Dwg_File_Type} from '@mlightcad/libredwg-web'
+import {LibreDwg,Dwg_File_Type} from './vendor/@mlightcad/libredwg-web/dist/libredwg-web.js'
 import tools from './design.cjs'
 import views from './views.cjs'
 import write from './write.cjs'
@@ -9,7 +9,7 @@ const [src,out,drawing]=process.argv.slice(2),request=JSON.parse(fs.readFileSync
 if(fs.existsSync(out))throw Error('目标版本已存在')
 let l
 async function parse(bytes){
- l??=await LibreDwg.create(fileURLToPath(new URL('../wasm/',import.meta.resolve('@mlightcad/libredwg-web'))))
+ l??=await LibreDwg.create(fileURLToPath(new URL('./vendor/@mlightcad/libredwg-web/wasm/',import.meta.url)))
  let log=console.warn,warning=false;console.warn=()=>warning=true
  try{let db=l.convert(l.dwg_read_data(bytes,Dwg_File_Type.DWG));if(warning)throw Error('DWG 有解析警告');return views.infer(kind,db)}finally{console.warn=log}}
 let source=drawing?await parse(fs.readFileSync(drawing)):request.params

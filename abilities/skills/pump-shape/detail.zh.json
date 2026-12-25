@@ -21,14 +21,12 @@
       ]
     },
     {
-      "type": "text",
-      "title": "安装方式",
-      "body": "市场在线安装装入技能说明与操作规程。完整离线包 Pump-V19.2.zip（约 238MB，含随包 Node 运行时、CAD 内核与示例项目）通过安装包下载：解压到可写目录，双击 Check 自检、Start 启动本地工作台。macOS Apple 芯片已测试，Windows 未验证；FreeCAD、Python 建模依赖与 OpenFOAM 为可选环境，缺失模块自检会明确标出。"
+      "type": "markdown",
+      "content": "## 安装方式\n\n市场在线安装直接装入精简包（核心技能脚本、本地网页工作台与 CAD wasm 内核），使用本机系统环境：必需 Node.js >= 18，先跑包内环境自检；FreeCAD、Python 建模依赖与 OpenFOAM 为可选环境，缺失模块自检会明确标出。macOS Apple 芯片已测试，Windows 未验证。"
     },
     {
-      "type": "text",
-      "title": "边界",
-      "body": "适用于研发草案。尚无生产放行、企业标准审批、通用 DWG 编辑器与任意实体重建能力；演示数据、演示报价与仿真结果不能据此批准生产。"
+      "type": "markdown",
+      "content": "## 边界\n\n适用于研发草案。尚无生产放行、企业标准审批、通用 DWG 编辑器与任意实体重建能力；演示数据、演示报价与仿真结果不能据此批准生产。"
     }
   ]
 }

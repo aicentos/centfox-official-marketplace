@@ -1,9 +1,9 @@
 const linked=process.argv[4]?require("./linked.cjs")(process.argv[4]):null
 const P=linked?linked.parameters:{impeller:90,angle:22,gap:.1,trim:false,...JSON.parse(process.argv[3]||'{}')}
 if(!linked&&(Object.keys(P).length!==4||typeof P.trim!=='boolean'||![[P.impeller,85,95],[P.angle,18,26],[P.gap,.01,1]].every(([v,l,h])=>Number.isFinite(v)&&v>=l&&v<=h)))throw Error('参数越界')
-const fs=require('fs'), req=require('module').createRequire(require.resolve('./design.cjs')), r=req('replicad')
+const fs=require('fs'), req=require('module').createRequire(require.resolve('./design.cjs')), r=req('./vendor/replicad')
 async function main(){
-const oc=await req('replicad-opencascadejs')(); r.setOC(oc)
+const oc=await req('./vendor/replicad-opencascadejs')(); r.setOC(oc)
 let parts=[],blue='#126398',light='#197cb4',black='#202c39',gray='#38495a',silver='#becbd3',gold='#d6a45e',O=[0,0,68],X=[1,0,0],Z=[0,0,1]
 function add(name,shape,color=blue){parts.push({name:name+' '+(parts.length+1),shape,color});return shape}
 const ax=(x,R,h,y=0,z=68)=>r.makeCylinder(R,h,[x,y,z],X),up=(x,z,R,h,y=0)=>r.makeCylinder(R,h,[x,y,z]),box=(x,y,z,l,w,h,f)=>{let s=r.makeBox([x,y,z],[x+l,y+w,z+h]);return f?s.fillet(f):s}

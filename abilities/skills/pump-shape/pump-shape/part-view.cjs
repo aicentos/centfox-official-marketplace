@@ -1,10 +1,10 @@
-const fs=require('fs'),path=require('path'),make=require('./assembly.cjs'),r=require('replicad')
+const fs=require('fs'),path=require('path'),make=require('./assembly.cjs'),r=require('./vendor/replicad')
 async function run(){
 const [file,out]=process.argv.slice(2)
 if(!file||!out||fs.existsSync(out+'.html')||fs.existsSync(out+'.csv'))throw Error('使用 part-view.cjs 清单.json 新文件前缀，不覆盖旧版')
 const {title,parts}=JSON.parse(fs.readFileSync(file,'utf8'))
 if(!Array.isArray(parts)||!parts.length)throw Error('清单为空')
-const oc=await require('replicad-opencascadejs')();r.setOC(oc)
+const oc=await require('./vendor/replicad-opencascadejs')();r.setOC(oc)
 const data=[]
 for(const p of parts){
 if(![p.name,p.group,p.type||'示意件'].every(s=>typeof s==='string'&&s.trim()&&!/^[=+@-]|[,\r\n]/.test(s))||!/^#[\da-f]{6}$/i.test(p.color)||!Array.isArray(p.offset)||p.offset.length!==3||!p.offset.every(Number.isFinite))throw Error('名称、分组、颜色或位移无效')
