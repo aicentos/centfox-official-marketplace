@@ -14,14 +14,12 @@
       ]
     },
     {
-      "type": "text",
-      "title": "Install",
-      "body": "Marketplace install adds the skill guide and operating rules. The full offline package Pump-V19.2.zip (about 238MB, bundled Node runtime, CAD kernel and sample projects) is distributed as an installer download: unzip to a writable folder, run Check, then Start the local studio. macOS Apple Silicon tested; Windows unverified. FreeCAD, Python modeling deps and OpenFOAM are optional and reported by self-check."
+      "type": "markdown",
+      "content": "## Install\n\nInstall from the marketplace to add the slim studio package (core skill scripts, local web studio and CAD wasm kernel) directly. It uses your system environment: Node.js >= 18 is required, run the bundled environment check first; FreeCAD, Python modeling deps and OpenFOAM are optional and reported by self-check. macOS Apple Silicon tested; Windows unverified."
     },
     {
-      "type": "text",
-      "title": "Limits",
-      "body": "For R&D drafts. No production release, enterprise standard approval, general DWG editing or arbitrary solid reconstruction; demo data and quotes must not approve production."
+      "type": "markdown",
+      "content": "## Limits\n\nFor R&D drafts. No production release, enterprise standard approval, general DWG editing or arbitrary solid reconstruction; demo data and quotes must not approve production."
     }
   ]
 }
