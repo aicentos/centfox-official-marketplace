@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "type": "skill",
   "slug": "pump-shape",
-  "version": "19.2.2",
+  "version": "19.2.3",
   "name": "pump-shape",
   "description": "Pump industry design studio for centrifugal and general industrial pumps: local web projects and versions, DWG profile/hole trial builds, exact STEP measurement, impeller-cover linked redesign, hydraulic estimates with OpenFOAM CFD, structural trials, costing and drawings. R&D drafts only, not for production release.",
   "configVersion": 1,

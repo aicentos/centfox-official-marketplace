@@ -1,4 +1,4 @@
-const fs=require('fs'),r=require('replicad'),path=require('path'),cp=require('child_process')
+const fs=require('fs'),r=require('./vendor/replicad'),path=require('path'),cp=require('child_process')
 module.exports=async function(out,mesh,params,oc,back){
 const file=n=>path.join(out,n),save=(n,v)=>fs.writeFileSync(file(n),v)
 let solids=[...r.iterTopo(back.wrapped,'solid')].map(t=>r.cast(t))

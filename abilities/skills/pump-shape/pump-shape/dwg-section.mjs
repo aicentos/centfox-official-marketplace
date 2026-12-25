@@ -1,12 +1,12 @@
 import {fileURLToPath} from 'node:url'
-import {Dwg_File_Type,LibreDwg} from '@mlightcad/libredwg-web'
+import {Dwg_File_Type,LibreDwg} from './vendor/@mlightcad/libredwg-web/dist/libredwg-web.js'
 import fs from 'node:fs'
-import init from 'replicad-opencascadejs'
-import * as r from 'replicad'
+import init from './vendor/replicad-opencascadejs/dist/replicad_single.js'
+import * as r from './vendor/replicad/dist/replicad.js'
 import writer from './write.cjs'
 import tools from './section.cjs'
 const [file,out,index,mm]=process.argv.slice(2)
-const l=await LibreDwg.create(fileURLToPath(new URL('../wasm/',import.meta.resolve('@mlightcad/libredwg-web'))))
+const l=await LibreDwg.create(fileURLToPath(new URL('./vendor/@mlightcad/libredwg-web/wasm/',import.meta.url)))
 let warnings=[];console.warn=(...m)=>warnings.push(m.join(' '))
 const parse=b=>l.convert(l.dwg_read_data(b,Dwg_File_Type.DWG))
 let d=parse(fs.readFileSync(file)),sets=tools.loops(d.entities)

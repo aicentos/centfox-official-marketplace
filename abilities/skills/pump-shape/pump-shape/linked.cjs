@@ -1,4 +1,4 @@
-const fs=require('fs'),path=require('path'),crypto=require('crypto'),r=require('replicad')
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),r=require('./vendor/replicad')
 function load(dir){
  const file=n=>path.join(dir,n),json=n=>JSON.parse(fs.readFileSync(file(n)))
  const g=json('geometry.json'),d=json('design.json'),p=json('profiles.json')

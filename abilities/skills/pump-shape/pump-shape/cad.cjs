@@ -1,6 +1,6 @@
-const fs=require('fs'),r=require('replicad'),path=require('path'),write=require('./write.cjs')
+const fs=require('fs'),r=require('./vendor/replicad'),path=require('path'),write=require('./write.cjs')
 async function cad(src,dir,part){
- let oc=await require('replicad-opencascadejs')();r.setOC(oc)
+ let oc=await require('./vendor/replicad-opencascadejs')();r.setOC(oc)
  if(part&&!/^[1-9][0-9]*$/.test(part))throw Error("编号从 1 起")
  let q=await r.importSTEP(new Blob([fs.readFileSync(src)]))
  if(part)q=r.cast([...r.iterTopo(q.wrapped,'solid')][Number(part)-1])

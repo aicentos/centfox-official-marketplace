@@ -1,4 +1,4 @@
-const fs=require('fs'),r=require('replicad'),init=require('replicad-opencascadejs')
+const fs=require('fs'),r=require('./vendor/replicad'),init=require('./vendor/replicad-opencascadejs')
 async function run(){
 const {readDXF,dxf}=require('./exchange.cjs')
 const path=process.argv[2]||'params.json',cad=/[.]dxf$/i.test(path),source=fs.readFileSync(path,'utf8')

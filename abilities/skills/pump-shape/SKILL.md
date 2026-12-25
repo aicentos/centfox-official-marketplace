@@ -1,7 +1,7 @@
 ---
 name: pump-shape
 alias: 泵业设计工作台
-version: 19.2.2
+version: 19.2.3
 description: 泵业设计工作台（离心泵及通用工业泵，V19.2）：本地网页项目与版本管理、DWG 轮廓/通孔试建、STEP 精确测量、叶轮与泵盖联动改型、水力估算与 OpenFOAM CFD、结构试算、选型报价与工程出图。适用于研发草案，不能用于生产放行。
 ---
 
