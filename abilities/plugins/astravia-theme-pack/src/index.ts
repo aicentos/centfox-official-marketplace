@@ -1,5 +1,5 @@
 import { installNewSessionBleed } from "./bleed.mjs";
-import { syncThemePairing, THEME_STORAGE_KEY } from "./pairing.mjs";
+import { applyDecorThroughHost, syncThemePairingPlan, THEME_STORAGE_KEY } from "./pairing.mjs";
 
 // The host plays a 620ms view transition around a theme switch; a reload attempted mid-transition
 // can be dropped, so retry a few times and let the first successful navigation win.
@@ -24,14 +24,18 @@ export default {
 
 		const check = () => {
 			if (disposed) return;
-			let changed = false;
+			let plan: { changed: boolean; targets: Record<string, string> };
 			try {
-				changed = syncThemePairing(window.localStorage, window.localStorage.getItem(THEME_STORAGE_KEY));
+				plan = syncThemePairingPlan(window.localStorage, window.localStorage.getItem(THEME_STORAGE_KEY));
 			} catch (error) {
 				console.warn("[astravia-theme-pack] could not pair the Christmas appearance", error);
 				return;
 			}
-			if (changed) scheduleReload();
+			if (!plan.changed) return;
+			// Preferred: drive the mounted appearance settings setters, which updates the host
+			// atoms and storage live. Only fall back to a reload when that page is not mounted.
+			if (applyDecorThroughHost(plan.targets)) return;
+			scheduleReload();
 		};
 
 		check();
