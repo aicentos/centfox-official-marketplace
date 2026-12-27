@@ -5,7 +5,7 @@ import { PluginDialog } from "../../../shared/components/plugin-dialog";
 import type { WorkbenchDeps } from "../../../shared/state/workbench-deps";
 
 /**
- * 登录一个 GitLab 实例，不用离开 Astravia。
+ * 登录一个 GitLab 实例，不用离开 Centfox。
  *
  * **目标实例必须可选**：默认值只在「用户确实用 gitlab.com」时才成立。自建实例（VPN 内网）
  * 是常态，登录时必须能把目标换成自己的站点，成功后还要把它记进设置——否则刷新时仍然只查

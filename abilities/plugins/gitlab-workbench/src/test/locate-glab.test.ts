@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { GlabClient } from "../domain/glab-client";
 
 /**
- * 用户在对话里让 AI 装好 glab 之后，Astravia 进程的 PATH 还是启动时的快照。
+ * 用户在对话里让 AI 装好 glab 之后，Centfox 进程的 PATH 还是启动时的快照。
  *
  * 而且宿主的 command.run 只放行 plugin.json 里声明过的**命令名**，绝对路径会被拒——
  * 所以带路径的执行必须经 `cmd /c` / `sh -c`。这些测试就是按这个真实约束写的。
