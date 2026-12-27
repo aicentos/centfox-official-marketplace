@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { DEFAULT_REGION } from "../../domain/constants";
-import type { AliyunConnection } from "../aliyun-runtime";
 
-/** Region input state that follows the configured profile until the user edits it. */
-export function useRegion(connection: AliyunConnection | null): [string, (value: string) => void] {
-  const [typedRegion, setTypedRegion] = useState(DEFAULT_REGION);
+/** Region input state seeded from the signed-in session region until the user edits it. */
+export function useRegion(defaultRegion?: string | null): [string, (value: string) => void] {
+  const fallback = defaultRegion?.trim() || DEFAULT_REGION;
+  const [typedRegion, setTypedRegion] = useState(fallback);
   const [touched, setTouched] = useState(false);
-  const region = touched ? typedRegion : connection?.region?.trim() || DEFAULT_REGION;
+  const region = touched ? typedRegion : fallback;
 
   function updateRegion(value: string) {
     setTouched(true);

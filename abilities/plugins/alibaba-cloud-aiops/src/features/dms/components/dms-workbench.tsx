@@ -21,8 +21,6 @@ import { Field, controlClass, textareaClass } from "../../../shared/components/f
 import { RegionField } from "../../../shared/components/region-field";
 import { ResultSummary } from "../../../shared/components/result-summary";
 import { Spinner } from "../../../shared/components/spinner";
-import { WorkbenchShell } from "../../../shared/components/workbench-shell";
-import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
 import { useRegion } from "../../../shared/hooks/use-region";
 import { useWorkbenchError } from "../../../shared/hooks/use-workbench-error";
 import type { ProductWorkbenchProps } from "../../../shared/workbench-props";
@@ -56,10 +54,9 @@ function resultColumns(columns: string[], rows: string[][], t: ProductWorkbenchP
   }));
 }
 
-export function DmsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { runtime: AliyunRuntime }) {
-  const { connection, checking, refresh } = useAliyunConnection(runtime);
-  const [region, setRegion] = useRegion(connection);
-  const ready = Boolean(connection?.installed && connection.configured);
+export function DmsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+  const [region, setRegion] = useRegion(defaultRegion);
+  const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
   const [tenantId, setTenantId] = useState<string | null>(null);
@@ -195,15 +192,7 @@ export function DmsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
   const totalRows = result ? result.results.reduce((sum, item) => sum + item.rows.length, 0) : 0;
 
   return (
-    <WorkbenchShell
-      t={t}
-      iconLabel="DMS"
-      title={t("dms.title")}
-      subtitle={t("dms.subtitle")}
-      connection={connection}
-      checking={checking}
-      onRefreshConnection={() => void refresh(true)}
-    >
+    <div className="@container/workbench flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         <section className="flex flex-wrap items-end gap-3">
           <RegionField
@@ -211,7 +200,7 @@ export function DmsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
             id="acw-dms-region"
             value={region}
             onChange={handleRegionChange}
-            disabled={checking || !connection?.installed}
+            disabled={false}
           />
           <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-[11px]">
             <span className="text-muted-foreground">{t("dms.tenant.label")}</span>
@@ -258,7 +247,7 @@ export function DmsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                 }}
                 placeholder={t("dms.search.placeholder")}
                 autoComplete="off"
-                disabled={checking || !connection?.installed}
+                disabled={false}
                 className={controlClass}
               />
             </Field>
@@ -333,7 +322,7 @@ export function DmsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
               spellCheck={false}
               rows={5}
               placeholder="SELECT * FROM your_table LIMIT 20"
-              disabled={checking || !connection?.installed}
+              disabled={false}
               className={textareaClass}
             />
           </Field>
@@ -391,6 +380,6 @@ export function DmsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
           )}
         </section>
       </div>
-    </WorkbenchShell>
+    </div>
   );
 }

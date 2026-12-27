@@ -45,7 +45,6 @@ describe("OssWorkbench", () => {
     });
 
     render(<OssWorkbench runtime={runtime} notify={undefined} t={makeT()} />);
-    await screen.findByText("Connected");
 
     fireEvent.click(screen.getByRole("button", { name: "Load buckets" }));
     const bucket = await screen.findByText("demo-bucket");
@@ -71,7 +70,6 @@ describe("OssWorkbench", () => {
       onCommand: () => ({ exitCode: 1, stderr: "ossutil failed: LTAI5tLeakyKey123456 accessKeySecret=secret123" }),
     });
     render(<OssWorkbench runtime={runtime} notify={notify} t={makeT()} />);
-    await screen.findByText("Connected");
     fireEvent.click(screen.getByRole("button", { name: "Load buckets" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).not.toContain("LTAI5tLeakyKey123456");
@@ -105,7 +103,6 @@ describe("OssWorkbench", () => {
     });
 
     render(<OssWorkbench runtime={runtime} notify={undefined} t={makeT()} />);
-    await screen.findByText("Connected");
 
     fireEvent.click(screen.getByRole("button", { name: "Load buckets" }));
     await waitFor(() => expect(listCalls).toBe(1));
@@ -140,7 +137,6 @@ describe("OssWorkbench", () => {
       },
     });
     render(<OssWorkbench runtime={runtime} notify={undefined} t={makeT("zh")} />);
-    await screen.findByText("已连接");
     fireEvent.click(screen.getByRole("button", { name: "加载 Bucket" }));
     expect(await screen.findByText("存储类型")).toBeTruthy();
     fireEvent.click(await screen.findByText("demo-bucket"));

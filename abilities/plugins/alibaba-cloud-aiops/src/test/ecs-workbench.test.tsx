@@ -60,7 +60,6 @@ describe("EcsWorkbench", () => {
     });
 
     render(<EcsWorkbench runtime={runtime} notify={undefined} t={makeT()} />);
-    await screen.findByText("Connected");
 
     fireEvent.click(screen.getByRole("button", { name: "Load instances" }));
     const name = await screen.findByText("web-01");

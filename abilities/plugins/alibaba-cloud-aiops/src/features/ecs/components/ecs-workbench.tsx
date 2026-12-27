@@ -21,8 +21,6 @@ import { KeyValueGrid } from "../../../shared/components/key-value-grid";
 import { RegionField } from "../../../shared/components/region-field";
 import { ResultSummary } from "../../../shared/components/result-summary";
 import { Spinner } from "../../../shared/components/spinner";
-import { WorkbenchShell } from "../../../shared/components/workbench-shell";
-import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
 import { useRegion } from "../../../shared/hooks/use-region";
 import { useWorkbenchError } from "../../../shared/hooks/use-workbench-error";
 import type { ProductWorkbenchProps } from "../../../shared/workbench-props";
@@ -108,10 +106,9 @@ function detailItems(detail: EcsInstanceDetail | null, fallback: EcsInstance | n
   ];
 }
 
-export function EcsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { runtime: AliyunRuntime }) {
-  const { connection, checking, refresh } = useAliyunConnection(runtime);
-  const [region, setRegion] = useRegion(connection);
-  const ready = Boolean(connection?.installed && connection.configured);
+export function EcsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+  const [region, setRegion] = useRegion(defaultRegion);
+  const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
   const [instances, setInstances] = useState<EcsInstance[]>([]);
@@ -230,15 +227,7 @@ export function EcsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
   const selectedIndex = selectedId ? filteredInstances.findIndex((instance) => instance.instanceId === selectedId) : null;
 
   return (
-    <WorkbenchShell
-      t={t}
-      iconLabel="ECS"
-      title={t("ecs.title")}
-      subtitle={t("ecs.subtitle")}
-      connection={connection}
-      checking={checking}
-      onRefreshConnection={() => void refresh(true)}
-    >
+    <div className="@container/workbench flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         <section className="flex flex-wrap items-end gap-3">
           <RegionField
@@ -246,7 +235,7 @@ export function EcsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
             id="acw-ecs-region"
             value={region}
             onChange={handleRegionChange}
-            disabled={checking || !connection?.installed}
+            disabled={false}
           />
           <Button
             variant="primary"
@@ -271,7 +260,7 @@ export function EcsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                 onChange={(event) => setFilter(event.target.value)}
                 placeholder={t("ecs.filter.placeholder")}
                 autoComplete="off"
-                disabled={checking || !connection?.installed}
+                disabled={false}
                 className={controlClass}
               />
             </Field>
@@ -367,6 +356,6 @@ export function EcsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
           </section>
         ) : null}
       </div>
-    </WorkbenchShell>
+    </div>
   );
 }

@@ -56,7 +56,6 @@ describe("RdsWorkbench", () => {
     });
 
     render(<RdsWorkbench runtime={runtime} notify={undefined} t={makeT()} />);
-    await screen.findByText("Connected");
 
     fireEvent.click(screen.getByRole("button", { name: "Load instances" }));
     const row = await screen.findByText("prod-mysql");

@@ -21,8 +21,6 @@ import { ErrorNotice } from "../../../shared/components/error-notice";
 import { Field, controlClass, selectClass } from "../../../shared/components/field";
 import { RegionField } from "../../../shared/components/region-field";
 import { ResultSummary } from "../../../shared/components/result-summary";
-import { WorkbenchShell } from "../../../shared/components/workbench-shell";
-import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
 import { useRegion } from "../../../shared/hooks/use-region";
 import { useWorkbenchError } from "../../../shared/hooks/use-workbench-error";
 import type { ProductWorkbenchProps } from "../../../shared/workbench-props";
@@ -45,10 +43,9 @@ function logColumns(columns: string[]): DataTableColumn<JsonRecord>[] {
   }));
 }
 
-export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { runtime: AliyunRuntime }) {
-  const { connection, checking, refresh } = useAliyunConnection(runtime);
-  const [region, setRegion] = useRegion(connection);
-  const ready = Boolean(connection?.installed && connection.configured);
+export function SlsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+  const [region, setRegion] = useRegion(defaultRegion);
+  const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
   const [projects, setProjects] = useState<string[]>([]);
@@ -157,15 +154,7 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
   const canQuery = ready && Boolean(region.trim()) && Boolean(project.trim()) && Boolean(logstore.trim());
 
   return (
-    <WorkbenchShell
-      t={t}
-      iconLabel="SLS"
-      title={t("sls.title")}
-      subtitle={t("sls.subtitle")}
-      connection={connection}
-      checking={checking}
-      onRefreshConnection={() => void refresh(true)}
-    >
+    <div className="@container/workbench flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         <section className="flex flex-wrap items-end gap-3">
           <RegionField
@@ -173,7 +162,7 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
             id="acw-sls-region"
             value={region}
             onChange={handleRegionChange}
-            disabled={checking || !connection?.installed}
+            disabled={false}
           />
           <Button
             variant="primary"
@@ -200,7 +189,7 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                   id="acw-sls-project"
                   value={project}
                   onChange={(event) => handleProjectChange(event.target.value)}
-                  disabled={checking || !connection?.installed}
+                  disabled={false}
                   className={selectClass}
                 >
                   {projects.map((name) => (
@@ -218,7 +207,7 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                   placeholder={t("sls.project.placeholder")}
                   autoComplete="off"
                   spellCheck={false}
-                  disabled={checking || !connection?.installed}
+                  disabled={false}
                   className={`${controlClass} font-mono`}
                 />
               )}
@@ -245,7 +234,7 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                 setLogstore(event.target.value);
                 setResult(null);
               }}
-              disabled={checking || !connection?.installed || logstores.length === 0}
+              disabled={false || logstores.length === 0}
               className={selectClass}
             >
               {logstores.length === 0 ? (
@@ -278,7 +267,7 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                 placeholder="* | SELECT ..."
                 autoComplete="off"
                 spellCheck={false}
-                disabled={checking || !connection?.installed}
+                disabled={false}
                 className={`${controlClass} font-mono`}
               />
             </Field>
@@ -287,7 +276,7 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                 id="acw-sls-range"
                 value={timeRange}
                 onChange={(event) => setTimeRange(event.target.value as SlsTimeRangeId)}
-                disabled={checking || !connection?.installed}
+                disabled={false}
                 className={selectClass}
               >
                 {SLS_TIME_RANGES.map((range) => (
@@ -341,6 +330,6 @@ export function SlsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
           )}
         </section>
       </div>
-    </WorkbenchShell>
+    </div>
   );
 }

@@ -4,38 +4,44 @@ import { describe, expect, it, vi } from "vitest";
 import en from "../../locales/en.json";
 import zh from "../../locales/zh.json";
 import plugin from "../index";
-import { PRODUCT_TAB_IDS } from "../plugin-ids";
+import { PRODUCT_IDS, WORKBENCH_TAB_ID } from "../plugin-ids";
 
 function createFakeContext() {
   const registered: Array<Record<string, unknown>> = [];
   const notify = vi.fn();
+  const registerWorkspaceView = vi.fn();
   const ctx = {
-    command: { run: vi.fn() },
+    plugin: { id: "alibaba-cloud-aiops", version: "1.0.2" },
+    command: { run: vi.fn(), spawn: vi.fn() },
+    storage: { readFile: vi.fn(), writeFile: vi.fn(), commit: vi.fn() },
     ui: {
       notify,
+      openExternal: vi.fn(),
       registerActivityTab: (contribution: Record<string, unknown>) => {
         registered.push(contribution);
         return { dispose: vi.fn() };
       },
+      registerWorkspaceView,
     },
+    permissions: { has: vi.fn(() => true) },
   } as unknown as PluginContext;
-  return { ctx, registered, notify };
+  return { ctx, registered, notify, registerWorkspaceView };
 }
 
 describe("plugin activation", () => {
-  it("registers six dormant product tabs with localized labels", () => {
-    const { ctx, registered } = createFakeContext();
+  it("registers exactly one dormant workbench tab with a localized label", () => {
+    const { ctx, registered, registerWorkspaceView } = createFakeContext();
     const cleanup = plugin.activate(ctx) as () => void;
 
-    expect(registered.map((tab) => tab.id)).toEqual([...PRODUCT_TAB_IDS]);
-    for (const tab of registered) {
-      expect(tab.initiallyVisible).toBe(false);
-      expect(tab.retention).toBe("warm");
-      expect(tab.scope_use).toEqual(["conversation", "project"]);
-      expect(tab.label).toMatch(/^%tab\.(dms|oss|ecs|rds|sls|ram)\.label%$/);
-    }
-    expect(registered).toHaveLength(6);
-    expect(typeof registered[0].component).toBe("function");
+    expect(registered).toHaveLength(1);
+    const [tab] = registered;
+    expect(tab.id).toBe(WORKBENCH_TAB_ID);
+    expect(tab.label).toBe("%tab.workbench.label%");
+    expect(tab.initiallyVisible).toBe(false);
+    expect(tab.retention).toBe("warm");
+    expect(tab.scope_use).toEqual(["conversation", "project"]);
+    expect(typeof tab.component).toBe("function");
+    expect(registerWorkspaceView).not.toHaveBeenCalled();
     cleanup();
   });
 
@@ -47,9 +53,11 @@ describe("plugin activation", () => {
       expect((en as Record<string, string>)[key].trim().length, key).toBeGreaterThan(0);
       expect((zh as Record<string, string>)[key].trim().length, key).toBeGreaterThan(0);
     }
-    for (const id of PRODUCT_TAB_IDS) {
-      expect((en as Record<string, string>)[`tab.${id}.label`]).toBeTruthy();
-      expect((zh as Record<string, string>)[`tab.${id}.label`]).toBeTruthy();
+    expect((en as Record<string, string>)["tab.workbench.label"]).toBeTruthy();
+    expect((zh as Record<string, string>)["tab.workbench.label"]).toBeTruthy();
+    for (const id of PRODUCT_IDS) {
+      expect((en as Record<string, string>)[`product.${id}.label`]).toBeTruthy();
+      expect((zh as Record<string, string>)["plugin.name"]).toBeTruthy();
     }
   });
 });

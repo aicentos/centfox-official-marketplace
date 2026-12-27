@@ -32,7 +32,6 @@ describe("SlsWorkbench", () => {
     });
 
     render(<SlsWorkbench runtime={runtime} notify={notify} t={makeT()} />);
-    await screen.findByText("Connected");
 
     fireEvent.click(screen.getByRole("button", { name: "Load projects" }));
     await screen.findByRole("option", { name: "test-log" });
@@ -76,7 +75,6 @@ describe("SlsWorkbench", () => {
   it("keeps the query button disabled until a logstore is selected", async () => {
     const { runtime } = createTestRuntime({ onCommand: () => undefined });
     render(<SlsWorkbench runtime={runtime} notify={undefined} t={makeT()} />);
-    await screen.findByText("Connected");
     const button = () => screen.getByRole("button", { name: "Query logs" }) as HTMLButtonElement;
     expect(button().disabled).toBe(true);
   });

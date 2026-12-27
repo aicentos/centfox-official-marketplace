@@ -16,8 +16,6 @@ import { KeyValueGrid } from "../../../shared/components/key-value-grid";
 import { RegionField } from "../../../shared/components/region-field";
 import { ResultSummary } from "../../../shared/components/result-summary";
 import { Spinner } from "../../../shared/components/spinner";
-import { WorkbenchShell } from "../../../shared/components/workbench-shell";
-import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
 import { useRegion } from "../../../shared/hooks/use-region";
 import { useWorkbenchError } from "../../../shared/hooks/use-workbench-error";
 import type { ProductWorkbenchProps } from "../../../shared/workbench-props";
@@ -69,10 +67,9 @@ function attributeItems(attribute: RdsInstanceAttribute | null, fallback: RdsIns
   ];
 }
 
-export function RdsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { runtime: AliyunRuntime }) {
-  const { connection, checking, refresh } = useAliyunConnection(runtime);
-  const [region, setRegion] = useRegion(connection);
-  const ready = Boolean(connection?.installed && connection.configured);
+export function RdsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+  const [region, setRegion] = useRegion(defaultRegion);
+  const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
   const [instances, setInstances] = useState<RdsInstance[]>([]);
@@ -148,15 +145,7 @@ export function RdsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
     : null;
 
   return (
-    <WorkbenchShell
-      t={t}
-      iconLabel="RDS"
-      title={t("rds.title")}
-      subtitle={t("rds.subtitle")}
-      connection={connection}
-      checking={checking}
-      onRefreshConnection={() => void refresh(true)}
-    >
+    <div className="@container/workbench flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         <section className="flex flex-wrap items-end gap-3">
           <RegionField
@@ -164,7 +153,7 @@ export function RdsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
             id="acw-rds-region"
             value={region}
             onChange={handleRegionChange}
-            disabled={checking || !connection?.installed}
+            disabled={false}
           />
           <Button
             variant="primary"
@@ -231,6 +220,6 @@ export function RdsWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
 
         <p className="text-[11px] leading-4 text-muted-foreground">{t("rds.readOnlyHint")}</p>
       </div>
-    </WorkbenchShell>
+    </div>
   );
 }

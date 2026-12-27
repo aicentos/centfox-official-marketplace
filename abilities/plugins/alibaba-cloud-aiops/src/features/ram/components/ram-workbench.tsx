@@ -18,8 +18,6 @@ import { Field, controlClass, textareaClass } from "../../../shared/components/f
 import { JsonView } from "../../../shared/components/json-view";
 import { KeyValueGrid } from "../../../shared/components/key-value-grid";
 import { Spinner } from "../../../shared/components/spinner";
-import { WorkbenchShell } from "../../../shared/components/workbench-shell";
-import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
 import { useWorkbenchError } from "../../../shared/hooks/use-workbench-error";
 import type { ProductWorkbenchProps } from "../../../shared/workbench-props";
 
@@ -32,9 +30,8 @@ function policyColumns(t: ProductWorkbenchProps["t"]): DataTableColumn<RamPolicy
   ];
 }
 
-export function RamWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { runtime: AliyunRuntime }) {
-  const { connection, checking, refresh } = useAliyunConnection(runtime);
-  const ready = Boolean(connection?.installed && connection.configured);
+export function RamWorkbench({ runtime, notify, t, session }: ProductWorkbenchProps) {
+  const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
   const [identity, setIdentity] = useState<RamIdentity | null>(null);
@@ -52,7 +49,7 @@ export function RamWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
     if (!ready || identityLoading) return;
     clear();
     setIdentityLoading(true);
-    const args = buildGetCallerIdentityArgs({ profile: connection?.profile });
+    const args = buildGetCallerIdentityArgs({ profile: session?.profile });
     const response = await runtime.runJson<unknown>(args, { timeoutMs: 20_000 });
     setIdentityLoading(false);
     if (!response.ok) {
@@ -103,22 +100,18 @@ export function RamWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
   ];
 
   const profileItems = [
-    { label: t("ram.profile.cliVersion"), value: connection?.version ?? "—", mono: true },
-    { label: t("ram.profile.current"), value: connection?.profile ?? "—", mono: true },
-    { label: t("ram.profile.region"), value: connection?.region ?? "—", mono: true },
-    { label: t("ram.profile.configured"), value: connection ? String(connection.profiles.length) : "—" },
+    {
+      label: t("ram.profile.mode"),
+      value: session ? t(session.mode === "oauth" ? "workspace.mode.oauth" : "workspace.mode.cliProfile") : "—",
+    },
+    { label: t("ram.profile.current"), value: session?.profile ?? "—", mono: true },
+    { label: t("ram.profile.region"), value: session?.region ?? "—", mono: true },
+    { label: t("ram.profile.account"), value: session?.accountId ?? "—", mono: true },
+    { label: t("ram.profile.identityType"), value: session?.identityType ?? "—", mono: true },
   ];
 
   return (
-    <WorkbenchShell
-      t={t}
-      iconLabel="RAM"
-      title={t("ram.title")}
-      subtitle={t("ram.subtitle")}
-      connection={connection}
-      checking={checking}
-      onRefreshConnection={() => void refresh(true)}
-    >
+    <div className="@container/workbench flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
@@ -128,23 +121,6 @@ export function RamWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
             <p className="mt-0.5 text-[11px] text-muted-foreground">{t("ram.profile.subtitle")}</p>
           </div>
           <KeyValueGrid items={profileItems} />
-          {connection && connection.profiles.length > 1 ? (
-            <ul className="flex flex-wrap gap-1.5 border-t border-border pt-2.5" aria-label={t("ram.profile.listLabel")}>
-              {connection.profiles.map((profile) => (
-                <li
-                  key={profile.profile}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 rounded-full ${profile.valid ? "bg-brand" : "bg-muted-foreground/40"}`}
-                  />
-                  {profile.profile}
-                  {profile.region ? <span className="text-muted-foreground">{profile.region}</span> : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
         </section>
 
         <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
@@ -182,7 +158,7 @@ export function RamWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
               placeholder={t("ram.decode.placeholder")}
               spellCheck={false}
               rows={4}
-              disabled={checking || !connection?.installed}
+              disabled={false}
               className={textareaClass}
             />
           </Field>
@@ -226,7 +202,7 @@ export function RamWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                 placeholder={t("ram.policies.placeholder")}
                 autoComplete="off"
                 spellCheck={false}
-                disabled={checking || !connection?.installed}
+                disabled={false}
                 className={controlClass}
               />
             </Field>
@@ -266,6 +242,6 @@ export function RamWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
           )}
         </section>
       </div>
-    </WorkbenchShell>
+    </div>
   );
 }

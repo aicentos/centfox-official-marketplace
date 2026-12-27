@@ -1,7 +1,7 @@
 {
   "id": "alibaba-cloud-aiops",
   "name": "%plugin.name%",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "icon": "assets/icon.png",
   "defaultLocale": "en",
   "pluginApiVersion": "^2.0.0",
@@ -16,7 +16,11 @@
   "permissions": [
     "ui.slot.activity-tab",
     "agent.skills.control",
-    "agent.command.run"
+    "agent.command.run",
+    "agent.command.spawn",
+    "shell.openExternal",
+    "storage.read",
+    "storage.write"
   ],
   "commands": [
     "aliyun"

@@ -1,9 +1,13 @@
 export const PLUGIN_ID = "alibaba-cloud-aiops";
 
-export type ProductTabId = "dms" | "oss" | "ecs" | "rds" | "sls" | "ram";
+export const WORKBENCH_TAB_ID = "workbench";
 
-export const PRODUCT_TAB_IDS: readonly ProductTabId[] = ["dms", "oss", "ecs", "rds", "sls", "ram"];
+export type ProductId = "dms" | "oss" | "ecs" | "rds" | "sls" | "ram";
 
-export function tabLabelKey(id: ProductTabId): string {
-  return `tab.${id}.label`;
+export const PRODUCT_IDS: readonly ProductId[] = ["dms", "oss", "ecs", "rds", "sls", "ram"];
+
+export type WorkspacePageId = "overview" | ProductId;
+
+export function productLabelKey(id: ProductId): string {
+  return `product.${id}.label`;
 }

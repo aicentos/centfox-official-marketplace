@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createTestRuntime } from "./test-support";
 import {
   classifyThrownError,
   commandLine,
@@ -221,5 +222,123 @@ describe("connection probe", () => {
     expect(failedWithStdout.error?.message).toBe("boom");
     expect(failedWithStdout.error?.message).not.toContain("Credential");
     expect(JSON.stringify(failedWithStdout)).not.toContain("LTAI");
+  });
+});
+
+describe("session management", () => {
+  it("signs in with an existing CLI profile, saves storage and appends --profile to product commands", async () => {
+    const { runtime, runs, storageFiles } = createTestRuntime({
+      onCommand: (args) => {
+        if (args[0] === "sts" && args[1] === "GetCallerIdentity") {
+          return {
+            stdout: JSON.stringify({
+              AccountId: "1234567890123456",
+              IdentityType: "RAMUser",
+              Arn: "acs:ram::1234567890123456:user/ops",
+              UserId: "user-1",
+            }),
+          };
+        }
+        return undefined;
+      },
+    });
+
+    const login = await runtime.loginCliProfile({ profile: "default", region: "cn-hangzhou" });
+    expect(login.ok).toBe(true);
+    if (login.ok) {
+      expect(login.session).toMatchObject({
+        mode: "cli-profile",
+        profile: "default",
+        region: "cn-hangzhou",
+        accountId: "1234567890123456",
+        identityType: "RAMUser",
+      });
+    }
+    const identityCall = runs.find((run) => run.args[0] === "sts");
+    expect(identityCall?.args).toEqual(
+      expect.arrayContaining(["sts", "GetCallerIdentity", "--profile", "default", "--output", "json"]),
+    );
+    expect(JSON.parse(storageFiles.get("session.json") ?? "{}")).toMatchObject({
+      mode: "cli-profile",
+      profile: "default",
+      region: "cn-hangzhou",
+      accountId: "1234567890123456",
+    });
+
+    const connection = await runtime.getConnection(true);
+    expect(connection).toMatchObject({
+      installed: true,
+      configured: true,
+      profile: "default",
+      region: "cn-hangzhou",
+    });
+
+    await runtime.run(["ecs", "describe-instances", "--region", "cn-hangzhou"]);
+    const ecsCall = runs.find((run) => run.args[0] === "ecs");
+    expect(ecsCall?.args).toEqual(expect.arrayContaining(["ecs", "describe-instances", "--profile", "default"]));
+    expect(ecsCall?.args.filter((arg) => arg === "--profile")).toHaveLength(1);
+
+    await runtime.run(["sts", "GetCallerIdentity", "--profile", "other", "--output", "json"]);
+    const explicit = runs.filter((run) => run.args[0] === "sts").pop();
+    expect(explicit?.args).toEqual(expect.arrayContaining(["--profile", "other"]));
+    expect(explicit?.args.filter((arg) => arg === "--profile")).toHaveLength(1);
+  });
+
+  it("restores a saved session only while the profile is still valid and clears storage on logout", async () => {
+    const stored = JSON.stringify({
+      version: 1,
+      mode: "oauth",
+      profile: "default",
+      region: "cn-hangzhou",
+      accountId: "1234567890123456",
+      identityType: "RAMUser",
+      siteType: "CN",
+      lastLoginAt: 1700000000000,
+    });
+    const { runtime, runs, storageFiles } = createTestRuntime({
+      initialStorage: { "session.json": stored },
+      onCommand: () => undefined,
+    });
+
+    const session = await runtime.restoreSession();
+    expect(session).toMatchObject({
+      mode: "oauth",
+      profile: "default",
+      region: "cn-hangzhou",
+      accountId: "1234567890123456",
+      identityType: "RAMUser",
+      siteType: "CN",
+    });
+
+    const listCall = runs.find((run) => run.args[0] === "configure" && run.args[1] === "list");
+    expect(listCall?.args).toEqual(expect.arrayContaining(["configure", "list", "--language", "en"]));
+    expect(runs.some((run) => run.args[1] === "delete")).toBe(false);
+
+    await runtime.logout();
+    expect(runtime.getSession()).toBeNull();
+    expect(storageFiles.has("session.json")).toBe(false);
+    expect(runs.some((run) => run.args[1] === "delete")).toBe(false);
+  });
+
+  it("does not restore a stored session when its profile is no longer valid", async () => {
+    const stored = JSON.stringify({
+      version: 1,
+      mode: "oauth",
+      profile: "astravia-aiops",
+      region: "cn-hangzhou",
+      accountId: "1",
+      identityType: "RAMUser",
+      siteType: "CN",
+      lastLoginAt: 1700000000000,
+    });
+    const { runtime, storageFiles } = createTestRuntime({
+      initialStorage: { "session.json": stored },
+      connectionOutput: [
+        "Profile | Credential | Valid | Region",
+        "default * | AK:LTAI5tSecret | Valid | cn-hangzhou",
+      ].join("\n"),
+    });
+    expect(await runtime.restoreSession()).toBeNull();
+    expect(storageFiles.has("session.json")).toBe(false);
   });
 });

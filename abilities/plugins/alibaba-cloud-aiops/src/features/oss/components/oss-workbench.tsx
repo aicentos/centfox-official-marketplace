@@ -20,8 +20,6 @@ import { Field, controlClass } from "../../../shared/components/field";
 import { RegionField } from "../../../shared/components/region-field";
 import { ResultSummary } from "../../../shared/components/result-summary";
 import { Spinner } from "../../../shared/components/spinner";
-import { WorkbenchShell } from "../../../shared/components/workbench-shell";
-import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
 import { useRegion } from "../../../shared/hooks/use-region";
 import { useWorkbenchError } from "../../../shared/hooks/use-workbench-error";
 import type { ProductWorkbenchProps } from "../../../shared/workbench-props";
@@ -66,10 +64,9 @@ function objectColumns(t: ProductWorkbenchProps["t"]): DataTableColumn<OssObject
   ];
 }
 
-export function OssWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { runtime: AliyunRuntime }) {
-  const { connection, checking, refresh } = useAliyunConnection(runtime);
-  const [region, setRegion] = useRegion(connection);
-  const ready = Boolean(connection?.installed && connection.configured);
+export function OssWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+  const [region, setRegion] = useRegion(defaultRegion);
+  const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
   const [buckets, setBuckets] = useState<OssBucket[]>([]);
@@ -187,15 +184,7 @@ export function OssWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
     error && /ossutil/iu.test(error.message) ? t("oss.ossutilHint") : undefined;
 
   return (
-    <WorkbenchShell
-      t={t}
-      iconLabel="OSS"
-      title={t("oss.title")}
-      subtitle={t("oss.subtitle")}
-      connection={connection}
-      checking={checking}
-      onRefreshConnection={() => void refresh(true)}
-    >
+    <div className="@container/workbench flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         <section className="flex flex-wrap items-end gap-3">
           <RegionField
@@ -203,7 +192,7 @@ export function OssWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
             id="acw-oss-region"
             value={region}
             onChange={handleRegionChange}
-            disabled={checking || !connection?.installed}
+            disabled={false}
           />
           <Button
             variant="primary"
@@ -298,7 +287,7 @@ export function OssWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
                   placeholder={t("oss.objects.prefixPlaceholder")}
                   autoComplete="off"
                   spellCheck={false}
-                  disabled={checking || !connection?.installed}
+                  disabled={false}
                   className={`${controlClass} font-mono`}
                 />
               </Field>
@@ -354,6 +343,6 @@ export function OssWorkbench({ runtime, notify, t }: ProductWorkbenchProps & { r
 
         <p className="text-[11px] leading-4 text-muted-foreground">{t("oss.ossutilHint")}</p>
       </div>
-    </WorkbenchShell>
+    </div>
   );
 }

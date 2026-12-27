@@ -1,6 +1,6 @@
 import type { PluginNotifyOptions } from "@astravia-org/plugin-sdk";
 import { pickActiveProfile, parseConfigureList, type AliyunProfileInfo } from "../domain/connection";
-import { ALIYUN_BIN } from "../domain/constants";
+import { ALIYUN_BIN, DEFAULT_REGION, USER_AGENT } from "../domain/constants";
 
 export type PluginNotify = (options: PluginNotifyOptions) => void;
 
@@ -10,15 +10,79 @@ export interface AliyunCommandResult {
   exitCode: number | null;
 }
 
+export interface AliyunCommandRunOptions {
+  timeoutMs?: number;
+  env?: Record<string, string>;
+}
+
 export type AliyunCommandRunner = (
   file: string,
   args: string[],
-  options?: { timeoutMs?: number },
+  options?: AliyunCommandRunOptions,
 ) => Promise<AliyunCommandResult>;
+
+export interface AliyunSpawnExit {
+  exitCode: number | null;
+  signal: string | null;
+}
+
+export interface AliyunSpawnStatus {
+  running: boolean;
+  pid: number;
+  port?: number;
+  exit?: AliyunSpawnExit;
+  recentOutput: string;
+}
+
+export interface AliyunSpawnHandle {
+  spawnId: string;
+  pid: number;
+  port?: number;
+  stop(): Promise<void>;
+  status(): Promise<AliyunSpawnStatus>;
+  onExit(listener: (exit: AliyunSpawnExit) => void): { dispose(): void };
+}
+
+export interface AliyunSpawnOptions {
+  cwd?: string;
+  env?: Record<string, string>;
+  allocatePort?: boolean;
+}
+
+export type AliyunStorageChange =
+  | { type: "write"; path: string; data: string; encoding: "utf8" | "base64" }
+  | { type: "remove"; path: string };
+
+export interface AliyunStorageStore {
+  readFile(path: string, encoding: "utf8" | "base64"): Promise<string | null>;
+  writeFile(path: string, data: string, encoding: "utf8" | "base64"): Promise<unknown>;
+  commit?(changes: readonly AliyunStorageChange[]): Promise<unknown>;
+}
+
+export interface AliyunUiBridge {
+  openExternal(url: string): Promise<void>;
+}
+
+export interface AliyunPermissionApi {
+  has(permission: string): boolean;
+}
 
 export interface AliyunRuntimeContext {
   command: {
     run: AliyunCommandRunner;
+    spawn?: (
+      file: string,
+      args?: string[],
+      options?: AliyunSpawnOptions,
+    ) => Promise<AliyunSpawnHandle>;
+  };
+  storage?: AliyunStorageStore;
+  ui?: AliyunUiBridge;
+  permissions?: AliyunPermissionApi;
+  /** Test-only timing overrides for the browser authorization flow. */
+  oauthOptions?: {
+    timeoutMs?: number;
+    pollIntervalMs?: number;
   };
 }
 
@@ -29,7 +93,14 @@ export type AliyunErrorKind =
   | "timeout"
   | "invalid-json"
   | "api-error"
-  | "nonzero";
+  | "nonzero"
+  | "invalid-input"
+  | "cli-version"
+  | "oauth-timeout"
+  | "oauth-unauthorized"
+  | "oauth-port"
+  | "oauth-cancelled"
+  | "storage-unavailable";
 
 export interface AliyunCommandError {
   kind: AliyunErrorKind;
@@ -50,6 +121,20 @@ export type AliyunJsonResult<T> =
   | { ok: true; data: T; stdout: string }
   | { ok: false; error: AliyunCommandError };
 
+export type AliyunSessionMode = "oauth" | "cli-profile";
+export type AliyunOAuthSiteType = "CN" | "INTL";
+
+/** Non-sensitive session metadata safe to show in the UI or persist in plugin storage. */
+export interface AliyunSessionInfo {
+  mode: AliyunSessionMode;
+  profile: string;
+  region: string;
+  accountId: string | null;
+  identityType: string | null;
+  siteType: AliyunOAuthSiteType | null;
+  lastLoginAt: number | null;
+}
+
 export interface AliyunConnection {
   installed: boolean;
   configured: boolean;
@@ -58,6 +143,7 @@ export interface AliyunConnection {
   region: string | null;
   profiles: AliyunProfileInfo[];
   checkedAt: number;
+  session?: AliyunSessionInfo | null;
   error?: AliyunCommandError;
 }
 
@@ -65,14 +151,57 @@ export interface AliyunRunOptions {
   timeoutMs?: number;
 }
 
+export interface AliyunCliLoginInput {
+  profile: string;
+  region?: string;
+}
+
+export interface AliyunOAuthLoginInput {
+  profile: string;
+  region: string;
+  siteType: AliyunOAuthSiteType;
+  locale: "en" | "zh";
+  onAuthorizationUrl?: (url: string) => void;
+}
+
+export interface AliyunOAuthLoginSession {
+  promise: Promise<AliyunLoginResult>;
+  cancel(): Promise<void>;
+  reopenAuthorizationUrl(): Promise<boolean>;
+  getAuthorizationUrl(): string | null;
+}
+
+export type AliyunLoginResult =
+  | { ok: true; session: AliyunSessionInfo }
+  | { ok: false; error: AliyunCommandError };
+
 export interface AliyunRuntime {
   run(args: string[], options?: AliyunRunOptions): Promise<AliyunRunResult>;
   runJson<T = unknown>(args: string[], options?: AliyunRunOptions): Promise<AliyunJsonResult<T>>;
   getConnection(force?: boolean): Promise<AliyunConnection>;
   invalidateConnection(): void;
+  getSession(): AliyunSessionInfo | null;
+  loginOAuth(input: AliyunOAuthLoginInput): AliyunOAuthLoginSession;
+  loginCliProfile(input: AliyunCliLoginInput): Promise<AliyunLoginResult>;
+  restoreSession(): Promise<AliyunSessionInfo | null>;
+  logout(): Promise<void>;
+  missingPermissions(): string[];
 }
 
 export const DEFAULT_COMMAND_TIMEOUT_MS = 20_000;
+export const OAUTH_TIMEOUT_MS = 5 * 60_000;
+export const OAUTH_POLL_INTERVAL_MS = 800;
+export const OAUTH_MIN_CLI_VERSION = "3.3.0";
+export const SESSION_STORAGE_PATH = "session.json";
+export const REQUIRED_RUNTIME_PERMISSIONS = [
+  "agent.command.run",
+  "agent.command.spawn",
+  "shell.openExternal",
+  "storage.read",
+  "storage.write",
+] as const;
+
+const PROFILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
 const SECRET_KEY_PATTERN =
   "(?:access[_-]?key(?:[_-]?(?:id|secret))?|accessKey(?:Id|Secret)?|secret[_-]?key|secretKey|security[_-]?token|securityToken|sts[_-]?token|stsToken|session[_-]?token|sessionToken|access[_-]?token|accessToken|refresh[_-]?token|refreshToken|authorization|password|passwd|token)";
@@ -130,6 +259,10 @@ const PERMISSION_PATTERN = /(permission|not authorized|unauthori[sz]ed|forbidden
 const COMMAND_DISABLED_PATTERN =
   /((?:command|executable|命令)[^.\n]{0,80}(?:not allowed|not enabled|disabled|not declared|not permitted|blocked|未启用|未声明|不允许|未开放)|(?:not enabled|disabled|not allowed|not declared)[^.\n]{0,60}(?:command|executable|命令))/iu;
 const TIMEOUT_PATTERN = /(timed?\s?out|timeout|ETIMEDOUT|killed after|超时)/iu;
+const OAUTH_UNAUTHORIZED_PATTERN =
+  /(official[- ]cli|允许访问的身份|allowed identit|not (?:allowed|authorized) to (?:use|authorize|login)|unauthori[sz]ed|access ?denied|forbidden|NoPermission|无权限|未授权|没有权限)/iu;
+const OAUTH_PORT_PATTERN =
+  /(12345|12346|12347|12348|12349|EADDRINUSE|address already in use|port[^.\n]{0,40}(?:in use|occupied|unavailable)|端口[^。\n]{0,20}占用)/iu;
 
 /** Classifies a rejected `command.run` call. */
 export function classifyThrownError(thrown: unknown, args: readonly string[]): AliyunCommandError {
@@ -202,11 +335,179 @@ function parseVersion(raw: string): string | null {
   return firstLine ? firstLine.slice(0, 48) : null;
 }
 
+/** True when the detected Aliyun CLI version supports browser OAuth login (>= 3.3.0). */
+export function cliSupportsOAuth(version: string | null | undefined): boolean {
+  if (!version) return false;
+  const match = /^(\d+)\.(\d+)\.(\d+)/u.exec(version.trim());
+  if (!match) return false;
+  const [major, minor, patch] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const [minMajor, minMinor, minPatch] = OAUTH_MIN_CLI_VERSION.split(".").map(Number);
+  if (major !== minMajor) return major > minMajor;
+  if (minor !== minMinor) return minor > minMinor;
+  return patch >= minPatch;
+}
+
+function hasProfileArg(args: readonly string[]): boolean {
+  return args.some((arg) => arg === "--profile" || arg.startsWith("--profile="));
+}
+
+function parseStoredSession(raw: string): AliyunSessionInfo | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const record = parsed as Record<string, unknown>;
+  const profile = typeof record.profile === "string" ? record.profile.trim() : "";
+  const region = typeof record.region === "string" && record.region.trim() ? record.region.trim() : DEFAULT_REGION;
+  if (!profile) return null;
+  const mode: AliyunSessionMode = record.mode === "cli-profile" ? "cli-profile" : "oauth";
+  const siteType = record.siteType === "INTL" ? "INTL" : record.siteType === "CN" ? "CN" : null;
+  const accountId = typeof record.accountId === "string" && record.accountId.trim() ? record.accountId.trim() : null;
+  const identityType = typeof record.identityType === "string" && record.identityType.trim() ? record.identityType.trim() : null;
+  const lastLoginAt = typeof record.lastLoginAt === "number" && Number.isFinite(record.lastLoginAt) ? record.lastLoginAt : null;
+  return { mode, profile, region, accountId, identityType, siteType, lastLoginAt };
+}
+
+function parseCallerIdentity(data: unknown): {
+  accountId: string | null;
+  identityType: string | null;
+  arn: string | null;
+  userId: string | null;
+} {
+  if (!data || typeof data !== "object") return { accountId: null, identityType: null, arn: null, userId: null };
+  const record = data as Record<string, unknown>;
+  const nested = record.Identity;
+  const source =
+    nested && typeof nested === "object" ? (nested as Record<string, unknown>) : record;
+  const text = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+  return {
+    accountId: text(source.AccountId) ?? text(source.AccountID),
+    identityType: text(source.IdentityType),
+    arn: text(source.Arn) ?? text(source.ARN),
+    userId: text(source.UserId) ?? text(source.UserID),
+  };
+}
+
+function extractOAuthUrl(text: string): string | null {
+  if (!text) return null;
+  const labelled = /SignIn\s+url\s*:\s*(https?:\/\/[^\s"'<>]+)/iu.exec(text);
+  if (labelled) return labelled[1].replace(/[),.;]+$/u, "");
+  const urls = text.match(/https?:\/\/[^\s"'<>]+/giu) ?? [];
+  for (const raw of urls) {
+    const url = raw.replace(/[),.;]+$/u, "");
+    if (/(signin|oauth|authorize|login|passport|account\.aliyun|alibabacloud\.com)/iu.test(url)) return url;
+  }
+  return null;
+}
+
+function oauthFailureFromOutput(
+  output: string,
+  exit: AliyunSpawnExit,
+  args: readonly string[],
+): AliyunCommandError {
+  const text = sanitizeText(output).trim();
+  const message = text ? truncateText(text, 800) : `aliyun configure exited with code ${exit.exitCode ?? "unknown"}.`;
+  if (OAUTH_UNAUTHORIZED_PATTERN.test(text)) {
+    return withCommand(
+      { kind: "oauth-unauthorized", message, hintKey: "oauth.error.unauthorizedHint", exitCode: exit.exitCode },
+      args,
+    );
+  }
+  if (OAUTH_PORT_PATTERN.test(text)) {
+    return withCommand(
+      { kind: "oauth-port", message, hintKey: "oauth.error.portHint", exitCode: exit.exitCode },
+      args,
+    );
+  }
+  if (TIMEOUT_PATTERN.test(text)) {
+    return withCommand(
+      { kind: "oauth-timeout", message, hintKey: "oauth.error.timeoutHint", exitCode: exit.exitCode },
+      args,
+    );
+  }
+  return classifyExit({ stdout: "", stderr: text, exitCode: exit.exitCode }, args);
+}
+
 export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
   let cachedConnection: AliyunConnection | null = null;
   let pendingConnection: Promise<AliyunConnection> | null = null;
+  let currentSession: AliyunSessionInfo | null = null;
 
-  async function run(args: string[], options: AliyunRunOptions = {}): Promise<AliyunRunResult> {
+  const oauthTimeoutMs = ctx.oauthOptions?.timeoutMs ?? OAUTH_TIMEOUT_MS;
+  const oauthPollMs = ctx.oauthOptions?.pollIntervalMs ?? OAUTH_POLL_INTERVAL_MS;
+
+  function missingPermissions(): string[] {
+    if (!ctx.permissions) return [];
+    return REQUIRED_RUNTIME_PERMISSIONS.filter((permission) => !ctx.permissions!.has(permission));
+  }
+
+  function canUsePermission(permission: string): boolean {
+    if (!ctx.permissions) return true;
+    return ctx.permissions.has(permission);
+  }
+
+  function canReadStorage(): boolean {
+    return Boolean(ctx.storage) && canUsePermission("storage.read");
+  }
+
+  function canWriteStorage(): boolean {
+    return Boolean(ctx.storage) && canUsePermission("storage.write");
+  }
+
+  function canSpawn(): boolean {
+    return Boolean(ctx.command.spawn) && canUsePermission("agent.command.spawn");
+  }
+
+  function canOpenExternal(): boolean {
+    return Boolean(ctx.ui?.openExternal) && canUsePermission("shell.openExternal");
+  }
+
+  function storageUnavailableError(args: readonly string[]): AliyunCommandError {
+    return withCommand(
+      {
+        kind: "storage-unavailable",
+        message: "Plugin storage permissions (storage.read / storage.write) are not granted.",
+        hintKey: "error.storageUnavailable.hint",
+        exitCode: null,
+      },
+      args,
+    );
+  }
+
+  async function readStoredSession(): Promise<AliyunSessionInfo | null> {
+    if (!canReadStorage()) return null;
+    try {
+      const raw = await ctx.storage!.readFile(SESSION_STORAGE_PATH, "utf8");
+      if (!raw) return null;
+      return parseStoredSession(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  async function writeStoredSession(session: AliyunSessionInfo): Promise<void> {
+    if (!canWriteStorage()) throw new Error("storage-unavailable");
+    const stored = { version: 1, ...session };
+    await ctx.storage!.writeFile(SESSION_STORAGE_PATH, JSON.stringify(stored), "utf8");
+  }
+
+  async function removeStoredSession(): Promise<void> {
+    if (!canWriteStorage()) return;
+    try {
+      if (ctx.storage!.commit) {
+        await ctx.storage!.commit([{ type: "remove", path: SESSION_STORAGE_PATH }]);
+      } else {
+        await ctx.storage!.writeFile(SESSION_STORAGE_PATH, "", "utf8");
+      }
+    } catch {
+      // Signing out always clears the in-memory session even if storage rejects the removal.
+    }
+  }
+
+  async function rawRun(args: string[], options: AliyunRunOptions = {}): Promise<AliyunRunResult> {
     const timeoutMs = options.timeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS;
     let result: AliyunCommandResult;
     try {
@@ -222,6 +523,14 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
     }
     const error = classifyExit({ stdout, stderr, exitCode: result.exitCode }, args);
     return { ok: false, stdout, stderr, exitCode: result.exitCode, error };
+  }
+
+  async function run(args: string[], options: AliyunRunOptions = {}): Promise<AliyunRunResult> {
+    const effectiveArgs =
+      currentSession && currentSession.profile && !hasProfileArg(args)
+        ? [...args, "--profile", currentSession.profile]
+        : [...args];
+    return rawRun(effectiveArgs, options);
   }
 
   async function runJson<T = unknown>(args: string[], options: AliyunRunOptions = {}): Promise<AliyunJsonResult<T>> {
@@ -246,15 +555,451 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
     }
   }
 
-  async function probeConnection(): Promise<AliyunConnection> {
+  function invalidateConnection(): void {
+    cachedConnection = null;
+    pendingConnection = null;
+  }
+
+  async function verifyIdentity(
+    profile: string,
+    region: string,
+  ): Promise<{ ok: true; session: Omit<AliyunSessionInfo, "mode" | "siteType" | "lastLoginAt"> } | { ok: false; error: AliyunCommandError }> {
+    const args = ["sts", "GetCallerIdentity", "--profile", profile, "--output", "json"];
+    const result = await rawRun(args, { timeoutMs: 20_000 });
+    if (!result.ok) return { ok: false, error: result.error };
+    let data: unknown;
+    try {
+      data = parseJsonOutput<unknown>(result.stdout);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Could not parse JSON output.";
+      return {
+        ok: false,
+        error: withCommand(
+          {
+            kind: "invalid-json",
+            message: `${detail} Output: ${truncateText(result.stdout.trim(), 240)}`,
+            hintKey: "error.invalidJson.hint",
+            exitCode: result.exitCode,
+          },
+          args,
+        ),
+      };
+    }
+    const record = data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+    if (record && record.Success === false) {
+      const message =
+        typeof record.Message === "string"
+          ? record.Message
+          : typeof record.ErrorMessage === "string"
+            ? record.ErrorMessage
+            : "The API reported a failure.";
+      return { ok: false, error: apiError(message, args) };
+    }
+    const identity = parseCallerIdentity(data);
+    return {
+      ok: true,
+      session: {
+        profile,
+        region,
+        accountId: identity.accountId,
+        identityType: identity.identityType,
+      },
+    };
+  }
+
+  async function loginCliProfile(input: AliyunCliLoginInput): Promise<AliyunLoginResult> {
+    const profile = input.profile.trim();
+    const region = (input.region ?? "").trim() || DEFAULT_REGION;
+    const args = ["sts", "GetCallerIdentity", "--profile", profile || "<profile>", "--output", "json"];
+    if (!profile) {
+      return {
+        ok: false,
+        error: withCommand(
+          { kind: "invalid-input", message: "Select a CLI profile.", hintKey: "auth.cli.missingProfile", exitCode: null },
+          args,
+        ),
+      };
+    }
+    if (!canWriteStorage()) {
+      return { ok: false, error: storageUnavailableError(args) };
+    }
+    const verified = await verifyIdentity(profile, region);
+    if (!verified.ok) return { ok: false, error: verified.error };
+    const session: AliyunSessionInfo = {
+      mode: "cli-profile",
+      profile,
+      region,
+      accountId: verified.session.accountId,
+      identityType: verified.session.identityType,
+      siteType: null,
+      lastLoginAt: Date.now(),
+    };
+    try {
+      await writeStoredSession(session);
+    } catch {
+      return { ok: false, error: storageUnavailableError(args) };
+    }
+    currentSession = session;
+    invalidateConnection();
+    return { ok: true, session };
+  }
+
+  function oauthCancelledError(args: readonly string[]): AliyunCommandError {
+    return withCommand(
+      { kind: "oauth-cancelled", message: "Authorization was cancelled.", hintKey: "oauth.error.cancelledHint", exitCode: null },
+      args,
+    );
+  }
+
+  function loginOAuth(input: AliyunOAuthLoginInput): AliyunOAuthLoginSession {
+    const profile = input.profile.trim();
+    const region = input.region.trim();
+    const siteType = input.siteType;
+    const locale = input.locale === "zh" ? "zh" : "en";
+    const spawnArgs = [
+      "configure",
+      "--mode",
+      "OAuth",
+      "--profile",
+      profile || "<profile>",
+      "--oauth-site-type",
+      siteType,
+    ];
+    const timeoutMs = oauthTimeoutMs;
+    const pollMs = oauthPollMs;
+
+    let handleRef: AliyunSpawnHandle | null = null;
+    let exitDisposable: { dispose(): void } | null = null;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let timeoutTimer: ReturnType<typeof setTimeout> | null = null;
+    let settled = false;
+    let cancelled = false;
+    let currentUrl: string | null = null;
+    let resolvePromise!: (result: AliyunLoginResult) => void;
+
+    const promise = new Promise<AliyunLoginResult>((resolve) => {
+      resolvePromise = resolve;
+    });
+
+    function cleanupTimers() {
+      if (pollTimer !== null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (timeoutTimer !== null) {
+        clearTimeout(timeoutTimer);
+        timeoutTimer = null;
+      }
+      if (exitDisposable) {
+        try {
+          exitDisposable.dispose();
+        } catch {
+          // Ignore disposal errors.
+        }
+        exitDisposable = null;
+      }
+    }
+
+    function finish(result: AliyunLoginResult) {
+      if (settled) return;
+      settled = true;
+      cleanupTimers();
+      resolvePromise(result);
+    }
+
+    async function safeOpenExternal(url: string): Promise<void> {
+      if (!canOpenExternal()) return;
+      try {
+        await ctx.ui!.openExternal(url);
+      } catch {
+        // The CLI itself also tries to open the browser; the UI keeps the link available.
+      }
+    }
+
+    function consumeOutput(output: string) {
+      if (settled) return;
+      const url = extractOAuthUrl(output);
+      if (!url || url === currentUrl) return;
+      currentUrl = url;
+      input.onAuthorizationUrl?.(url);
+      void safeOpenExternal(url);
+    }
+
+    async function finalizeExit(exit: AliyunSpawnExit) {
+      if (settled) return;
+      if (cancelled) {
+        finish({ ok: false, error: oauthCancelledError(spawnArgs) });
+        return;
+      }
+      if (handleRef) {
+        try {
+          const status = await handleRef.status();
+          if (status.recentOutput) consumeOutput(status.recentOutput);
+        } catch {
+          // Ignore a failed final status read.
+        }
+      }
+      if (settled) return;
+      if (exit.exitCode === 0) {
+        const setResult = await rawRun(
+          ["configure", "set", "--profile", profile, "--region", region, "--language", locale],
+          { timeoutMs: 15_000 },
+        );
+        if (!setResult.ok) {
+          finish({ ok: false, error: setResult.error });
+          return;
+        }
+        const verified = await verifyIdentity(profile, region);
+        if (!verified.ok) {
+          finish({ ok: false, error: verified.error });
+          return;
+        }
+        const session: AliyunSessionInfo = {
+          mode: "oauth",
+          profile,
+          region,
+          accountId: verified.session.accountId,
+          identityType: verified.session.identityType,
+          siteType,
+          lastLoginAt: Date.now(),
+        };
+        try {
+          await writeStoredSession(session);
+        } catch {
+          finish({ ok: false, error: storageUnavailableError(spawnArgs) });
+          return;
+        }
+        currentSession = session;
+        invalidateConnection();
+        finish({ ok: true, session });
+        return;
+      }
+      let output = "";
+      if (handleRef) {
+        try {
+          const status = await handleRef.status();
+          output = status.recentOutput ?? "";
+        } catch {
+          // Ignore.
+        }
+      }
+      finish({ ok: false, error: oauthFailureFromOutput(output, exit, spawnArgs) });
+    }
+
+    async function start() {
+      if (!PROFILE_NAME_PATTERN.test(profile)) {
+        finish({
+          ok: false,
+          error: withCommand(
+            {
+              kind: "invalid-input",
+              message: "Profile names may contain letters, digits, dots, underscores and hyphens.",
+              hintKey: "oauth.error.invalidProfileHint",
+              exitCode: null,
+            },
+            spawnArgs,
+          ),
+        });
+        return;
+      }
+      if (!region) {
+        finish({
+          ok: false,
+          error: withCommand(
+            { kind: "invalid-input", message: "Enter a region.", hintKey: "auth.regionRequired", exitCode: null },
+            spawnArgs,
+          ),
+        });
+        return;
+      }
+      if (!canWriteStorage()) {
+        finish({ ok: false, error: storageUnavailableError(spawnArgs) });
+        return;
+      }
+      if (!canSpawn() || !ctx.command.spawn) {
+        finish({
+          ok: false,
+          error: withCommand(
+            {
+              kind: "permission-denied",
+              message: "agent.command.spawn is not available for this plugin.",
+              hintKey: "oauth.error.spawnPermissionHint",
+              exitCode: null,
+            },
+            spawnArgs,
+          ),
+        });
+        return;
+      }
+      if (!canOpenExternal() && ctx.permissions && !ctx.permissions.has("shell.openExternal")) {
+        finish({
+          ok: false,
+          error: withCommand(
+            {
+              kind: "permission-denied",
+              message: "shell.openExternal is not available for this plugin.",
+              hintKey: "oauth.error.openExternalPermissionHint",
+              exitCode: null,
+            },
+            spawnArgs,
+          ),
+        });
+        return;
+      }
+
+      const connection = await probeConnection(true);
+      if (settled) return;
+      if (!connection.installed) {
+        finish({
+          ok: false,
+          error:
+            connection.error ??
+            withCommand(
+              { kind: "not-installed", message: "Aliyun CLI is not installed.", hintKey: "error.notInstalled.hint", exitCode: null },
+              spawnArgs,
+            ),
+        });
+        return;
+      }
+      if (connection.version && !cliSupportsOAuth(connection.version)) {
+        finish({
+          ok: false,
+          error: withCommand(
+            {
+              kind: "cli-version",
+              message: `Aliyun CLI ${connection.version} does not support OAuth login; ${OAUTH_MIN_CLI_VERSION} or newer is required.`,
+              hintKey: "oauth.error.cliVersionHint",
+              exitCode: null,
+            },
+            spawnArgs,
+          ),
+        });
+        return;
+      }
+
+      let handle: AliyunSpawnHandle;
+      try {
+        handle = await ctx.command.spawn(
+          ALIYUN_BIN,
+          ["configure", "--mode", "OAuth", "--profile", profile, "--oauth-site-type", siteType],
+          { env: { ALIBABA_CLOUD_LANGUAGE: locale } },
+        );
+      } catch (thrown) {
+        finish({ ok: false, error: classifyThrownError(thrown, spawnArgs) });
+        return;
+      }
+      handleRef = handle;
+      if (cancelled || settled) {
+        try {
+          await handle.stop();
+        } catch {
+          // Ignore.
+        }
+        return;
+      }
+
+      exitDisposable = handle.onExit((exit) => {
+        void finalizeExit(exit);
+      });
+
+      timeoutTimer = setTimeout(() => {
+        if (settled) return;
+        const error = withCommand(
+          {
+            kind: "oauth-timeout",
+            message: "Browser authorization timed out after 5 minutes.",
+            hintKey: "oauth.error.timeoutHint",
+            exitCode: null,
+          },
+          spawnArgs,
+        );
+        finish({ ok: false, error });
+        void handle.stop().catch(() => undefined);
+      }, timeoutMs);
+
+      const poll = async () => {
+        if (settled) return;
+        try {
+          const status = await handle.status();
+          if (settled) return;
+          consumeOutput(status.recentOutput ?? "");
+          if (!status.running && status.exit) {
+            void finalizeExit(status.exit);
+          }
+        } catch {
+          // Transient status failures are ignored; onExit remains authoritative.
+        }
+      };
+      void poll();
+      pollTimer = setInterval(() => {
+        void poll();
+      }, pollMs);
+    }
+
+    void start();
+
+    return {
+      promise,
+      getAuthorizationUrl: () => currentUrl,
+      reopenAuthorizationUrl: async () => {
+        if (!currentUrl) return false;
+        try {
+          await ctx.ui!.openExternal(currentUrl);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      cancel: async () => {
+        if (settled) return;
+        cancelled = true;
+        finish({ ok: false, error: oauthCancelledError(spawnArgs) });
+        if (handleRef) {
+          try {
+            await handleRef.stop();
+          } catch {
+            // Ignore stop failures.
+          }
+        }
+      },
+    };
+  }
+
+  async function restoreSession(): Promise<AliyunSessionInfo | null> {
+    if (!canReadStorage()) return null;
+    const stored = await readStoredSession();
+    if (!stored) return null;
+    // Re-validate that the profile still exists and is valid in `aliyun configure list`.
+    const connection = await probeConnection(true);
+    const profile = connection.profiles.find((item) => item.profile === stored.profile);
+    if (!connection.installed || !profile || !profile.valid) {
+      await removeStoredSession();
+      return null;
+    }
+    currentSession = stored;
+    invalidateConnection();
+    return stored;
+  }
+
+  async function logout(): Promise<void> {
+    currentSession = null;
+    invalidateConnection();
+    await removeStoredSession();
+  }
+
+  function getSession(): AliyunSessionInfo | null {
+    return currentSession;
+  }
+
+  async function probeConnection(ignoreSession = false): Promise<AliyunConnection> {
     const checkedAt = Date.now();
-    let versionResult = await run(["version"], { timeoutMs: 8000 });
+    let versionResult = await rawRun(["version"], { timeoutMs: 8000 });
     let version: string | null = null;
     if (versionResult.ok) {
       version = parseVersion(versionResult.stdout || versionResult.stderr);
     } else {
       // Some CLI builds only answer `--version`.
-      const altResult = await run(["--version"], { timeoutMs: 8000 });
+      const altResult = await rawRun(["--version"], { timeoutMs: 8000 });
       if (!altResult.ok) {
         return {
           installed: false,
@@ -264,13 +1009,27 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
           region: null,
           profiles: [],
           checkedAt,
+          session: ignoreSession ? null : currentSession,
           error: altResult.error,
         };
       }
       version = parseVersion(altResult.stdout || altResult.stderr);
     }
 
-    const configResult = await run(["configure", "list"], { timeoutMs: 10_000 });
+    if (!ignoreSession && currentSession) {
+      return {
+        installed: true,
+        configured: true,
+        version,
+        profile: currentSession.profile,
+        region: currentSession.region,
+        profiles: [],
+        checkedAt,
+        session: currentSession,
+      };
+    }
+
+    const configResult = await rawRun(["configure", "list", "--language", "en"], { timeoutMs: 10_000 });
     if (!configResult.ok) {
       // `configure list` prints a credential column on stdout; never surface that output
       // (even redacted) through connection.error. Keep only stderr / exit code.
@@ -304,6 +1063,7 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
       region: active?.region ?? null,
       profiles,
       checkedAt,
+      session: null,
     };
   }
 
@@ -332,6 +1092,7 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
             region: null,
             profiles: [],
             checkedAt: Date.now(),
+            session: currentSession,
             error: classified,
           };
           cachedConnection = fallback;
@@ -341,10 +1102,16 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
     return pendingConnection;
   }
 
-  function invalidateConnection(): void {
-    cachedConnection = null;
-    pendingConnection = null;
-  }
-
-  return { run, runJson, getConnection, invalidateConnection };
+  return {
+    run,
+    runJson,
+    getConnection,
+    invalidateConnection,
+    getSession,
+    loginOAuth,
+    loginCliProfile,
+    restoreSession,
+    logout,
+    missingPermissions,
+  };
 }

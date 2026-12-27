@@ -4,6 +4,16 @@ import { afterEach, describe, expect, it } from "vitest";
 import { RamWorkbench } from "../features/ram/components/ram-workbench";
 import { createTestRuntime, makeT } from "./test-support";
 
+const session = {
+  mode: "cli-profile" as const,
+  profile: "default",
+  region: "cn-hangzhou",
+  accountId: "1234567890123456",
+  identityType: "RAMUser",
+  siteType: null,
+  lastLoginAt: null,
+};
+
 afterEach(cleanup);
 
 describe("RamWorkbench", () => {
@@ -50,15 +60,15 @@ describe("RamWorkbench", () => {
       },
     });
 
-    render(<RamWorkbench runtime={runtime} notify={notify} t={makeT()} />);
+    render(<RamWorkbench runtime={runtime} notify={notify} session={session} defaultRegion={session.region} t={makeT()} />);
 
-    expect(await screen.findByText("cn-hangzhou")).toBeTruthy();
+    expect((await screen.findAllByText("cn-hangzhou")).length).toBeGreaterThan(0);
     expect(screen.queryByText(/LTAI/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Get identity" }));
     expect(await screen.findByText("1234567890123456")).toBeTruthy();
     expect(screen.getByText("acs:ram::1234567890123456:user/ops")).toBeTruthy();
-    expect(screen.getByText("RAMUser")).toBeTruthy();
+    expect(screen.getAllByText("RAMUser").length).toBeGreaterThan(0);
 
     const identityCall = calls.find((args) => args[1] === "get-caller-identity");
     expect(identityCall).toEqual(
@@ -85,7 +95,7 @@ describe("RamWorkbench", () => {
 
   it("keeps decode disabled until a message is entered", async () => {
     const { runtime } = createTestRuntime({ onCommand: () => undefined });
-    render(<RamWorkbench runtime={runtime} notify={undefined} t={makeT()} />);
+    render(<RamWorkbench runtime={runtime} notify={undefined} session={session} defaultRegion={session.region} t={makeT()} />);
     const decode = () => screen.getByRole("button", { name: "Decode" }) as HTMLButtonElement;
     await waitFor(() => expect(decode().disabled).toBe(true));
     fireEvent.change(screen.getByLabelText("Encoded diagnostic message"), { target: { value: "abc" } });
