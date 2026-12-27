@@ -317,7 +317,7 @@ describe("session management", () => {
     });
 
     const listCall = runs.find((run) => run.args[0] === "configure" && run.args[1] === "list");
-    expect(listCall?.args).toEqual(expect.arrayContaining(["configure", "list", "--language", "en"]));
+    expect(listCall?.args).toEqual(expect.arrayContaining(["configure", "list"]));
     expect(runs.some((run) => run.args[1] === "delete")).toBe(false);
 
     await runtime.logout();

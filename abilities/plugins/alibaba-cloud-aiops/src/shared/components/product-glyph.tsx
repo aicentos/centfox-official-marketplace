@@ -1,6 +1,6 @@
 import type { ProductId } from "../../plugin-ids";
 
-export type ProductGlyphId = ProductId | "overview";
+export type ProductGlyphId = ProductId | "overview" | "ai";
 
 export interface ProductGlyphProps {
   product: ProductGlyphId;
@@ -20,6 +20,13 @@ export function ProductGlyph({ product, className = "h-4 w-4" }: ProductGlyphPro
   };
 
   switch (product) {
+    case "ai":
+      return (
+        <svg {...common}>
+          <path d="M12 3.5 13.7 9l5.5 1.7-5.5 1.7L12 18l-1.7-5.6L4.8 10.7 10.3 9z" />
+          <path d="M18.5 15.5 19.2 17.8 21.5 18.5l-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z" />
+        </svg>
+      );
     case "overview":
       return (
         <svg {...common}>

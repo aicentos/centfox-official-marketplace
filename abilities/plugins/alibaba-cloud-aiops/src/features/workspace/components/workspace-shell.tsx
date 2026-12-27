@@ -12,6 +12,7 @@ import { OssWorkbench } from "../../oss/components/oss-workbench";
 import { RamWorkbench } from "../../ram/components/ram-workbench";
 import { RdsWorkbench } from "../../rds/components/rds-workbench";
 import { SlsWorkbench } from "../../sls/components/sls-workbench";
+import { AiCollabPage } from "../../ai-collab/components/ai-collab-page";
 import { ProductOverview } from "./product-overview";
 
 export interface WorkspaceShellProps {
@@ -57,6 +58,7 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
 
   const navItems: { id: WorkspacePageId; label: string }[] = [
     { id: "overview", label: t("workspace.nav.overview") },
+    { id: "ai", label: t("workspace.nav.ai") },
     ...PRODUCT_IDS.map((id) => ({ id, label: t(productLabelKey(id)) })),
   ];
 
@@ -103,6 +105,9 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
               </span>
             </div>
           </div>
+          <Button variant="primary" size="sm" onClick={() => setPage("ai")}>
+            {t("workspace.ai.topAction")}
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => void onLogout()}>
             {t("workspace.switchAccount")}
           </Button>
@@ -150,6 +155,8 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-muted/20 p-4 @[640px]/workspace:p-5">
           {page === "overview" ? (
             <ProductOverview t={t} session={session} ai={ai} onSelect={(id) => setPage(id)} />
+          ) : page === "ai" ? (
+            <AiCollabPage t={t} session={session} ai={ai} />
           ) : (
             <div className="@container/workbench mx-auto flex w-full max-w-[1120px] flex-col gap-4">
               <div className="flex items-start gap-3">

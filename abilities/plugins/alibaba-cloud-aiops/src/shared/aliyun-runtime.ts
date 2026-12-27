@@ -772,7 +772,13 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
           finish({ ok: false, error: setResult.error });
           return;
         }
-        const verified = await verifyIdentity(profile, region);
+        let verified = await verifyIdentity(profile, region);
+        // Some login methods (phone / RAM sub-account) can finish in the browser
+        // slightly before the CLI finishes persisting the profile; retry briefly.
+        for (let attempt = 0; !verified.ok && attempt < 2; attempt += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 400));
+          verified = await verifyIdentity(profile, region);
+        }
         if (!verified.ok) {
           finish({ ok: false, error: verified.error });
           return;
@@ -1033,7 +1039,7 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
       };
     }
 
-    const configResult = await rawRun(["configure", "list", "--language", "en"], { timeoutMs: 10_000 });
+    const configResult = await rawRun(["configure", "list"], { timeoutMs: 10_000 });
     if (!configResult.ok) {
       // `configure list` prints a credential column on stdout; never surface that output
       // (even redacted) through connection.error. Keep only stderr / exit code.

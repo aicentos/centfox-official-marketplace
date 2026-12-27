@@ -6,7 +6,7 @@ export type ProductId = "dms" | "oss" | "ecs" | "rds" | "sls" | "ram";
 
 export const PRODUCT_IDS: readonly ProductId[] = ["dms", "oss", "ecs", "rds", "sls", "ram"];
 
-export type WorkspacePageId = "overview" | ProductId;
+export type WorkspacePageId = "overview" | "ai" | ProductId;
 
 export function productLabelKey(id: ProductId): string {
   return `product.${id}.label`;

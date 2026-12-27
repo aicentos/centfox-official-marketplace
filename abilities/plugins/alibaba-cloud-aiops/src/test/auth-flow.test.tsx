@@ -362,7 +362,7 @@ describe("session restore and permissions", () => {
     expect(screen.getByTestId("workspace-account-region").textContent).toContain("acct-restored");
     expect(screen.getByTestId("workspace-account-region").textContent).toContain("RAMUser");
     const listCall = runs.find((run) => run.args[0] === "configure" && run.args[1] === "list");
-    expect(listCall?.args).toEqual(expect.arrayContaining(["configure", "list", "--language", "en"]));
+    expect(listCall?.args).toEqual(expect.arrayContaining(["configure", "list"]));
     expect(screen.queryByRole("heading", { name: "Sign in with browser" })).toBeNull();
   });
 
