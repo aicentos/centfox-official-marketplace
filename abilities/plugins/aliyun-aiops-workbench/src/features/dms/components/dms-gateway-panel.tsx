@@ -139,7 +139,7 @@ export function DmsGatewayPanel({
             </p>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 @[620px]/workbench:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3">
             <Field label={t("dms.gateway.agentId")} htmlFor="acw-dms-gateway-agent-id">
               <input
                 ref={agentIdRef}

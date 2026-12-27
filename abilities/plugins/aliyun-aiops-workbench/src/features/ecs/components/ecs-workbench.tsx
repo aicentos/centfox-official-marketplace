@@ -89,7 +89,8 @@ function detailItems(detail: EcsInstanceDetail | null, fallback: EcsInstance | n
   ];
 }
 
-export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }: ProductWorkbenchProps) {
+export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai, width }: ProductWorkbenchProps) {
+  const wide = (width ?? 0) >= 800;
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -242,8 +243,8 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
 
       {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
-      <div className="grid min-h-0 grid-cols-1 gap-3 @[1000px]/workbench:grid-cols-12">
-        <Panel className="flex min-h-0 flex-col @[1000px]/workbench:col-span-5">
+      <div className="grid min-h-0 gap-3" style={{ gridTemplateColumns: wide ? "repeat(12, minmax(0, 1fr))" : "1fr" }}>
+        <Panel style={{ gridColumn: wide ? "span 5" : undefined }} className="flex min-h-0 flex-col">
           <PanelHeader
             title={t("ecs.instances.title")}
             meta={instances.length > 0 ? `${region.trim() || "—"} · ${instances.length}` : region.trim() || undefined}
@@ -335,7 +336,7 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
           </p>
         </Panel>
 
-        <div className="flex min-w-0 flex-col gap-3 @[1000px]/workbench:col-span-7">
+        <div style={{ gridColumn: wide ? "span 7" : undefined }} className="flex min-w-0 flex-col gap-3">
           {selectedId ? (
             <>
               <Panel className="flex min-h-0 flex-col">

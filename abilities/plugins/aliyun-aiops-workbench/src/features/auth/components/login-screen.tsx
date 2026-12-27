@@ -11,6 +11,7 @@ import type {
 import { BrandMark } from "../../../shared/components/brand-mark";
 import { ErrorNotice } from "../../../shared/components/error-notice";
 import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
+import { useElementWidth } from "../../../shared/hooks/use-element-width";
 import { CliProfileForm } from "./cli-profile-form";
 import { CliStatusCard } from "./cli-status-card";
 import { OAuthLoginCard } from "./oauth-login-card";
@@ -40,6 +41,8 @@ const HERO_BADGES = [
 
 export function LoginScreen({ t, runtime, iconUrl, locale = "en", onLoggedIn }: LoginScreenProps) {
   const { connection, checking, refresh } = useAliyunConnection(runtime);
+  const { ref, width } = useElementWidth<HTMLDivElement>();
+  const wide = width >= 780;
   const [cliSubmitting, setCliSubmitting] = useState(false);
   const [cliError, setCliError] = useState<AliyunCommandError | null>(null);
   const [showCli, setShowCli] = useState(false);
@@ -87,8 +90,8 @@ export function LoginScreen({ t, runtime, iconUrl, locale = "en", onLoggedIn }: 
   const cliVersion = connection?.version;
 
   return (
-    <div className="@container/workbench acw-root relative flex h-full min-h-0 min-w-[260px] overflow-hidden bg-background text-foreground">
-      <aside className="acw-grid-bg relative hidden w-[44%] max-w-[600px] shrink-0 flex-col justify-between overflow-hidden px-12 py-10 @[900px]/workbench:flex">
+    <div ref={ref} className="acw-root relative flex h-full min-h-0 min-w-[260px] overflow-hidden bg-background text-foreground">
+      <aside className={`acw-grid-bg relative w-[44%] max-w-[600px] shrink-0 flex-col justify-between overflow-hidden px-12 py-10 ${wide ? "flex" : "hidden"}`}>
         <div className="relative flex items-center gap-2.5">
           <BrandMark iconUrl={iconUrl} size="sm" />
           <span className="text-[14px] font-semibold text-ink">{t("plugin.name")}</span>
@@ -134,14 +137,14 @@ export function LoginScreen({ t, runtime, iconUrl, locale = "en", onLoggedIn }: 
         </div>
       </aside>
 
-      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto bg-panel px-5 py-7 @[900px]/workbench:w-[560px] @[900px]/workbench:flex-none @[900px]/workbench:px-10">
+      <section className={`relative flex min-h-0 min-w-0 flex-col overflow-y-auto bg-panel py-7 ${wide ? "w-[560px] flex-none px-10" : "flex-1 px-5"}`}>
         <span
           aria-hidden="true"
           className="pointer-events-none absolute left-0 right-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"
         />
         <div className="mx-auto flex min-h-full w-full max-w-[460px] flex-1 flex-col justify-center gap-4">
           <header className="flex flex-col gap-2">
-            <div className="flex items-center gap-3 @[900px]/workbench:hidden">
+            <div className={`flex items-center gap-3 ${wide ? "hidden" : ""}`}>
               <BrandMark iconUrl={iconUrl} size="md" />
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary-ink">
@@ -198,7 +201,7 @@ export function LoginScreen({ t, runtime, iconUrl, locale = "en", onLoggedIn }: 
                   <span className="shrink-0 whitespace-nowrap rounded-full bg-primary-wash px-2 py-px text-[10px] font-medium text-primary-ink">
                     {t("auth.cli.detectedBadge")}
                   </span>
-                  <span className="hidden truncate text-[11px] @[480px]/workbench:inline">
+                  <span className={`truncate text-[11px] ${wide ? "inline" : "hidden"}`}>
                     {t("auth.cli.continueDescription")}
                   </span>
                 </span>

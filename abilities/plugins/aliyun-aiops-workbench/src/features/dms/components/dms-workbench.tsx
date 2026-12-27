@@ -139,7 +139,8 @@ function gatewayErrorMessage(response: {
   return extras.length > 0 && !message.includes("errorCode:") ? `${message} · ${extras.join(" · ")}` : message;
 }
 
-export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai, dmsGateway }: ProductWorkbenchProps) {
+export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai, dmsGateway, width }: ProductWorkbenchProps) {
+  const wide = (width ?? 0) >= 820;
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -552,9 +553,9 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai, dmsGateway
 
       {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
-      <div className="grid min-h-0 grid-cols-1 gap-3 @[1020px]/workbench:grid-cols-12">
+      <div className="grid min-h-0 gap-3" style={{ gridTemplateColumns: wide ? "repeat(12, minmax(0, 1fr))" : "1fr" }}>
         {/* Left: databases + selected details */}
-        <Panel className="flex min-h-0 flex-col @[1020px]/workbench:col-span-3">
+        <Panel style={{ gridColumn: wide ? "span 3" : undefined }} className="flex min-h-0 flex-col">
           <PanelHeader
             title={t("dms.databases.title")}
             meta={databases.length > 0 ? t("dms.databases.count", { count: databases.length }) : undefined}
@@ -708,7 +709,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai, dmsGateway
         </Panel>
 
         {/* Right: editor + results + AI */}
-        <div className="flex min-w-0 flex-col gap-3 @[1020px]/workbench:col-span-9">
+        <div style={{ gridColumn: wide ? "span 9" : undefined }} className="flex min-w-0 flex-col gap-3">
           <Panel className="shrink-0">
             <PanelHeader
               title={t("dms.sql.title")}
@@ -809,8 +810,8 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai, dmsGateway
             </div>
           </Panel>
 
-          <div className="grid min-h-0 grid-cols-1 gap-3 @[900px]/workbench:grid-cols-12">
-            <Panel className="flex min-h-0 flex-col @[900px]/workbench:col-span-8">
+          <div className="grid min-h-0 gap-3" style={{ gridTemplateColumns: wide ? "repeat(12, minmax(0, 1fr))" : "1fr" }}>
+            <Panel style={{ gridColumn: wide ? "span 8" : undefined }} className="flex min-h-0 flex-col">
               <PanelHeader
                 title={t("dms.result.title")}
                 meta={
@@ -932,7 +933,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai, dmsGateway
               </div>
             </Panel>
 
-            <div className="flex min-w-0 flex-col @[900px]/workbench:col-span-4">
+            <div style={{ gridColumn: wide ? "span 4" : undefined }} className="flex min-w-0 flex-col">
               <AiAssistBar
                 t={t}
                 ai={ai}

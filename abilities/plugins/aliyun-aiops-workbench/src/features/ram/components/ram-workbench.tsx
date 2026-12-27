@@ -32,7 +32,8 @@ function policyColumns(t: ProductWorkbenchProps["t"]): DataTableColumn<RamPolicy
   ];
 }
 
-export function RamWorkbench({ runtime, notify, t, session, ai }: ProductWorkbenchProps) {
+export function RamWorkbench({ runtime, notify, t, session, ai, width }: ProductWorkbenchProps) {
+  const wide = (width ?? 0) >= 780;
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
@@ -118,8 +119,8 @@ export function RamWorkbench({ runtime, notify, t, session, ai }: ProductWorkben
     <div className="@container/workbench flex min-h-0 flex-col gap-3">
       {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
-      <div className="grid min-h-0 grid-cols-1 gap-3 @[980px]/workbench:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-3 @[980px]/workbench:col-span-5">
+      <div className="grid min-h-0 gap-3" style={{ gridTemplateColumns: wide ? "repeat(12, minmax(0, 1fr))" : "1fr" }}>
+        <div style={{ gridColumn: wide ? "span 5" : undefined }} className="flex min-w-0 flex-col gap-3">
           <Panel className="shrink-0">
             <PanelHeader
               title={t("ram.profile.title")}
@@ -187,7 +188,7 @@ export function RamWorkbench({ runtime, notify, t, session, ai }: ProductWorkben
           />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3 @[980px]/workbench:col-span-7">
+        <div style={{ gridColumn: wide ? "span 7" : undefined }} className="flex min-w-0 flex-col gap-3">
           <Panel className="flex min-h-0 flex-1 flex-col">
             <PanelHeader
               title={t("ram.decode.title")}

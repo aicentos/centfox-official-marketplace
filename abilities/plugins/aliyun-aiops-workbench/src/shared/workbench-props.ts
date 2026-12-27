@@ -10,6 +10,7 @@ export interface ProductPanelProps {
   session?: AliyunSessionInfo | null;
   ai?: AiAssist;
   dmsGateway?: DmsGatewayClient;
+  width?: number;
 }
 
 export interface ProductWorkbenchProps extends ProductPanelProps {

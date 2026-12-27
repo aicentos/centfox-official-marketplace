@@ -42,7 +42,8 @@ function attributeItems(attribute: RdsInstanceAttribute | null, fallback: RdsIns
   ];
 }
 
-export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }: ProductWorkbenchProps) {
+export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai, width }: ProductWorkbenchProps) {
+  const wide = (width ?? 0) >= 800;
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -138,8 +139,8 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
 
       {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
-      <div className="grid min-h-0 grid-cols-1 gap-3 @[1000px]/workbench:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-3 @[1000px]/workbench:col-span-4">
+      <div className="grid min-h-0 gap-3" style={{ gridTemplateColumns: wide ? "repeat(12, minmax(0, 1fr))" : "1fr" }}>
+        <div style={{ gridColumn: wide ? "span 4" : undefined }} className="flex min-w-0 flex-col gap-3">
           <Panel className="flex min-h-0 flex-col">
             <PanelHeader
               title={t("rds.instances.title")}
@@ -246,7 +247,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
           />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3 @[1000px]/workbench:col-span-8">
+        <div style={{ gridColumn: wide ? "span 8" : undefined }} className="flex min-w-0 flex-col gap-3">
           {selectedId ? (
             <Panel className="flex min-h-0 flex-1 flex-col">
               <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2">

@@ -9,6 +9,7 @@ export interface ProductOverviewProps {
   t: PluginTranslate;
   session?: AliyunSessionInfo;
   ai?: AiAssist;
+  width?: number;
   onSelect: (id: ProductId) => void;
 }
 
@@ -20,7 +21,11 @@ function formatLoginTime(value: number | null | undefined): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewProps) {
+export function ProductOverview({ t, session, ai, width = 0, onSelect }: ProductOverviewProps) {
+  const wide = width >= 640;
+  const mid = width >= 520;
+  const threeCol = width >= 860;
+  const bottomWide = width >= 900;
   const accountId = session?.accountId ?? "—";
   const modeLabel = session
     ? t(session.mode === "oauth" ? "workspace.mode.oauth" : "workspace.mode.cliProfile")
@@ -67,7 +72,7 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
   ];
 
   return (
-    <div className="@container/workbench mx-auto flex w-full max-w-[1240px] flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[22px] font-semibold leading-8 tracking-tight text-ink">
@@ -82,9 +87,9 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
         </span>
       </header>
 
-      <section className="grid grid-cols-1 gap-2 @[640px]/workbench:grid-cols-4">
+      <section className="grid gap-2" style={{ gridTemplateColumns: wide ? "repeat(4, minmax(0, 1fr))" : "1fr" }}>
         {facts.map((fact) => (
-          <div key={fact.id} className="min-w-0 rounded-sheet bg-panel px-4 py-3 @[640px]/workbench:px-5">
+          <div key={fact.id} className="min-w-0 rounded-sheet bg-panel px-4 py-3" style={{ paddingInline: wide ? 20 : undefined }}>
             <p className="whitespace-nowrap text-[12px] text-muted-foreground">{fact.label}</p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span
@@ -103,7 +108,7 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
         <span className="text-[12px] text-muted-foreground">{t("workspace.overview.productsHint")}</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 @[520px]/workbench:grid-cols-2 @[860px]/workbench:grid-cols-3">
+      <div className="grid gap-3" style={{ gridTemplateColumns: threeCol ? "repeat(3, minmax(0, 1fr))" : mid ? "repeat(2, minmax(0, 1fr))" : "1fr" }}>
         {PRODUCT_IDS.map((id) => (
           <button
             key={id}
@@ -134,7 +139,7 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 @[900px]/workbench:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-3" style={{ gridTemplateColumns: bottomWide ? "minmax(0, 1fr) 300px" : "1fr" }}>
         <AiAssistBar
           t={t}
           ai={ai}

@@ -1,7 +1,7 @@
 {
   "id": "aliyun-aiops-workbench",
   "name": "%plugin.name%",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "icon": "assets/icon.png",
   "defaultLocale": "en",
   "pluginApiVersion": "^2.0.0",

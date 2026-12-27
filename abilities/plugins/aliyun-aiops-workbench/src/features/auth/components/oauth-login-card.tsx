@@ -288,7 +288,7 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
           </div>
         ) : (
           <form className="mt-3 flex flex-col gap-3" onSubmit={handleStart}>
-            <div className="grid grid-cols-1 gap-3 @[460px]/workbench:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3">
               <div className="min-w-0">
                 <span className="mb-1 block text-[12px] text-muted-foreground">{t("auth.oauth.site")}</span>
                 <div className="inline-flex h-9 w-full items-center gap-0.5 rounded-control bg-code-2 p-0.5">

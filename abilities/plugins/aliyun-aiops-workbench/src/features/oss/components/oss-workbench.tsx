@@ -66,7 +66,8 @@ function objectColumns(t: ProductWorkbenchProps["t"]): DataTableColumn<OssObject
   ];
 }
 
-export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }: ProductWorkbenchProps) {
+export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai, width }: ProductWorkbenchProps) {
+  const wide = (width ?? 0) >= 780;
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -207,8 +208,8 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
 
       {error ? <ErrorNotice error={error} t={t} extraHint={errorExtraHint} onDismiss={clear} /> : null}
 
-      <div className="grid min-h-0 grid-cols-1 gap-3 @[980px]/workbench:grid-cols-12">
-        <Panel className="flex min-h-0 flex-col @[980px]/workbench:col-span-4">
+      <div className="grid min-h-0 gap-3" style={{ gridTemplateColumns: wide ? "repeat(12, minmax(0, 1fr))" : "1fr" }}>
+        <Panel style={{ gridColumn: wide ? "span 4" : undefined }} className="flex min-h-0 flex-col">
           <PanelHeader
             title={t("oss.buckets.title")}
             meta={buckets.length > 0 ? t("oss.buckets.countValue", { count: buckets.length }) : undefined}
@@ -257,7 +258,7 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
           </div>
         </Panel>
 
-        <div className="flex min-w-0 flex-col gap-3 @[980px]/workbench:col-span-8">
+        <div style={{ gridColumn: wide ? "span 8" : undefined }} className="flex min-w-0 flex-col gap-3">
           {selectedBucket ? (
             <>
               <Panel className="shrink-0">

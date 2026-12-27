@@ -12,7 +12,7 @@ function createFakeContext() {
   const notify = vi.fn();
   const registerWorkspaceView = vi.fn();
   const ctx = {
-    plugin: { id: "aliyun-aiops-workbench", version: "1.0.7" },
+    plugin: { id: "aliyun-aiops-workbench", version: "1.0.8" },
     command: { run: vi.fn(), spawn: vi.fn() },
     storage: { readFile: vi.fn(), writeFile: vi.fn(), commit: vi.fn() },
     ui: {
@@ -76,7 +76,7 @@ describe("plugin activation", () => {
       network?: { allowedHosts: string[] };
       version: string;
     };
-    expect(manifest.version).toBe("1.0.7");
+    expect(manifest.version).toBe("1.0.8");
     expect(manifest.permissions).toEqual(
       expect.arrayContaining(["network.fetch", "secrets.read", "secrets.write"]),
     );
