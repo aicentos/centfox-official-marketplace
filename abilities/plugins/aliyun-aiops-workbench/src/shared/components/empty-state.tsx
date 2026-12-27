@@ -9,7 +9,7 @@ export interface EmptyStateProps {
 export function EmptyState({ title, description, compact = false }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-code-2/40 px-4 text-center ${
+      className={`flex flex-col items-center justify-center gap-1 rounded-sheet bg-code-2/40 px-4 text-center ${
         compact ? "py-4" : "py-7"
       }`}
     >

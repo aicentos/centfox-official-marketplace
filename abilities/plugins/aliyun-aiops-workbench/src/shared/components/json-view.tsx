@@ -17,11 +17,11 @@ function toPrettyText(value: unknown): string {
 export function JsonView({ value, emptyLabel = "", maxHeightClass = "max-h-[360px]" }: JsonViewProps) {
   const text = toPrettyText(value);
   if (!text) {
-    return <div className="rounded-lg border border-dashed border-line px-3 py-4 text-[12px] text-muted-foreground">{emptyLabel || "—"}</div>;
+    return <div className="rounded-sheet bg-code-2/40 px-3 py-4 text-[12px] text-muted-foreground">{emptyLabel || "—"}</div>;
   }
   return (
     <pre
-      className={`overflow-auto rounded-lg border border-line bg-code p-3 font-mono text-[11px] leading-relaxed text-ink ${maxHeightClass}`}
+      className={`overflow-auto rounded-sheet bg-code p-3 font-mono text-[11px] leading-relaxed text-ink ${maxHeightClass}`}
     >
       {text}
     </pre>

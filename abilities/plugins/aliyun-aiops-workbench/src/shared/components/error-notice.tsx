@@ -12,7 +12,7 @@ export function ErrorNotice({ error, t, extraHint, onDismiss }: ErrorNoticeProps
   return (
     <div
       role="alert"
-      className="flex items-start gap-2.5 rounded-lg border border-danger/30 bg-danger-wash px-3 py-2.5 text-[12px] text-danger"
+      className="flex min-w-0 items-start gap-2.5 rounded-sheet bg-danger-wash px-3 py-2.5 text-[12px] text-danger"
     >
       <span
         aria-hidden="true"

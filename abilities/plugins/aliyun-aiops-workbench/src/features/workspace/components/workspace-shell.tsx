@@ -3,6 +3,7 @@ import type { PluginTranslate } from "@astravia-org/plugin-sdk";
 import { PRODUCT_IDS, productLabelKey, type ProductId, type WorkspacePageId } from "../../../plugin-ids";
 import type { AiAssist } from "../../../shared/ai-assist";
 import type { AliyunRuntime, AliyunSessionInfo, PluginNotify } from "../../../shared/aliyun-runtime";
+import type { DmsGatewayClient } from "../../../shared/dms-gateway";
 import { BrandMark } from "../../../shared/components/brand-mark";
 import { ProductGlyph, type ProductGlyphId } from "../../../shared/components/product-glyph";
 import { DmsWorkbench } from "../../dms/components/dms-workbench";
@@ -19,6 +20,7 @@ export interface WorkspaceShellProps {
   notify?: PluginNotify;
   ai?: AiAssist;
   session: AliyunSessionInfo;
+  dmsGateway?: DmsGatewayClient;
   iconUrl?: string;
   onLogout: () => void | Promise<void>;
 }
@@ -30,8 +32,9 @@ function renderProduct(
   notify: PluginNotify | undefined,
   session: AliyunSessionInfo,
   ai: AiAssist | undefined,
+  dmsGateway: DmsGatewayClient | undefined,
 ) {
-  const common = { runtime, notify, defaultRegion: session.region, session, t, ai };
+  const common = { runtime, notify, defaultRegion: session.region, session, t, ai, dmsGateway };
   switch (id) {
     case "dms":
       return <DmsWorkbench {...common} />;
@@ -66,20 +69,17 @@ function NavItem({
       onClick={onClick}
       className={`relative inline-flex h-8 shrink-0 items-center gap-2.5 rounded-control px-2.5 text-left text-[12px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 @[640px]/workspace:w-full ${
         active
-          ? "bg-panel-2 font-medium text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]"
+          ? "bg-panel-2 font-medium text-ink"
           : "text-muted-foreground hover:bg-panel-2/60 hover:text-ink"
       }`}
     >
-      {active ? (
-        <span aria-hidden="true" className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-primary" />
-      ) : null}
       <ProductGlyph product={icon} className={`h-4 w-4 shrink-0 ${active ? "text-ink" : "text-faint"}`} />
       <span className="truncate whitespace-nowrap">{label}</span>
     </button>
   );
 }
 
-export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLogout }: WorkspaceShellProps) {
+export function WorkspaceShell({ t, runtime, notify, ai, session, dmsGateway, iconUrl, onLogout }: WorkspaceShellProps) {
   const [page, setPage] = useState<WorkspacePageId>("overview");
   const modeLabel = t(session.mode === "oauth" ? "workspace.mode.oauth" : "workspace.mode.cliProfile");
   const siteKey = session.siteType === "INTL" ? "workspace.site.INTL" : "workspace.site.CN";
@@ -102,12 +102,13 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
   }
 
   return (
-    <div className="@container/workspace acw-root flex h-full min-h-0 min-w-[260px] flex-col overflow-hidden bg-background text-foreground @[640px]/workspace:flex-row">
+    <div className="@container/workspace acw-root flex h-full min-h-0 min-w-[260px] flex-col overflow-hidden bg-background text-foreground">
+      <div className="flex min-h-0 flex-1 flex-col @[640px]/workspace:flex-row">
       <aside
         aria-label={t("workspace.nav.label")}
-        className="flex shrink-0 flex-col border-b border-line bg-surface @[640px]/workspace:w-[208px] @[640px]/workspace:border-b-0 @[640px]/workspace:border-r"
+        className="flex shrink-0 flex-col bg-panel @[640px]/workspace:w-[208px]"
       >
-        <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-3 @[640px]/workspace:h-14 @[640px]/workspace:px-4">
+        <div className="flex h-12 shrink-0 items-center gap-2.5 px-3 @[640px]/workspace:h-14 @[640px]/workspace:px-4">
           <BrandMark iconUrl={iconUrl} size="sm" />
           <div className="min-w-0 leading-tight">
             <p className="truncate text-[12px] font-semibold text-ink">{t("plugin.name")}</p>
@@ -116,7 +117,7 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
         </div>
 
         <div className="hidden px-3 pt-3 @[640px]/workspace:block">
-          <div className="flex items-center gap-2.5 rounded-sheet border border-line bg-panel px-2.5 py-2">
+          <div className="flex items-center gap-2.5 rounded-sheet bg-panel-2/60 px-2.5 py-2">
             <span className="relative grid h-7 w-7 shrink-0 place-items-center rounded-control bg-panel-2 text-[11px] font-semibold text-ink-2">
               {avatarLetter}
               <span
@@ -174,7 +175,7 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
           </div>
         </nav>
 
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line px-3 py-2 @[640px]/workspace:block @[640px]/workspace:px-4 @[640px]/workspace:py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2 @[640px]/workspace:block @[640px]/workspace:px-4 @[640px]/workspace:py-3">
           <div className="hidden space-y-1 @[640px]/workspace:block">
             <div className="flex items-center justify-between gap-2 text-[12px]">
               <span className="text-muted-foreground">{t("workspace.profileLabel")}</span>
@@ -190,14 +191,14 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
             <button
               type="button"
               onClick={() => void onLogout()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-control px-2 text-[11px] text-muted-foreground transition-colors hover:bg-panel-2 hover:text-ink"
+              className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2 text-[11px] text-muted-foreground transition-colors hover:bg-panel-2 hover:text-ink"
             >
               {t("workspace.switchAccount")}
             </button>
             <button
               type="button"
               onClick={() => void onLogout()}
-              className="inline-flex h-7 items-center gap-1.5 rounded-control px-2 text-[11px] text-muted-foreground transition-colors hover:bg-panel-2 hover:text-ink"
+              className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control px-2 text-[11px] text-muted-foreground transition-colors hover:bg-panel-2 hover:text-ink"
             >
               {t("workspace.logout")}
             </button>
@@ -206,7 +207,7 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-3.5 py-2 @[640px]/workspace:px-6">
+        <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 bg-panel px-3.5 py-2 @[640px]/workspace:px-6">
           <div className="flex min-w-0 items-center gap-2 text-[13px]">
             <span className="text-muted-foreground">{t("workspace.nav.workbench")}</span>
             <span aria-hidden="true" className="text-faint">
@@ -215,13 +216,13 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
             <span className="truncate font-medium text-ink">{pageTitle}</span>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <span className="inline-flex h-7 items-center rounded-full border border-line px-2.5 text-[11px] text-muted-foreground">
+            <span className="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-panel-2 px-2.5 text-[11px] text-muted-foreground">
               {t("workspace.readOnlyBadge")}
             </span>
-            <span className="hidden h-7 items-center rounded-full border border-line bg-panel px-2.5 font-mono text-[11px] text-ink-2 @[720px]/workspace:inline-flex">
+            <span className="hidden h-7 shrink-0 items-center whitespace-nowrap rounded-full bg-panel-2 px-2.5 font-mono text-[11px] text-ink-2 @[720px]/workspace:inline-flex">
               {session.region}
             </span>
-            <span className="hidden h-7 items-center gap-1.5 rounded-full border border-line bg-panel px-2.5 text-[11px] text-ink-2 @[880px]/workspace:inline-flex">
+            <span className="hidden h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-panel-2 px-2.5 text-[11px] text-ink-2 @[880px]/workspace:inline-flex">
               <span>{identityLabel}</span>
               <span className="font-mono text-muted-foreground">{accountId}</span>
             </span>
@@ -229,7 +230,7 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
               type="button"
               onClick={handleAskAstravia}
               disabled={!ai}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border border-primary/35 bg-primary-wash px-3 text-[12px] font-medium text-primary-ink transition-colors hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-control bg-primary-wash px-3 text-[12px] font-medium text-primary-ink transition-colors hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {t("workspace.ai.topAction")}
             </button>
@@ -250,10 +251,11 @@ export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLog
                   <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{t(`${page}.subtitle`)}</p>
                 </div>
               </div>
-              {renderProduct(page, t, runtime, notify, session, ai)}
+              {renderProduct(page, t, runtime, notify, session, ai, dmsGateway)}
             </div>
           )}
         </main>
+      </div>
       </div>
     </div>
   );

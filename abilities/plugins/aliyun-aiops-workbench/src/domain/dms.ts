@@ -1,5 +1,5 @@
 import { USER_AGENT } from "./constants";
-import { asArray, asBoolean, asNumber, asRecord, asString, isRecord, pickString, scalarText, type JsonRecord } from "./values";
+import { asArray, asBoolean, asRecord, asString, pickString } from "./values";
 
 export const DMS_DEFAULT_SQL = "SHOW TABLES";
 
@@ -80,31 +80,6 @@ export function buildSearchDatabaseArgs(
   ];
 }
 
-export function buildExecuteScriptArgs(
-  options: CommonCommandOptions & { tid: string; dbId: string; script: string },
-): string[] {
-  return [
-    "dms-enterprise",
-    "execute-script",
-    "--tid",
-    options.tid,
-    "--db-id",
-    options.dbId,
-    "--script",
-    options.script,
-    "--logic",
-    "false",
-    "--region",
-    options.region,
-    "--user-agent",
-    userAgentOrDefault(options.userAgent),
-    "--read-timeout",
-    "30",
-    "--connect-timeout",
-    "10",
-  ];
-}
-
 export function parseActiveTenant(payload: unknown): DmsTenantResult {
   const record = asRecord(payload);
   if (!record) return { tid: null, errorMessage: "Unexpected response while reading the DMS tenant." };
@@ -140,69 +115,6 @@ export function parseSearchDatabases(payload: unknown): DmsDatabaseSearchResult 
     });
   }
   return { databases, errorMessage: null };
-}
-
-function parseRows(rawRows: unknown, columnNames: string[]): { columns: string[]; rows: string[][] } {
-  const rows: string[][] = [];
-  const columns = [...columnNames];
-  for (const raw of asArray(rawRows)) {
-    if (Array.isArray(raw)) {
-      rows.push(raw.map((cell) => scalarText(cell)));
-      continue;
-    }
-    const record = asRecord(raw);
-    if (!record) {
-      rows.push([scalarText(raw)]);
-      continue;
-    }
-    const rowValue = record.RowValue;
-    if (Array.isArray(rowValue)) {
-      rows.push(rowValue.map((cell) => scalarText(cell)));
-      continue;
-    }
-    const keys = Object.keys(record);
-    if (columns.length === 0) columns.push(...keys);
-    rows.push(columns.map((column) => scalarText(record[column])));
-  }
-  return { columns, rows };
-}
-
-function parseResultSet(raw: unknown): DmsResultSet | null {
-  const record = asRecord(raw);
-  if (!record) return null;
-  const columnNames = asArray(record.ColumnNames).map((item) => scalarText(item));
-  let rawRows: unknown[] = [];
-  if (Array.isArray(record.Rows)) rawRows = record.Rows;
-  else if (isRecord(record.Rows)) rawRows = asArray(record.Rows.Row);
-  const parsed = parseRows(rawRows, columnNames);
-  const rowCount = asNumber(record.RowCount) ?? parsed.rows.length;
-  return {
-    success: asBoolean(record.Success) !== false,
-    message: pickString(record, ["Message", "ErrorMessage"]),
-    columns: parsed.columns,
-    rows: parsed.rows,
-    rowCount,
-  };
-}
-
-export function parseExecuteScriptResult(payload: unknown): DmsScriptResult {
-  const record = asRecord(payload);
-  if (!record) {
-    return { success: false, errorMessage: "Unexpected response while executing the SQL statement.", results: [] };
-  }
-  if (asBoolean(record.Success) === false) {
-    return {
-      success: false,
-      errorMessage: pickString(record, ["ErrorMessage", "Message"]) ?? "The SQL statement failed.",
-      results: [],
-    };
-  }
-  const container = asRecord(record.Results);
-  const rawResults = asArray(container?.Results ?? record.Results);
-  const results = rawResults
-    .map((item) => parseResultSet(item))
-    .filter((item): item is DmsResultSet => item !== null);
-  return { success: true, errorMessage: null, results };
 }
 
 export type SqlValidation =
@@ -250,7 +162,7 @@ function stripSqlNoise(sql: string): string {
     .replace(/`(?:``|[^`])*`/gu, "`id`");
 }
 
-/** Front-end guard: only read-only statements may be sent to DMS execute-script. */
+/** Front-end guard: only read-only statements may be sent to the DMS Agent Data Gateway. */
 export function validateReadOnlySql(sql: string): SqlValidation {
   const trimmed = sql.trim();
   if (!trimmed) return { ok: false, reason: "empty" };

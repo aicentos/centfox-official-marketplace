@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTestRuntime } from "./test-support";
+import { createFakeSpawnHandle, createTestRuntime } from "./test-support";
 import {
   classifyThrownError,
   commandLine,
@@ -346,5 +346,44 @@ describe("session management", () => {
     });
     expect(await runtime.restoreSession()).toBeNull();
     expect(storageFiles.has("session.json")).toBe(false);
+  });
+});
+
+describe("OAuth account switching", () => {
+  it("opens the logout page and then reopens the same authorization URL", async () => {
+    const authUrl = "https://signin.aliyun.com/oauth2/authorize?client_id=astravia&state=abc";
+    const spawnHandle = createFakeSpawnHandle(`SignIn url: ${authUrl}\n`);
+    const { runtime, openExternal } = createTestRuntime({
+      spawn: async () => spawnHandle.handle,
+      onCommand: (args) => {
+        if (args[0] === "sts" && args[1] === "GetCallerIdentity") {
+          return { stdout: JSON.stringify({ AccountId: "1", IdentityType: "RAMUser" }) };
+        }
+        return undefined;
+      },
+      oauthOptions: { logoutDelayMs: 0 },
+    });
+    const session = runtime.loginOAuth({
+      profile: "astravia-aiops",
+      region: "cn-hangzhou",
+      siteType: "CN",
+      locale: "en",
+    });
+    for (let i = 0; i < 100 && openExternal.mock.calls.length === 0; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(session.getAuthorizationUrl()).toBe(authUrl);
+    expect(openExternal.mock.calls.map((call) => call[0])).toEqual([authUrl]);
+
+    const switched = await session.reopenWithAccountSwitch();
+    expect(switched).toBe(true);
+    expect(openExternal.mock.calls.map((call) => call[0])).toEqual([
+      authUrl,
+      "https://signin.aliyun.com/logout",
+      authUrl,
+    ]);
+    expect(session.getAuthorizationUrl()).toBe(authUrl);
+
+    await session.cancel();
   });
 });

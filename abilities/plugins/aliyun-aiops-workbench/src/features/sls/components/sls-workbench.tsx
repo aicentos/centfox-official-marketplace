@@ -315,9 +315,6 @@ export function SlsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                           onClick={() => handleProjectChange(name)}
                           className="relative flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left outline-none transition-colors hover:bg-panel-2/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                         >
-                          {active ? (
-                            <span aria-hidden="true" className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-primary" />
-                          ) : null}
                           <span className={`truncate font-mono text-[12px] ${active ? "font-medium text-ink" : "text-ink-2"}`}>
                             {name}
                           </span>
@@ -356,9 +353,6 @@ export function SlsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                           }}
                           className="relative flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left outline-none transition-colors hover:bg-panel-2/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                         >
-                          {active ? (
-                            <span aria-hidden="true" className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-primary" />
-                          ) : null}
                           <span className={`truncate font-mono text-[12px] ${active ? "font-medium text-ink" : "text-ink-2"}`}>
                             {name}
                           </span>
@@ -373,7 +367,7 @@ export function SlsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                 </p>
               )}
             </div>
-            <p className="flex shrink-0 items-center gap-2 border-t border-line px-3.5 py-2.5 text-[11px] text-muted-foreground">
+            <p className="flex shrink-0 items-center gap-2 px-3.5 py-2.5 text-[11px] text-muted-foreground">
               {t("sls.selection.hint")}
             </p>
           </Panel>
@@ -388,7 +382,7 @@ export function SlsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                 <>
                   <span className="font-mono text-[11px] text-muted-foreground">get-logs-v2</span>
                   {result ? (
-                    <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
+                    <span className="inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
                       <span className="h-1.5 w-1.5 rounded-full bg-success" />
                       {t("sls.result.done")}
                     </span>
@@ -431,7 +425,7 @@ export function SlsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                 <EmptyState title={t("sls.result.idleTitle")} description={t("sls.result.idleBody")} compact />
               )}
             </div>
-            <p className="flex shrink-0 items-center justify-between border-t border-line px-4 py-2.5 text-[11px] text-muted-foreground">
+            <p className="flex shrink-0 items-center justify-between px-4 py-2.5 text-[11px] text-muted-foreground">
               <span>{t("sls.result.limitHint")}</span>
               <span className="font-mono text-[11px]">{region.trim() || "—"}</span>
             </p>

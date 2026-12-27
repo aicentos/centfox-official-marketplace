@@ -214,7 +214,7 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
             meta={buckets.length > 0 ? t("oss.buckets.countValue", { count: buckets.length }) : undefined}
             actions={
               bucketsLoaded && buckets.length > 0 ? (
-                <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
+                <span className="inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
                   <span className="h-1.5 w-1.5 rounded-full bg-success" />
                   {t("oss.buckets.loaded")}
                 </span>
@@ -251,7 +251,7 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
               <EmptyState title={t("oss.buckets.idleTitle")} description={t("oss.buckets.idleBody")} compact />
             )}
           </div>
-          <div className="flex shrink-0 items-start gap-2 border-t border-line bg-code/50 px-3.5 py-2.5 text-[11px] leading-5 text-muted-foreground">
+          <div className="flex shrink-0 items-start gap-2 bg-code/50 px-3.5 py-2.5 text-[11px] leading-5 text-muted-foreground">
             <span className="mt-0.5 shrink-0 text-faint">i</span>
             <span>{t("oss.ossutilHint")}</span>
           </div>
@@ -261,7 +261,7 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
           {selectedBucket ? (
             <>
               <Panel className="shrink-0">
-                <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
+                <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 px-4 py-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <h3 className="truncate font-mono text-[13px] font-medium text-ink">{selectedBucket.name}</h3>
                     <span className="inline-flex h-5 items-center rounded-full bg-panel-3 px-2 text-[10px] text-ink-2">
@@ -305,7 +305,7 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                     </span>
                   }
                 />
-                <div className="flex shrink-0 flex-wrap items-end gap-2 border-b border-line px-4 py-2.5">
+                <div className="flex shrink-0 flex-wrap items-end gap-2 px-4 py-2.5">
                   <Field label={t("oss.objects.prefixLabel")} htmlFor="acw-oss-prefix" className="min-w-[160px] flex-1">
                     <input
                       id="acw-oss-prefix"
@@ -368,7 +368,7 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                     <EmptyState title={t("oss.objects.idleTitle")} description={t("oss.objects.idleBody")} compact />
                   )}
                 </div>
-                <p className="flex shrink-0 items-center justify-between border-t border-line px-4 py-2 text-[11px] text-muted-foreground">
+                <p className="flex shrink-0 items-center justify-between px-4 py-2 text-[11px] text-muted-foreground">
                   <span>{t("oss.objects.footerCount", { count: objects.length })}</span>
                   <span className="font-mono text-[11px]">ossutil · {region.trim() || "—"}</span>
                 </p>

@@ -77,27 +77,25 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
             {t("workspace.overview.subtitle")}
           </p>
         </div>
-        <span className="inline-flex h-8 items-center rounded-control border border-line bg-panel px-3 text-[12px] text-muted-foreground">
+        <span className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-control bg-panel px-3 text-[12px] text-muted-foreground">
           {t("workspace.readOnlyBadge")}
         </span>
       </header>
 
-      <section className="overflow-hidden rounded-sheet border border-line bg-panel">
-        <div className="grid grid-cols-1 divide-y divide-line @[640px]/workbench:grid-cols-4 @[640px]/workbench:divide-x @[640px]/workbench:divide-y-0">
-          {facts.map((fact) => (
-            <div key={fact.id} className="min-w-0 px-4 py-3 @[640px]/workbench:px-5">
-              <p className="text-[12px] text-muted-foreground">{fact.label}</p>
-              <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span
-                  className={`truncate text-[15px] font-medium text-ink ${fact.mono ? "font-mono text-[13px]" : ""}`}
-                >
-                  {fact.value}
-                </span>
-                {fact.note ? <span className="shrink-0 text-[11px] text-muted-foreground">{fact.note}</span> : null}
-              </p>
-            </div>
-          ))}
-        </div>
+      <section className="grid grid-cols-1 gap-2 @[640px]/workbench:grid-cols-4">
+        {facts.map((fact) => (
+          <div key={fact.id} className="min-w-0 rounded-sheet bg-panel px-4 py-3 @[640px]/workbench:px-5">
+            <p className="whitespace-nowrap text-[12px] text-muted-foreground">{fact.label}</p>
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span
+                className={`min-w-0 break-all text-[15px] font-medium text-ink ${fact.mono ? "font-mono text-[13px]" : ""}`}
+              >
+                {fact.value}
+              </span>
+              {fact.note ? <span className="min-w-0 break-words text-[11px] text-muted-foreground">{fact.note}</span> : null}
+            </p>
+          </div>
+        ))}
       </section>
 
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -112,23 +110,23 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
             type="button"
             onClick={() => onSelect(id)}
             aria-label={`${t("workspace.overview.open")} ${t(`${id}.title`)}`}
-            className="group flex min-h-[136px] min-w-0 flex-col rounded-sheet border border-line bg-panel p-4 text-left outline-none transition-colors hover:border-primary/35 hover:bg-panel-2/60 focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="group flex min-h-[136px] min-w-0 flex-col rounded-sheet bg-panel p-4 text-left outline-none transition-colors hover:bg-panel-2/70 focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2.5">
                 <ProductGlyph product={id} className="h-[18px] w-[18px] shrink-0 text-ink-2" />
-                <span className="truncate text-[14px] font-semibold text-ink">{t(`${id}.title`)}</span>
+                <span className="min-w-0 break-words text-[14px] font-semibold leading-5 text-ink">{t(`${id}.title`)}</span>
               </div>
-              <span className="shrink-0 rounded-full border border-line bg-code-2 px-2 py-0.5 text-[10px] text-muted-foreground">
+              <span className="shrink-0 whitespace-nowrap rounded-full bg-code-2 px-2 py-0.5 text-[10px] text-muted-foreground">
                 {t(productLabelKey(id))}
               </span>
             </div>
-            <p className="mt-1.5 line-clamp-2 text-[12px] leading-5 text-muted-foreground">{t(`${id}.subtitle`)}</p>
+            <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">{t(`${id}.subtitle`)}</p>
             <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
-              <span className="inline-flex h-5 items-center rounded-[5px] border border-line bg-code-2 px-1.5 text-[10px] text-ink-2">
+              <span className="inline-flex h-5 items-center whitespace-nowrap rounded-control bg-code-2 px-1.5 text-[10px] text-ink-2">
                 {t(`workspace.overview.tag.${id}`)}
               </span>
-              <span className="inline-flex h-5 items-center rounded-[5px] bg-primary-wash px-1.5 text-[10px] font-medium text-primary-ink">
+              <span className="inline-flex h-5 items-center whitespace-nowrap rounded-control bg-primary-wash px-1.5 text-[10px] font-medium text-primary-ink">
                 {t("workspace.overview.readOnlyTag")}
               </span>
             </div>
@@ -150,14 +148,14 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
           ]}
         />
 
-        <section className="flex min-w-0 flex-col rounded-sheet border border-line bg-panel">
-          <div className="border-b border-line px-4 py-3">
+        <section className="flex min-w-0 flex-col rounded-sheet bg-panel">
+          <div className="px-4 pb-1 pt-3">
             <h3 className="text-[13px] font-semibold text-ink">{t("workspace.overview.session.title")}</h3>
             <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">
               {t("workspace.overview.session.note")}
             </p>
           </div>
-          <dl className="flex flex-1 flex-col px-4 py-1.5">
+          <dl className="flex flex-1 flex-col gap-0.5 px-4 py-1.5">
             <SessionRow label={t("workspace.session.mode")} value={modeLabel} />
             <SessionRow label={t("workspace.session.profile")} value={session?.profile ?? "—"} mono />
             <SessionRow label={t("workspace.session.region")} value={session?.region ?? "—"} mono />
@@ -170,7 +168,7 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
               mono
             />
           </dl>
-          <p className="border-t border-line px-4 py-2.5 text-[11px] leading-4 text-muted-foreground">
+          <p className="px-4 pb-3 pt-2 text-[11px] leading-4 text-muted-foreground">
             {t("workspace.overview.skillHint")}
           </p>
         </section>
@@ -181,8 +179,8 @@ export function ProductOverview({ t, session, ai, onSelect }: ProductOverviewPro
 
 function SessionRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-line py-2 last:border-b-0">
-      <dt className="shrink-0 text-[11px] text-muted-foreground">{label}</dt>
+    <div className="flex min-w-0 items-baseline justify-between gap-3 py-2">
+      <dt className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{label}</dt>
       <dd className={`min-w-0 break-all text-right text-[12px] text-ink ${mono ? "font-mono text-[11px]" : ""}`}>
         {value}
       </dd>

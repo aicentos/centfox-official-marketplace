@@ -39,15 +39,16 @@ export function AiAssistBar({
     <section
       data-testid={testId}
       aria-label={heading ?? t("ai.panel.title")}
-      className={`flex min-w-0 flex-col rounded-sheet border border-line bg-panel ${className}`}
+      className={`flex min-w-0 flex-col rounded-sheet bg-panel ${className}`}
     >
-      <div className="flex shrink-0 items-start gap-2.5 border-b border-line px-3.5 py-3">
+      <div className="flex shrink-0 items-start gap-2.5 px-3.5 pb-2 pt-3">
         <span
           aria-hidden="true"
-          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-primary/30 bg-primary-wash text-primary-ink"
+          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-control bg-panel-2 text-ink-2"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-3.5 w-3.5">
-            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" strokeLinecap="round" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
+            <path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5v-3.5h-1A1.5 1.5 0 0 1 3 15V7a1.5 1.5 0 0 1 1.5-1.5z" />
+            <path d="M8 10.5h8M8 13.5h5" />
           </svg>
         </span>
         <div className="min-w-0 flex-1">
@@ -63,10 +64,10 @@ export function AiAssistBar({
           {description ? <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{description}</p> : null}
           {context && context.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {context.map((item) => (
+              {context.map((item, index) => (
                 <span
-                  key={item}
-                  className="inline-flex h-5 items-center rounded-[5px] border border-line bg-code-2 px-1.5 font-mono text-[10px] text-ink-2"
+                  key={`${item}-${index}`}
+                  className="inline-flex h-5 items-center whitespace-nowrap rounded-control bg-code-2 px-1.5 font-mono text-[10px] text-ink-2"
                 >
                   {item}
                 </span>
@@ -80,7 +81,7 @@ export function AiAssistBar({
         {suggestions.map((suggestion) => (
           <div
             key={suggestion.id}
-            className="flex min-w-0 flex-col gap-2 rounded-control border border-line bg-code/60 p-2.5"
+            className="flex min-w-0 flex-col gap-2 rounded-control bg-panel-2/50 p-2.5"
           >
             <div className="min-w-0">
               <p className="text-[12px] font-medium leading-4 text-ink">{suggestion.title}</p>
@@ -88,7 +89,7 @@ export function AiAssistBar({
                 <p className="mt-1 text-[11px] leading-[18px] text-muted-foreground">{suggestion.description}</p>
               ) : null}
               <p
-                className={`${suggestion.description ? "mt-1.5" : "mt-1"} line-clamp-2 text-[11px] leading-4 ${suggestion.description ? "text-ink-2" : "text-muted-foreground"}`}
+                className={`${suggestion.description ? "mt-1.5" : "mt-1"} break-words text-[11px] leading-4 ${suggestion.description ? "text-ink-2" : "text-muted-foreground"}`}
                 title={suggestion.prompt}
               >
                 {suggestion.prompt}

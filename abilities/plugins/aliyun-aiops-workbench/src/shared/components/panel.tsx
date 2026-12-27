@@ -7,6 +7,6 @@ export interface PanelProps {
 
 export function Panel({ children, className = "" }: PanelProps) {
   return (
-    <section className={`overflow-hidden rounded-sheet border border-line bg-panel ${className}`}>{children}</section>
+    <section className={`min-w-0 overflow-hidden rounded-sheet bg-panel ${className}`}>{children}</section>
   );
 }

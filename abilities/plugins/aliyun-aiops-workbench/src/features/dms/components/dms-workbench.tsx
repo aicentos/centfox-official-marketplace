@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEFAULT_REGION } from "../../../domain/constants";
 import {
   DMS_DEFAULT_SQL,
-  buildExecuteScriptArgs,
   buildGetActiveTenantArgs,
   buildSearchDatabaseArgs,
   parseActiveTenant,
-  parseExecuteScriptResult,
   parseSearchDatabases,
   validateReadOnlySql,
   type DmsDatabase,
@@ -13,7 +12,17 @@ import {
   type DmsScriptResult,
   type SqlValidation,
 } from "../../../domain/dms";
-import { apiError, type PluginNotify } from "../../../shared/aliyun-runtime";
+import {
+  apiError,
+  type AliyunCommandError,
+  type PluginNotify,
+} from "../../../shared/aliyun-runtime";
+import {
+  buildDmsGatewaySchema,
+  createDmsGatewayClient,
+  type DmsGatewayClient,
+  type DmsGatewayConfigState,
+} from "../../../shared/dms-gateway";
 import { AiAssistBar } from "../../../shared/components/ai-assist-bar";
 import { Button } from "../../../shared/components/button";
 import { DataTable, type DataTableColumn } from "../../../shared/components/data-table";
@@ -28,6 +37,7 @@ import { Spinner } from "../../../shared/components/spinner";
 import { useRegion } from "../../../shared/hooks/use-region";
 import { useWorkbenchError } from "../../../shared/hooks/use-workbench-error";
 import type { ProductWorkbenchProps } from "../../../shared/workbench-props";
+import { DmsGatewayPanel, type DmsGatewayFields } from "./dms-gateway-panel";
 import { SqlEditor } from "./sql-editor";
 
 const SQL_TEMPLATES = [
@@ -43,6 +53,20 @@ interface ExecutionHistoryEntry {
   status: "success" | "failed";
   durationMs: number;
   at: number;
+}
+
+function emptyGatewayConfig(): DmsGatewayConfigState {
+  return {
+    agentId: "",
+    catalog: "",
+    database: "",
+    region: DEFAULT_REGION,
+    hasAccessToken: false,
+    configured: false,
+    persistence: "memory",
+    storageAvailable: true,
+    secretsAvailable: true,
+  };
 }
 
 function sqlErrorMessage(
@@ -99,10 +123,27 @@ function feedback(notify: PluginNotify | undefined, variant: "success" | "error"
   notify?.({ variant, message });
 }
 
-export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductWorkbenchProps) {
+function gatewayErrorMessage(response: {
+  errorMessage: string | null;
+  errorCode: string | null;
+  traceId: string | null;
+  httpStatus: number | null;
+}, fallback: string): string {
+  const message = response.errorMessage?.trim() || fallback;
+  const extras: string[] = [];
+  if (response.errorCode) extras.push(`errorCode: ${response.errorCode}`);
+  if (response.traceId) extras.push(`traceId: ${response.traceId}`);
+  if (response.httpStatus !== null && !message.includes(`HTTP ${response.httpStatus}`)) {
+    extras.push(`HTTP ${response.httpStatus}`);
+  }
+  return extras.length > 0 && !message.includes("errorCode:") ? `${message} · ${extras.join(" · ")}` : message;
+}
+
+export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai, dmsGateway }: ProductWorkbenchProps) {
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
+  const gateway = useMemo<DmsGatewayClient>(() => dmsGateway ?? createDmsGatewayClient({}), [dmsGateway]);
 
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [tenantLoading, setTenantLoading] = useState(false);
@@ -148,6 +189,13 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
     void loadTenant();
   }, [ready, region, loadTenant]);
 
+  const [keyword, setKeyword] = useState("");
+  const [databases, setDatabases] = useState<DmsDatabase[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [searchHint, setSearchHint] = useState(false);
+  const [selectedDb, setSelectedDb] = useState<DmsDatabase | null>(null);
+
   function handleRegionChange(value: string) {
     setRegion(value);
     setTenantId(null);
@@ -155,26 +203,23 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
     setDatabases([]);
     setSelectedDb(null);
     setSearched(false);
+    setSearchHint(false);
     setResult(null);
     setActiveResultIndex(0);
     setLastDuration(null);
     clear();
   }
 
-  const [keyword, setKeyword] = useState("");
-  const [databases, setDatabases] = useState<DmsDatabase[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [selectedDb, setSelectedDb] = useState<DmsDatabase | null>(null);
-
   async function handleSearch() {
     if (!ready || !region.trim() || searching) return;
     clear();
     setSearching(true);
     setSearched(false);
+    setSearchHint(false);
     const tid = tenantId ?? (await loadTenant());
     if (!tid) {
       setSearching(false);
+      setSearchHint(true);
       return;
     }
     const args = buildSearchDatabaseArgs({ tid, searchKey: keyword.trim(), region: region.trim() });
@@ -183,12 +228,14 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
     setSearched(true);
     if (!result.ok) {
       setDatabases([]);
+      setSearchHint(true);
       report(result.error, "dms.error.search");
       return;
     }
     const parsed = parseSearchDatabases(result.data);
     if (parsed.errorMessage) {
       setDatabases([]);
+      setSearchHint(true);
       report(apiError(parsed.errorMessage, args), "dms.error.search");
       return;
     }
@@ -197,6 +244,121 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
     setResult(null);
     setActiveResultIndex(0);
     setLastDuration(null);
+  }
+
+  // ---- Agent Data Gateway configuration ----
+  const [gatewayConfig, setGatewayConfig] = useState<DmsGatewayConfigState>(emptyGatewayConfig);
+  const [gatewayFields, setGatewayFields] = useState<DmsGatewayFields>({
+    agentId: "",
+    catalog: "",
+    database: "",
+    accessToken: "",
+  });
+  const [gatewayOpen, setGatewayOpen] = useState(true);
+  const [gatewaySaving, setGatewaySaving] = useState(false);
+  const [gatewayPrompt, setGatewayPrompt] = useState(false);
+  const [gatewayErrorKey, setGatewayErrorKey] = useState<"agentId" | "catalog" | "accessToken" | null>(null);
+  const [gatewaySaveFailed, setGatewaySaveFailed] = useState(false);
+  const gatewaySectionRef = useRef<HTMLElement | null>(null);
+  const gatewayAgentIdRef = useRef<HTMLInputElement | null>(null);
+  const gatewayCatalogRef = useRef<HTMLInputElement | null>(null);
+  const gatewayTokenRef = useRef<HTMLInputElement | null>(null);
+  const gatewayAliveRef = useRef(true);
+
+  useEffect(() => {
+    gatewayAliveRef.current = true;
+    void gateway
+      .loadConfig()
+      .then((loaded) => {
+        if (!gatewayAliveRef.current) return;
+        setGatewayConfig(loaded);
+        setGatewayFields((current) => ({
+          agentId: current.agentId || loaded.agentId,
+          catalog: current.catalog || loaded.catalog,
+          database: current.database || loaded.database,
+          accessToken: current.accessToken,
+        }));
+      })
+      .catch(() => undefined);
+    return () => {
+      gatewayAliveRef.current = false;
+    };
+  }, [gateway]);
+
+  useEffect(() => {
+    if (!gatewayPrompt || !gatewayOpen) return;
+    gatewaySectionRef.current?.scrollIntoView?.({ block: "nearest" });
+    const target = !gatewayFields.agentId.trim()
+      ? gatewayAgentIdRef.current
+      : !gatewayFields.catalog.trim()
+        ? gatewayCatalogRef.current
+        : !gatewayConfig.hasAccessToken
+          ? gatewayTokenRef.current
+          : gatewayAgentIdRef.current;
+    target?.focus();
+  }, [gatewayPrompt, gatewayOpen, gatewayFields.agentId, gatewayFields.catalog, gatewayConfig.hasAccessToken]);
+
+  const gatewaySchema = useMemo(() => {
+    if (!gatewayConfig.configured) return null;
+    try {
+      return buildDmsGatewaySchema(gatewayConfig.catalog, gatewayConfig.database);
+    } catch {
+      return null;
+    }
+  }, [gatewayConfig.configured, gatewayConfig.catalog, gatewayConfig.database]);
+
+  function handleGatewayFieldChange(field: keyof DmsGatewayFields, value: string) {
+    setGatewayFields((current) => ({ ...current, [field]: value }));
+    setGatewayErrorKey(null);
+    setGatewaySaveFailed(false);
+  }
+
+  async function handleSaveGateway() {
+    if (gatewaySaving) return;
+    const agentId = gatewayFields.agentId.trim();
+    const catalog = gatewayFields.catalog.trim();
+    const accessToken = gatewayFields.accessToken.trim();
+    if (!agentId) {
+      setGatewayErrorKey("agentId");
+      return;
+    }
+    if (!catalog) {
+      setGatewayErrorKey("catalog");
+      return;
+    }
+    if (!accessToken && !gatewayConfig.hasAccessToken) {
+      setGatewayErrorKey("accessToken");
+      return;
+    }
+    setGatewaySaving(true);
+    setGatewayErrorKey(null);
+    setGatewaySaveFailed(false);
+    try {
+      const result = await gateway.saveConfig({
+        agentId,
+        catalog,
+        database: gatewayFields.database.trim(),
+        region: region.trim() || DEFAULT_REGION,
+        accessToken: accessToken || undefined,
+      });
+      if (!gatewayAliveRef.current) return;
+      setGatewayConfig(result.config);
+      if (!result.ok) {
+        setGatewayErrorKey(result.errorKey ?? null);
+        return;
+      }
+      setGatewayFields((current) => ({ ...current, accessToken: "" }));
+      setGatewayPrompt(false);
+      setGatewayOpen(true);
+      feedback(notify, "success", t("dms.gateway.saved"));
+    } catch {
+      if (gatewayAliveRef.current) {
+        setGatewaySaveFailed(true);
+        feedback(notify, "error", t("dms.gateway.saveFailed"));
+      }
+    } finally {
+      if (gatewayAliveRef.current) setGatewaySaving(false);
+    }
   }
 
   const [sql, setSql] = useState(DMS_DEFAULT_SQL);
@@ -226,46 +388,49 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
     setHistory((current) => [entry, ...current].slice(0, 10));
   }
 
+  function gatewayError(errorKind: string | undefined): AliyunCommandError {
+    const hintKey =
+      errorKind === "permission"
+        ? "dms.gateway.error.permissionHint"
+        : errorKind === "network"
+          ? "dms.gateway.error.networkHint"
+          : errorKind === "not-configured"
+            ? "dms.gateway.notConfigured"
+            : "dms.gateway.error.hint";
+    return {
+      kind: errorKind === "permission" ? "permission-denied" : "api-error",
+      message: "",
+      hintKey,
+      command: "DMS Agent Data Gateway · POST /service/http",
+      exitCode: null,
+    };
+  }
+
   async function handleExecute() {
-    if (!ready || !selectedDb || !sqlValidation.ok || executing || !region.trim()) return;
+    if (!ready || !sqlValidation.ok || executing || !region.trim()) return;
     clear();
     setFailedMessage(null);
-    setExecuting(true);
-    const startedAt = Date.now();
-    const tid = tenantId ?? (await loadTenant());
-    if (!tid) {
-      setExecuting(false);
-      const duration = Date.now() - startedAt;
-      setLastDuration(duration);
-      recordHistory(sql.trim(), "failed", duration);
+    if (!gatewayConfig.configured) {
+      setGatewayPrompt(true);
+      setGatewayOpen(true);
       return;
     }
-    const args = buildExecuteScriptArgs({
-      tid,
-      dbId: selectedDb.databaseId,
-      script: sql.trim(),
-      region: region.trim(),
-    });
-    const response = await runtime.runJson<unknown>(args, { timeoutMs: 60_000 });
+    setExecuting(true);
+    const startedAt = Date.now();
+    const response = await gateway.execute({ region: region.trim(), sql: sql.trim() });
     const duration = Date.now() - startedAt;
     setExecuting(false);
     setLastDuration(duration);
     if (!response.ok) {
       recordHistory(sql.trim(), "failed", duration);
-      setFailedMessage(response.error.message);
-      report(response.error, "dms.error.execute");
-      return;
-    }
-    const parsed = parseExecuteScriptResult(response.data);
-    if (!parsed.success) {
-      const message = parsed.errorMessage ?? t("dms.result.failedTitle");
-      recordHistory(sql.trim(), "failed", duration);
+      const message = gatewayErrorMessage(response, t("dms.result.failedTitle"));
       setFailedMessage(message);
-      report(apiError(parsed.errorMessage ?? "The SQL statement failed.", args), "dms.error.execute");
       setResult(null);
+      const base = gatewayError(response.errorKind);
+      report({ ...base, message }, "dms.error.execute");
       return;
     }
-    setResult(parsed);
+    setResult({ success: true, errorMessage: null, results: response.results });
     setActiveResultIndex(0);
     recordHistory(sql.trim(), "success", duration);
   }
@@ -307,9 +472,6 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
     ai.insertText(prompt);
   }
 
-  const selectedIndex = selectedDb
-    ? databases.findIndex((database) => database.databaseId === selectedDb.databaseId)
-    : null;
   const totalRows = result ? result.results.reduce((sum, item) => sum + item.rows.length, 0) : 0;
   const resultSets = result?.results ?? [];
   const activeSet = resultSets.length > 0 ? resultSets[Math.min(activeResultIndex, resultSets.length - 1)] : null;
@@ -318,7 +480,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
     ? `${resultSets.length} ${t("dms.result.sets")} / ${totalRows} ${t("dms.result.rows")}`
     : "—";
   const aiContext = {
-    schema: selectedDb?.schemaName ?? "—",
+    schema: gatewaySchema ?? selectedDb?.schemaName ?? "—",
     id: selectedDb?.databaseId ?? "—",
     dbType: selectedDb?.dbType ?? "—",
     sql: sql.trim() || "—",
@@ -339,15 +501,15 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
           onChange={handleRegionChange}
           disabled={false}
         />
-        <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-control border border-line bg-panel px-2.5 py-1 text-[11px]">
-          <span className="text-muted-foreground">{t("dms.tenant.label")}</span>
+        <div className="flex min-h-8 flex-wrap items-center gap-1.5 rounded-control bg-panel px-2.5 py-1 text-[11px]">
+          <span className="whitespace-nowrap text-muted-foreground">{t("dms.tenant.label")}</span>
           {tenantLoading ? (
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-muted-foreground">
               <Spinner className="h-3 w-3" />
               {t("common.loading")}
             </span>
           ) : tenantId ? (
-            <span className="font-mono font-medium text-ink" data-testid="dms-tenant-id">
+            <span className="whitespace-nowrap font-mono font-medium text-ink" data-testid="dms-tenant-id">
               {tenantId}
             </span>
           ) : tenantError ? (
@@ -369,6 +531,25 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
         </div>
       </div>
 
+      <DmsGatewayPanel
+        t={t}
+        config={gatewayConfig}
+        region={region}
+        fields={gatewayFields}
+        open={gatewayOpen}
+        saving={gatewaySaving}
+        prompt={gatewayPrompt}
+        errorKey={gatewayErrorKey}
+        saveFailed={gatewaySaveFailed}
+        sectionRef={gatewaySectionRef}
+        agentIdRef={gatewayAgentIdRef}
+        catalogRef={gatewayCatalogRef}
+        tokenRef={gatewayTokenRef}
+        onToggle={() => setGatewayOpen((value) => !value)}
+        onFieldChange={handleGatewayFieldChange}
+        onSave={() => void handleSaveGateway()}
+      />
+
       {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
       <div className="grid min-h-0 grid-cols-1 gap-3 @[1020px]/workbench:grid-cols-12">
@@ -378,13 +559,13 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
             title={t("dms.databases.title")}
             meta={databases.length > 0 ? t("dms.databases.count", { count: databases.length }) : undefined}
             actions={
-              <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
+              <span className="inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
                 <span className="h-1.5 w-1.5 rounded-full bg-success" />
                 {t("dms.databases.connected")}
               </span>
             }
           />
-          <div className="shrink-0 border-b border-line px-3 py-2.5">
+          <div className="shrink-0 px-3 py-2.5">
             <label htmlFor="acw-dms-keyword" className="sr-only">
               {t("dms.search.label")}
             </label>
@@ -413,6 +594,11 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                 {t("dms.search.action")}
               </Button>
             </div>
+            {searchHint ? (
+              <p role="status" className="mt-2 text-[11px] leading-4 text-warning">
+                {t("dms.search.manualFallback")}
+              </p>
+            ) : null}
           </div>
 
           <div className="min-h-0 max-h-[300px] flex-1 overflow-y-auto @[1020px]/workbench:max-h-none">
@@ -422,11 +608,11 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                 <span>{t("dms.search.loading")}</span>
               </div>
             ) : databases.length > 0 ? (
-              <ul className="divide-y divide-line">
+              <ul className="flex flex-col gap-0.5 px-2 pb-2">
                 {databases.map((database) => {
                   const active = selectedDb?.databaseId === database.databaseId;
                   return (
-                    <li key={database.databaseId} className={active ? "bg-panel-2/80" : ""}>
+                    <li key={database.databaseId}>
                       <button
                         type="button"
                         onClick={() => {
@@ -435,28 +621,22 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                           setActiveResultIndex(0);
                           setFailedMessage(null);
                         }}
-                        className={`relative block w-full px-3 py-2 text-left outline-none transition-colors hover:bg-panel-2/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${
-                          active ? "" : ""
+                        className={`block w-full min-w-0 rounded-control px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${
+                          active ? "bg-panel-2" : "hover:bg-panel-2/50"
                         }`}
                       >
-                        {active ? (
+                        <div className="flex min-w-0 items-center justify-between gap-2">
                           <span
-                            aria-hidden="true"
-                            className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-primary"
-                          />
-                        ) : null}
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`truncate font-mono text-[12px] ${active ? "font-medium text-ink" : "text-ink-2"}`}
+                            className={`min-w-0 truncate font-mono text-[12px] ${active ? "font-medium text-ink" : "text-ink-2"}`}
                           >
                             {database.schemaName}
                           </span>
-                          <span className="shrink-0 rounded bg-info-wash px-1.5 py-px text-[10px] text-info">
+                          <span className="shrink-0 whitespace-nowrap rounded bg-info-wash px-1.5 py-px text-[10px] text-info">
                             {database.dbType}
                           </span>
                         </div>
-                        <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                          <span className="truncate">#{database.databaseId}</span>
+                        <div className="mt-0.5 flex min-w-0 items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                          <span className="min-w-0 truncate">#{database.databaseId}</span>
                         </div>
                         <p className="mt-0.5 truncate font-mono text-[10px] text-faint">
                           {database.host}:{database.port}
@@ -479,17 +659,17 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
 
           <div
             data-testid="dms-db-detail"
-            className="shrink-0 border-t border-line bg-code/60 px-3.5 py-2.5"
+            className="shrink-0 bg-code/40 px-3.5 py-2.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-faint">
+              <span className="whitespace-nowrap text-[11px] font-medium uppercase tracking-[0.08em] text-faint">
                 {t("dms.detail.title")}
               </span>
               {selectedDb ? (
                 <button
                   type="button"
                   onClick={() => void handleCopyId()}
-                  className="rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-panel-2 hover:text-ink"
+                  className="whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] text-muted-foreground transition-colors hover:bg-panel-2 hover:text-ink"
                 >
                   {idCopied ? t("dms.detail.copiedId") : t("dms.detail.copyId")}
                 </button>
@@ -499,13 +679,13 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
               <>
                 <p className="mt-1.5 truncate font-mono text-[13px] font-medium text-ink">{selectedDb.schemaName}</p>
                 <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">{t("dms.detail.databaseId")}</dt>
-                    <dd className="truncate font-mono text-ink-2">{selectedDb.databaseId}</dd>
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <dt className="shrink-0 text-muted-foreground">{t("dms.detail.databaseId")}</dt>
+                    <dd className="min-w-0 truncate font-mono text-ink-2">{selectedDb.databaseId}</dd>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <dt className="text-muted-foreground">{t("dms.detail.dbType")}</dt>
-                    <dd className="truncate text-ink-2">{selectedDb.dbType}</dd>
+                  <div className="flex min-w-0 items-center justify-between gap-2">
+                    <dt className="shrink-0 text-muted-foreground">{t("dms.detail.dbType")}</dt>
+                    <dd className="min-w-0 truncate text-ink-2">{selectedDb.dbType}</dd>
                   </div>
                   <div className="col-span-2 flex items-start justify-between gap-2 pt-0.5">
                     <dt className="shrink-0 text-muted-foreground">{t("dms.detail.host")}</dt>
@@ -522,7 +702,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
               <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">{t("dms.detail.noSelection")}</p>
             )}
           </div>
-          <p className="flex h-7 shrink-0 items-center gap-1.5 border-t border-line px-3 text-[10px] text-muted-foreground">
+          <p className="flex h-7 shrink-0 items-center gap-1.5 px-3 text-[10px] text-muted-foreground">
             <span className="truncate">{t("dms.readOnlyScope")}</span>
           </p>
         </Panel>
@@ -533,9 +713,9 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
             <PanelHeader
               title={t("dms.sql.title")}
               meta={
-                selectedDb
-                  ? t("dms.sql.target", { schema: selectedDb.schemaName, id: selectedDb.databaseId })
-                  : t("dms.sql.noTarget")
+                gatewaySchema
+                  ? t("dms.sql.targetGateway", { schema: gatewaySchema })
+                  : t("dms.sql.noGatewayTarget")
               }
               actions={
                 <>
@@ -562,7 +742,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                     type="button"
                     disabled={!ai}
                     onClick={() => insertAiPrompt(optimizePrompt)}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-control border border-primary/30 bg-primary-wash px-2 text-[11px] font-medium text-primary-ink transition-colors hover:bg-primary/20 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-control bg-panel-2 px-2 text-[11px] font-medium text-primary-ink transition-colors hover:bg-panel-3 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {t("dms.editor.aiOptimize")}
                   </button>
@@ -570,7 +750,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                     type="button"
                     disabled={!ai}
                     onClick={() => insertAiPrompt(fixPrompt)}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-control border border-line-strong px-2 text-[11px] text-ink-2 transition-colors hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-control bg-panel-2 px-2 text-[11px] text-ink-2 transition-colors hover:bg-panel-3 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {t("dms.editor.aiFix")}
                   </button>
@@ -598,23 +778,21 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                     {sqlError}
                   </p>
                 ) : (
-                  <p className="text-[11px] leading-4 text-muted-foreground">{t("dms.sql.hint")}</p>
+                  <p className="min-w-0 text-[11px] leading-4 text-muted-foreground">{t("dms.sql.hint")}</p>
                 )}
-                <span className="font-mono text-[10px] text-faint">
+                <span className="whitespace-nowrap font-mono text-[10px] text-faint">
                   {t("dms.sql.stats", { lines: sqlLineCount, chars: sql.length })}
                 </span>
               </div>
             </div>
-            <div className="flex min-h-10 flex-wrap items-center justify-between gap-3 border-t border-line px-3.5 py-1.5">
-              <div className="flex min-w-0 flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
+            <div className="flex min-h-10 flex-wrap items-center justify-between gap-3 bg-code/30 px-3.5 py-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   <span className={`h-1.5 w-1.5 rounded-full ${sqlValidation.ok ? "bg-success" : "bg-danger"}`} />
                   {sqlValidation.ok ? t("dms.sql.readOnlyOk") : t("dms.sql.readOnlyBlocked")}
                 </span>
-                <span aria-hidden="true" className="h-3 w-px bg-line" />
-                <span>{t("dms.sql.shortcutHint")}</span>
-                <span aria-hidden="true" className="h-3 w-px bg-line" />
-                <span>
+                <span className="whitespace-nowrap">{t("dms.sql.shortcutHint")}</span>
+                <span className="whitespace-nowrap">
                   {t("dms.history.title")} {history.length}
                 </span>
               </div>
@@ -622,7 +800,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                 variant="primary"
                 size="sm"
                 loading={executing}
-                disabled={!ready || !selectedDb || !sqlValidation.ok || !region.trim()}
+                disabled={!ready || !sqlValidation.ok || !region.trim()}
                 onClick={() => void handleExecute()}
                 className="h-8"
               >
@@ -643,23 +821,23 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                 actions={
                   result && activeSet ? (
                     <>
-                      {copyFeedback ? <span className="text-[11px] text-primary-ink">{copyFeedback}</span> : null}
+                      {copyFeedback ? <span className="whitespace-nowrap text-[11px] text-primary-ink">{copyFeedback}</span> : null}
                       <button
                         type="button"
                         onClick={() => void handleCopyResult("csv")}
-                        className="inline-flex h-7 items-center gap-1 rounded-control border border-line px-2 text-[11px] text-ink-2 transition-colors hover:bg-panel-2"
+                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-control bg-panel-2 px-2 text-[11px] text-ink-2 transition-colors hover:bg-panel-3"
                       >
                         {t("dms.result.copyCsv")}
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleCopyResult("json")}
-                        className="inline-flex h-7 items-center gap-1 rounded-control border border-line px-2 text-[11px] text-ink-2 transition-colors hover:bg-panel-2"
+                        className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-control bg-panel-2 px-2 text-[11px] text-ink-2 transition-colors hover:bg-panel-3"
                       >
                         {t("dms.result.copyJson")}
                       </button>
                       <span
-                        className={`inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
+                        className={`inline-flex h-5 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[10px] font-medium ${
                           activeSet.success ? "bg-success-wash text-success" : "bg-danger-wash text-danger"
                         }`}
                       >
@@ -674,7 +852,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                 <div
                   role="tablist"
                   aria-label={t("dms.result.title")}
-                  className="flex shrink-0 flex-wrap items-center gap-4 border-b border-line px-3.5"
+                  className="flex shrink-0 flex-wrap items-center gap-1.5 px-3.5 py-2"
                 >
                   {resultSets.map((_, index) => {
                     const active = index === Math.min(activeResultIndex, resultSets.length - 1);
@@ -686,17 +864,14 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                         aria-selected={active}
                         aria-label={t("dms.result.setIndex", { index: index + 1 })}
                         onClick={() => setActiveResultIndex(index)}
-                        className={`relative flex h-9 items-center gap-1.5 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                          active ? "font-medium text-ink" : "text-muted-foreground hover:text-ink"
+                        className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-control px-2.5 text-[12px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                          active ? "bg-panel-2 font-medium text-ink" : "text-muted-foreground hover:bg-panel-2/60 hover:text-ink"
                         }`}
                       >
                         {t("dms.result.setIndex", { index: index + 1 })}
                         <span className="rounded-full bg-panel-3 px-1.5 font-mono text-[10px] text-ink-2">
                           {resultSets[index]?.rows.length ?? 0}
                         </span>
-                        {active ? (
-                          <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-primary" />
-                        ) : null}
                       </button>
                     );
                   })}
@@ -713,7 +888,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                     loadingLabel={t("dms.result.loading")}
                   />
                 ) : failedMessage ? (
-                  <div role="alert" className="flex flex-col gap-1 rounded-control border border-danger/30 bg-danger-wash px-3 py-2.5 text-[12px] text-danger">
+                  <div role="alert" className="flex flex-col gap-1 rounded-control bg-danger-wash px-3 py-2.5 text-[12px] text-danger">
                     <p className="font-medium">{t("dms.result.failedTitle")}</p>
                     <p className="break-words text-[11px] leading-4">{failedMessage}</p>
                   </div>
@@ -731,7 +906,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                       />
                       {activeSet ? (
                         !activeSet.success ? (
-                          <div role="alert" className="rounded-control border border-danger/30 bg-danger-wash px-3 py-2 text-[12px] text-danger">
+                          <div role="alert" className="rounded-control bg-danger-wash px-3 py-2 text-[12px] text-danger">
                             {activeSet.message ?? t("dms.result.setFailed")}
                           </div>
                         ) : activeSet.rows.length === 0 ? (
@@ -768,7 +943,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                 description={t("dms.ai.description")}
                 badge={t("dms.ai.contextReady")}
                 context={[
-                  selectedDb?.schemaName ?? "—",
+                  gatewaySchema ?? selectedDb?.schemaName ?? "—",
                   aiSummary,
                   t("workspace.readOnlyBadge"),
                   region.trim() || "—",
@@ -798,7 +973,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
           </div>
 
           {history.length > 0 ? (
-            <section data-testid="dms-history" className="rounded-sheet border border-line bg-panel">
+            <section data-testid="dms-history" className="min-w-0 rounded-sheet bg-panel">
               <PanelHeader
                 title={t("dms.history.title")}
                 actions={
@@ -807,7 +982,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                   </Button>
                 }
               />
-              <ul className="flex flex-col divide-y divide-line">
+              <ul className="flex flex-col gap-0.5 px-2 pb-2">
                 {history.map((entry) => (
                   <li key={entry.id}>
                     <button
@@ -817,10 +992,10 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                         setTemplateValue("");
                       }}
                       title={t("dms.history.fillHint")}
-                      className="flex w-full items-center gap-2 px-3.5 py-2 text-left outline-none transition-colors hover:bg-panel-2/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                      className="flex w-full min-w-0 items-center gap-2 rounded-control px-2 py-2 text-left outline-none transition-colors hover:bg-panel-2/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                     >
                       <span
-                        className={`shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium leading-4 ${
+                        className={`shrink-0 whitespace-nowrap rounded-full px-1.5 py-px text-[10px] font-medium leading-4 ${
                           entry.status === "success"
                             ? "bg-success-wash text-success"
                             : "bg-danger-wash text-danger"
@@ -829,7 +1004,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion, ai }: ProductW
                         {t(entry.status === "success" ? "dms.history.success" : "dms.history.failed")}
                       </span>
                       <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink">{entry.sql}</span>
-                      <span className="shrink-0 tabular-nums text-[10px] text-muted-foreground">
+                      <span className="shrink-0 whitespace-nowrap tabular-nums text-[10px] text-muted-foreground">
                         {t("dms.history.duration", { ms: entry.durationMs })}
                       </span>
                     </button>

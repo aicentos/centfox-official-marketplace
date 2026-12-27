@@ -125,7 +125,7 @@ export function RamWorkbench({ runtime, notify, t, session, ai }: ProductWorkben
               title={t("ram.profile.title")}
               meta={t("ram.profile.subtitle")}
               actions={
-                <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
+                <span className="inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
                   <span className="h-1.5 w-1.5 rounded-full bg-success" />
                   {t("ram.profile.valid")}
                 </span>
@@ -160,7 +160,7 @@ export function RamWorkbench({ runtime, notify, t, session, ai }: ProductWorkben
                 </div>
               )}
             </div>
-            <p className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-2.5 text-[11px] text-muted-foreground">
+            <p className="flex shrink-0 items-center gap-2 px-4 py-2.5 text-[11px] text-muted-foreground">
               {t("ram.identity.boundary")}
             </p>
           </Panel>
@@ -236,7 +236,7 @@ export function RamWorkbench({ runtime, notify, t, session, ai }: ProductWorkben
               meta={t("ram.policies.subtitle")}
               actions={<span className="font-mono text-[11px] text-muted-foreground">ListPoliciesForUser</span>}
             />
-            <div className="flex flex-wrap items-end gap-2 border-b border-line px-4 py-3">
+            <div className="flex flex-wrap items-end gap-2 px-4 py-3">
               <Field label={t("ram.policies.label")} htmlFor="acw-ram-user" className="min-w-[160px] flex-1">
                 <input
                   id="acw-ram-user"

@@ -33,7 +33,7 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
 
   return (
     <section
-      className="rounded-control border border-line bg-code/60 px-3.5 py-2.5"
+      className="rounded-sheet bg-code/40 px-3.5 py-2.5"
       aria-label={t("cli.status.title")}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -51,13 +51,13 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
               {t("connection.checking")}
             </span>
           ) : !installed ? (
-            <span className="truncate text-[11px] text-danger">{t("connection.cliMissing")}</span>
+            <span className="whitespace-nowrap text-[11px] text-danger">{t("connection.cliMissing")}</span>
           ) : supported ? (
-            <span className="truncate rounded-full bg-success-wash px-2 py-0.5 font-mono text-[10px] text-success">
+            <span className="whitespace-nowrap rounded-full bg-success-wash px-2 py-0.5 font-mono text-[10px] text-success">
               {t("cli.status.detected", { version: version ?? "—" })}
             </span>
           ) : (
-            <span className="truncate rounded-full bg-danger-wash px-2 py-0.5 font-mono text-[10px] text-danger">
+            <span className="whitespace-nowrap rounded-full bg-danger-wash px-2 py-0.5 font-mono text-[10px] text-danger">
               {t("cli.status.unsupported", { version: version ?? "—" })}
             </span>
           )}
@@ -72,7 +72,7 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
           {t("cli.status.profileCount", { count: connection?.profiles.length ?? 0 })}
         </p>
       ) : (
-        <div className="mt-2 flex flex-col gap-2 border-t border-line pt-2">
+        <div className="mt-2 flex flex-col gap-2 pt-1">
           <p className="text-[12px] font-medium text-ink">
             {installed ? t("cli.upgrade.title") : t("cli.install.title")}
           </p>
@@ -80,7 +80,7 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
             {installed ? t("cli.upgrade.body", { version: version ?? "—" }) : t("cli.install.body")}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="min-w-0 flex-1 break-all rounded-control border border-line bg-code-2 px-2.5 py-1.5 font-mono text-[11px] leading-4 text-ink">
+            <code className="min-w-0 flex-1 break-all rounded-control bg-code-2 px-2.5 py-1.5 font-mono text-[11px] leading-4 text-ink">
               {ALIYUN_INSTALL_COMMAND}
             </code>
             <Button variant="secondary" size="sm" onClick={() => void handleCopy()}>

@@ -146,7 +146,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
               meta={region.trim() || undefined}
               actions={
                 instancesLoaded && instances.length > 0 ? (
-                  <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
+                  <span className="inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
                     <span className="h-1.5 w-1.5 rounded-full bg-success" />
                     {t("rds.instances.loaded")}
                   </span>
@@ -170,18 +170,12 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                           onClick={() => handleSelect(instance)}
                           className="relative block w-full px-4 py-3 text-left outline-none transition-colors hover:bg-panel-2/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                         >
-                          {active ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute bottom-3 left-0 top-3 w-[2px] rounded-full bg-primary"
-                            />
-                          ) : null}
                           <div className="flex items-center justify-between gap-2">
                             <span className={`truncate text-[13px] ${active ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>
                               {instance.description}
                             </span>
                             <span
-                              className={`inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
+                              className={`inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[10px] font-medium ${
                                 instance.status === "Running"
                                   ? "bg-success-wash text-success"
                                   : "bg-panel-3 text-muted-foreground"
@@ -222,7 +216,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                 </div>
               )}
             </div>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line bg-code/60 px-4 py-2.5 text-[11px] text-muted-foreground">
+            <div className="flex shrink-0 items-center justify-between gap-2 bg-code/60 px-4 py-2.5 text-[11px] text-muted-foreground">
               <span>{t("rds.instances.footer", { count: instances.length })}</span>
               <span className="font-mono text-[11px]">{region.trim() || "—"}</span>
             </div>
@@ -255,7 +249,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
         <div className="flex min-w-0 flex-col gap-3 @[1000px]/workbench:col-span-8">
           {selectedId ? (
             <Panel className="flex min-h-0 flex-1 flex-col">
-              <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
+              <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <h3 className="truncate text-[14px] font-semibold text-ink">
                     {selectedInstance?.description ?? attribute?.description ?? selectedId}
@@ -263,7 +257,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                   <span className="truncate font-mono text-[12px] text-muted-foreground">{selectedId}</span>
                   {selectedInstance ? (
                     <span
-                      className={`inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
+                      className={`inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[10px] font-medium ${
                         selectedInstance.status === "Running"
                           ? "bg-success-wash text-success"
                           : "bg-panel-3 text-muted-foreground"
@@ -307,7 +301,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                 </div>
               </div>
 
-              <div className="border-t border-line px-4 pb-4 pt-3">
+              <div className="px-4 pb-4 pt-3">
                 {detailLoading && !attribute ? (
                   <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
                     <Spinner />
@@ -317,7 +311,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                   <KeyValueGrid items={attributeItems(attribute, selectedInstance, t)} cols={2} />
                 )}
               </div>
-              <p className="flex shrink-0 items-center gap-2 border-t border-line bg-code/50 px-4 py-2.5 text-[12px] text-muted-foreground">
+              <p className="flex shrink-0 items-center gap-2 bg-code/50 px-4 py-2.5 text-[12px] text-muted-foreground">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-faint" />
                 {t("rds.readOnlyHint")}
               </p>

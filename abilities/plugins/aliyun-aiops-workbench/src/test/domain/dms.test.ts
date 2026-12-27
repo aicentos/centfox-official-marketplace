@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { USER_AGENT } from "../../domain/constants";
 import {
-  buildExecuteScriptArgs,
   buildGetActiveTenantArgs,
   buildSearchDatabaseArgs,
   parseActiveTenant,
-  parseExecuteScriptResult,
   parseSearchDatabases,
   validateReadOnlySql,
 } from "../../domain/dms";
 
 describe("DMS command builders", () => {
-  it("builds tenant, search and execute-script commands with UA and timeouts", () => {
+  it("builds tenant and search commands with UA and timeouts", () => {
     expect(buildGetActiveTenantArgs({ region: "cn-hangzhou" })).toEqual([
       "dms-enterprise",
       "get-user-active-tenant",
@@ -37,26 +35,6 @@ describe("DMS command builders", () => {
       USER_AGENT,
       "--read-timeout",
       "10",
-      "--connect-timeout",
-      "10",
-    ]);
-    expect(buildExecuteScriptArgs({ tid: "123", dbId: "42", script: "SHOW TABLES", region: "cn-hangzhou" })).toEqual([
-      "dms-enterprise",
-      "execute-script",
-      "--tid",
-      "123",
-      "--db-id",
-      "42",
-      "--script",
-      "SHOW TABLES",
-      "--logic",
-      "false",
-      "--region",
-      "cn-hangzhou",
-      "--user-agent",
-      USER_AGENT,
-      "--read-timeout",
-      "30",
       "--connect-timeout",
       "10",
     ]);
@@ -91,44 +69,7 @@ describe("DMS response parsers", () => {
     expect(parseSearchDatabases({ Success: false, ErrorMessage: "denied" }).errorMessage).toBe("denied");
   });
 
-  it("parses RowValue rows and plain object rows", () => {
-    const rowValueResult = parseExecuteScriptResult({
-      Success: true,
-      Results: {
-        Results: [
-          {
-            Success: true,
-            Message: "",
-            RowCount: 2,
-            ColumnNames: ["id", "name"],
-            Rows: { Row: [{ RowValue: ["1", "Alice"] }, { RowValue: [2, "Bob"] }] },
-          },
-        ],
-      },
-    });
-    expect(rowValueResult.success).toBe(true);
-    expect(rowValueResult.results[0]).toMatchObject({
-      success: true,
-      columns: ["id", "name"],
-      rows: [
-        ["1", "Alice"],
-        ["2", "Bob"],
-      ],
-      rowCount: 2,
-    });
-
-    const objectRows = parseExecuteScriptResult({
-      Success: true,
-      Results: { Results: [{ Success: true, ColumnNames: ["id", "name"], Rows: [{ id: 7, name: "Carol" }] }] },
-    });
-    expect(objectRows.results[0].rows).toEqual([["7", "Carol"]]);
-  });
-
-  it("reports a failed execute-script payload", () => {
-    const parsed = parseExecuteScriptResult({ Success: false, ErrorMessage: "SQL syntax error" });
-    expect(parsed).toEqual({ success: false, errorMessage: "SQL syntax error", results: [] });
-  });
-});
+})
 
 describe("read-only SQL validation", () => {
   it.each([

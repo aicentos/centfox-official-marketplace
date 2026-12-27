@@ -114,6 +114,33 @@ describe("browser OAuth login", () => {
     expect(runs.some((run) => run.args[0] === "configure" && run.args[1] === "delete")).toBe(false);
   });
 
+  it("switches accounts by logging out the browser session and reopening the same authorization link", async () => {
+    const spawnHandle = createFakeSpawnHandle(`SignIn url: ${AUTH_URL}\n`);
+    const { runtime, openExternal, storageFiles } = createTestRuntime({
+      onCommand: makeOAuthCommandHandler(),
+      spawn: async () => spawnHandle.handle,
+      oauthOptions: { logoutDelayMs: 0 },
+    });
+    renderApp(runtime);
+    const submit = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
+    await screen.findByText("Ready");
+    fireEvent.click(submit);
+    await screen.findByText("Browser opened. Complete authorization in your browser.");
+    await waitFor(() => expect(openExternal).toHaveBeenCalledWith(AUTH_URL));
+
+    const switchButton = screen.getByRole("button", { name: "Sign in with another account" });
+    fireEvent.click(switchButton);
+
+    await waitFor(() => expect(openExternal).toHaveBeenCalledTimes(3));
+    expect(openExternal.mock.calls[1][0]).toBe("https://signin.aliyun.com/logout");
+    expect(openExternal.mock.calls[2][0]).toBe(AUTH_URL);
+
+    // The same state/PKCE authorization link is still valid after switching accounts.
+    spawnHandle.finish(0);
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeTruthy();
+    expect(JSON.parse(storageFiles.get("session.json") ?? "{}")).toMatchObject({ mode: "oauth", profile: "astravia-aiops" });
+  });
+
   it("passes INTL site, custom profile, region and Chinese language to the CLI", async () => {
     const spawnHandle = createFakeSpawnHandle(`SignIn url: ${AUTH_URL}\n`);
     const { runtime, runs, spawnCalls } = createTestRuntime({
@@ -124,7 +151,7 @@ describe("browser OAuth login", () => {
     const submit = (await screen.findByRole("button", { name: "浏览器授权登录" })) as HTMLButtonElement;
     await screen.findByText("已就绪");
 
-    fireEvent.click(screen.getByLabelText("阿里云国际站（INTL）"));
+    fireEvent.click(screen.getByLabelText("国际站 INTL"));
     fireEvent.change(screen.getByLabelText("Profile 名称"), { target: { value: "team-ops" } });
     fireEvent.change(document.getElementById("acw-oauth-region") as HTMLInputElement, { target: { value: "ap-southeast-1" } });
     fireEvent.click(submit);

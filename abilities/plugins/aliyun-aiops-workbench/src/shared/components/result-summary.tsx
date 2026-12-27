@@ -17,7 +17,7 @@ export function ResultSummary({ items }: ResultSummaryProps) {
       {items.map((item) => (
         <div
           key={item.label}
-          className="inline-flex min-w-0 items-baseline gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-1"
+          className="inline-flex min-w-0 items-baseline gap-1.5 rounded-control bg-panel-2 px-2.5 py-1"
         >
           <span className="text-[11px] text-muted-foreground">{item.label}</span>
           <span className={cx("text-[12px] font-medium tabular-nums text-ink", item.mono && "font-mono text-[11px]")}>

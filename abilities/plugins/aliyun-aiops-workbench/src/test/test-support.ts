@@ -49,7 +49,7 @@ export interface TestRuntimeOptions {
   cliMissing?: boolean;
   spawn?: (file: string, args?: string[], options?: AliyunSpawnOptions) => Promise<AliyunSpawnHandle>;
   openExternal?: (url: string) => Promise<void>;
-  oauthOptions?: { timeoutMs?: number; pollIntervalMs?: number };
+  oauthOptions?: { timeoutMs?: number; pollIntervalMs?: number; logoutDelayMs?: number };
 }
 
 export interface TestRun {

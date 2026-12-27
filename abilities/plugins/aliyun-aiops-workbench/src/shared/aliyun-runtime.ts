@@ -83,6 +83,7 @@ export interface AliyunRuntimeContext {
   oauthOptions?: {
     timeoutMs?: number;
     pollIntervalMs?: number;
+    logoutDelayMs?: number;
   };
 }
 
@@ -169,6 +170,10 @@ export interface AliyunOAuthLoginSession {
   promise: Promise<AliyunLoginResult>;
   cancel(): Promise<void>;
   reopenAuthorizationUrl(): Promise<boolean>;
+  /** Opens the Alibaba Cloud logout page, waits briefly, then reopens the same authorization URL. */
+  reopenWithAccountSwitch(): Promise<boolean>;
+  /** Alias for reopenWithAccountSwitch(). */
+  switchAccount(): Promise<boolean>;
   getAuthorizationUrl(): string | null;
 }
 
@@ -193,6 +198,8 @@ export const DEFAULT_COMMAND_TIMEOUT_MS = 20_000;
 export const OAUTH_TIMEOUT_MS = 5 * 60_000;
 export const OAUTH_POLL_INTERVAL_MS = 800;
 export const OAUTH_MIN_CLI_VERSION = "3.3.0";
+export const ALIYUN_LOGOUT_URL = "https://signin.aliyun.com/logout";
+export const OAUTH_SWITCH_LOGOUT_DELAY_MS = 1200;
 export const SESSION_STORAGE_PATH = "session.json";
 export const REQUIRED_RUNTIME_PERMISSIONS = [
   "agent.command.run",
@@ -460,6 +467,7 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
 
   const oauthTimeoutMs = ctx.oauthOptions?.timeoutMs ?? OAUTH_TIMEOUT_MS;
   const oauthPollMs = ctx.oauthOptions?.pollIntervalMs ?? OAUTH_POLL_INTERVAL_MS;
+  const oauthLogoutDelayMs = ctx.oauthOptions?.logoutDelayMs ?? OAUTH_SWITCH_LOGOUT_DELAY_MS;
 
   function missingPermissions(): string[] {
     if (!ctx.permissions) return [];
@@ -730,13 +738,19 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
       resolvePromise(result);
     }
 
-    async function safeOpenExternal(url: string): Promise<void> {
-      if (!canOpenExternal()) return;
+    async function openExternalResult(url: string): Promise<boolean> {
+      if (!canOpenExternal()) return false;
       try {
         await ctx.ui!.openExternal(url);
+        return true;
       } catch {
         // The CLI itself also tries to open the browser; the UI keeps the link available.
+        return false;
       }
+    }
+
+    async function safeOpenExternal(url: string): Promise<void> {
+      await openExternalResult(url);
     }
 
     function consumeOutput(output: string) {
@@ -948,18 +962,24 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
 
     void start();
 
+    const reopenWithAccountSwitch = async (): Promise<boolean> => {
+      if (!currentUrl) return false;
+      const logoutOpened = await openExternalResult(ALIYUN_LOGOUT_URL);
+      if (!logoutOpened) return false;
+      await new Promise((resolve) => setTimeout(resolve, oauthLogoutDelayMs));
+      if (settled) return false;
+      return openExternalResult(currentUrl);
+    };
+
     return {
       promise,
       getAuthorizationUrl: () => currentUrl,
       reopenAuthorizationUrl: async () => {
         if (!currentUrl) return false;
-        try {
-          await ctx.ui!.openExternal(currentUrl);
-          return true;
-        } catch {
-          return false;
-        }
+        return openExternalResult(currentUrl);
       },
+      reopenWithAccountSwitch,
+      switchAccount: reopenWithAccountSwitch,
       cancel: async () => {
         if (settled) return;
         cancelled = true;

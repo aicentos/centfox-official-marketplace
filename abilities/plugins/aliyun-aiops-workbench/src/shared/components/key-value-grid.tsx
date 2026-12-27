@@ -29,7 +29,7 @@ export function KeyValueGrid({ items, cols }: KeyValueGridProps) {
       {items.map((item) => {
         const title = textValue(item.value);
         return (
-          <div key={item.label} className="min-w-0 border-b border-line py-1.5 last:border-b-0">
+          <div key={item.label} className="min-w-0 py-1.5 last:border-b-0">
             <dt className="text-[11px] leading-4 text-muted-foreground">{item.label}</dt>
             <dd
               title={title}

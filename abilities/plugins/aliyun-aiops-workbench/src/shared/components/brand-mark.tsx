@@ -19,7 +19,7 @@ export function BrandMark({ iconUrl, size = "md", className }: BrandMarkProps) {
       <span
         className={cx(
           sizeClass,
-          "flex shrink-0 items-center justify-center overflow-hidden border border-line bg-panel shadow-sm",
+          "flex shrink-0 items-center justify-center overflow-hidden bg-panel-2",
           className,
         )}
       >

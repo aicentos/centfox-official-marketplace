@@ -47,7 +47,7 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   if (loading && rows.length === 0) {
     return (
-      <div className="flex items-center justify-center gap-2 rounded-sheet border border-line bg-panel px-3 py-6 text-[12px] text-muted-foreground">
+      <div className="flex items-center justify-center gap-2 rounded-sheet bg-panel px-3 py-6 text-[12px] text-muted-foreground">
         <Spinner />
         <span>{loadingLabel}</span>
       </div>
@@ -56,7 +56,7 @@ export function DataTable<T>({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-sheet border border-dashed border-line bg-code-2/40 px-3 py-6 text-center text-[12px] text-muted-foreground">
+      <div className="rounded-sheet bg-code-2/40 px-3 py-6 text-center text-[12px] text-muted-foreground">
         {emptyLabel || "—"}
       </div>
     );
@@ -71,9 +71,9 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="overflow-hidden rounded-sheet border border-line bg-panel">
+    <div className="overflow-hidden rounded-sheet bg-panel-2/40">
       {loading ? (
-        <div className="flex items-center gap-2 border-b border-line bg-code-2/60 px-3 py-1.5 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 bg-code-2/60 px-3 py-1.5 text-[11px] text-muted-foreground">
           <Spinner className="h-3 w-3" />
           <span>{loadingLabel}</span>
         </div>
@@ -81,7 +81,7 @@ export function DataTable<T>({
       <div className={cx("overflow-auto", maxHeightClass)}>
         <table className="w-full border-collapse text-left text-[12px]" aria-label={caption}>
           <thead>
-            <tr className="border-b border-line bg-code-2/60">
+            <tr className="bg-code-2/60">
               {columns.map((column) => (
                 <th
                   key={column.key}
@@ -108,7 +108,7 @@ export function DataTable<T>({
                   onClick={onRowClick ? () => onRowClick(row, index) : undefined}
                   onKeyDown={onRowClick ? (event) => handleKeyDown(event, row, index) : undefined}
                   className={cx(
-                    "border-b border-line transition-colors last:border-b-0",
+                    "border-b border-line/60 transition-colors last:border-b-0",
                     onRowClick &&
                       "cursor-pointer hover:bg-panel-2/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
                     selected ? "bg-primary-wash/40 hover:bg-primary-wash/40" : "bg-transparent",

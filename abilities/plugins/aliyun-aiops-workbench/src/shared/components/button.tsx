@@ -42,7 +42,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-control font-medium outline-none transition-colors motion-reduce:transition-none",
+        "inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-control font-medium outline-none transition-colors motion-reduce:transition-none",
         "focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed",
         VARIANT_CLASS[variant],
         SIZE_CLASS[size],

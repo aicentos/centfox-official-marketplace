@@ -78,22 +78,16 @@ export function CliProfileForm({ t, connection, submitting, onSubmit }: CliProfi
       {profiles.length > 0 ? (
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-[11px] font-medium text-muted-foreground">{t("auth.cli.profiles")}</legend>
-          <div className="flex flex-col overflow-hidden rounded-control border border-line">
+          <div className="flex flex-col gap-1 overflow-hidden rounded-control">
             {profiles.map((profile) => {
               const checked = profile.profile === selected;
               return (
                 <label
                   key={profile.profile}
-                  className={`relative flex cursor-pointer flex-wrap items-center gap-2 border-b border-line px-3 py-2.5 text-[12px] transition-colors last:border-b-0 ${
+                  className={`relative flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2.5 text-[12px] transition-colors ${
                     checked ? "bg-panel-2/70" : "bg-code/50 hover:bg-panel-2/40"
                   }`}
                 >
-                  {checked ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-primary"
-                    />
-                  ) : null}
                   <input
                     type="radio"
                     name="acw-cli-profile"
@@ -107,7 +101,7 @@ export function CliProfileForm({ t, connection, submitting, onSubmit }: CliProfi
                   </span>
                   <span className="font-mono text-[11px] text-muted-foreground">{profile.region ?? "—"}</span>
                   <span
-                    className="rounded-full border border-line bg-panel-3 px-1.5 py-px text-[10px] leading-4 text-muted-foreground"
+                    className="whitespace-nowrap rounded-full bg-panel-3 px-1.5 py-px text-[10px] leading-4 text-muted-foreground"
                     data-testid={`cli-profile-credential-${profile.profile}`}
                   >
                     {profile.credentialType
@@ -116,13 +110,13 @@ export function CliProfileForm({ t, connection, submitting, onSubmit }: CliProfi
                   </span>
                   <span
                     className={`ml-auto rounded-full px-1.5 py-px text-[10px] font-medium leading-4 ${
-                      profile.valid ? "bg-success-wash text-success" : "border border-line bg-panel-2 text-muted-foreground"
+                      profile.valid ? "bg-success-wash text-success" : "bg-panel-2 text-muted-foreground"
                     }`}
                   >
                     {profile.valid ? t("auth.cli.profileValid") : t("auth.cli.profileInvalid")}
                   </span>
                   {profile.current ? (
-                    <span className="rounded-full border border-line bg-panel-2 px-1.5 py-px text-[10px] leading-4 text-muted-foreground">
+                    <span className="whitespace-nowrap rounded-full bg-panel-2 px-1.5 py-px text-[10px] leading-4 text-muted-foreground">
                       {t("auth.cli.profileCurrent")}
                     </span>
                   ) : null}
@@ -132,10 +126,10 @@ export function CliProfileForm({ t, connection, submitting, onSubmit }: CliProfi
           </div>
         </fieldset>
       ) : (
-        <div className="rounded-control border border-dashed border-line bg-code-2/40 px-3 py-3 text-[11px] leading-4 text-muted-foreground">
+        <div className="rounded-control bg-code-2/40 px-3 py-3 text-[11px] leading-4 text-muted-foreground">
           <p className="font-medium text-ink">{t("auth.cli.noProfiles")}</p>
           <p className="mt-1">{t("auth.cli.noProfilesBody")}</p>
-          <code className="mt-2 inline-block rounded-control border border-line bg-code px-2 py-1 font-mono text-[11px] text-ink-2">
+          <code className="mt-2 inline-block rounded-control bg-code px-2 py-1 font-mono text-[11px] text-ink-2">
             aliyun configure --mode OAuth --profile astravia-aiops
           </code>
         </div>

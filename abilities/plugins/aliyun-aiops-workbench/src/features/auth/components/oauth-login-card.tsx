@@ -58,6 +58,7 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
   const [authUrl, setAuthUrl] = useState<string | null>(null);
   const [error, setError] = useState<AliyunCommandError | null>(null);
   const [copied, setCopied] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const activeRef = useRef<AliyunOAuthLoginSession | null>(null);
   const aliveRef = useRef(true);
 
@@ -145,6 +146,17 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
     await active.reopenAuthorizationUrl();
   }
 
+  async function handleSwitchAccount() {
+    const active = activeRef.current;
+    if (!active || switching) return;
+    setSwitching(true);
+    try {
+      await active.switchAccount();
+    } finally {
+      if (aliveRef.current) setSwitching(false);
+    }
+  }
+
   async function handleCopyLink() {
     if (!authUrl) return;
     try {
@@ -172,7 +184,7 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
   const ready = Boolean(connection?.installed && cliSupportsOAuth(connection.version));
 
   return (
-    <section className="rounded-sheet border border-primary/30 bg-gradient-to-b from-primary-wash to-transparent p-px">
+    <section className="rounded-sheet bg-gradient-to-b from-primary-wash/70 to-transparent p-px">
       <div className="rounded-[11px] bg-code/80 px-4 pb-4 pt-3.5">
         <div className="flex items-center gap-2.5">
           <span
@@ -190,7 +202,7 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
           </div>
           <span
             className={`inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] font-medium ${
-              ready ? "bg-primary-wash text-primary-ink" : "border border-line bg-panel-2 text-muted-foreground"
+              ready ? "bg-primary-wash text-primary-ink" : "bg-panel-2 text-muted-foreground"
             }`}
           >
             {ready ? t("auth.oauth.readyBadge") : t("auth.oauth.setupBadge")}
@@ -227,7 +239,7 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
               </div>
             </div>
 
-            <div className="rounded-control border border-line bg-code-2/80 p-3">
+            <div className="rounded-control bg-code-2/80 p-3">
               <p className="text-[11px] font-medium text-muted-foreground">{t("auth.oauth.waiting.linkLabel")}</p>
               {authUrl ? (
                 <div className="mt-1.5 flex flex-col gap-2">
@@ -241,6 +253,14 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
                   <div className="flex flex-wrap items-center gap-2">
                     <Button variant="secondary" size="sm" onClick={() => void handleReopen()}>
                       {t("auth.oauth.waiting.open")}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={switching}
+                      onClick={() => void handleSwitchAccount()}
+                    >
+                      {switching ? t("auth.oauth.waiting.switching") : t("auth.oauth.waiting.switchAccount")}
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => void handleCopyLink()}>
                       {copied ? t("auth.oauth.waiting.copied") : t("auth.oauth.waiting.copy")}
@@ -271,14 +291,12 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
             <div className="grid grid-cols-1 gap-3 @[460px]/workbench:grid-cols-2">
               <div className="min-w-0">
                 <span className="mb-1 block text-[12px] text-muted-foreground">{t("auth.oauth.site")}</span>
-                <div className="inline-flex h-9 w-full items-center rounded-control border border-line-strong bg-code-2 p-0.5">
+                <div className="inline-flex h-9 w-full items-center gap-0.5 rounded-control bg-code-2 p-0.5">
                   {(["CN", "INTL"] as const).map((site) => (
                     <label
                       key={site}
-                      className={`flex h-full flex-1 cursor-pointer items-center justify-center gap-1 rounded-[5px] px-2 text-[12px] font-medium transition-colors ${
-                        siteType === site
-                          ? "bg-panel-3 text-ink shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]"
-                          : "text-muted-foreground hover:text-ink"
+                      className={`flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[5px] px-1.5 text-[11px] font-medium transition-colors ${
+                        siteType === site ? "bg-panel-3 text-ink" : "text-muted-foreground hover:text-ink"
                       }`}
                     >
                       <input
@@ -289,7 +307,7 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
                         onChange={() => setSiteType(site)}
                         className="sr-only"
                       />
-                      <span>{t(`auth.oauth.site.${site}`)}</span>
+                      <span className="whitespace-nowrap">{t(`auth.oauth.site.${site}`)}</span>
                     </label>
                   ))}
                 </div>
@@ -328,7 +346,7 @@ export function OAuthLoginCard({ t, runtime, connection, locale, onLoggedIn }: O
             </datalist>
 
             {!ready ? (
-              <p className="rounded-control border border-warning/30 bg-warning-wash px-3 py-2 text-[11px] leading-4 text-warning">
+              <p className="rounded-control bg-warning-wash px-3 py-2 text-[11px] leading-4 text-warning">
                 {t("auth.oauth.requiresCli")}
               </p>
             ) : null}

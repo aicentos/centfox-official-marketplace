@@ -249,14 +249,14 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
             meta={instances.length > 0 ? `${region.trim() || "—"} · ${instances.length}` : region.trim() || undefined}
             actions={
               instancesLoaded && instances.length > 0 ? (
-                <span className="inline-flex h-5 items-center gap-1.5 rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
+                <span className="inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-success-wash px-2 text-[10px] font-medium text-success">
                   <span className="h-1.5 w-1.5 rounded-full bg-success" />
                   {t("ecs.instances.loaded")}
                 </span>
               ) : undefined
             }
           />
-          <div className="shrink-0 border-b border-line px-4 py-2.5">
+          <div className="shrink-0 px-4 py-2.5">
             <label htmlFor="acw-ecs-filter" className="sr-only">
               {t("ecs.filter.label")}
             </label>
@@ -295,18 +295,12 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                           onClick={() => handleSelect(instance)}
                           className="relative block w-full px-4 py-2.5 text-left outline-none transition-colors hover:bg-panel-2/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                         >
-                          {active ? (
-                            <span
-                              aria-hidden="true"
-                              className="absolute bottom-2 left-0 top-2 w-[2px] rounded-full bg-primary"
-                            />
-                          ) : null}
                           <div className="flex items-center justify-between gap-2">
                             <span className={`truncate text-[13px] ${active ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>
                               {instance.name}
                             </span>
                             <span
-                              className={`inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
+                              className={`inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[10px] font-medium ${
                                 running ? "bg-success-wash text-success" : "bg-panel-3 text-muted-foreground"
                               }`}
                             >
@@ -336,7 +330,7 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
               </div>
             )}
           </div>
-          <p className="shrink-0 border-t border-line px-4 py-2.5 text-[12px] text-muted-foreground">
+          <p className="shrink-0 px-4 py-2.5 text-[12px] text-muted-foreground">
             {t("ecs.instances.footer", { shown: filteredInstances.length, total: instances.length })}
           </p>
         </Panel>
@@ -345,7 +339,7 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
           {selectedId ? (
             <>
               <Panel className="flex min-h-0 flex-col">
-                <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-2">
+                <div className="flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-2">
                   <div className="flex min-w-0 items-center gap-2.5">
                     <h3 className="truncate text-[13px] font-semibold text-ink">
                       {selectedInstance?.name ?? detail?.instanceName ?? selectedId}
@@ -353,7 +347,7 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                     <span className="truncate font-mono text-[12px] text-muted-foreground">{selectedId}</span>
                     {selectedInstance ? (
                       <span
-                        className={`inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
+                        className={`inline-flex h-5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[10px] font-medium ${
                           selectedInstance.status === "Running"
                             ? "bg-success-wash text-success"
                             : "bg-panel-3 text-muted-foreground"
@@ -408,7 +402,7 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }:
                     </div>
                   )}
                 </div>
-                <div className="border-t border-line px-4 pb-4 pt-3">
+                <div className="px-4 pb-4 pt-3">
                   <KeyValueGrid items={detailItems(detail, selectedInstance, t)} cols={2} />
                 </div>
               </Panel>
