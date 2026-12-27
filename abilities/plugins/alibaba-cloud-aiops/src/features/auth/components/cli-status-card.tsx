@@ -53,7 +53,7 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
           ) : !installed ? (
             <span className="truncate text-[11px] text-destructive">{t("connection.cliMissing")}</span>
           ) : supported ? (
-            <span className="truncate rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+            <span className="truncate rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
               {t("cli.status.detected", { version: version ?? "—" })}
             </span>
           ) : (

@@ -99,6 +99,14 @@ export function CliProfileForm({ t, connection, submitting, onSubmit }: CliProfi
                   <span className="font-mono font-medium text-foreground">{profile.profile}</span>
                   <span className="font-mono text-[11px] text-muted-foreground">{profile.region ?? "—"}</span>
                   <span
+                    className="rounded-full border border-border bg-card px-1.5 py-px text-[10px] leading-4 text-muted-foreground"
+                    data-testid={`cli-profile-credential-${profile.profile}`}
+                  >
+                    {profile.credentialType
+                      ? t(`auth.credential.${profile.credentialType}`)
+                      : t("auth.credential.unknown")}
+                  </span>
+                  <span
                     className={`ml-auto rounded-full px-1.5 py-px text-[10px] font-medium leading-4 ${
                       profile.valid
                         ? "bg-brand-soft text-brand-strong"
@@ -150,7 +158,7 @@ export function CliProfileForm({ t, connection, submitting, onSubmit }: CliProfi
       ) : null}
 
       <div className="flex justify-end">
-        <Button type="submit" variant="secondary" loading={submitting} onClick={() => setLocalError(null)}>
+        <Button type="submit" variant="primary" loading={submitting} onClick={() => setLocalError(null)}>
           {t("auth.cli.submit")}
         </Button>
       </div>

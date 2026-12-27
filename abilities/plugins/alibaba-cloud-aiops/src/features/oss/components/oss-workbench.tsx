@@ -11,7 +11,7 @@ import {
   type OssBucketStat,
   type OssObjectEntry,
 } from "../../../domain/oss";
-import type { AliyunRuntime } from "../../../shared/aliyun-runtime";
+import { AiAssistBar } from "../../../shared/components/ai-assist-bar";
 import { Button } from "../../../shared/components/button";
 import { DataTable, type DataTableColumn } from "../../../shared/components/data-table";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -64,7 +64,7 @@ function objectColumns(t: ProductWorkbenchProps["t"]): DataTableColumn<OssObject
   ];
 }
 
-export function OssWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+export function OssWorkbench({ runtime, notify, t, defaultRegion, session, ai }: ProductWorkbenchProps) {
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -205,6 +205,29 @@ export function OssWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
         </section>
 
         {error ? <ErrorNotice error={error} t={t} extraHint={errorExtraHint} onDismiss={clear} /> : null}
+
+        <AiAssistBar
+          t={t}
+          ai={ai}
+          compact
+          testId="oss-ai-bar"
+          heading={t("oss.ai.heading")}
+          suggestions={[
+            {
+              id: "analyze",
+              title: t("oss.ai.analyze.title"),
+              prompt: t("oss.ai.analyze.prompt", {
+                region: region.trim() || "—",
+                profile: session?.profile ?? "—",
+                bucket: selectedBucket?.name ?? "—",
+                prefix: prefix.trim() || "*",
+                summary: bucketStat
+                  ? `objects=${bucketStat.objectCount ?? "—"}, storage=${formatBytes(bucketStat.storageBytes)}, multipart=${bucketStat.multipartUploadCount ?? "—"}`
+                  : "—",
+              }),
+            },
+          ]}
+        />
 
         <section className="flex flex-col gap-2">
           <h3 className="text-[12px] font-semibold text-foreground">{t("oss.buckets.title")}</h3>

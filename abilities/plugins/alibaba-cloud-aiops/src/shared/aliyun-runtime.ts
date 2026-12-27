@@ -100,6 +100,7 @@ export type AliyunErrorKind =
   | "oauth-unauthorized"
   | "oauth-port"
   | "oauth-cancelled"
+  | "oauth-login-failed"
   | "storage-unavailable";
 
 export interface AliyunCommandError {
@@ -206,10 +207,23 @@ const PROFILE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 const SECRET_KEY_PATTERN =
   "(?:access[_-]?key(?:[_-]?(?:id|secret))?|accessKey(?:Id|Secret)?|secret[_-]?key|secretKey|security[_-]?token|securityToken|sts[_-]?token|stsToken|session[_-]?token|sessionToken|access[_-]?token|accessToken|refresh[_-]?token|refreshToken|authorization|password|passwd|token)";
 
+/**
+ * Removes ANSI colour/control escape sequences, including the literal bracket forms
+ * some CLI builds emit after escape stripping (e.g. `[1;31m`, `[0m`).
+ */
+export function stripAnsi(input: string): string {
+  if (!input) return "";
+  return input
+    .replace(/\u001B\][^\u0007\u001B]*(?:\u0007|\u001B\\)/gu, "")
+    .replace(/\u001B\[[0-9;?]*[ -/]*[@-~]/gu, "")
+    .replace(/\u001B[@-Z\\-_]/gu, "")
+    .replace(/\[(?:\d{1,3}(?:;\d{1,3})*)?[mK]/gu, "");
+}
+
 /** Redacts Alibaba Cloud credentials and generic token-shaped values. */
 export function sanitizeText(input: string): string {
   if (!input) return "";
-  let output = input;
+  let output = stripAnsi(input);
   output = output.replace(/LTAI[0-9A-Za-z]{4,}/gu, "LTAI***");
   output = output.replace(/\bSTS\.[A-Za-z0-9._-]{6,}/gu, "STS.***");
   output = output.replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{8,}/giu, "$1 ***");
@@ -263,6 +277,8 @@ const OAUTH_UNAUTHORIZED_PATTERN =
   /(official[- ]cli|允许访问的身份|allowed identit|not (?:allowed|authorized) to (?:use|authorize|login)|unauthori[sz]ed|access ?denied|forbidden|NoPermission|无权限|未授权|没有权限)/iu;
 const OAUTH_PORT_PATTERN =
   /(12345|12346|12347|12348|12349|EADDRINUSE|address already in use|port[^.\n]{0,40}(?:in use|occupied|unavailable)|端口[^。\n]{0,20}占用)/iu;
+const OAUTH_PHONE_PATTERN =
+  /(mobile|phone number|phone login|sms|verification code|verify code|手机号|手机号码|短信|验证码)[^.\n]{0,80}(failed|failure|invalid|incorrect|denied|rejected|expired|失败|错误|无效|过期|拒绝)/iu;
 
 /** Classifies a rejected `command.run` call. */
 export function classifyThrownError(thrown: unknown, args: readonly string[]): AliyunCommandError {
@@ -428,6 +444,12 @@ function oauthFailureFromOutput(
       args,
     );
   }
+  if (OAUTH_PHONE_PATTERN.test(text)) {
+    return withCommand(
+      { kind: "oauth-login-failed", message, hintKey: "oauth.error.phoneLoginHint", exitCode: exit.exitCode },
+      args,
+    );
+  }
   return classifyExit({ stdout: "", stderr: text, exitCode: exit.exitCode }, args);
 }
 
@@ -564,7 +586,9 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
     profile: string,
     region: string,
   ): Promise<{ ok: true; session: Omit<AliyunSessionInfo, "mode" | "siteType" | "lastLoginAt"> } | { ok: false; error: AliyunCommandError }> {
-    const args = ["sts", "GetCallerIdentity", "--profile", profile, "--output", "json"];
+    // Aliyun CLI 3.x defaults to JSON output; `--output json` is rejected by recent
+    // releases (`bad flag format --output with field cols= required`).
+    const args = ["sts", "GetCallerIdentity", "--profile", profile];
     const result = await rawRun(args, { timeoutMs: 20_000 });
     if (!result.ok) return { ok: false, error: result.error };
     let data: unknown;
@@ -610,7 +634,7 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
   async function loginCliProfile(input: AliyunCliLoginInput): Promise<AliyunLoginResult> {
     const profile = input.profile.trim();
     const region = (input.region ?? "").trim() || DEFAULT_REGION;
-    const args = ["sts", "GetCallerIdentity", "--profile", profile || "<profile>", "--output", "json"];
+    const args = ["sts", "GetCallerIdentity", "--profile", profile || "<profile>"];
     if (!profile) {
       return {
         ok: false,

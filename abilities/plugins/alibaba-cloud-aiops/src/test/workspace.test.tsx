@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceShell } from "../features/workspace/components/workspace-shell";
 import { createTestRuntime, makeT } from "./test-support";
 
@@ -51,5 +51,62 @@ describe("WorkspaceShell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Overview" }));
     expect(screen.getByRole("heading", { name: "Overview" })).toBeTruthy();
+  });
+
+  it("offers context-aware AI suggestions on the overview with insert and send actions", async () => {
+    const { runtime } = createTestRuntime({ onCommand: () => undefined });
+    const ai = {
+      insertText: vi.fn((_text: string) => true),
+      sendPrompt: vi.fn(async (_text: string) => "sent" as const),
+    };
+    render(
+      <WorkspaceShell
+        t={makeT()}
+        runtime={runtime}
+        ai={ai}
+        session={session}
+        onLogout={() => undefined}
+      />,
+    );
+    const section = screen.getByTestId("overview-ai-section");
+    expect(section.textContent).toContain("Inspect ECS instances");
+    expect(section.textContent).toContain("Analyze RDS slow queries");
+    expect(section.textContent).toContain("Inventory OSS objects");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fill into chat: Inspect ECS instances" }));
+    expect(ai.insertText).toHaveBeenCalledTimes(1);
+    expect(String(ai.insertText.mock.calls[0][0])).toContain("cn-hangzhou");
+    expect(String(ai.insertText.mock.calls[0][0])).toContain("1234567890123456");
+
+    fireEvent.click(screen.getByRole("button", { name: "Send to Astravia: Analyze RDS slow queries" }));
+    expect(ai.sendPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds product-specific AI actions in every product workbench", async () => {
+    const { runtime } = createTestRuntime({
+      onCommand: (args) => {
+        if (args[0] === "dms-enterprise" && args[1] === "get-user-active-tenant") {
+          return { stdout: JSON.stringify({ Success: true, Tenant: { Tid: 1 } }) };
+        }
+        return undefined;
+      },
+    });
+    const ai = {
+      insertText: vi.fn((_text: string) => true),
+      sendPrompt: vi.fn(async (_text: string) => "sent" as const),
+    };
+    render(<WorkspaceShell t={makeT()} runtime={runtime} ai={ai} session={session} onLogout={() => undefined} />);
+    const expected = [
+      ["DMS", "dms-ai-bar"],
+      ["OSS", "oss-ai-bar"],
+      ["ECS", "ecs-ai-bar"],
+      ["RDS", "rds-ai-bar"],
+      ["SLS", "sls-ai-bar"],
+      ["RAM", "ram-ai-bar"],
+    ] as const;
+    for (const [label, testId] of expected) {
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(await screen.findByTestId(testId)).toBeTruthy();
+    }
   });
 });

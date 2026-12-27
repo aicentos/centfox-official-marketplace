@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { cx } from "../cn";
 
 export const controlClass =
-  "h-9 w-full rounded-lg border border-border bg-background px-3 text-[13px] text-foreground shadow-[0_1px_1px_rgb(0_0_0/0.02)] outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-foreground/20 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:opacity-60";
+  "h-9 w-full rounded-lg border border-border bg-background px-3 text-[13px] text-foreground shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-foreground/30 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:opacity-60";
 
 export const selectClass = cx(controlClass, "cursor-pointer pr-8");
 
 export const textareaClass =
-  "min-h-[120px] w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 font-mono text-[12px] leading-relaxed text-foreground shadow-[0_1px_1px_rgb(0_0_0/0.02)] outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-foreground/20 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:opacity-60";
+  "min-h-[120px] w-full resize-y rounded-lg border border-border bg-background px-3 py-2.5 font-mono text-[12px] leading-relaxed text-foreground shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] outline-none transition-colors placeholder:text-muted-foreground/60 hover:border-foreground/30 focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/25 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:opacity-60";
 
 export interface FieldProps {
   label: string;

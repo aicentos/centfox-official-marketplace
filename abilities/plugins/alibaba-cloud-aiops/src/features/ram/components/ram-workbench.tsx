@@ -9,7 +9,7 @@ import {
   type RamIdentity,
   type RamPolicy,
 } from "../../../domain/ram";
-import type { AliyunRuntime } from "../../../shared/aliyun-runtime";
+import { AiAssistBar } from "../../../shared/components/ai-assist-bar";
 import { Button } from "../../../shared/components/button";
 import { DataTable, type DataTableColumn } from "../../../shared/components/data-table";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -30,7 +30,7 @@ function policyColumns(t: ProductWorkbenchProps["t"]): DataTableColumn<RamPolicy
   ];
 }
 
-export function RamWorkbench({ runtime, notify, t, session }: ProductWorkbenchProps) {
+export function RamWorkbench({ runtime, notify, t, session, ai }: ProductWorkbenchProps) {
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
 
@@ -114,6 +114,26 @@ export function RamWorkbench({ runtime, notify, t, session }: ProductWorkbenchPr
     <div className="@container/workbench flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
+
+        <AiAssistBar
+          t={t}
+          ai={ai}
+          compact
+          testId="ram-ai-bar"
+          heading={t("ram.ai.heading")}
+          suggestions={[
+            {
+              id: "diagnose",
+              title: t("ram.ai.diagnose.title"),
+              prompt: t("ram.ai.diagnose.prompt", {
+                profile: session?.profile ?? "—",
+                region: session?.region ?? "—",
+                account: identity?.accountId ?? session?.accountId ?? "—",
+                identity: identity?.identityType ?? session?.identityType ?? "—",
+              }),
+            },
+          ]}
+        />
 
         <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="min-w-0">

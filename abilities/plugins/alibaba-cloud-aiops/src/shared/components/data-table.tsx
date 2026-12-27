@@ -56,7 +56,7 @@ export function DataTable<T>({
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-muted/20 px-3 py-6 text-center text-[12px] text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-border bg-muted/30 px-3 py-6 text-center text-[12px] text-muted-foreground">
         {emptyLabel || "—"}
       </div>
     );
@@ -71,7 +71,7 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_0_rgba(255,255,255,0.02)_inset]">
       {loading ? (
         <div className="flex items-center gap-2 border-b border-border bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
           <Spinner className="h-3 w-3" />
@@ -110,7 +110,7 @@ export function DataTable<T>({
                   className={cx(
                     "border-b border-border transition-colors last:border-b-0",
                     onRowClick &&
-                      "cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
+                      "cursor-pointer hover:bg-accent/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
                     selected ? "bg-brand-soft hover:bg-brand-soft" : "bg-transparent",
                   )}
                 >

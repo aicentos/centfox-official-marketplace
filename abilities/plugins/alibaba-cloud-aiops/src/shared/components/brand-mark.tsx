@@ -19,7 +19,7 @@ export function BrandMark({ iconUrl, size = "md", className }: BrandMarkProps) {
       <span
         className={cx(
           sizeClass,
-          "flex shrink-0 items-center justify-center overflow-hidden border border-border bg-white shadow-sm ring-1 ring-black/5",
+          "flex shrink-0 items-center justify-center overflow-hidden border border-border bg-card shadow-sm",
           className,
         )}
       >
@@ -32,7 +32,7 @@ export function BrandMark({ iconUrl, size = "md", className }: BrandMarkProps) {
       aria-hidden="true"
       className={cx(
         sizeClass,
-        "flex shrink-0 items-center justify-center bg-gradient-to-br from-[#ff7a1a] to-[#c2410c] font-semibold tracking-tight text-white shadow-sm",
+        "flex shrink-0 items-center justify-center bg-[#ff6a00] font-semibold tracking-tight text-[#120b05] shadow-sm",
         className,
       )}
     >

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PluginTranslate } from "@astravia-org/plugin-sdk";
+import type { AiAssist } from "../../../shared/ai-assist";
 import type { AliyunRuntime, AliyunSessionInfo, PluginNotify } from "../../../shared/aliyun-runtime";
 import { BrandMark } from "../../../shared/components/brand-mark";
 import { Spinner } from "../../../shared/components/spinner";
@@ -10,13 +11,14 @@ export interface WorkbenchAppProps {
   t: PluginTranslate;
   runtime: AliyunRuntime;
   notify?: PluginNotify;
+  ai?: AiAssist;
   iconUrl?: string;
   locale?: string;
 }
 
 type Phase = "restoring" | "login" | "workspace";
 
-export function WorkbenchApp({ t, runtime, notify, iconUrl, locale }: WorkbenchAppProps) {
+export function WorkbenchApp({ t, runtime, notify, ai, iconUrl, locale }: WorkbenchAppProps) {
   const [phase, setPhase] = useState<Phase>("restoring");
   const [session, setSession] = useState<AliyunSessionInfo | null>(null);
   const aliveRef = useRef(true);
@@ -71,6 +73,7 @@ export function WorkbenchApp({ t, runtime, notify, iconUrl, locale }: WorkbenchA
       t={t}
       runtime={runtime}
       notify={notify}
+      ai={ai}
       session={session}
       iconUrl={iconUrl}
       onLogout={handleLogout}

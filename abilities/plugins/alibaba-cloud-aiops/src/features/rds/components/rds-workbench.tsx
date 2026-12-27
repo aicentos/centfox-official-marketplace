@@ -7,7 +7,7 @@ import {
   type RdsInstance,
   type RdsInstanceAttribute,
 } from "../../../domain/rds";
-import type { AliyunRuntime } from "../../../shared/aliyun-runtime";
+import { AiAssistBar } from "../../../shared/components/ai-assist-bar";
 import { Button } from "../../../shared/components/button";
 import { DataTable, type DataTableColumn } from "../../../shared/components/data-table";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -67,7 +67,7 @@ function attributeItems(attribute: RdsInstanceAttribute | null, fallback: RdsIns
   ];
 }
 
-export function RdsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+export function RdsWorkbench({ runtime, notify, t, defaultRegion, session, ai }: ProductWorkbenchProps) {
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -166,6 +166,28 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
         </section>
 
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
+
+        <AiAssistBar
+          t={t}
+          ai={ai}
+          compact
+          testId="rds-ai-bar"
+          heading={t("rds.ai.heading")}
+          suggestions={[
+            {
+              id: "assess",
+              title: t("rds.ai.assess.title"),
+              prompt: t("rds.ai.assess.prompt", {
+                region: region.trim() || "—",
+                profile: session?.profile ?? "—",
+                instance: selectedId ?? "—",
+                summary: attribute
+                  ? `maxConnections=${attribute.maxConnections ?? "—"}, maxIops=${attribute.maxIops ?? "—"}, storage=${attribute.storage ?? "—"}`
+                  : "—",
+              }),
+            },
+          ]}
+        />
 
         <section className="flex flex-col gap-2">
           <h3 className="text-[12px] font-semibold text-foreground">{t("rds.instances.title")}</h3>

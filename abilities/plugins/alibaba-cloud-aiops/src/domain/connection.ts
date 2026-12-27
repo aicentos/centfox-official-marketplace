@@ -1,8 +1,12 @@
+export type AliyunCredentialType = "AK" | "OAuth" | "STS" | "AssumeRole" | "RamRole" | "External";
+
 export interface AliyunProfileInfo {
   profile: string;
   region: string | null;
   valid: boolean;
   current: boolean;
+  /** Safe credential kind parsed from the credential column (e.g. `AK:LTAI...` → `AK`). Never the secret. */
+  credentialType: AliyunCredentialType | null;
 }
 
 export interface ParsedConfigureList {
@@ -27,6 +31,24 @@ function normalizeProfile(raw: string): { profile: string; current: boolean } | 
   const profile = raw.replace(/\*+\s*$/u, "").trim();
   if (!profile) return null;
   return { profile, current };
+}
+
+/**
+ * Derives a safe credential type label from the configure-list credential cell.
+ * Only a small whitelist of prefixes is returned; the rest of the cell (which may
+ * contain an AccessKey id or token) is always discarded.
+ */
+export function parseCredentialType(cell: string | null | undefined): AliyunCredentialType | null {
+  if (!cell) return null;
+  const prefix = cell.split(/[:\s]/u)[0]?.trim().toLowerCase() ?? "";
+  if (!prefix) return null;
+  if (prefix === "ak" || prefix === "accesskey" || prefix === "access-key") return "AK";
+  if (prefix === "oauth") return "OAuth";
+  if (prefix === "sts" || prefix.startsWith("sts.")) return "STS";
+  if (prefix === "assumerole" || prefix === "assume-role") return "AssumeRole";
+  if (prefix === "ramrole" || prefix === "ram-role" || prefix === "ecsramrole") return "RamRole";
+  if (prefix === "external" || prefix === "credentialsuri") return "External";
+  return null;
 }
 
 function regionFromCells(cells: string[], regionIndex: number | null): string | null {
@@ -55,6 +77,7 @@ export function parseConfigureList(output: string): ParsedConfigureList {
   let profileIndex = 0;
   let validIndex: number | null = null;
   let regionIndex: number | null = null;
+  let credentialIndex: number | null = null;
   let start = 0;
 
   if (headerIndex >= 0) {
@@ -65,11 +88,12 @@ export function parseConfigureList(output: string): ParsedConfigureList {
     profileIndex = Math.max(0, lower.findIndex((cell) => cell.includes("profile")));
     validIndex = lower.findIndex((cell) => cell.includes("valid"));
     regionIndex = lower.findIndex((cell) => cell.includes("region"));
+    credentialIndex = lower.findIndex((cell) => cell.includes("credential"));
     start = headerIndex + 1;
-  } else if (!usesPipes) {
+  } else {
     // Legacy plain output: Profile | Credential | Valid | Region without a header row.
     profileIndex = 0;
-    usesPipes = false;
+    if (!usesPipes) credentialIndex = 1;
   }
 
   const profiles: AliyunProfileInfo[] = [];
@@ -90,7 +114,14 @@ export function parseConfigureList(output: string): ParsedConfigureList {
       valid = cells.some((cell) => /^valid$/iu.test(cell));
     }
     const region = regionFromCells(cells, regionIndex);
-    profiles.push({ profile: normalized.profile, region, valid, current: normalized.current });
+    const credentialCell = credentialIndex !== null && credentialIndex < cells.length ? cells[credentialIndex] : null;
+    profiles.push({
+      profile: normalized.profile,
+      region,
+      valid,
+      current: normalized.current,
+      credentialType: parseCredentialType(credentialCell),
+    });
   }
 
   return { profiles };

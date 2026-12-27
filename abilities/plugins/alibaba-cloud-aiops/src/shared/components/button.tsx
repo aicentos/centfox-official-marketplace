@@ -14,11 +14,11 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    "border border-transparent bg-brand-solid text-white shadow-sm hover:bg-[#a9380a] active:bg-[#923008] disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none",
+    "border border-transparent bg-brand-solid text-[#120b05] font-semibold shadow-[0_1px_0_rgba(255,255,255,0.18)_inset,0_6px_16px_-10px_rgba(255,106,0,0.8)] hover:bg-[#ff8124] active:bg-[#e85f00] disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none",
   secondary:
-    "border border-border bg-card text-foreground shadow-[0_1px_1px_rgb(0_0_0/0.03)] hover:border-foreground/20 hover:bg-muted disabled:bg-muted/60 disabled:text-muted-foreground disabled:shadow-none",
+    "border border-border bg-secondary text-secondary-foreground hover:border-foreground/25 hover:bg-accent active:bg-muted disabled:bg-muted/50 disabled:text-muted-foreground",
   ghost:
-    "border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground disabled:text-muted-foreground/50",
+    "border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground disabled:text-muted-foreground/40",
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {

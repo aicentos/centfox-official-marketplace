@@ -11,7 +11,7 @@ import {
   type EcsInstance,
   type EcsInstanceDetail,
 } from "../../../domain/ecs";
-import type { AliyunRuntime } from "../../../shared/aliyun-runtime";
+import { AiAssistBar } from "../../../shared/components/ai-assist-bar";
 import { Button } from "../../../shared/components/button";
 import { DataTable, type DataTableColumn } from "../../../shared/components/data-table";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -106,7 +106,7 @@ function detailItems(detail: EcsInstanceDetail | null, fallback: EcsInstance | n
   ];
 }
 
-export function EcsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+export function EcsWorkbench({ runtime, notify, t, defaultRegion, session, ai }: ProductWorkbenchProps) {
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -248,6 +248,27 @@ export function EcsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
         </section>
 
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
+
+        <AiAssistBar
+          t={t}
+          ai={ai}
+          compact
+          testId="ecs-ai-bar"
+          heading={t("ecs.ai.heading")}
+          suggestions={[
+            {
+              id: "inspect",
+              title: t("ecs.ai.inspect.title"),
+              prompt: t("ecs.ai.inspect.prompt", {
+                region: region.trim() || "—",
+                profile: session?.profile ?? "—",
+                instance: selectedInstance
+                  ? `${selectedInstance.instanceId} (${selectedInstance.name})`
+                  : selectedId ?? "—",
+              }),
+            },
+          ]}
+        />
 
         <section className="flex flex-col gap-2">
           <div className="flex flex-wrap items-end justify-between gap-2">

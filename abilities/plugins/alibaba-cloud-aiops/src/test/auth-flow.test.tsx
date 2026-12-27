@@ -92,9 +92,8 @@ describe("browser OAuth login", () => {
       "GetCallerIdentity",
       "--profile",
       "astravia-aiops",
-      "--output",
-      "json",
     ]);
+    expect(identityCall?.args).not.toContain("--output");
 
     const saved = JSON.parse(storageFiles.get("session.json") ?? "{}");
     expect(saved).toMatchObject({
@@ -243,7 +242,7 @@ describe("browser OAuth login", () => {
     fireEvent.click(oauthSubmit);
     expect((await screen.findByRole("alert")).textContent).toContain("Install Alibaba Cloud CLI");
 
-    fireEvent.click(screen.getByRole("button", { name: /Use an existing local CLI profile/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Continue with a local authorized profile/ }));
     const cliSubmit = screen.getByRole("button", { name: "Use this profile" }) as HTMLButtonElement;
     expect(cliSubmit.disabled).toBe(false);
     fireEvent.click(cliSubmit);
@@ -265,6 +264,38 @@ describe("browser OAuth login", () => {
 });
 
 describe("existing CLI profile login", () => {
+  it("shows valid local profiles expanded by default with credential type and region", async () => {
+    const { runtime } = createTestRuntime({
+      connectionOutput: [
+        "Profile    | Credential         | Valid   | Region      | Language",
+        "-----------|--------------------|---------|-------------|---------",
+        "astravia-aiops * | OAuth        | Valid   | cn-shanghai | zh",
+      ].join("\n"),
+    });
+    renderApp(runtime);
+    expect(await screen.findByRole("button", { name: "Use this profile" })).toBeTruthy();
+    expect(screen.getByText("astravia-aiops")).toBeTruthy();
+    expect(screen.getByText("cn-shanghai")).toBeTruthy();
+    expect(screen.getByTestId("cli-profile-credential-astravia-aiops").textContent).toContain("Browser OAuth");
+    expect(screen.getByRole("button", { name: /Continue with a local authorized profile/ }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("classifies phone-number sign-in failures with a dedicated hint", async () => {
+    const spawnHandle = createFakeSpawnHandle("mobile verification code failed: phone number login failed\n");
+    const { runtime } = createTestRuntime({
+      onCommand: makeOAuthCommandHandler(),
+      spawn: async () => spawnHandle.handle,
+    });
+    renderApp(runtime);
+    const submit = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
+    await screen.findByText("Ready");
+    fireEvent.click(submit);
+    await waitFor(() => expect(spawnHandle.handle.onExit).toHaveBeenCalled());
+    spawnHandle.finish(1);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Phone number sign-in failed");
+  });
+
   it("enters the workspace with a valid local profile and shows account details", async () => {
     const { runtime, runs, storageFiles } = createTestRuntime({
       connectionOutput: [
@@ -281,11 +312,13 @@ describe("existing CLI profile login", () => {
       },
     });
     renderApp(runtime);
-    fireEvent.click(await screen.findByRole("button", { name: /Use an existing local CLI profile/ }));
+    // A valid local profile is expanded and highlighted by default.
     const submit = (await screen.findByRole("button", { name: "Use this profile" })) as HTMLButtonElement;
     await screen.findByText("default");
     expect(screen.getByText("default")).toBeTruthy();
+    expect(screen.getByTestId("cli-profile-credential-default").textContent).toContain("Access Key");
     expect(screen.queryByText("broken")).toBeNull();
+    expect(document.body.textContent).not.toContain("LTAI5t");
 
     fireEvent.click(submit);
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeTruthy();
@@ -293,9 +326,8 @@ describe("existing CLI profile login", () => {
     expect(screen.getByTestId("workspace-account-mode").textContent).toContain("default");
     expect(screen.getByTestId("workspace-account-region").textContent).toContain("RAMUser");
     const identityCall = runs.find((run) => run.args[0] === "sts");
-    expect(identityCall?.args).toEqual(
-      expect.arrayContaining(["sts", "GetCallerIdentity", "--profile", "default", "--output", "json"]),
-    );
+    expect(identityCall?.args).toEqual(["sts", "GetCallerIdentity", "--profile", "default"]);
+    expect(identityCall?.args).not.toContain("--output");
     const saved = JSON.parse(storageFiles.get("session.json") ?? "{}");
     expect(saved).toMatchObject({
       mode: "cli-profile",
@@ -345,7 +377,6 @@ describe("session restore and permissions", () => {
     expect(alert.textContent).toContain("not granted");
     const oauthSubmit = screen.getByRole("button", { name: "Sign in with browser" }) as HTMLButtonElement;
     expect(oauthSubmit.disabled).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: /Use an existing local CLI profile/ }));
-    expect(screen.getByRole("button", { name: "Use this profile" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Use this profile" })).toBeTruthy();
   });
 });

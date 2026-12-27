@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PluginTranslate } from "@astravia-org/plugin-sdk";
 import { PRODUCT_IDS, productLabelKey, type ProductId, type WorkspacePageId } from "../../../plugin-ids";
+import type { AiAssist } from "../../../shared/ai-assist";
 import type { AliyunRuntime, AliyunSessionInfo, PluginNotify } from "../../../shared/aliyun-runtime";
 import { BrandMark } from "../../../shared/components/brand-mark";
 import { Button } from "../../../shared/components/button";
@@ -17,6 +18,7 @@ export interface WorkspaceShellProps {
   t: PluginTranslate;
   runtime: AliyunRuntime;
   notify?: PluginNotify;
+  ai?: AiAssist;
   session: AliyunSessionInfo;
   iconUrl?: string;
   onLogout: () => void | Promise<void>;
@@ -28,8 +30,9 @@ function renderProduct(
   runtime: AliyunRuntime,
   notify: PluginNotify | undefined,
   session: AliyunSessionInfo,
+  ai: AiAssist | undefined,
 ) {
-  const common = { runtime, notify, defaultRegion: session.region, session, t };
+  const common = { runtime, notify, defaultRegion: session.region, session, t, ai };
   switch (id) {
     case "dms":
       return <DmsWorkbench {...common} />;
@@ -46,7 +49,7 @@ function renderProduct(
   }
 }
 
-export function WorkspaceShell({ t, runtime, notify, session, iconUrl, onLogout }: WorkspaceShellProps) {
+export function WorkspaceShell({ t, runtime, notify, ai, session, iconUrl, onLogout }: WorkspaceShellProps) {
   const [page, setPage] = useState<WorkspacePageId>("overview");
   const modeLabel = t(session.mode === "oauth" ? "workspace.mode.oauth" : "workspace.mode.cliProfile");
   const accountDetail = `${modeLabel} · ${session.profile}`;
@@ -58,7 +61,7 @@ export function WorkspaceShell({ t, runtime, notify, session, iconUrl, onLogout 
   ];
 
   return (
-    <div className="@container/workspace acw-root flex h-full min-h-0 min-w-[260px] flex-col overflow-hidden bg-muted/20 text-foreground [--acw-brand-strong:#b33c00] dark:[--acw-brand-strong:#ffb27a]">
+    <div className="@container/workspace acw-root flex h-full min-h-0 min-w-[260px] flex-col overflow-hidden bg-muted/20 text-foreground">
       <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3.5 py-2 @[640px]/workspace:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <BrandMark iconUrl={iconUrl} size="sm" />
@@ -146,7 +149,7 @@ export function WorkspaceShell({ t, runtime, notify, session, iconUrl, onLogout 
 
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-muted/20 p-4 @[640px]/workspace:p-5">
           {page === "overview" ? (
-            <ProductOverview t={t} session={session} onSelect={(id) => setPage(id)} />
+            <ProductOverview t={t} session={session} ai={ai} onSelect={(id) => setPage(id)} />
           ) : (
             <div className="@container/workbench mx-auto flex w-full max-w-[1120px] flex-col gap-4">
               <div className="flex items-start gap-3">
@@ -158,7 +161,7 @@ export function WorkspaceShell({ t, runtime, notify, session, iconUrl, onLogout 
                   <p className="mt-0.5 text-[12px] leading-5 text-muted-foreground">{t(`${page}.subtitle`)}</p>
                 </div>
               </div>
-              {renderProduct(page, t, runtime, notify, session)}
+              {renderProduct(page, t, runtime, notify, session, ai)}
             </div>
           )}
         </main>

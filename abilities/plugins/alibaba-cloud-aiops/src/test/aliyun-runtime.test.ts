@@ -6,6 +6,7 @@ import {
   createAliyunRuntime,
   parseJsonOutput,
   sanitizeText,
+  stripAnsi,
   truncateText,
   type AliyunCommandRunner,
 } from "../shared/aliyun-runtime";
@@ -43,6 +44,12 @@ describe("credential sanitization", () => {
     expect(sanitized).not.toContain("abcdefghijklmnop");
     expect(sanitized).not.toContain("FwAAAABBBBCCCCDDDD");
     expect(sanitized).toContain("normal line stays");
+  });
+
+  it("strips ANSI escapes and literal colour brackets from messages", () => {
+    expect(stripAnsi("\u001b[1;31mERROR\u001b[0m: bad flag")).toBe("ERROR: bad flag");
+    expect(stripAnsi("[1;31mERROR[0m: bad flag")).toBe("ERROR: bad flag");
+    expect(sanitizeText("\u001b[31mdenied\u001b[0m [1;33mwarn[0m")).toBe("denied warn");
   });
 
   it("truncates long text and sanitizes command lines", () => {
@@ -255,9 +262,8 @@ describe("session management", () => {
       });
     }
     const identityCall = runs.find((run) => run.args[0] === "sts");
-    expect(identityCall?.args).toEqual(
-      expect.arrayContaining(["sts", "GetCallerIdentity", "--profile", "default", "--output", "json"]),
-    );
+    expect(identityCall?.args).toEqual(["sts", "GetCallerIdentity", "--profile", "default"]);
+    expect(identityCall?.args).not.toContain("--output");
     expect(JSON.parse(storageFiles.get("session.json") ?? "{}")).toMatchObject({
       mode: "cli-profile",
       profile: "default",
@@ -278,7 +284,7 @@ describe("session management", () => {
     expect(ecsCall?.args).toEqual(expect.arrayContaining(["ecs", "describe-instances", "--profile", "default"]));
     expect(ecsCall?.args.filter((arg) => arg === "--profile")).toHaveLength(1);
 
-    await runtime.run(["sts", "GetCallerIdentity", "--profile", "other", "--output", "json"]);
+    await runtime.run(["sts", "GetCallerIdentity", "--profile", "other"]);
     const explicit = runs.filter((run) => run.args[0] === "sts").pop();
     expect(explicit?.args).toEqual(expect.arrayContaining(["--profile", "other"]));
     expect(explicit?.args.filter((arg) => arg === "--profile")).toHaveLength(1);

@@ -13,7 +13,7 @@ import {
   type SlsTimeRangeId,
 } from "../../../domain/sls";
 import { scalarText } from "../../../domain/values";
-import type { AliyunRuntime } from "../../../shared/aliyun-runtime";
+import { AiAssistBar } from "../../../shared/components/ai-assist-bar";
 import { Button } from "../../../shared/components/button";
 import { DataTable, type DataTableColumn } from "../../../shared/components/data-table";
 import { EmptyState } from "../../../shared/components/empty-state";
@@ -43,7 +43,7 @@ function logColumns(columns: string[]): DataTableColumn<JsonRecord>[] {
   }));
 }
 
-export function SlsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkbenchProps) {
+export function SlsWorkbench({ runtime, notify, t, defaultRegion, session, ai }: ProductWorkbenchProps) {
   const [region, setRegion] = useRegion(defaultRegion);
   const ready = true;
   const { error, report, clear } = useWorkbenchError(notify, t);
@@ -175,6 +175,26 @@ export function SlsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
         </section>
 
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
+
+        <AiAssistBar
+          t={t}
+          ai={ai}
+          compact
+          testId="sls-ai-bar"
+          heading={t("sls.ai.heading")}
+          suggestions={[
+            {
+              id: "analyze",
+              title: t("sls.ai.analyze.title"),
+              prompt: t("sls.ai.analyze.prompt", {
+                region: region.trim() || "—",
+                profile: session?.profile ?? "—",
+                project: project.trim() || "—",
+                logstore: logstore.trim() || "—",
+              }),
+            },
+          ]}
+        />
 
         <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-end gap-2">

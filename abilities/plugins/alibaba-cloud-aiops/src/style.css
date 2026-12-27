@@ -3,23 +3,55 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* Follow the host theme switch, not the OS preference. */
+/* The workbench is intentionally always-dark and does not follow the host theme. */
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 @theme inline {
   --color-brand: #ff6a00;
-  --color-brand-solid: #c2410c;
-  --color-brand-strong: var(--acw-brand-strong, #b33c00);
-  --color-brand-soft: color-mix(in oklab, #ff6a00 10%, var(--card));
+  --color-brand-solid: #ff6a00;
+  --color-brand-strong: var(--acw-brand-strong, #ff8a3d);
+  --color-brand-soft: color-mix(in oklab, #ff6a00 14%, var(--card));
+}
+
+/*
+ * Always-dark console tokens. Declared on .acw-root (unlayered) so the plugin's
+ * own graphite / orange palette wins over whatever light or dark theme the host
+ * currently uses; host semantic class names keep working unchanged.
+ */
+.acw-root {
+  color-scheme: dark;
+  --background: #0b0d10;
+  --foreground: #e7ecf3;
+  --card: #12171d;
+  --card-foreground: #e7ecf3;
+  --popover: #12171d;
+  --popover-foreground: #e7ecf3;
+  --primary: #ff6a00;
+  --primary-foreground: #0b0d10;
+  --secondary: #1a212a;
+  --secondary-foreground: #e7ecf3;
+  --muted: #1a212a;
+  --muted-foreground: #8e98a6;
+  --accent: #1f2833;
+  --accent-foreground: #e7ecf3;
+  --destructive: #f26464;
+  --destructive-foreground: #ffffff;
+  --border: #27303b;
+  --input: #27303b;
+  --ring: #ff6a00;
+  --acw-brand-strong: #ff8a3d;
+  --acw-font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 @layer base {
   .acw-root {
     color: var(--foreground);
-    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
+    background-color: var(--background);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
     font-size: 12px;
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
   }
 
   .acw-root *,
@@ -41,11 +73,38 @@
   }
 
   .acw-root ::selection {
-    background: color-mix(in oklab, #ff6a00 24%, transparent);
+    background: color-mix(in oklab, #ff6a00 32%, transparent);
+    color: #ffffff;
   }
 
   .acw-root * {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 22%, transparent) transparent;
+  }
+
+  .acw-root ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .acw-root ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .acw-root ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 20%, transparent);
+    background-clip: padding-box;
+    border: 2px solid transparent;
+    border-radius: 999px;
+  }
+
+  .acw-root ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 32%, transparent);
+    background-clip: padding-box;
+  }
+
+  .acw-root .acw-mono {
+    font-family: var(--acw-font-mono);
+    font-variant-numeric: tabular-nums;
   }
 }
