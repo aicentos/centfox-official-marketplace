@@ -1,0 +1,25 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Follow the host theme switch, not the OS preference. */
+@custom-variant dark (&:is([data-mode="dark"] *));
+
+@theme inline {
+  /* 少量阿里云品牌橙：只用于产品标识、选中指示与强调文字，不做大面积铺色。 */
+  --color-brand: #ff6a00;
+  --color-brand-solid: #c2410c;
+  --color-brand-strong: var(--acw-brand-strong, #b33c00);
+  --color-brand-soft: color-mix(in oklab, #ff6a00 12%, var(--card));
+}
+
+@layer base {
+  .acw-root {
+    color: var(--foreground);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    font-size: 12px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+}

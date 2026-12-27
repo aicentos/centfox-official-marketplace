@@ -1,0 +1,4 @@
+# Default host dependencies. The launcher selects assets/requirements-legacy.txt on
+# Intel macOS and 32-bit Windows Python.
+-r ../assets/requirements-common.txt
+cryptography==51.0.1
