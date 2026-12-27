@@ -176,7 +176,7 @@ export function SlsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
 
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-end gap-2">
             <Field
               label={t("sls.project.label")}

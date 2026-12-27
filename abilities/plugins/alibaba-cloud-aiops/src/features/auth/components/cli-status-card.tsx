@@ -32,16 +32,19 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
   }
 
   return (
-    <section className="rounded-xl border border-border bg-card p-3.5" aria-label={t("cli.status.title")}>
+    <section
+      className="rounded-xl border border-border/80 bg-card/80 px-3.5 py-3"
+      aria-label={t("cli.status.title")}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span
             aria-hidden="true"
             className={`h-2 w-2 shrink-0 rounded-full ${
-              probing ? "animate-pulse bg-muted-foreground" : supported ? "bg-brand" : "bg-destructive"
+              probing ? "animate-pulse bg-muted-foreground" : supported ? "bg-emerald-500" : "bg-destructive"
             }`}
           />
-          <h2 className="truncate text-[12px] font-semibold text-foreground">{t("cli.status.title")}</h2>
+          <h2 className="shrink-0 text-[12px] font-medium text-foreground">{t("cli.status.title")}</h2>
           {probing ? (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <Spinner className="h-3 w-3" />
@@ -50,11 +53,11 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
           ) : !installed ? (
             <span className="truncate text-[11px] text-destructive">{t("connection.cliMissing")}</span>
           ) : supported ? (
-            <span className="truncate text-[11px] text-muted-foreground">
+            <span className="truncate rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
               {t("cli.status.detected", { version: version ?? "—" })}
             </span>
           ) : (
-            <span className="truncate text-[11px] text-destructive">
+            <span className="truncate rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] text-destructive">
               {t("cli.status.unsupported", { version: version ?? "—" })}
             </span>
           )}
@@ -65,14 +68,11 @@ export function CliStatusCard({ t, connection, checking, onRefresh }: CliStatusC
       </div>
 
       {probing ? null : supported ? (
-        <div className="mt-2 flex flex-col gap-1">
-          <p className="text-[11px] leading-4 text-muted-foreground">{t("cli.status.ready")}</p>
-          <p className="text-[11px] leading-4 text-muted-foreground">
-            {t("cli.status.profileCount", { count: connection?.profiles.length ?? 0 })}
-          </p>
-        </div>
+        <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
+          {t("cli.status.profileCount", { count: connection?.profiles.length ?? 0 })}
+        </p>
       ) : (
-        <div className="mt-2.5 flex flex-col gap-2 border-t border-border pt-2.5">
+        <div className="mt-2.5 flex flex-col gap-2 border-t border-border/80 pt-2.5">
           <p className="text-[12px] font-medium text-foreground">
             {installed ? t("cli.upgrade.title") : t("cli.install.title")}
           </p>

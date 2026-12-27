@@ -115,7 +115,7 @@ export function RamWorkbench({ runtime, notify, t, session }: ProductWorkbenchPr
       <div className="flex flex-col gap-4">
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="min-w-0">
             <h3 className="text-[12px] font-semibold text-foreground">{t("ram.profile.title")}</h3>
             <p className="mt-0.5 text-[11px] text-muted-foreground">{t("ram.profile.subtitle")}</p>
@@ -123,7 +123,7 @@ export function RamWorkbench({ runtime, notify, t, session }: ProductWorkbenchPr
           <KeyValueGrid items={profileItems} />
         </section>
 
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h3 className="text-[12px] font-semibold text-foreground">{t("ram.identity.title")}</h3>
@@ -145,7 +145,7 @@ export function RamWorkbench({ runtime, notify, t, session }: ProductWorkbenchPr
           )}
         </section>
 
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="min-w-0">
             <h3 className="text-[12px] font-semibold text-foreground">{t("ram.decode.title")}</h3>
             <p className="mt-0.5 text-[11px] text-muted-foreground">{t("ram.decode.subtitle")}</p>
@@ -184,7 +184,7 @@ export function RamWorkbench({ runtime, notify, t, session }: ProductWorkbenchPr
           )}
         </section>
 
-        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+        <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
           <div className="min-w-0">
             <h3 className="text-[12px] font-semibold text-foreground">{t("ram.policies.title")}</h3>
             <p className="mt-0.5 text-[11px] text-muted-foreground">{t("ram.policies.subtitle")}</p>

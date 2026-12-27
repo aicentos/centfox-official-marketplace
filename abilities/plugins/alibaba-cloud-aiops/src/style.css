@@ -7,19 +7,45 @@
 @custom-variant dark (&:is([data-mode="dark"] *));
 
 @theme inline {
-  /* 少量阿里云品牌橙：只用于产品标识、选中指示与强调文字，不做大面积铺色。 */
   --color-brand: #ff6a00;
   --color-brand-solid: #c2410c;
   --color-brand-strong: var(--acw-brand-strong, #b33c00);
-  --color-brand-soft: color-mix(in oklab, #ff6a00 12%, var(--card));
+  --color-brand-soft: color-mix(in oklab, #ff6a00 10%, var(--card));
 }
 
 @layer base {
   .acw-root {
     color: var(--foreground);
-    font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+    font-family: var(--font-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
     font-size: 12px;
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
+  }
+
+  .acw-root *,
+  .acw-root *::before,
+  .acw-root *::after {
+    box-sizing: border-box;
+  }
+
+  .acw-root button,
+  .acw-root input,
+  .acw-root textarea,
+  .acw-root select {
+    font: inherit;
+    color: inherit;
+  }
+
+  .acw-root button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  .acw-root ::selection {
+    background: color-mix(in oklab, #ff6a00 24%, transparent);
+  }
+
+  .acw-root * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 18%, transparent) transparent;
   }
 }

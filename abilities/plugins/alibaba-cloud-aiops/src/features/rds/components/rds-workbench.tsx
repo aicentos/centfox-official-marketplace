@@ -200,7 +200,7 @@ export function RdsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
         </section>
 
         {selectedId ? (
-          <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+          <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
             <div className="min-w-0">
               <h3 className="truncate text-[12px] font-semibold text-foreground">
                 {selectedInstance?.description ?? attribute?.description ?? selectedId}

@@ -234,7 +234,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
 
         {error ? <ErrorNotice error={error} t={t} onDismiss={clear} /> : null}
 
-        <section className="rounded-xl border border-border bg-card p-3">
+        <section className="rounded-xl border border-border bg-card p-4">
           <div className="flex flex-wrap items-end gap-2">
             <Field label={t("dms.search.label")} htmlFor="acw-dms-keyword" className="min-w-[160px] flex-1">
               <input
@@ -295,7 +295,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
           </div>
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-3">
+        <section className="rounded-xl border border-border bg-card p-4">
           <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0">
               <h3 className="text-[12px] font-semibold text-foreground">{t("dms.sql.title")}</h3>
@@ -328,7 +328,7 @@ export function DmsWorkbench({ runtime, notify, t, defaultRegion }: ProductWorkb
           </Field>
         </section>
 
-        <section className="rounded-xl border border-border bg-card p-3">
+        <section className="rounded-xl border border-border bg-card p-4">
           <h3 className="mb-2 text-[12px] font-semibold text-foreground">{t("dms.result.title")}</h3>
           {executing ? (
             <DataTable

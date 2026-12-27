@@ -8,6 +8,7 @@ import type {
   PluginNotify,
 } from "../../../shared/aliyun-runtime";
 import { BrandMark } from "../../../shared/components/brand-mark";
+import { Button } from "../../../shared/components/button";
 import { ErrorNotice } from "../../../shared/components/error-notice";
 import { useAliyunConnection } from "../../../shared/hooks/use-aliyun-connection";
 import { CliProfileForm } from "./cli-profile-form";
@@ -27,13 +28,9 @@ export function LoginScreen({ t, runtime, iconUrl, locale = "en", onLoggedIn }: 
   const { connection, checking, refresh } = useAliyunConnection(runtime);
   const [cliSubmitting, setCliSubmitting] = useState(false);
   const [cliError, setCliError] = useState<AliyunCommandError | null>(null);
+  const [showCli, setShowCli] = useState(false);
   const aliveRef = useRef(true);
   const missing = runtime.missingPermissions();
-  const blocked =
-    missing.includes("agent.command.spawn") ||
-    missing.includes("storage.read") ||
-    missing.includes("storage.write") ||
-    missing.includes("shell.openExternal");
   const normalizedLocale: "en" | "zh" = locale.toLowerCase().startsWith("zh") ? "zh" : "en";
 
   useEffect(() => {
@@ -59,24 +56,32 @@ export function LoginScreen({ t, runtime, iconUrl, locale = "en", onLoggedIn }: 
   }
 
   return (
-    <div className="@container/workbench acw-root flex h-full min-h-0 min-w-[260px] flex-col overflow-hidden bg-background text-foreground [--acw-brand-strong:#b33c00] dark:[--acw-brand-strong:#ffb27a]">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-6 @[640px]/workbench:py-8">
-          <header className="flex items-start gap-3">
-            <BrandMark iconUrl={iconUrl} size="lg" />
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-brand-strong">
-                {t("auth.eyebrow")}
-              </p>
-              <h1 className="mt-0.5 text-[18px] font-semibold leading-6 text-foreground">{t("plugin.name")}</h1>
-              <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{t("auth.subtitle")}</p>
+    <div className="@container/workbench acw-root relative flex h-full min-h-0 min-w-[260px] flex-col overflow-hidden bg-background text-foreground [--acw-brand-strong:#b33c00] dark:[--acw-brand-strong:#ffb27a]">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_top,color-mix(in_oklab,#ff6a00_18%,transparent),transparent_70%)]"
+      />
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-[520px] flex-col justify-center gap-5 px-5 py-8 @[640px]/workbench:py-10">
+          <header className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-3">
+              <BrandMark iconUrl={iconUrl} size="lg" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-strong">
+                  {t("auth.eyebrow")}
+                </p>
+                <h1 className="mt-0.5 text-[21px] font-semibold leading-7 tracking-tight text-foreground">
+                  {t("plugin.name")}
+                </h1>
+              </div>
             </div>
+            <p className="max-w-[460px] text-[13px] leading-6 text-muted-foreground">{t("auth.subtitle")}</p>
           </header>
 
           {missing.length > 0 ? (
             <div
               role="alert"
-              className="rounded-xl border border-brand/35 bg-brand-soft px-3.5 py-3 text-[12px] text-foreground"
+              className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3 text-[12px] text-foreground"
             >
               <p className="font-medium">{t("auth.permissions.missing", { permissions: missing.join(", ") })}</p>
               <p className="mt-1 text-[11px] leading-4 text-muted-foreground">{t("auth.permissions.hint")}</p>
@@ -90,27 +95,46 @@ export function LoginScreen({ t, runtime, iconUrl, locale = "en", onLoggedIn }: 
             runtime={runtime}
             connection={connection}
             locale={normalizedLocale}
-            blocked={blocked}
             onLoggedIn={onLoggedIn}
           />
 
-          <section className="rounded-xl border border-border bg-card p-3.5 @[640px]/workbench:p-4">
-            <div className="mb-3 min-w-0">
-              <h2 className="text-[13px] font-semibold leading-5 text-foreground">{t("auth.cli.cardTitle")}</h2>
-              <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{t("auth.cli.description")}</p>
-            </div>
-            {cliError ? (
-              <div className="mb-3">
-                <ErrorNotice error={cliError} t={t} onDismiss={() => setCliError(null)} />
+          <section className="rounded-xl border border-border/80 bg-card/70">
+            <button
+              type="button"
+              aria-expanded={showCli}
+              onClick={() => setShowCli((value) => !value)}
+              className="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              <span className="min-w-0">
+                <span className="block text-[12px] font-medium text-foreground">{t("auth.cli.cardTitle")}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{t("auth.cli.description")}</span>
+              </span>
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+                className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${showCli ? "rotate-180" : ""}`}
+              >
+                <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            {showCli ? (
+              <div className="border-t border-border/80 px-4 pb-4 pt-3">
+                {cliError ? (
+                  <div className="mb-3">
+                    <ErrorNotice error={cliError} t={t} onDismiss={() => setCliError(null)} />
+                  </div>
+                ) : null}
+                <CliProfileForm
+                  t={t}
+                  connection={connection}
+                  submitting={cliSubmitting}
+                  onSubmit={handleCliLogin}
+                />
               </div>
             ) : null}
-            <CliProfileForm
-              t={t}
-              connection={connection}
-              submitting={cliSubmitting}
-              blocked={blocked}
-              onSubmit={handleCliLogin}
-            />
           </section>
 
           <p className="text-[11px] leading-4 text-muted-foreground">{t("auth.footer")}</p>

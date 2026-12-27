@@ -620,9 +620,6 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
         ),
       };
     }
-    if (!canWriteStorage()) {
-      return { ok: false, error: storageUnavailableError(args) };
-    }
     const verified = await verifyIdentity(profile, region);
     if (!verified.ok) return { ok: false, error: verified.error };
     const session: AliyunSessionInfo = {
@@ -634,10 +631,12 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
       siteType: null,
       lastLoginAt: Date.now(),
     };
-    try {
-      await writeStoredSession(session);
-    } catch {
-      return { ok: false, error: storageUnavailableError(args) };
+    if (canWriteStorage()) {
+      try {
+        await writeStoredSession(session);
+      } catch {
+        // Session persistence is best-effort; keep the in-memory login.
+      }
     }
     currentSession = session;
     invalidateConnection();
@@ -763,11 +762,12 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
           siteType,
           lastLoginAt: Date.now(),
         };
-        try {
-          await writeStoredSession(session);
-        } catch {
-          finish({ ok: false, error: storageUnavailableError(spawnArgs) });
-          return;
+        if (canWriteStorage()) {
+          try {
+            await writeStoredSession(session);
+          } catch {
+            // Session persistence is best-effort; keep the in-memory login.
+          }
         }
         currentSession = session;
         invalidateConnection();
@@ -812,10 +812,6 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
         });
         return;
       }
-      if (!canWriteStorage()) {
-        finish({ ok: false, error: storageUnavailableError(spawnArgs) });
-        return;
-      }
       if (!canSpawn() || !ctx.command.spawn) {
         finish({
           ok: false,
@@ -831,22 +827,6 @@ export function createAliyunRuntime(ctx: AliyunRuntimeContext): AliyunRuntime {
         });
         return;
       }
-      if (!canOpenExternal() && ctx.permissions && !ctx.permissions.has("shell.openExternal")) {
-        finish({
-          ok: false,
-          error: withCommand(
-            {
-              kind: "permission-denied",
-              message: "shell.openExternal is not available for this plugin.",
-              hintKey: "oauth.error.openExternalPermissionHint",
-              exitCode: null,
-            },
-            spawnArgs,
-          ),
-        });
-        return;
-      }
-
       const connection = await probeConnection(true);
       if (settled) return;
       if (!connection.installed) {

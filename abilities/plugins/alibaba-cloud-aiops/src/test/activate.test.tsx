@@ -11,7 +11,7 @@ function createFakeContext() {
   const notify = vi.fn();
   const registerWorkspaceView = vi.fn();
   const ctx = {
-    plugin: { id: "alibaba-cloud-aiops", version: "1.0.2" },
+    plugin: { id: "alibaba-cloud-aiops", version: "1.0.3" },
     command: { run: vi.fn(), spawn: vi.fn() },
     storage: { readFile: vi.fn(), writeFile: vi.fn(), commit: vi.fn() },
     ui: {

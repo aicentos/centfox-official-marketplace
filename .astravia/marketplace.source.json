@@ -2712,7 +2712,7 @@
       "slug": "alibaba-cloud-aiops",
       "name": "Alibaba Cloud AIOps Workbench",
       "description": "One enterprise read-only Alibaba Cloud workbench for DMS, OSS, ECS, RDS, SLS and RAM. Sign in with browser OAuth (China/International) or an existing local CLI profile, switch products in a single panel, and let the agent use 365 official AIOps skills.",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "configVersion": 1,
       "license": "Apache-2.0",
       "author": "Alibaba Cloud / Astravia",

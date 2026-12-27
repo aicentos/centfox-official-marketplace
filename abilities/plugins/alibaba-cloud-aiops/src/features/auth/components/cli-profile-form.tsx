@@ -10,20 +10,19 @@ export interface CliProfileFormProps {
   t: PluginTranslate;
   connection: AliyunConnection | null;
   submitting: boolean;
-  blocked?: boolean;
   onSubmit: (input: { profile: string; region: string }) => Promise<boolean>;
 }
 
 const EMPTY_PROFILES: AliyunProfileInfo[] = [];
 
-export function CliProfileForm({ t, connection, submitting, blocked = false, onSubmit }: CliProfileFormProps) {
+export function CliProfileForm({ t, connection, submitting, onSubmit }: CliProfileFormProps) {
   const allProfiles = connection?.profiles ?? EMPTY_PROFILES;
   const profiles = useMemo(() => allProfiles.filter((profile) => profile.valid), [allProfiles]);
   const installed = Boolean(connection?.installed);
-  const disabled = blocked || submitting;
   const [selected, setSelected] = useState("");
   const [region, setRegion] = useState(DEFAULT_REGION);
   const [touchedRegion, setTouchedRegion] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     if (profiles.length === 0) {
@@ -47,11 +46,25 @@ export function CliProfileForm({ t, connection, submitting, blocked = false, onS
     setSelected(profile.profile);
     setTouchedRegion(false);
     setRegion(profile.region?.trim() || DEFAULT_REGION);
+    setLocalError(null);
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!installed || disabled || !selected || !region.trim()) return;
+    if (submitting) return;
+    if (!installed) {
+      setLocalError(t("auth.cli.notInstalled"));
+      return;
+    }
+    if (!selected) {
+      setLocalError(t("auth.cli.missingProfile"));
+      return;
+    }
+    if (!region.trim()) {
+      setLocalError(t("auth.regionRequired"));
+      return;
+    }
+    setLocalError(null);
     await onSubmit({ profile: selected, region: region.trim() });
   }
 
@@ -73,14 +86,13 @@ export function CliProfileForm({ t, connection, submitting, blocked = false, onS
                   key={profile.profile}
                   className={`flex cursor-pointer flex-wrap items-center gap-2 rounded-lg border px-2.5 py-2 text-[12px] transition-colors ${
                     checked ? "border-brand/40 bg-brand-soft" : "border-border bg-background hover:bg-muted/40"
-                  } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
+                  }`}
                 >
                   <input
                     type="radio"
                     name="acw-cli-profile"
                     value={profile.profile}
                     checked={checked}
-                    disabled={disabled}
                     onChange={() => handleSelect(profile)}
                     className="h-3.5 w-3.5 accent-[var(--color-brand-solid)]"
                   />
@@ -110,7 +122,7 @@ export function CliProfileForm({ t, connection, submitting, blocked = false, onS
           <p className="font-medium text-foreground">{t("auth.cli.noProfiles")}</p>
           <p className="mt-1">{t("auth.cli.noProfilesBody")}</p>
           <code className="mt-2 inline-block rounded-md border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground">
-            aliyun configure
+            aliyun configure --mode OAuth --profile astravia-aiops
           </code>
         </div>
       )}
@@ -127,18 +139,18 @@ export function CliProfileForm({ t, connection, submitting, blocked = false, onS
           placeholder={DEFAULT_REGION}
           autoComplete="off"
           spellCheck={false}
-          disabled={disabled}
           className={controlClass}
         />
       </Field>
 
+      {localError ? (
+        <p role="alert" className="text-[11px] leading-4 text-destructive">
+          {localError}
+        </p>
+      ) : null}
+
       <div className="flex justify-end">
-        <Button
-          type="submit"
-          variant="primary"
-          loading={submitting}
-          disabled={!installed || blocked || !selected || !region.trim()}
-        >
+        <Button type="submit" variant="secondary" loading={submitting} onClick={() => setLocalError(null)}>
           {t("auth.cli.submit")}
         </Button>
       </div>

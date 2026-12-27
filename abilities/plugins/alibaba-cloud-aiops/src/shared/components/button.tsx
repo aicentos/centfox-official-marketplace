@@ -3,7 +3,7 @@ import { cx } from "../cn";
 import { Spinner } from "./spinner";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
-type ButtonSize = "sm" | "md";
+type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -14,16 +14,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
   primary:
-    "border border-brand-solid bg-brand-solid text-white hover:bg-brand-solid/90 disabled:border-border disabled:bg-muted disabled:text-muted-foreground",
+    "border border-transparent bg-brand-solid text-white shadow-sm hover:bg-[#a9380a] active:bg-[#923008] disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none",
   secondary:
-    "border border-border bg-card text-foreground hover:bg-muted disabled:bg-muted/60 disabled:text-muted-foreground",
+    "border border-border bg-card text-foreground shadow-[0_1px_1px_rgb(0_0_0/0.03)] hover:border-foreground/20 hover:bg-muted disabled:bg-muted/60 disabled:text-muted-foreground disabled:shadow-none",
   ghost:
-    "border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground disabled:text-muted-foreground/60",
+    "border border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground disabled:text-muted-foreground/50",
 };
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
   sm: "h-7 gap-1.5 px-2.5 text-[11px]",
   md: "h-8 gap-1.5 px-3 text-[12px]",
+  lg: "h-10 gap-2 px-4 text-[13px]",
 };
 
 export function Button({
@@ -41,8 +42,8 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-lg font-medium outline-none transition-colors",
-        "focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+        "inline-flex shrink-0 items-center justify-center rounded-lg font-medium outline-none transition-colors motion-reduce:transition-none",
+        "focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed",
         VARIANT_CLASS[variant],
         SIZE_CLASS[size],
         className,

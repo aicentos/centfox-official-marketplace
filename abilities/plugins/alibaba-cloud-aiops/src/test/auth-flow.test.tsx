@@ -41,7 +41,7 @@ describe("browser OAuth login", () => {
 
     renderApp(runtime);
     const submit = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit.disabled).toBe(false));
+    await screen.findByText("Ready");
     expect((screen.getByLabelText("Profile name") as HTMLInputElement).value).toBe("astravia-aiops");
     expect((document.getElementById("acw-oauth-region") as HTMLInputElement).value).toBe("cn-hangzhou");
 
@@ -123,7 +123,7 @@ describe("browser OAuth login", () => {
     });
     renderApp(runtime, "zh");
     const submit = (await screen.findByRole("button", { name: "浏览器授权登录" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit.disabled).toBe(false));
+    await screen.findByText("已就绪");
 
     fireEvent.click(screen.getByLabelText("阿里云国际站（INTL）"));
     fireEvent.change(screen.getByLabelText("Profile 名称"), { target: { value: "team-ops" } });
@@ -151,7 +151,7 @@ describe("browser OAuth login", () => {
     });
     renderApp(runtime);
     const submit = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit.disabled).toBe(false));
+    await screen.findByText("Ready");
     fireEvent.click(submit);
     await screen.findByText("Browser opened. Complete authorization in your browser.");
 
@@ -170,7 +170,7 @@ describe("browser OAuth login", () => {
     });
     renderApp(runtime);
     const submit = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit.disabled).toBe(false));
+    await screen.findByText("Ready");
     fireEvent.click(submit);
     await waitFor(() => expect(spawnHandle.handle.onExit).toHaveBeenCalled());
     spawnHandle.finish(1);
@@ -190,7 +190,7 @@ describe("browser OAuth login", () => {
     });
     const { unmount } = renderApp(first.runtime);
     const submit = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit.disabled).toBe(false));
+    await screen.findByText("Ready");
     fireEvent.click(submit);
     await waitFor(() => expect(portHandle.handle.onExit).toHaveBeenCalled());
     portHandle.finish(1);
@@ -205,7 +205,7 @@ describe("browser OAuth login", () => {
     });
     renderApp(second.runtime);
     const submit2 = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit2.disabled).toBe(false));
+    await screen.findByText("Ready");
     fireEvent.click(submit2);
     await waitFor(() => expect(crashHandle.handle.onExit).toHaveBeenCalled());
     crashHandle.finish(2);
@@ -223,7 +223,7 @@ describe("browser OAuth login", () => {
     });
     renderApp(runtime);
     const submit = (await screen.findByRole("button", { name: "Sign in with browser" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit.disabled).toBe(false));
+    await screen.findByText("Ready");
     fireEvent.click(submit);
 
     const alert = await screen.findByRole("alert");
@@ -233,15 +233,22 @@ describe("browser OAuth login", () => {
     expect(screen.queryByRole("heading", { name: "Overview" })).toBeNull();
   });
 
-  it("shows install guidance and disables OAuth login when the CLI is missing", async () => {
+  it("shows install guidance and explains why login cannot start when the CLI is missing", async () => {
     const { runtime } = createTestRuntime({ cliMissing: true });
     renderApp(runtime);
     expect(await screen.findByText("Install Alibaba Cloud CLI")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy command" })).toBeTruthy();
     const oauthSubmit = screen.getByRole("button", { name: "Sign in with browser" }) as HTMLButtonElement;
-    await waitFor(() => expect(oauthSubmit.disabled).toBe(true));
+    expect(oauthSubmit.disabled).toBe(false);
+    fireEvent.click(oauthSubmit);
+    expect((await screen.findByRole("alert")).textContent).toContain("Install Alibaba Cloud CLI");
+
+    fireEvent.click(screen.getByRole("button", { name: /Use an existing local CLI profile/ }));
     const cliSubmit = screen.getByRole("button", { name: "Use this profile" }) as HTMLButtonElement;
-    expect(cliSubmit.disabled).toBe(true);
+    expect(cliSubmit.disabled).toBe(false);
+    fireEvent.click(cliSubmit);
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts.some((node) => node.textContent?.includes("not installed"))).toBe(true);
   });
 
   it("requires CLI 3.3.0 or newer for OAuth and shows upgrade guidance", async () => {
@@ -250,8 +257,10 @@ describe("browser OAuth login", () => {
     expect(await screen.findByText("Upgrade Alibaba Cloud CLI")).toBeTruthy();
     expect(screen.getByText("Version 3.2.0 is older than 3.3.0")).toBeTruthy();
     const oauthSubmit = screen.getByRole("button", { name: "Sign in with browser" }) as HTMLButtonElement;
-    expect(oauthSubmit.disabled).toBe(true);
+    expect(oauthSubmit.disabled).toBe(false);
     expect(screen.getByText("Browser sign-in requires Alibaba Cloud CLI 3.3.0 or newer.")).toBeTruthy();
+    fireEvent.click(oauthSubmit);
+    expect((await screen.findByRole("alert")).textContent).toContain("3.3.0");
   });
 });
 
@@ -272,8 +281,9 @@ describe("existing CLI profile login", () => {
       },
     });
     renderApp(runtime);
+    fireEvent.click(await screen.findByRole("button", { name: /Use an existing local CLI profile/ }));
     const submit = (await screen.findByRole("button", { name: "Use this profile" })) as HTMLButtonElement;
-    await waitFor(() => expect(submit.disabled).toBe(false));
+    await screen.findByText("default");
     expect(screen.getByText("default")).toBeTruthy();
     expect(screen.queryByText("broken")).toBeNull();
 
@@ -324,7 +334,7 @@ describe("session restore and permissions", () => {
     expect(screen.queryByRole("heading", { name: "Sign in with browser" })).toBeNull();
   });
 
-  it("shows a permission banner and blocks login when new permissions are not granted", async () => {
+  it("shows a non-blocking permission banner when optional permissions are not granted", async () => {
     const { runtime } = createTestRuntime({
       permissions: (permission) => permission !== "storage.read" && permission !== "storage.write",
     });
@@ -334,7 +344,8 @@ describe("session restore and permissions", () => {
     expect(alert.textContent).toContain("storage.write");
     expect(alert.textContent).toContain("not granted");
     const oauthSubmit = screen.getByRole("button", { name: "Sign in with browser" }) as HTMLButtonElement;
-    expect(oauthSubmit.disabled).toBe(true);
+    expect(oauthSubmit.disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Use an existing local CLI profile/ }));
     expect(screen.getByRole("button", { name: "Use this profile" })).toBeTruthy();
   });
 });
