@@ -2665,7 +2665,7 @@
       "slug": "astravia-billion-context",
       "name": "Billion Context",
       "description": "Compress long conversations for the model providers you already use in Centfox, with a service that runs on your computer, so they stay within the model's context window.",
-      "version": "0.2.10",
+      "version": "0.2.11",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox / ranxianglei",
