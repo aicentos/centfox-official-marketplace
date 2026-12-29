@@ -2754,51 +2754,6 @@
     },
     {
       "type": "plugin",
-      "slug": "dbx-observatory",
-      "name": "DBX Observatory",
-      "description": "Ask the Agent to query and change the databases you configured in DBX. Results come back as sortable, filterable tables and charts in the conversation; writes show the SQL and wait for your confirmation unless you allow that connection to auto-run.",
-      "version": "0.0.1",
-      "configVersion": 1,
-      "license": "MIT",
-      "author": "Astravia",
-      "category": "Development",
-      "categoryI18n": {
-        "zh": "开发",
-        "en": "Development"
-      },
-      "tags": [
-        "dbx",
-        "database",
-        "sql",
-        "mysql",
-        "postgresql",
-        "query",
-        "chart"
-      ],
-      "detail": {
-        "i18n": {
-          "zh": {
-            "name": "DBX 数据库观测台",
-            "description": "让 Agent 查询和修改你在 DBX 里配置好的数据库。结果以可排序、可筛选的表格和图表直接出现在会话里；写入前会展示 SQL 并等你确认，除非你为该连接开启了自动执行。",
-            "tags": [
-              "DBX",
-              "数据库",
-              "SQL",
-              "MySQL",
-              "PostgreSQL",
-              "查询",
-              "图表"
-            ]
-          }
-        }
-      },
-      "source": {
-        "path": "abilities/plugins/dbx-observatory"
-      },
-      "minAppVersion": "0.6.70"
-    },
-    {
-      "type": "plugin",
       "slug": "google-drive",
       "name": "Google Drive",
       "description": "Search and read your Google Drive in conversation and save new documents and sheets there. Uses your own Google OAuth desktop credentials, with sign-in handled inside the plugin by pasting the browser's redirect address back.",
