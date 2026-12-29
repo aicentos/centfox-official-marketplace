@@ -3,64 +3,82 @@ import { z } from "zod";
 /** The proxy's own dashboard data. Root-relative on the service; answers JSON. */
 export const PROXY_OVERVIEW_PATH = "/__bili/overview";
 
+const nullableNumber = z.number().nullable().optional();
+const nullableString = z.string().nullable().optional();
+const nullableBoolean = z.boolean().nullable().optional();
+
 const sessionSchema = z.object({
-  id: z.string(),
-  title: z.string().optional(),
-  model: z.string().optional(),
-  protocol: z.string().optional(),
-  upstreamOrigin: z.string().optional(),
-  live: z.boolean().optional(),
-  requests: z.number(),
-  contextTokens: z.number().optional(),
-  contextWindow: z.number().optional(),
-  tokensSaved: z.number(),
-  foldCount: z.number().optional(),
-  inputTokens: z.number().optional(),
-  cachedTokens: z.number().optional(),
-  outputTokens: z.number().optional(),
-  cacheHitPct: z.number().nullable().optional(),
-  blocks: z.number().optional(),
-  grossSaved: z.number().optional(),
-  netSaved: z.number().optional(),
-  lastSeen: z.string()
+  id: nullableString,
+  title: nullableString,
+  model: nullableString,
+  protocol: nullableString,
+  upstreamOrigin: nullableString,
+  live: nullableBoolean,
+  requests: nullableNumber,
+  contextTokens: nullableNumber,
+  contextWindow: nullableNumber,
+  tokensSaved: nullableNumber,
+  foldCount: nullableNumber,
+  inputTokens: nullableNumber,
+  cachedTokens: nullableNumber,
+  outputTokens: nullableNumber,
+  cacheHitPct: nullableNumber,
+  blocks: nullableNumber,
+  grossSaved: nullableNumber,
+  netSaved: nullableNumber,
+  lastSeen: nullableString
 });
 
 const protocolSchema = z.object({
-  protocol: z.string(),
-  sessions: z.number(),
-  requests: z.number(),
-  inputTokens: z.number().optional(),
-  cachedTokens: z.number().optional(),
-  savedNet: z.number().optional(),
-  folds: z.number().optional(),
-  hitPct: z.number().nullable().optional(),
-  savedUsd: z.number().optional()
+  protocol: nullableString,
+  sessions: nullableNumber,
+  requests: nullableNumber,
+  inputTokens: nullableNumber,
+  cachedTokens: nullableNumber,
+  savedNet: nullableNumber,
+  folds: nullableNumber,
+  hitPct: nullableNumber,
+  savedUsd: nullableNumber
 });
 
 const overviewSchema = z.object({
   overview: z.object({
-    sessions: z.number(),
-    live: z.number().optional(),
-    requests: z.number(),
-    inputTokens: z.number(),
-    cachedTokens: z.number().optional(),
-    outputTokens: z.number().optional(),
-    grossSavedTotal: z.number(),
-    netSavedTotal: z.number().optional(),
-    foldsTotal: z.number(),
-    blocks: z.number().optional(),
-    hitPct: z.number().nullable().optional(),
-    costUsdTotal: z.number().optional(),
-    savedUsdTotal: z.number().optional(),
-    savedUsdGrossTotal: z.number().optional(),
-    hasMoneyData: z.boolean().optional(),
-    hasFoldData: z.boolean().optional(),
-    byProtocol: z.array(protocolSchema).optional(),
-    recent: z.array(sessionSchema)
+    sessions: nullableNumber,
+    live: nullableNumber,
+    requests: nullableNumber,
+    inputTokens: nullableNumber,
+    cachedTokens: nullableNumber,
+    outputTokens: nullableNumber,
+    grossSavedTotal: nullableNumber,
+    netSavedTotal: nullableNumber,
+    foldsTotal: nullableNumber,
+    blocks: nullableNumber,
+    hitPct: nullableNumber,
+    costUsdTotal: nullableNumber,
+    savedUsdTotal: nullableNumber,
+    savedUsdGrossTotal: nullableNumber,
+    hasMoneyData: nullableBoolean,
+    hasFoldData: nullableBoolean,
+    byProtocol: z.array(protocolSchema).nullable().optional(),
+    recent: z.array(sessionSchema).nullable().optional()
   }),
-  version: z.string().optional(),
-  origin: z.string().optional()
+  version: nullableString,
+  origin: nullableString
 });
+
+const OVERVIEW_ERROR_ISSUE_LIMIT = 3;
+
+/** Names the fields that failed validation instead of exposing a raw ZodError. */
+function formatOverviewError(error: z.ZodError): string {
+  const details = error.issues.slice(0, OVERVIEW_ERROR_ISSUE_LIMIT).map((issue) => {
+    const field = issue.path.length ? issue.path.join(".") : "overview";
+    const reason = issue.message.replace(/^Invalid input:\s*/i, "");
+    return `${field} (${reason})`;
+  });
+  const remaining = error.issues.length - details.length;
+  const more = remaining > 0 ? `, +${remaining} more` : "";
+  return `Invalid proxy overview: ${details.join(", ")}${more}`;
+}
 
 export type ProxySession = {
   id: string;
@@ -125,55 +143,61 @@ export type ProxyActivity = {
 };
 
 export function parseProxyOverview(body: unknown): ProxyActivity {
-  const { overview, version, origin } = overviewSchema.parse(body);
+  const parsed = overviewSchema.safeParse(body);
+  if (!parsed.success) throw new Error(formatOverviewError(parsed.error));
+
+  const { overview } = parsed.data;
+  const version = parsed.data.version ?? undefined;
+  const origin = parsed.data.origin ?? undefined;
+
   return {
     updatedAt: Date.now(),
-    sessions: overview.sessions,
-    live: overview.live ?? overview.sessions,
-    requests: overview.requests,
-    compressions: overview.foldsTotal,
-    blocks: overview.blocks ?? overview.foldsTotal,
-    sentTokens: overview.inputTokens,
+    sessions: overview.sessions ?? 0,
+    live: overview.live ?? overview.sessions ?? 0,
+    requests: overview.requests ?? 0,
+    compressions: overview.foldsTotal ?? 0,
+    blocks: overview.blocks ?? overview.foldsTotal ?? 0,
+    sentTokens: overview.inputTokens ?? 0,
     cachedTokens: overview.cachedTokens ?? 0,
     outputTokens: overview.outputTokens ?? 0,
-    savedTokens: overview.grossSavedTotal,
-    netSavedTokens: overview.netSavedTotal ?? overview.grossSavedTotal,
+    savedTokens: overview.grossSavedTotal ?? 0,
+    netSavedTokens: overview.netSavedTotal ?? overview.grossSavedTotal ?? 0,
     cacheHitPercent: overview.hitPct ?? 0,
-    ...(overview.costUsdTotal !== undefined ? { costUsd: overview.costUsdTotal } : {}),
-    ...(overview.savedUsdTotal !== undefined ? { savedUsd: overview.savedUsdTotal } : {}),
+    ...(overview.costUsdTotal != null ? { costUsd: overview.costUsdTotal } : {}),
+    ...(overview.savedUsdTotal != null ? { savedUsd: overview.savedUsdTotal } : {}),
     hasMoneyData: overview.hasMoneyData ?? false,
     ...(version ? { version } : {}),
     ...(origin ? { origin } : {}),
     byProtocol: (overview.byProtocol ?? []).map((protocol) => ({
-      protocol: protocol.protocol,
-      sessions: protocol.sessions,
-      requests: protocol.requests,
-      ...(protocol.inputTokens !== undefined ? { sentTokens: protocol.inputTokens } : {}),
-      ...(protocol.cachedTokens !== undefined ? { cachedTokens: protocol.cachedTokens } : {}),
-      ...(protocol.savedNet !== undefined ? { savedNetTokens: protocol.savedNet } : {}),
-      ...(protocol.folds !== undefined ? { compressions: protocol.folds } : {}),
+      protocol: protocol.protocol ?? "unknown",
+      sessions: protocol.sessions ?? 0,
+      requests: protocol.requests ?? 0,
+      ...(protocol.inputTokens != null ? { sentTokens: protocol.inputTokens } : {}),
+      ...(protocol.cachedTokens != null ? { cachedTokens: protocol.cachedTokens } : {}),
+      ...(protocol.savedNet != null ? { savedNetTokens: protocol.savedNet } : {}),
+      ...(protocol.folds != null ? { compressions: protocol.folds } : {}),
       ...(protocol.hitPct != null ? { cacheHitPercent: protocol.hitPct } : {}),
-      ...(protocol.savedUsd !== undefined ? { savedUsd: protocol.savedUsd } : {})
+      ...(protocol.savedUsd != null ? { savedUsd: protocol.savedUsd } : {})
     })),
-    recent: overview.recent.map((session) => ({
-      id: session.id,
+    recent: (overview.recent ?? []).map((session) => ({
+      id: session.id ?? "",
       ...(session.title ? { title: session.title } : {}),
       ...(session.model ? { model: session.model } : {}),
       ...(session.protocol ? { protocol: session.protocol } : {}),
       ...(session.upstreamOrigin ? { upstreamOrigin: session.upstreamOrigin } : {}),
       live: session.live ?? false,
-      requests: session.requests,
+      requests: session.requests ?? 0,
       contextTokens: session.contextTokens ?? 0,
-      ...(session.contextWindow !== undefined ? { contextWindow: session.contextWindow } : {}),
-      foldedTokens: session.tokensSaved,
+      ...(session.contextWindow != null ? { contextWindow: session.contextWindow } : {}),
+      foldedTokens: session.tokensSaved ?? 0,
       compressions: session.foldCount ?? 0,
-      ...(session.inputTokens !== undefined ? { inputTokens: session.inputTokens } : {}),
-      ...(session.cachedTokens !== undefined ? { cachedTokens: session.cachedTokens } : {}),
-      ...(session.outputTokens !== undefined ? { outputTokens: session.outputTokens } : {}),
+      ...(session.inputTokens != null ? { inputTokens: session.inputTokens } : {}),
+      ...(session.cachedTokens != null ? { cachedTokens: session.cachedTokens } : {}),
+      ...(session.outputTokens != null ? { outputTokens: session.outputTokens } : {}),
       ...(session.cacheHitPct != null ? { cacheHitPercent: session.cacheHitPct } : {}),
-      ...(session.grossSaved !== undefined ? { grossSavedTokens: session.grossSaved } : {}),
-      ...(session.netSaved !== undefined ? { netSavedTokens: session.netSaved } : {}),
-      lastSeen: session.lastSeen
+      ...(session.grossSaved != null ? { grossSavedTokens: session.grossSaved } : {}),
+      ...(session.netSaved != null ? { netSavedTokens: session.netSaved } : {}),
+      lastSeen: session.lastSeen ?? ""
     }))
   };
 }
