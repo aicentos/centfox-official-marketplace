@@ -231,10 +231,12 @@
     flex-direction: column !important;
     min-width: 0 !important;
     min-height: 0 !important;
-    padding: 0 !important;
+    padding: clamp(6px, 1.4cqw, 8px) clamp(7px, 1.6cqw, 10px) !important;
     overflow: hidden !important;
-    border-radius: 0 !important;
-    background: transparent !important;
+    border: none !important;
+    border-radius: 10px !important;
+    background: var(--bc-accent-soft) !important;
+    box-shadow: none !important;
   }
   .bc-turn-hero-head {
     display: flex !important;
@@ -306,9 +308,11 @@
     flex-direction: column !important;
     justify-content: center !important;
     min-width: 0 !important;
-    padding: 0 !important;
-    border-radius: 0 !important;
-    background: transparent !important;
+    padding: clamp(5px, 1.2cqw, 7px) clamp(5px, 1.2cqw, 8px) !important;
+    border: none !important;
+    border-radius: 10px !important;
+    background: var(--bc-inset) !important;
+    box-shadow: none !important;
   }
   .bc-turn-stat-label {
     overflow: hidden !important;
@@ -350,9 +354,11 @@
     align-items: center !important;
     gap: 8px !important;
     margin-top: 8px !important;
-    padding: 0 !important;
-    background: transparent !important;
-    border-radius: 0 !important;
+    padding: 8px 10px !important;
+    border: none !important;
+    background: var(--bc-inset) !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
   }
   .bc-turn-idle-title {
     color: var(--bc-ink) !important;
