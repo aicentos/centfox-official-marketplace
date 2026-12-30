@@ -14,8 +14,8 @@
 const COLS = 56, SW = 12, SH = 10; // stitch size in image px; the manifest shows it at half size
 const night = location.hash !== "#light";
 const YARN = night
-	? { r: "#6b272a", g: "#1e4038", c: "#e2d2b3", y: "#c09144", s: "#ad362f", w: "#ede0c6", b: "#315c63", n: "#39261e", e: "#3b6c5a", d: "#8a6630" }
-	: { r: "#b37669", g: "#86a392", c: "#f3e9d6", y: "#bb8a3d", s: "#a9322c", w: "#f7efdf", b: "#6e9096", n: "#5d4334", e: "#46725f", d: "#876532" };
+	? { r: "#122a52", g: "#0b1830", c: "#8fb2e6", y: "#c9dcf7", s: "#3f74b8", w: "#e6effc", b: "#5f93d6", n: "#1b3658", e: "#2f5f8f", d: "#7a9fd0" }
+	: { r: "#dfeaf8", g: "#eef4fc", c: "#7fa6dc", y: "#5b8fd4", s: "#3a6db8", w: "#ffffff", b: "#93b6e2", n: "#6d7f9c", e: "#4f7fb8", d: "#8aa9d0" };
 
 const BUGLE = [
 	"................",
@@ -124,7 +124,7 @@ for (const [key, color] of Object.entries(YARN)) {
 		edge: mix(color, "#000000", night ? 0.52 : 0.4),
 	};
 }
-ctx.fillStyle = night ? "#261012" : "#e2d1ba";
+ctx.fillStyle = night ? "#050d1c" : "#cfdff3";
 ctx.fillRect(0, 0, canvas.width, canvas.height);
 
 // Each stitch is a V of two wool legs: a darker under-loop, the yarn body and a thin ply line.
@@ -183,7 +183,7 @@ for (let row = -1; row <= chart.length; row++) {
 ctx.save();
 for (let i = 0; i < 520; i++) {
 	const x = rnd() * canvas.width, y = rnd() * canvas.height;
-	const col = night ? (rnd() < 0.6 ? "#f0e4cc" : "#1d0d0d") : (rnd() < 0.3 ? "#fff8ea" : "#4a3a30");
+	const col = night ? (rnd() < 0.6 ? "#dce8fb" : "#0a1730") : (rnd() < 0.3 ? "#ffffff" : "#8aa3c2");
 	ctx.beginPath();
 	ctx.moveTo(x, y);
 	ctx.quadraticCurveTo(x + (rnd() - 0.5) * 7, y + (rnd() - 0.5) * 7, x + (rnd() - 0.5) * 11, y + (rnd() - 0.5) * 5);
