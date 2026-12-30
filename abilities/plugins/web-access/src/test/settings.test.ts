@@ -36,4 +36,18 @@ describe("settings", () => {
     expect(normalizeBaseUrl("ftp://search.example.com")).toBe("");
     expect(normalizeBaseUrl("not a url")).toBe("");
   });
+
+  it("keeps DeepSeek as both the search provider and the reader", () => {
+    expect(normalizeSettings({ searchProvider: "deepseek", fetchMode: "deepseek" })).toMatchObject({
+      searchProvider: "deepseek",
+      fetchMode: "deepseek"
+    });
+  });
+
+  it("keeps Keenable as both the search provider and the reader", () => {
+    expect(normalizeSettings({ searchProvider: "keenable", fetchMode: "keenable" })).toMatchObject({
+      searchProvider: "keenable",
+      fetchMode: "keenable"
+    });
+  });
 });

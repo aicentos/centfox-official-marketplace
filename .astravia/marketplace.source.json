@@ -2166,7 +2166,7 @@
       "slug": "web-access",
       "name": "Web Access",
       "description": "Search the web and read pages or PDFs inside a conversation — free by default, or with your own search and reader keys.",
-      "version": "1.0.3",
+      "version": "1.3.0",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",
@@ -2183,6 +2183,8 @@
         "exa",
         "brave",
         "tavily",
+        "deepseek",
+        "keenable",
         "searxng"
       ],
       "source": {
@@ -2202,6 +2204,8 @@
               "Exa",
               "Brave",
               "Tavily",
+              "DeepSeek",
+              "Keenable",
               "SearXNG"
             ]
           }
