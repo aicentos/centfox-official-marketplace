@@ -58,24 +58,22 @@ export function ProjectTurnCard({ deps }: { deps: WorkbenchDeps }) {
 
     if (!target || !summary) return null;
 
-    // 一行痕迹：项目 + 待我处理数。卡片按内容收紧，字号随可用宽度缩小。
+    // 一行痕迹：项目 + 待我处理数。按钮交给活动面板，别在两处重复入口。
     return (
-        <div className="flex max-w-full min-w-0 py-0.5">
-            <button
-                type="button"
-                onClick={() => {
-                    deps.store.openProject(`${target.host}:${target.path}`);
-                    deps.openWorkbench();
-                }}
-                title={t("conversation.projectCard.open")}
-                className="inline-flex max-w-[min(100%,28rem)] min-w-0 items-center gap-1.5 rounded-md border border-border/30 bg-muted/20 px-1.5 py-0.5 text-[length:clamp(10px,2.4vw,10.5px)] leading-tight text-muted-foreground transition-colors hover:bg-accent/40"
-            >
-                <GitLabMark className="size-[11px] shrink-0" />
-                <span className="min-w-0 max-w-[min(12rem,40vw)] truncate text-foreground">{target.path}</span>
-                <span className="shrink-0 tabular-nums">{t("conversation.projectCard.openMrs", { count: summary.open ?? 0 })}</span>
-                {summary.assigned ? <span className="shrink-0 tabular-nums">· {t("conversation.projectCard.mine", { count: summary.assigned })}</span> : null}
-                <span aria-hidden="true" className="icon-[solar--alt-arrow-right-linear] size-[11px] shrink-0 opacity-50" />
-            </button>
-        </div>
+        <button
+            type="button"
+            onClick={() => {
+                deps.store.openProject(`${target.host}:${target.path}`);
+                deps.openWorkbench();
+            }}
+            title={t("conversation.projectCard.open")}
+            className="my-1 flex w-full max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-border/30 bg-muted/20 px-2 py-0.5 text-[length:clamp(10px,2.4vw,10.5px)] leading-tight text-muted-foreground transition-colors hover:bg-accent/40"
+        >
+            <GitLabMark className="size-[11px] shrink-0" />
+            <span className="min-w-0 max-w-[min(15rem,40vw)] truncate text-foreground">{target.path}</span>
+            <span className="shrink-0 tabular-nums">{t("conversation.projectCard.openMrs", { count: summary.open ?? 0 })}</span>
+            {summary.assigned ? <span className="shrink-0 tabular-nums">· {t("conversation.projectCard.mine", { count: summary.assigned })}</span> : null}
+            <span aria-hidden="true" className="icon-[solar--alt-arrow-right-linear] size-[11px] shrink-0 opacity-50" />
+        </button>
     );
 }

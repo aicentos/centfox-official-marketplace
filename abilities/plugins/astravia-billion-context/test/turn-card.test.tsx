@@ -65,7 +65,9 @@ describe("conversation turn card", () => {
   it("caps the card width and scales typography with the card container", () => {
     const css = readFileSync("src/style.css", "utf8");
     expect(css).toContain("container-type: inline-size");
-    expect(css).toContain("width: min(100%, 620px)");
+    expect(css).toContain("width: 100% !important;\n    max-width: none !important;");
+    expect(css).toContain("min-height: 0 !important");
+    expect(css).not.toContain("min(100%, 620px)");
     expect(css).toContain("clamp(22px, 4.6cqw, 30px)");
     expect(css).toContain("@container bc-turn (max-width: 400px)");
   });

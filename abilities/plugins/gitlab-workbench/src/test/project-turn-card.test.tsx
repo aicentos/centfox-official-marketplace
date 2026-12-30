@@ -61,8 +61,9 @@ describe("project turn card", () => {
 
         render(<ProjectTurnCard deps={deps} />);
         const button = await screen.findByRole("button", { name: /group\/proj/ }, { timeout: 5000 });
-        expect(button.className).toContain("inline-flex");
-        expect(button.className).toContain("max-w-[min(100%,28rem)]");
+        expect(button.className).toContain("flex");
+        expect(button.className).toContain("w-full");
+        expect(button.className).not.toContain("inline-flex");
         expect(button.className).toContain("text-[length:clamp(10px,2.4vw,10.5px)]");
         expect(button.textContent).toContain("2");
 
