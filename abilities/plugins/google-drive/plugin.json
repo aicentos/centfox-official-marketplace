@@ -1,0 +1,42 @@
+{
+  "id": "google-drive",
+  "name": "%plugin.name%",
+  "version": "0.0.1",
+  "pluginApiVersion": "^2.22.0",
+  "entry": "dist/mf-manifest.json",
+  "moduleFederation": {
+    "remoteName": "google_drive",
+    "expose": "./plugin"
+  },
+  "styles": [
+    "dist/style.css"
+  ],
+  "permissions": [
+    "agent.toolHandler.execute",
+    "agent.tools.register",
+    "fs.read",
+    "fs.write",
+    "network.fetch",
+    "secrets.read",
+    "secrets.write",
+    "shell.openExternal",
+    "ui.slot.workspace-view"
+  ],
+  "network": {
+    "allowedHosts": [
+      "oauth2.googleapis.com",
+      "www.googleapis.com",
+      "sheets.googleapis.com",
+      "*.googleusercontent.com"
+    ]
+  },
+  "guidingWords": [
+    "%guidingWords.summarize%",
+    "%guidingWords.sheet%",
+    "%guidingWords.save%"
+  ],
+  "description": "%plugin.description%",
+  "author": "Centfox",
+  "icon": "assets/icon.png",
+  "defaultLocale": "en"
+}

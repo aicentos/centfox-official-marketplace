@@ -17,12 +17,16 @@ for (const [, version] of source.matchAll(/"minAppVersion":\s*"([^"]+)"/g)) {
 }
 
 // Plugin API shipped per Centfox release line: 0.1.0-0.1.6 -> 2.17.0,
-// 0.1.7+ -> 2.20.0 (verified against each v0.1.x tag). Unknown future
+// 0.1.7-0.1.15 -> 2.20.0, 0.1.16-0.1.21 -> 2.21.0, 0.1.22+ -> 2.22.0
+// (verified against each v0.1.x tag). Unknown future
 // lines are left to publish verify rather than guessed here.
 function hostApiFor(minAppVersion) {
 	const match = /^0\.1\.(\d+)$/.exec(minAppVersion ?? "");
 	if (!match) return null;
-	return Number(match[1]) >= 7 ? [2, 20, 0] : [2, 17, 0];
+	const patch = Number(match[1]);
+	if (patch >= 22) return [2, 22, 0];
+	if (patch >= 16) return [2, 21, 0];
+	return patch >= 7 ? [2, 20, 0] : [2, 17, 0];
 }
 
 for (const entry of catalog.abilities ?? []) {
