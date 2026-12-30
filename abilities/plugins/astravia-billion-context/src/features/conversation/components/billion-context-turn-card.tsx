@@ -35,12 +35,12 @@ export function BillionContextTurnCard({ billionContext }: { billionContext: Bil
   const sessions = activity?.sessions ?? 0;
 
   return (
-    <div className="bc-root bc-turn-root w-full pb-4 pt-1">
+    <div className="bc-root bc-turn-root w-full">
       <section className="bc-turn-panel" aria-label="Billion Context">
         <header className="bc-turn-head">
           <div className="bc-turn-identity">
             <span className="bc-turn-mark">
-              <Icon name="compress" className="size-[18px]" />
+              <Icon name="compress" className="bc-turn-mark-icon" />
             </span>
             <div className="min-w-0">
               <div className="bc-turn-title-row">
@@ -59,16 +59,16 @@ export function BillionContextTurnCard({ billionContext }: { billionContext: Bil
           </div>
           <button type="button" className="bc-turn-open" onClick={() => billionContext.openWorkspace()}>
             {t("turnCard.open")}
-            <Icon name="arrowRight" className="size-3.5" />
+            <Icon name="arrowRight" className="bc-turn-open-icon" />
           </button>
         </header>
 
         {hasTraffic ? (
-          <div className="bc-turn-bento">
+          <div className="bc-turn-metrics">
             <div className="bc-turn-hero">
               <div className="bc-turn-hero-head">
                 <span className="bc-turn-hero-icon">
-                  <Icon name="saved" className="size-3.5" />
+                  <Icon name="saved" className="bc-turn-hero-icon-glyph" />
                 </span>
                 <span className="bc-turn-hero-label">{t("turnCard.netLabel")}</span>
               </div>
@@ -84,43 +84,37 @@ export function BillionContextTurnCard({ billionContext }: { billionContext: Bil
               </span>
             </div>
 
-            <div className="bc-turn-stats">
-              <div className="bc-turn-stat">
-                <span className="bc-turn-stat-label">{t("turnCard.foldsLabel")}</span>
-                <p className="bc-turn-stat-value">{folds}</p>
-                <p className="bc-turn-stat-hint">{t("turnCard.foldsHint")}</p>
-              </div>
+            <div className="bc-turn-stat" title={t("turnCard.foldsHint")}>
+              <span className="bc-turn-stat-label">{t("turnCard.foldsLabel")}</span>
+              <p className="bc-turn-stat-value">{folds}</p>
+            </div>
 
-              <div className="bc-turn-stat">
-                <span className="bc-turn-stat-label">{t("turnCard.cacheLabel")}</span>
-                <p className="bc-turn-stat-value">{Math.round(cacheHit)}%</p>
-                <span className="bc-turn-stat-meter" aria-hidden="true">
-                  <span style={{ width: `${cacheHit}%` }} />
-                </span>
-                <p className="bc-turn-stat-hint">{t("turnCard.cacheHint")}</p>
-              </div>
+            <div className="bc-turn-stat" title={t("turnCard.cacheHint")}>
+              <span className="bc-turn-stat-label">{t("turnCard.cacheLabel")}</span>
+              <p className="bc-turn-stat-value">{Math.round(cacheHit)}%</p>
+              <span className="bc-turn-stat-meter" aria-hidden="true">
+                <span style={{ width: `${cacheHit}%` }} />
+              </span>
+            </div>
 
-              <div className="bc-turn-stat">
-                <span className="bc-turn-stat-label">{t("turnCard.requestsLabel")}</span>
-                <p className="bc-turn-stat-value">{requests}</p>
-                <p className="bc-turn-stat-hint">{t("turnCard.requestsHint")}</p>
-              </div>
+            <div className="bc-turn-stat" title={t("turnCard.requestsHint")}>
+              <span className="bc-turn-stat-label">{t("turnCard.requestsLabel")}</span>
+              <p className="bc-turn-stat-value">{requests}</p>
+            </div>
 
-              <div className="bc-turn-stat">
-                <span className="bc-turn-stat-label">{t("turnCard.sessionsLabel")}</span>
-                <p className="bc-turn-stat-value">{sessions}</p>
-                <p className="bc-turn-stat-hint">{t("turnCard.sessionsHint")}</p>
-              </div>
+            <div className="bc-turn-stat" title={t("turnCard.sessionsHint")}>
+              <span className="bc-turn-stat-label">{t("turnCard.sessionsLabel")}</span>
+              <p className="bc-turn-stat-value">{sessions}</p>
             </div>
           </div>
         ) : (
           <div className="bc-turn-idle">
             <span className="bc-turn-idle-icon">
-              <Icon name="compress" className="size-4" />
+              <Icon name="compress" className="bc-turn-idle-icon-glyph" />
             </span>
             <div className="min-w-0">
-              <p className="text-[12.5px] font-medium text-foreground">{t("turnCard.idle")}</p>
-              <p className="mt-0.5 text-[11.5px] text-muted-foreground">{t("turnCard.idleHint")}</p>
+              <p className="bc-turn-idle-title">{t("turnCard.idle")}</p>
+              <p className="bc-turn-idle-hint">{t("turnCard.idleHint")}</p>
             </div>
           </div>
         )}
