@@ -2848,6 +2848,47 @@
         "path": "abilities/plugins/seo-geo-observatory"
       },
       "minAppVersion": "0.6.70"
+    },
+    {
+      "type": "plugin",
+      "slug": "saved-prompts",
+      "name": "Saved Prompts",
+      "description": "Keep the prompts you use often and drop them into the composer in two clicks. Stored on this computer, never sent for you.",
+      "version": "0.0.1",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Astravia",
+      "category": "Productivity",
+      "categoryI18n": {
+        "zh": "效率",
+        "en": "Productivity"
+      },
+      "tags": [
+        "prompts",
+        "snippets",
+        "composer",
+        "templates",
+        "productivity"
+      ],
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "常用提示词",
+            "description": "存下常说的话，点两下就放进输入框。只存在本机，不会替你发送。",
+            "tags": [
+              "提示词",
+              "常用语",
+              "输入框",
+              "模板",
+              "效率"
+            ]
+          }
+        }
+      },
+      "source": {
+        "path": "abilities/plugins/saved-prompts"
+      },
+      "minAppVersion": "0.6.70"
     }
   ],
   "version": "0.4.88"
