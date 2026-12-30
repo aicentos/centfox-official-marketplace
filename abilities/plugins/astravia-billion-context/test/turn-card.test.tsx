@@ -67,6 +67,10 @@ describe("conversation turn card", () => {
     expect(css).toContain("container-type: inline-size");
     expect(css).toContain("width: 100% !important;\n    max-width: none !important;");
     expect(css).toContain("min-height: 0 !important");
+    expect(css).toContain("border: none !important;");
+    expect(css).toContain("border-radius: 18px !important;");
+    expect(css).toMatch(/\.bc-turn-hero \{[\s\S]*?background: transparent !important;/);
+    expect(css).toMatch(/\.bc-turn-stat \{[\s\S]*?background: transparent !important;/);
     expect(css).not.toContain("min(100%, 620px)");
     expect(css).toContain("clamp(22px, 4.6cqw, 30px)");
     expect(css).toContain("@container bc-turn (max-width: 400px)");
