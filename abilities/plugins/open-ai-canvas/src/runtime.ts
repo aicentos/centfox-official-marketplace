@@ -369,6 +369,36 @@ function transferProgress(probe: ServiceProbe): TransferProgress | undefined {
   };
 }
 
+/** 进度对象每次探测都会重建；字段完全相同时不应触发又一轮视图广播。 */
+function sameTransferProgress(a: TransferProgress | undefined, b: TransferProgress | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.stage === b.stage &&
+    a.percent === b.percent &&
+    a.receivedBytes === b.receivedBytes &&
+    a.totalBytes === b.totalBytes &&
+    a.speed === b.speed &&
+    a.etaSeconds === b.etaSeconds &&
+    a.fileName === b.fileName
+  );
+}
+
+function sameStringList(a: string[] | undefined, b: string[] | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((value, index) => value === b[index]);
+}
+
+function sameViewers(
+  a: CanvasState["agentViewers"],
+  b: CanvasState["agentViewers"],
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.tab === b.tab && a.external === b.external;
+}
+
 /**
  * 取服务输出尾部。
  *
@@ -469,13 +499,30 @@ export class CanvasController {
   private setState(patch: Partial<CanvasState>): void {
     let changed = false;
     for (const key of Object.keys(patch) as Array<keyof CanvasState>) {
-      if (this.state[key] !== patch[key]) {
+      const next = patch[key];
+      if (key === "progress") {
+        if (!sameTransferProgress(this.state.progress, next as TransferProgress | undefined)) changed = true;
+      } else if (key === "supportedPlatforms") {
+        if (!sameStringList(this.state.supportedPlatforms, next as string[] | undefined)) changed = true;
+      } else if (key === "agentViewers") {
+        if (!sameViewers(this.state.agentViewers, next as CanvasState["agentViewers"])) changed = true;
+      } else if (this.state[key] !== next) {
         changed = true;
-        break;
       }
+      if (changed) break;
     }
     if (!changed) return;
-    this.state = { ...this.state, ...patch };
+    const next: CanvasState = { ...this.state, ...patch };
+    if ("progress" in patch && sameTransferProgress(this.state.progress, patch.progress)) {
+      next.progress = this.state.progress;
+    }
+    if ("supportedPlatforms" in patch && sameStringList(this.state.supportedPlatforms, patch.supportedPlatforms)) {
+      next.supportedPlatforms = this.state.supportedPlatforms;
+    }
+    if ("agentViewers" in patch && sameViewers(this.state.agentViewers, patch.agentViewers)) {
+      next.agentViewers = this.state.agentViewers;
+    }
+    this.state = next;
     this.scheduleNotify();
   }
 

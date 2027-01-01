@@ -7,6 +7,7 @@
  *    没有任何组件渲染，用户只能看到读数不动，看不到原因。
  */
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { forwardRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@astravia-org/plugin-sdk", () => ({
@@ -15,11 +16,14 @@ vi.mock("@astravia-org/plugin-sdk", () => ({
 
 vi.mock("@astravia-org/ui", () => ({
 	cn: (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(" "),
-	Button: ({ children, ...props }: Record<string, unknown>) => (
-		<button type="button" {...props}>
-			{children as never}
-		</button>
-	),
+	FLOATING_SURFACE_CLASS: "rounded-2xl bg-popover text-popover-foreground",
+	Button: forwardRef<HTMLButtonElement, Record<string, unknown>>(function ButtonMock({ children, ...props }, ref) {
+		return (
+			<button ref={ref} type="button" {...props}>
+				{children as never}
+			</button>
+		);
+	}),
 }));
 
 const { CanvasBridgePanel } = await import("../features/canvas-workspace/components/canvas-bridge-panel");
@@ -29,6 +33,7 @@ function mount(overrides: Record<string, unknown> = {}) {
 		connectHostModelsToCanvas: vi.fn(async () => undefined),
 		connectCanvasMediaToHost: vi.fn(async () => undefined),
 		disconnectCanvasMediaFromHost: vi.fn(async () => undefined),
+		loadHostModelChoices: vi.fn(async () => undefined),
 		refreshCanvasCatalog: vi.fn(async () => undefined),
 	};
 	const state = {
@@ -44,7 +49,7 @@ afterEach(cleanup);
 describe("bridge panel", () => {
 	it("wires each direction to its own action", () => {
 		const { controller } = mount();
-		screen.getByRole("button", { name: "action.bridgeModels" }).click();
+		screen.getByRole("button", { name: "bridge.picker.syncAll" }).click();
 		screen.getByRole("button", { name: "bridge.mediaRow.doConnect" }).click();
 		expect(controller.connectHostModelsToCanvas).toHaveBeenCalledTimes(1);
 		expect(controller.connectCanvasMediaToHost).toHaveBeenCalledTimes(1);

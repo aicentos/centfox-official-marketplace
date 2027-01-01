@@ -1,4 +1,4 @@
-import { cn } from "@astravia-org/ui";
+import { Button, cn, FLOATING_SURFACE_CLASS } from "@astravia-org/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from "react";
 
 const TIP_WIDTH = 320;
@@ -83,9 +83,8 @@ export function InfoTip({ text, label }: { text: ReactNode; label?: string }): J
 				onMouseLeave={scheduleHide}
 				style={{ left: pos.left, top: pos.top, width: pos.width, zIndex: 2147482000 }}
 				className={cn(
-					"fixed rounded-xl border border-border/50 px-3.5 py-2.5 text-[12px] leading-[1.6] text-foreground",
-					"bg-background/70 shadow-[0_12px_34px_rgba(0,0,0,0.18)] backdrop-blur-xl",
-					"whitespace-normal break-words",
+					FLOATING_SURFACE_CLASS,
+					"fixed px-3.5 py-2.5 text-[12px] leading-[1.6] whitespace-normal break-words",
 				)}
 			>
 				{text}
@@ -98,9 +97,11 @@ export function InfoTip({ text, label }: { text: ReactNode; label?: string }): J
 			onMouseEnter={show}
 			onMouseLeave={scheduleHide}
 		>
-			<button
+			<Button
 				ref={buttonRef}
 				type="button"
+				variant="ghost"
+				size="icon-xs"
 				aria-label={label ?? "详情"}
 				onFocus={show}
 				onBlur={scheduleHide}
@@ -110,14 +111,10 @@ export function InfoTip({ text, label }: { text: ReactNode; label?: string }): J
 					if (open) setOpen(false);
 					else show();
 				}}
-				className={cn(
-					"canvas-glass-circle inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-border/40",
-					"text-[10px] leading-none font-semibold text-muted-foreground transition-colors",
-					"hover:border-primary/50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-				)}
+				className="size-4 rounded-full text-[10px] leading-none font-semibold text-muted-foreground hover:text-primary"
 			>
 				i
-			</button>
+			</Button>
 			{tooltip}
 		</span>
 	);
@@ -139,10 +136,10 @@ export function SectionHeading({
 	return (
 		<div className="mb-2 flex min-w-0 items-center gap-2 px-0.5">
 			<div className="flex min-w-0 flex-1 items-center gap-1.5">
-				<h2 className="m-0 truncate text-[13px] font-semibold text-foreground">{title}</h2>
+				<h2 className="m-0 truncate text-sm font-semibold text-foreground">{title}</h2>
 				{hint ? <InfoTip text={hint} label={`${title} 详情`} /> : null}
 			</div>
-			{status ? <span className="shrink-0 text-[11.5px] text-muted-foreground">{status}</span> : null}
+			{status ? <span className="shrink-0 text-xs text-muted-foreground">{status}</span> : null}
 		</div>
 	);
 }
@@ -163,7 +160,7 @@ export function SettingRow({
 	className?: string;
 }): JSX.Element {
 	return (
-		<div className={cn("relative flex items-center justify-between gap-4 px-3.5 py-2.5", className)}>
+		<div className={cn("relative flex items-center justify-between gap-4 border-b border-border/40 px-4 py-3 last:border-b-0", className)}>
 			<div className="flex min-w-0 flex-1 items-center gap-1.5">
 				<div className="min-w-0 truncate text-[13px] font-medium leading-[1.45] text-foreground">{title}</div>
 				{description ? <InfoTip text={description} label="详情" /> : null}
