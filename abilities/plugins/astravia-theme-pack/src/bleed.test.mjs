@@ -25,5 +25,7 @@ test("bleed CSS covers the frame padding, clears the drop zone and keeps the sid
 	assert.match(BLEED_CSS, /background-size: cover;/);
 	assert.match(BLEED_CSS, /\.sidebar-dock:not\(\[inert\]\) ~ \.app-main-frame\[data-atp-bleed-on\] > \[data-atp-bleed\][\s\S]*left: 0;/);
 	assert.match(BLEED_CSS, /\.new-session-layout > div[\s\S]*background-color: transparent !important;/);
+	// Host 0.6.78 paints opaque bg-background on the layout root and on the column inside the wrapper.
+	assert.match(BLEED_CSS, /\.new-session-layout,\s*\n\.app-main-frame\[data-atp-bleed-on\] \.new-session-layout > div,\s*\n\.app-main-frame\[data-atp-bleed-on\] \.new-session-layout \[data-new-session-column\][\s\S]*background-color: transparent !important;/);
 	assert.match(BLEED_CSS, /\.new-session-layout \[data-plugin-background\][\s\S]*visibility: hidden !important;/);
 });
