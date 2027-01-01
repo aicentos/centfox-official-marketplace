@@ -105,8 +105,12 @@ export class DockerStore {
     this.loadingResources = null;
     this.containersAt = 0;
     this.ticking = null;
+    clearTimeout(this.tickTimer);
+    clearTimeout(this.statsTimer);
+    this.statsTimer = undefined;
     this.state.set(EMPTY);
     void this.tick();
+    if (this.watchers > 0 || this.backgroundStats) void this.sample();
   }
 
   /** Keep the numbers live while a page is open. Returns the release. */

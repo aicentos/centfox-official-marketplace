@@ -1,7 +1,7 @@
 {
   "id": "seo-geo-observatory",
   "name": "%plugin.name%",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "pluginApiVersion": "^2.22.0",
   "entry": "dist/mf-manifest.json",
   "moduleFederation": {

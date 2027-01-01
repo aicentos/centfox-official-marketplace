@@ -123,6 +123,7 @@ export class GoogleAuth implements AccessTokenProvider {
   private readonly listeners = new Set<() => void>();
   private pending: PendingAuthorization | undefined;
   private refreshing: Promise<string | null> | undefined;
+  private refreshingForce = false;
 
   constructor(private readonly ctx: Pick<PluginContext, "secrets" | "network">) {}
 
@@ -205,11 +206,25 @@ export class GoogleAuth implements AccessTokenProvider {
   }
 
   async getAccessToken(options: { forceRefresh?: boolean } = {}): Promise<string | null> {
-    if (this.refreshing) return this.refreshing;
-    const run = this.readAccessToken(options.forceRefresh === true);
+    const force = options.forceRefresh === true;
+    if (this.refreshing) {
+      if (!force || this.refreshingForce) return this.refreshing;
+      try {
+        await this.refreshing;
+      } catch {
+        // The shared refresh failed; retry below as an explicit forced refresh.
+      }
+      const pending: Promise<string | null> | undefined = this.refreshing;
+      if (pending !== undefined) return this.getAccessToken(options);
+    }
+    const run = this.readAccessToken(force);
     this.refreshing = run;
+    this.refreshingForce = force;
     const clear = () => {
-      if (this.refreshing === run) this.refreshing = undefined;
+      if (this.refreshing === run) {
+        this.refreshing = undefined;
+        this.refreshingForce = false;
+      }
     };
     run.then(clear, clear);
     return run;

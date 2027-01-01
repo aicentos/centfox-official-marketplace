@@ -106,7 +106,7 @@ export function WorkbenchView({ deps }: { deps: WorkbenchDeps }): ReactElement {
                 </div>
             ),
         });
-    });
+    }, [deps, locale, snapshot, state.refreshing, t]);
     useEffect(() => () => deps.setHeader(null), [deps]);
 
     const needsConnect = state.connection.kind === "not-installed" || state.connection.kind === "not-authenticated" || state.connection.kind === "command-disabled";
