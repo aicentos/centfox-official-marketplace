@@ -27,6 +27,31 @@ const MAX_AUDITS_PER_SITE = 25;
 const MAX_PUSH_LEDGER = 120;
 const MAX_PROBES_PER_BRAND = 200;
 
+function isSessionAbortError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current; depth += 1) {
+    if (typeof current === "object" && current !== null) {
+      const candidate = current as { name?: unknown; message?: unknown; code?: unknown; cause?: unknown };
+      const message = typeof candidate.message === "string" ? candidate.message : "";
+      const code = typeof candidate.code === "string" ? candidate.code.toUpperCase() : "";
+      if (
+        candidate.name === "AbortError" ||
+        code === "ABORTED" ||
+        code === "CAPABILITY_ABORTED" ||
+        code === "SESSION_REVOKED" ||
+        /capability invocation (?:was )?aborted/i.test(message) ||
+        /capability access session is revoked/i.test(message)
+      ) {
+        return true;
+      }
+      current = candidate.cause;
+    } else {
+      break;
+    }
+  }
+  return false;
+}
+
 export type SecretFieldKey =
   | "google.serviceAccountJson"
   | "google.oauthAccessToken"
@@ -119,11 +144,13 @@ export class ObservatoryStore {
         }
       }
     } catch (error) {
-      this.ctx.ui.notify({
-        message: "Failed to load saved SEO & GEO observatory data; starting fresh.",
-        variant: "warning",
-        error,
-      });
+      if (!isSessionAbortError(error)) {
+        this.ctx.ui.notify({
+          message: "Failed to load saved SEO & GEO observatory data; starting fresh.",
+          variant: "warning",
+          error,
+        });
+      }
     } finally {
       this.loaded = true;
       this.emit();
@@ -155,10 +182,12 @@ export class ObservatoryStore {
           this.lastWrittenRevision = result?.revision ?? null;
         }
       } catch (error) {
-        this.ctx.ui.notify({
-          message: this.ctx.i18n.t("errors.saveFailed"),
-          error,
-        });
+        if (!isSessionAbortError(error)) {
+          this.ctx.ui.notify({
+            message: this.ctx.i18n.t("errors.saveFailed"),
+            error,
+          });
+        }
       }
     });
     return this.persistChain;

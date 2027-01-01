@@ -2803,7 +2803,7 @@
       "slug": "seo-geo-observatory",
       "name": "SEO & GEO Observatory",
       "description": "Multi-brand, multi-site SEO & GEO observatory: zero-config deterministic audits, Cloudflare search and AI crawler telemetry, Bing, Baidu and IndexNow stats and URL push, Google Search Console via service account, OAuth access token or local gcloud, AI visibility probes, entity discoverability and verified Agent fix handoff. Background scheduling and host-managed OAuth need host support not available in this version, so audits run manually.",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Astravia",

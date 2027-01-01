@@ -622,3 +622,68 @@ describe("Scheduled background sweeps and local notifications", () => {
     schedules.dispose();
   });
 });
+
+describe("Revoked capability session during storage access", () => {
+  const abortedSnapshot = () =>
+    new Error(
+      "Error invoking remote method 'astravia:plugins:storage:read-snapshot': CapabilityError: Capability invocation aborted: cap.foundation.astravia.storage.read-snapshot",
+    );
+
+  it("silently ignores an in-flight readSnapshot aborted by plugin deactivation", async () => {
+    const notify = vi.fn();
+    const ctx = createBaseCtx({
+      storage: {
+        readFile: vi.fn(),
+        writeFile: vi.fn(),
+        readSnapshot: vi.fn(async () => {
+          throw abortedSnapshot();
+        }),
+        commit: vi.fn(async () => ({ revision: "2", changedPaths: ["observatory-state.json"] })),
+      },
+      ui: { notify, setWorkspaceViewBadge: vi.fn() },
+    });
+    const store = new ObservatoryStore(ctx);
+    await expect(store.ensureLoaded()).resolves.toBeUndefined();
+    expect(store.isLoaded()).toBe(true);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("still warns on genuine readSnapshot failures", async () => {
+    const notify = vi.fn();
+    const ctx = createBaseCtx({
+      storage: {
+        readFile: vi.fn(),
+        writeFile: vi.fn(),
+        readSnapshot: vi.fn(async () => {
+          throw new Error("EACCES: permission denied");
+        }),
+      },
+      ui: { notify, setWorkspaceViewBadge: vi.fn() },
+    });
+    const store = new ObservatoryStore(ctx);
+    await store.ensureLoaded();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Failed to load saved SEO & GEO observatory data; starting fresh." }),
+    );
+  });
+
+  it("silently ignores a commit aborted while saving settings", async () => {
+    const notify = vi.fn();
+    const ctx = createBaseCtx({
+      storage: {
+        readFile: vi.fn(async () => null),
+        writeFile: vi.fn(),
+        readSnapshot: vi.fn(async () => ({ revision: "1", files: { "observatory-state.json": null } })),
+        commit: vi.fn(async () => {
+          throw new Error("CapabilityError: Capability invocation aborted: cap.foundation.astravia.storage.commit");
+        }),
+      },
+      ui: { notify, setWorkspaceViewBadge: vi.fn() },
+    });
+    const store = new ObservatoryStore(ctx);
+    await store.ensureLoaded();
+    await store.updateScheduleSetting("audit", { enabled: true, timing: { kind: "every", hours: 6 } });
+    await store.ensureLoaded();
+    expect(notify).not.toHaveBeenCalled();
+  });
+});
