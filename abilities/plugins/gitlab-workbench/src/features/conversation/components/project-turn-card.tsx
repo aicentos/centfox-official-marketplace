@@ -67,13 +67,13 @@ export function ProjectTurnCard({ deps }: { deps: WorkbenchDeps }) {
                 deps.openWorkbench();
             }}
             title={t("conversation.projectCard.open")}
-            className="my-1.5 flex max-w-full min-w-0 items-center gap-2 rounded-lg border border-border/30 bg-muted/20 px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-accent/40"
+            className="my-1 flex w-full max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-border/30 bg-muted/20 px-2 py-0.5 text-[length:clamp(10px,2.4vw,10.5px)] leading-tight text-muted-foreground transition-colors hover:bg-accent/40"
         >
-            <GitLabMark className="size-3 shrink-0" />
-            <span className="min-w-0 max-w-[15rem] truncate text-foreground">{target.path}</span>
+            <GitLabMark className="size-[11px] shrink-0" />
+            <span className="min-w-0 max-w-[min(15rem,40vw)] truncate text-foreground">{target.path}</span>
             <span className="shrink-0 tabular-nums">{t("conversation.projectCard.openMrs", { count: summary.open ?? 0 })}</span>
             {summary.assigned ? <span className="shrink-0 tabular-nums">· {t("conversation.projectCard.mine", { count: summary.assigned })}</span> : null}
-            <span aria-hidden="true" className="icon-[solar--alt-arrow-right-linear] size-3 shrink-0 opacity-50" />
+            <span aria-hidden="true" className="icon-[solar--alt-arrow-right-linear] size-[11px] shrink-0 opacity-50" />
         </button>
     );
 }

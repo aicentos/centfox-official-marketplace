@@ -1,4 +1,4 @@
-import { Button, cn } from "@astravia-org/ui";
+import { Button } from "@astravia-org/ui";
 import type { JSX } from "react";
 import { useEffect, useRef, useState } from "react";
 import { writeClipboard } from "../../features/canvas-workspace/services/clipboard.ts";
@@ -48,7 +48,7 @@ export function CopyButton({
       variant="secondary"
       disabled={disabled}
       onClick={() => void handleClick()}
-      className={cn("h-7 px-2 text-[12px]", className)}
+      className={className}
     >
       {state === "copied" ? copiedLabel : state === "failed" ? failedLabel : label}
     </Button>

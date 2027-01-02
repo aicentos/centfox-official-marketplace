@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   useTranslation,
   type PluginContext,
@@ -125,11 +125,11 @@ export function ObservatoryWorkbench({ ctx, store, schedules, params, viewId }: 
     );
   }, [ctx, state.snapshots, viewId]);
 
-  const handleStartGuidedSetup = (focus: GuidedSetupFocus = "all") => {
+  const handleStartGuidedSetup = useCallback((focus: GuidedSetupFocus = "all") => {
     const prompt = buildGuidedSetupPrompt({ locale, site: activeSite, focus });
     const preferredCwd = activeSite?.repoBinding?.rootPath ?? knownProjects[0]?.path;
     void handoffPromptToAgent(ctx, prompt, preferredCwd);
-  };
+  }, [activeSite, knownProjects, locale, ctx]);
 
   useEffect(() => {
     ctx.ui.setWorkspaceViewHeader(viewId, {
@@ -168,7 +168,7 @@ export function ObservatoryWorkbench({ ctx, store, schedules, params, viewId }: 
     return () => {
       ctx.ui.setWorkspaceViewHeader(viewId, null);
     };
-  });
+  }, [activeSite, activeBrand, ctx, handleStartGuidedSetup, state.brands, state.sites, state.snapshots, store, t, viewId]);
 
   const handleRunAudit = async () => {
     if (!activeSite) return;

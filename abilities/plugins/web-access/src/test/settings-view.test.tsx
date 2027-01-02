@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -22,7 +22,7 @@ vi.mock("@astravia-org/theme-ui/plugin-ui", async () => {
   const Row = ({ title, description, children, ...props }: AnyProps) =>
     React.createElement(
       "div",
-      props,
+      { title, ...props },
       React.createElement("span", null, title),
       description ? React.createElement("p", null, description) : null,
       children
@@ -85,6 +85,20 @@ vi.mock("@astravia-org/ui", async () => {
   return {
     Button: Pass("button"),
     Input: (props: AnyProps) => React.createElement("input", props),
+    Stepper: ({ value, min, max, onValueChange, ...props }: AnyProps) =>
+      React.createElement(
+        "span",
+        { "data-slot": "stepper" },
+        React.createElement("input", {
+          ...props,
+          type: "number",
+          role: "spinbutton",
+          min,
+          max,
+          value,
+          onChange: (event: { target: { value: string } }) => onValueChange?.(Number(event.target.value)),
+        })
+      ),
     cn: (...values: unknown[]) => values.filter(Boolean).join(" "),
     Dialog,
     DialogContent: Pass("div"),
@@ -103,6 +117,7 @@ vi.mock("@astravia-org/ui", async () => {
       }),
   };
 });
+
 import { DEFAULT_SETTINGS } from "../domain/settings";
 import { WebAccessSettingsView } from "../features/settings/components/web-access-settings-view";
 import type { NetworkCall, NetworkResult } from "../services/network";
@@ -151,7 +166,7 @@ async function fakeSearch(call: NetworkCall): Promise<NetworkResult> {
     return ok('event: message\ndata: {"result":{}}\n\n', { "mcp-session-id": "s" });
   }
   return ok(
-    'event: message\ndata: {"result":{"content":[{"type":"text","text":"Title: Astravia docs\\nURL: https://docs.open-astravia.com\\nHighlights:\\nHow it works."}]}}\n\n'
+    'event: message\ndata: {"result":{"content":[{"type":"text","text":"Title: Astravia docs\\nURL: https://docs.openvetta.com\\nHighlights:\\nHow it works."}]}}\n\n'
   );
 }
 
@@ -166,6 +181,14 @@ async function chooseProvider(label: string) {
 
 const savedSettings = (files: Map<string, string>) =>
   JSON.parse(files.get("settings.json") ?? "{}") as Record<string, unknown>;
+
+/** The host setting row that carries `title`, located by walking up to the element that holds its control. */
+function settingRow(title: string): HTMLElement {
+  let row: HTMLElement | null = screen.getByTitle(title);
+  while (row && !within(row).queryByRole("button")) row = row.parentElement;
+  if (!row) throw new Error(`No setting row titled ${title}`);
+  return row;
+}
 
 describe("Web Access settings page", () => {
   it("saves each edit immediately, without a save button", async () => {
@@ -221,7 +244,7 @@ describe("Web Access settings page", () => {
     await screen.findByText("Astravia docs");
     expect(screen.getByText("Exa (free)")).toBeTruthy();
     expect(screen.getByText("settings.test.count:1")).toBeTruthy();
-    expect(screen.getByText("docs.open-astravia.com")).toBeTruthy();
+    expect(screen.getByText("docs.openvetta.com")).toBeTruthy();
   });
 
   it("shows the provider's reason when a test search fails", async () => {
@@ -251,6 +274,59 @@ describe("Web Access settings page", () => {
 
     await chooseProvider("provider.brave · settings.badge.key");
     await waitFor(() => expect(screen.queryByLabelText(/settings\.search\.searxngUrl/u)).toBeNull());
+  });
+
+  it("sets up DeepSeek for search and page reading, then searches with it", async () => {
+    const { backend, files, secrets } = memoryBackend();
+    const store = createSettingsStore(backend);
+    const deepseekSearch = async (call: NetworkCall): Promise<NetworkResult> =>
+      call.url === "https://api.deepseek.com/v1/tools/search"
+        ? ok(JSON.stringify({ results: [{ title: "DeepSeek result", url: "https://example.com/ds", snippet: "s", summary: "Found it." }] }))
+        : fakeSearch(call);
+    render(<WebAccessSettingsView store={store} call={deepseekSearch} notify={vi.fn()} />);
+
+    await screen.findByRole("button", { name: "settings.search.provider" });
+    const user = userEvent.setup();
+    await user.click(within(settingRow("provider.deepseek")).getByRole("button", { name: "settings.key.add" }));
+    await user.type(screen.getByPlaceholderText("settings.key.placeholder"), "ds-key");
+    await user.click(screen.getByRole("button", { name: "settings.key.save" }));
+    await waitFor(() => expect(secrets.get("deepseekApiKey")).toBe("ds-key"));
+
+    await chooseProvider("provider.deepseek · settings.badge.key");
+    await user.click(screen.getByRole("button", { name: "settings.fetch.mode" }));
+    await user.click(await screen.findByText("settings.fetch.mode.deepseek"));
+    await waitFor(() => expect(savedSettings(files)).toMatchObject({ searchProvider: "deepseek", fetchMode: "deepseek" }));
+    expect(screen.getByText("settings.fetch.mode.hint.deepseek")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "settings.test.run" }));
+    await screen.findByText("DeepSeek result");
+    expect(screen.getByText("DeepSeek")).toBeTruthy();
+    expect(files.get("settings.json")).not.toContain("ds-key");
+  });
+
+  it("selects Keenable for search and page reading without a key, then searches with it", async () => {
+    const { backend, files, secrets } = memoryBackend();
+    const store = createSettingsStore(backend);
+    const keenableSearch = async (call: NetworkCall): Promise<NetworkResult> =>
+      call.url === "https://api.keenable.ai/v1/search/public"
+        ? ok(JSON.stringify({ results: [{ title: "Keenable result", url: "https://example.com/kn", description: "", snippet: "Found it." }] }))
+        : fakeSearch(call);
+    render(<WebAccessSettingsView store={store} call={keenableSearch} notify={vi.fn()} />);
+
+    await screen.findByRole("button", { name: "settings.search.provider" });
+    const user = userEvent.setup();
+    expect(within(settingRow("provider.keenable")).getByText("settings.key.optional")).toBeTruthy();
+
+    await chooseProvider("provider.keenable · settings.badge.free");
+    await user.click(screen.getByRole("button", { name: "settings.fetch.mode" }));
+    await user.click(await screen.findByText("settings.fetch.mode.keenable"));
+    await waitFor(() => expect(savedSettings(files)).toMatchObject({ searchProvider: "keenable", fetchMode: "keenable" }));
+    expect(screen.getByText("settings.fetch.mode.hint.keenable")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "settings.test.run" }));
+    await screen.findByText("Keenable result");
+    expect(screen.getByText("Keenable")).toBeTruthy();
+    expect(secrets.size).toBe(0);
   });
 
   it("drives both numeric settings through the host stepper", async () => {

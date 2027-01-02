@@ -67,7 +67,7 @@ export function HostModelPicker({
 					{allSelected ? t("bridge.picker.clearAll") : t("bridge.picker.selectAll")}
 				</Button>
 			</div>
-			<div className="canvas-glass-card overflow-hidden rounded-2xl">
+			<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 				{choices.length === 0 ? (
 					<div className="px-3.5 py-3 text-[11.5px] text-muted-foreground">
 						{running ? t("bridge.picker.empty") : t("models.needsRunning")}

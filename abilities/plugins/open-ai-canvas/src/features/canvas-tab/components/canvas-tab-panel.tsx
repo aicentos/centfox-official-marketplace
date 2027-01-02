@@ -22,14 +22,15 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 	const getSnapshot = useCallback(() => controller.getState(), [controller]);
 	const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-	// 准备期间自己拉进度：宿主下载时不推事件，只等事件就永远停在静态文案上。
-	// 依赖用 state.phase（baseUrl 在下面才算），跑起来后自动停。
+	// 只在安装/启动/停止阶段拉进度：宿主下载时不推事件，只等事件就永远停在静态文案上。
+	// 空闲、出错或已运行时没人改状态，轮询只会白拉。
+	const preparing = state.phase === "installing" || state.phase === "starting" || state.phase === "stopping";
 	useEffect(() => {
-		if (state.phase === "running") return undefined;
+		if (!preparing) return undefined;
 		void controller.refreshProgress();
 		const timer = setInterval(() => void controller.refreshProgress(), 1000);
 		return () => clearInterval(timer);
-	}, [state.phase, controller]);
+	}, [preparing, controller]);
 
 	// 优先固定 origin：登录态与 localStorage 都在那个 origin 上，用随机端口会落到另一个世界。
 	// 加载 /__canvas/open 外壳页而不是根路径：根路径是画布的创作首页，有画布时外壳页会
@@ -47,7 +48,7 @@ export function CanvasTabPanel({ controller }: { controller: CanvasController })
 			: null;
 
 		return (
-			<div className="canvas-glass-scope flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+			<div className="flex h-full flex-col items-center justify-center gap-3 bg-background p-6 text-center">
 				<p className="text-[13px] text-muted-foreground">
 					{preparing ? (state.detail ?? t("tab.preparing")) : t("tab.notRunning")}
 				</p>

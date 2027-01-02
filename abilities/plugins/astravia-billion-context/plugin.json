@@ -1,7 +1,7 @@
 {
   "id": "astravia-billion-context",
   "name": "%name%",
-  "version": "0.2.12",
+  "version": "0.2.16",
   "icon": "assets/icon.png",
   "pluginApiVersion": "^2.19.0",
   "entry": "dist/mf-manifest.json",

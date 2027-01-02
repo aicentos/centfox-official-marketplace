@@ -1,7 +1,9 @@
 // Lets the theme pack's full-bleed new-session scenery cover the whole main frame (including the
 // window's top header strip and the 8px AppFrame inset) instead of only the page content box.
 // Host 0.6.58 renders plugin backgrounds inside the page drop-zone, which leaves theme-coloured
-// bands above and below the picture.
+// bands above and below the picture. Host 0.6.78 moved the drop-zone column inside a wrapper and
+// paints opaque `bg-background` on both `.new-session-layout` and `[data-new-session-column]`,
+// so both have to be cleared for the mirrored bleed layer behind them to show through.
 
 export const BLEED_ATTR = "data-atp-bleed";
 export const BLEED_ON_ATTR = "data-atp-bleed-on";
@@ -22,7 +24,9 @@ export const BLEED_CSS = [
 	".sidebar-dock:not([inert]) ~ .app-main-frame[data-atp-bleed-on] > [data-atp-bleed] {",
 	"\tleft: 0;",
 	"}",
-	".app-main-frame[data-atp-bleed-on] .new-session-layout > div {",
+	".app-main-frame[data-atp-bleed-on] .new-session-layout,",
+	".app-main-frame[data-atp-bleed-on] .new-session-layout > div,",
+	".app-main-frame[data-atp-bleed-on] .new-session-layout [data-new-session-column] {",
 	"\tbackground-color: transparent !important;",
 	"}",
 	".app-main-frame[data-atp-bleed-on] .new-session-layout [data-plugin-background] {",

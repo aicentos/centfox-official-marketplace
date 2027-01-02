@@ -19,6 +19,16 @@ vi.mock("@astravia-org/plugin-sdk", () => ({
  */
 vi.mock("@astravia-org/ui", () => ({
 	cn: (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(" "),
+	ButtonGroup: ({ children, ...props }: Record<string, unknown>) => (
+		<div role="group" {...props}>
+			{children as never}
+		</div>
+	),
+	ButtonGroupItem: ({ label, active, ...props }: Record<string, unknown>) => (
+		<button type="button" data-active={active ? "" : undefined} {...props}>
+			{label as never}
+		</button>
+	),
 }));
 
 const { CanvasHeaderLeft } = await import("../features/canvas-workspace/components/canvas-header");

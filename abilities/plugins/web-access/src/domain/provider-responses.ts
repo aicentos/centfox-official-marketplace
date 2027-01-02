@@ -163,6 +163,88 @@ export function parseSearxngResults(payload: unknown): SearchHit[] {
   );
 }
 
+const deepseekSearchSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        title: text,
+        url: text,
+        snippet: text,
+        summary: optionalText,
+        date: optionalText
+      })
+    )
+    .catch([])
+});
+
+/** `summary` is DeepSeek's model-oriented abstract; `snippet` is the short display text. */
+export function parseDeepSeekResults(payload: unknown): SearchHit[] {
+  const parsed = deepseekSearchSchema.safeParse(payload);
+  if (!parsed.success) return [];
+  return dropInvalid(
+    parsed.data.results.map((result) => ({
+      title: cleanTitle(result.title, result.url),
+      url: result.url,
+      snippet: plainSnippet(result.summary || result.snippet, 600),
+      published: result.date ?? undefined
+    }))
+  );
+}
+
+const deepseekFetchSchema = z.object({ title: text, content: text });
+
+export function parseDeepSeekPage(payload: unknown): { title: string; content: string } {
+  const parsed = deepseekFetchSchema.safeParse(payload);
+  if (!parsed.success) return { title: "", content: "" };
+  return { title: parsed.data.title.trim(), content: parsed.data.content.trim() };
+}
+
+const keenableSearchSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        title: text,
+        url: text,
+        snippet: text
+      })
+    )
+    .catch([])
+});
+
+/** Keenable puts the page text in `snippet`; its `description` field is always empty. */
+export function parseKeenableResults(payload: unknown): SearchHit[] {
+  const parsed = keenableSearchSchema.safeParse(payload);
+  if (!parsed.success) return [];
+  return dropInvalid(
+    parsed.data.results.map((result) => ({
+      title: cleanTitle(result.title, result.url),
+      url: result.url,
+      snippet: plainSnippet(result.snippet, 600)
+    }))
+  );
+}
+
+const keenableFetchSchema = z.object({
+  results: z
+    .array(
+      z.object({
+        title: text,
+        content: text,
+        error: z.object({ message: text }).nullish().catch(null)
+      })
+    )
+    .catch([])
+});
+
+/** One URL in, one entry out: the page, or the reason Keenable could not read it. */
+export function parseKeenablePage(payload: unknown): { title: string; content: string; error?: string } {
+  const parsed = keenableFetchSchema.safeParse(payload);
+  const page = parsed.success ? parsed.data.results[0] : undefined;
+  if (!page) return { title: "", content: "" };
+  if (page.error) return { title: "", content: "", error: page.error.message.trim() || "the page could not be read" };
+  return { title: page.title.trim(), content: page.content.trim() };
+}
+
 const exaSchema = z.object({
   results: z
     .array(

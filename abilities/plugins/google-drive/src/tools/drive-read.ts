@@ -31,7 +31,7 @@ async function readSpreadsheet(client: DriveClient, id: string, input: ReadInput
   const rows = chosen.rows === 0 || chosen.columns === 0 ? [] : await client.cells(id, range);
   return {
     text: toCsv(rows),
-    truncated: !input.range && (chosen.rows > MAX_ROWS && rows.length === MAX_ROWS || chosen.columns > MAX_COLUMNS),
+    truncated: !input.range && (chosen.rows > MAX_ROWS || chosen.columns > MAX_COLUMNS),
     details: { format: "csv", sheet: chosen.title, range, sheets: sheets.map(({ title, rows: rowCount, columns }) => ({ title, rows: rowCount, columns })) }
   };
 }

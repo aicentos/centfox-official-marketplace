@@ -811,7 +811,7 @@
       "slug": "open-ai-canvas",
       "name": "Open AI Canvas",
       "description": "Run the open-source AI canvas locally and use the image and video models you configured there from the host. Text bridges one way, media models register as a host provider, MCP tools cover projects, canvases, tasks, ordered batch runs and a live preview that moves a cursor onto whatever the agent just changed, the canvas's 73 built-in skills are readable from the agent, and the runtime updates itself in place when upstream ships a new build.",
-      "version": "0.1.102",
+      "version": "0.1.103",
       "configVersion": 1,
       "license": "MIT",
       "author": "Aicentos Community",
@@ -2166,7 +2166,7 @@
       "slug": "web-access",
       "name": "Web Access",
       "description": "Search the web and read pages or PDFs inside a conversation — free by default, or with your own search and reader keys.",
-      "version": "1.0.5",
+      "version": "1.3.0",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox",
@@ -2254,7 +2254,7 @@
       "slug": "gh-workbench",
       "name": "GitHub Workbench",
       "description": "See every pull request and issue waiting on you across your repositories, then hand one to the AI in its own clone with the PR, CI and review context already filled in: review, fix CI, diagnose, draft a reply or resolve an issue.",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox",
@@ -2295,7 +2295,7 @@
       "slug": "gitlab-workbench",
       "name": "GitLab Workbench",
       "description": "See the merge requests waiting on you across your GitLab instances, then hand one to the AI in its own clone with the pipeline, review and branch context already filled in.",
-      "version": "0.28.8",
+      "version": "0.28.10",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox",
@@ -2610,7 +2610,7 @@
       "slug": "astravia-theme-pack",
       "name": "Centfox Theme Pack",
       "description": "Ten classic palettes for Centfox — GitHub, Nord, Ayu, Tokyo Night, Dracula, One Dark Pro, Monokai, Gruvbox, High Contrast and Winter Christmas — each with a light and a dark side, plus Christmas backgrounds and a snow globe that pair automatically when Winter Christmas is selected.",
-      "version": "1.1.6",
+      "version": "1.1.9",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox",
@@ -2665,7 +2665,7 @@
       "slug": "astravia-billion-context",
       "name": "Billion Context",
       "description": "Compress long conversations for the model providers you already use in Centfox, with a service that runs on your computer, so they stay within the model's context window.",
-      "version": "0.2.12",
+      "version": "0.2.16",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox / ranxianglei",
@@ -2748,7 +2748,7 @@
       "slug": "docker-console",
       "name": "Docker Console",
       "description": "See every container live, find out why one crashed or ran out of memory, and let the Agent start, restart or clean up Docker within limits you set. Deletions always ask for approval.",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox",
@@ -2793,7 +2793,7 @@
       "slug": "google-drive",
       "name": "Google Drive",
       "description": "Search and read your Google Drive in conversation and save new documents and sheets there. Uses your own Google OAuth desktop credentials, with sign-in handled inside the plugin by pasting the browser's redirect address back.",
-      "version": "0.0.1",
+      "version": "0.0.2",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox",
@@ -2835,7 +2835,7 @@
       "slug": "seo-geo-observatory",
       "name": "SEO & GEO Observatory",
       "description": "Multi-brand, multi-site SEO & GEO observatory: zero-config deterministic audits, Cloudflare search and AI crawler telemetry, Bing, Baidu and IndexNow stats and URL push, Google Search Console via service account, OAuth access token or local gcloud, AI visibility probes, entity discoverability and verified Agent fix handoff. Background scheduling and host-managed OAuth need host support not available in this version, so audits run manually.",
-      "version": "0.0.1",
+      "version": "0.0.3",
       "configVersion": 1,
       "license": "MIT",
       "author": "Centfox",
@@ -2878,6 +2878,47 @@
       },
       "source": {
         "path": "abilities/plugins/seo-geo-observatory"
+      },
+      "minAppVersion": "0.1.22"
+    },
+    {
+      "type": "plugin",
+      "slug": "saved-prompts",
+      "name": "Saved Prompts",
+      "description": "Keep the prompts you use often and drop them into the composer in two clicks. Stored on this computer, never sent for you.",
+      "version": "0.0.1",
+      "configVersion": 1,
+      "license": "MIT",
+      "author": "Centfox",
+      "category": "Productivity",
+      "categoryI18n": {
+        "zh": "效率",
+        "en": "Productivity"
+      },
+      "tags": [
+        "prompts",
+        "snippets",
+        "composer",
+        "templates",
+        "productivity"
+      ],
+      "detail": {
+        "i18n": {
+          "zh": {
+            "name": "常用提示词",
+            "description": "存下常说的话，点两下就放进输入框。只存在本机，不会替你发送。",
+            "tags": [
+              "提示词",
+              "常用语",
+              "输入框",
+              "模板",
+              "效率"
+            ]
+          }
+        }
+      },
+      "source": {
+        "path": "abilities/plugins/saved-prompts"
       },
       "minAppVersion": "0.1.22"
     }

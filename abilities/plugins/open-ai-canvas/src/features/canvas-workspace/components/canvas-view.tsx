@@ -63,13 +63,14 @@ export function CanvasView({
 		return () => clearTimeout(timer);
 	}, [controller]);
 
-	// 准备期间按秒自拉进度：宿主下载时不推 statusChange，只靠事件会让面板停在
-	// 「进行中」而看不到百分比。就绪后自动停。
+	// 只在安装/启动/停止阶段按秒自拉进度：宿主下载时不推 statusChange，只靠事件会让
+	// 面板停在「进行中」而看不到百分比。空闲或出错时没人改状态，轮询只会白拉。
+	const preparing = state.phase === "installing" || state.phase === "starting" || state.phase === "stopping";
 	useEffect(() => {
-		if (state.phase === "running") return undefined;
+		if (!preparing) return undefined;
 		const timer = setInterval(() => void controller.refreshProgress(), 1000);
 		return () => clearInterval(timer);
-	}, [state.phase, controller]);
+	}, [preparing, controller]);
 
 	// 三份读数各自幂等：重复调用只会命中控制器里的守卫，不会发重复请求。
 	// 之所以放在视图层而不是面板里：用户可能从任何一屏进来，而运行页要用到全部三份。
@@ -88,13 +89,13 @@ export function CanvasView({
 	useEffect(() => () => setHeader(null), [setHeader]);
 
 	return (
-		<div className="canvas-glass-scope flex h-full w-full flex-1 flex-col overflow-hidden bg-background">
-			<div className="mx-auto w-full max-w-[42rem] shrink-0 px-6 pt-6 pb-3">
+		<div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-background text-foreground">
+			<div className="mx-auto w-full max-w-4xl shrink-0 px-6 pt-6 pb-3">
 				<div className="flex items-start justify-between gap-4">
 					<div className="min-w-0">
-						<h1 className="m-0 text-[15px] leading-tight font-semibold text-foreground">{t("view.label")}</h1>
+						<h1 className="m-0 text-lg leading-tight font-semibold text-foreground">{t("view.label")}</h1>
 						{/* 描述在标题下方、最多两行：放标题右侧会被压缩成半句。 */}
-						<p className="m-0 mt-1 line-clamp-2 max-w-[30rem] text-[11.5px] leading-[1.55] text-muted-foreground">
+						<p className="m-0 mt-1 line-clamp-2 max-w-[30rem] text-xs leading-relaxed text-muted-foreground">
 							{t("view.description")}
 						</p>
 					</div>
@@ -102,7 +103,7 @@ export function CanvasView({
 				</div>
 			</div>
 
-			<div className="mx-auto min-h-0 w-full max-w-[42rem] flex-1 overflow-y-auto overscroll-contain px-6 pt-2 pb-10 [scrollbar-gutter:stable]">
+			<div className="mx-auto min-h-0 w-full max-w-4xl flex-1 overflow-y-auto overscroll-contain px-6 pt-2 pb-10 [scrollbar-gutter:stable]">
 				{tab === "overview" ? (
 					<CanvasRunPanel
 						state={state}

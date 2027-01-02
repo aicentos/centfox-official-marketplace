@@ -47,7 +47,7 @@ export function CanvasDiagnosticsPanel({
 			{failed || state.featuresError === "loginRequired" ? (
 				<section>
 					<SectionHeading title={t("diag.actionsTitle")} status={t(`status.${state.phase}`)} />
-					<div className="canvas-glass-card overflow-hidden rounded-2xl">
+					<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 						<SettingRow title={reason ?? t("login.title")} description={state.detail ?? t("login.description")}>
 							<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.restart()}>
 								{t("action.restart")}
@@ -59,7 +59,7 @@ export function CanvasDiagnosticsPanel({
 
 			<section>
 				<SectionHeading title={t("diag.title")} hint={t("diag.description")} />
-				<div className="canvas-glass-card overflow-hidden rounded-2xl">
+				<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 					<SettingRow title={t("diag.address")}>
 						<span className="max-w-[15rem] truncate font-mono text-[11.5px] text-muted-foreground">{state.origin ?? state.baseUrl ?? "—"}</span>
 						<CopyButton
@@ -67,7 +67,6 @@ export function CanvasDiagnosticsPanel({
 							label={t("bar.copyAddress")}
 							copiedLabel={t("bar.copied")}
 							failedLabel={t("bar.copyFailed")}
-							className="h-6 px-1.5 text-[11px]"
 						/>
 					</SettingRow>
 					<SettingRow title={t("diag.platform")}>
@@ -97,7 +96,6 @@ export function CanvasDiagnosticsPanel({
 							label={t("action.copyDiagnostics")}
 							copiedLabel={t("action.diagnosticsCopied")}
 							failedLabel={t("action.diagnosticsFailed")}
-							className="h-6 px-1.5 text-[11px]"
 						/>
 					</SettingRow>
 				</div>
@@ -105,7 +103,7 @@ export function CanvasDiagnosticsPanel({
 
 			<section>
 				<SectionHeading title={t("diag.actionsTitle")} hint={t("diag.actionsDescription")} />
-				<div className="canvas-glass-card overflow-hidden rounded-2xl">
+				<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 					<SettingRow title={t("action.reloadAll")}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.reloadAll()}>
 							{t("action.reloadAll")}

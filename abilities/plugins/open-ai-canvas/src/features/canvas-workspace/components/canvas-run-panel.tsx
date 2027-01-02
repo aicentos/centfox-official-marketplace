@@ -1,5 +1,5 @@
 import { useTranslation } from "@astravia-org/plugin-sdk";
-import { Button } from "@astravia-org/ui";
+import { Button, Switch } from "@astravia-org/ui";
 import { type JSX } from "react";
 import type { CanvasController, CanvasState } from "../../../runtime.ts";
 import { CopyButton } from "../../../shared/components/copy-button.tsx";
@@ -42,13 +42,14 @@ export function CanvasRunPanel({
 	 */
 	const loginConfirmed = state.featuresError === "loginRequired";
 	const attention = (loginConfirmed ? 1 : 0) + blocked;
+	const agentControlOn = !(state.agentControlTab === false && state.agentControlExternal === false);
 
 	return (
 		<div className="flex flex-col gap-5">
 			{attention > 0 ? (
 				<section>
 					<SectionHeading title={t("run.attentionTitle")} />
-					<div className="canvas-glass-card overflow-hidden rounded-2xl">
+					<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 						{loginConfirmed ? (
 							<SettingRow title={t("login.title")} description={t("login.description")}>
 								<Button size="sm" variant="primary" disabled={busy} onClick={() => void controller.openInBrowser()}>
@@ -74,7 +75,7 @@ export function CanvasRunPanel({
 			{progress ? (
 				<section>
 					<SectionHeading title={t("tab.preparing")} status={progress.stage ?? undefined} />
-					<div className="canvas-glass-card overflow-hidden rounded-2xl">
+					<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 						<SettingRow title={progress.fileName ?? t("tab.preparing")} description={state.detail ?? undefined}>
 							<MetricPill value={Math.round(progress.percent)} unit="%" />
 						</SettingRow>
@@ -84,7 +85,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("run.title")} />
-				<div className="canvas-glass-card overflow-hidden rounded-2xl">
+				<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 					<SettingRow title={t(`status.${state.phase}`)} description={state.detail ?? undefined}>
 						<Button size="sm" variant="outline" disabled={busy} onClick={() => void controller.restart()}>
 							{t("action.restart")}
@@ -101,7 +102,6 @@ export function CanvasRunPanel({
 								label={t("bar.copyAddress")}
 								copiedLabel={t("bar.copied")}
 								failedLabel={t("bar.copyFailed")}
-								className="h-6 px-1.5 text-[11px]"
 							/>
 						</SettingRow>
 					) : null}
@@ -115,19 +115,15 @@ export function CanvasRunPanel({
 						title={t("run.agentControl.title")}
 						description={t("run.agentControl.hint")}
 					>
-						<Button
-							size="sm"
-							variant={state.agentControlTab === false && state.agentControlExternal === false ? "outline" : "primary"}
+						<span className="text-xs text-muted-foreground">
+							{agentControlOn ? t("run.agentControl.on") : t("run.agentControl.off")}
+						</span>
+						<Switch
+							checked={agentControlOn}
 							disabled={!running}
-							onClick={() => {
-								const next = !(state.agentControlTab !== false || state.agentControlExternal !== false);
-								void controller.setAgentControl({ tab: next, external: next });
-							}}
-						>
-							{state.agentControlTab === false && state.agentControlExternal === false
-								? t("run.agentControl.off")
-								: t("run.agentControl.on")}
-						</Button>
+							aria-label={t("run.agentControl.title")}
+							onCheckedChange={(checked) => void controller.setAgentControl({ tab: checked, external: checked })}
+						/>
 						{state.agentViewers ? (
 							<>
 								<MetricPill value={state.agentViewers.tab} unit={t("run.agentControl.tabShort")} tone="muted" />
@@ -161,7 +157,7 @@ export function CanvasRunPanel({
 
 			<section>
 				<SectionHeading title={t("update.title")} hint={update?.detail ?? t("update.neverChecked")} />
-				<div className="canvas-glass-card overflow-hidden rounded-2xl">
+				<div className="overflow-hidden rounded-xl border border-border/60 bg-card/40">
 					<SettingRow title={t("update.current")} description={update?.installedAt ? t("update.installedAt", { time: update.installedAt }) : undefined}>
 						<MetricPill value={update?.current ?? state.payloadVersion ?? "—"} tone={update?.upgradeAvailable ? "warning" : "success"} />
 					</SettingRow>

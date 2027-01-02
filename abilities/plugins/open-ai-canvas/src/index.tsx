@@ -1,8 +1,6 @@
 import "./style.css";
 import { definePlugin } from "@astravia-org/plugin-sdk";
-import type { PluginContext } from "@astravia-org/plugin-sdk";
-import type { PluginToolCallSlotProps } from "@astravia-org/plugin-sdk";
-import type { Disposable } from "@astravia-org/plugin-sdk";
+import type { Disposable, PluginContext, PluginToolCallSlotProps, PluginWorkspaceViewHeader } from "@astravia-org/plugin-sdk";
 import type { JSX } from "react";
 import { CanvasController } from "./runtime";
 import { canvasInstruction, isCanvasEngaged, setCanvasEngaged } from "./domain/canvas-engagement";
@@ -191,6 +189,10 @@ export default definePlugin({
 			},
 		};
 
+		const setWorkspaceHeader = (header: PluginWorkspaceViewHeader | null): void => {
+			ctx.ui.setWorkspaceViewHeader(VIEW_ID, header);
+		};
+
 		safely("workspace-view", () => ctx.ui.registerWorkspaceView({
 			id: VIEW_ID,
 			// 宿主对 workspace view 的 `icon` **只接受 iconify class 字符串**
@@ -206,7 +208,7 @@ export default definePlugin({
 				return (
 					<CanvasView
 						controller={controller}
-						setHeader={(header) => ctx.ui.setWorkspaceViewHeader(VIEW_ID, header)}
+						setHeader={setWorkspaceHeader}
 					/>
 				);
 			},
